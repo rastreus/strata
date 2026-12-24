@@ -238,3 +238,34 @@ pub fn arrive(s: &mut GameState, world: &World, p: &PortalDef) {
         crate::folk::crossed(s, &from);
     }
 }
+
+#[test]
+fn no_passage_or_desk_fare_depends_on_seeking() {
+    let mut a = GameState::new(42);
+    for map in World::shared().maps.values() {
+        a.player.map_id = map.id.clone();
+        for p in &map.portals {
+            for unlocked in [false, true] {
+                let mut plain = a.clone();
+                if unlocked {
+                    plain.set_flag("threshold_crossed");
+                    plain.set_flag("excubitor_open");
+                    if let Some(f) = &p.req_flag { plain.set_flag(f); }
+                    let mut lead = crate::state::Companion::new(4, 1, 0, "Shallows");
+                    lead.roads.extend(Distinctive::ALL);
+                    plain.party.push(lead);
+                    recall(&mut plain);
+                }
+                let mut known = plain.clone();
+                known.run.standing.insert(map.id.clone(), 9);
+                known.run.rewarded.extend(crate::graph::graph().threads.iter().map(|t| t.id.clone()));
+                known.lesson_due = true;
+                known.run.seeking_hours = 5;
+                assert_eq!(ready(&plain, p), ready(&known, p));
+                assert_eq!(asks(&plain, p), asks(&known, p));
+                let fares = |s| desk(s).into_iter().map(|c| (c.label, c.next_id)).collect::<Vec<_>>();
+                assert_eq!(fares(&plain), fares(&known));
+            }
+        }
+    }
+}

@@ -86,9 +86,7 @@ fn parse_literal(raw: &str) -> Res<Literal> {
         ("kith", Some(n)) => Term::Kith(n),
         ("fights", Some(n)) => Term::Fights(n),
         (other, Some(n)) => {
-            if let Some(map) = other.strip_prefix("standing:") {
-                Term::Standing(map.to_string(), n)
-            } else if let Some(item) = other.strip_prefix("item:") {
+            if let Some(item) = other.strip_prefix("item:") {
                 Term::Item(item_kind(item)?, n)
             } else if let Some(l) = Lean::from_key(other) {
                 Term::Tally(l, n)

@@ -87,7 +87,6 @@ fn holds_literal(state: &GameState, lit: &Literal) -> bool {
         Term::Story(f) => state.has_flag(f),
         Term::Tally(l, n) => cmp(tally(state, *l), *n),
         Term::Leaning(l) => leaning(state) == Some(*l),
-        Term::Standing(m, n) => cmp(state.run.standing.get(m).copied().unwrap_or(0), *n),
         Term::Chimes(n) => cmp(state.player.chimes.len() as i32, *n),
         Term::Party(n) => cmp(state.party.len() as i32, *n),
         Term::With(id) => state.party.iter().any(|c| c.species_id == *id),
@@ -303,6 +302,7 @@ pub fn choose(
             choice: idx,
             unpicked: false,
         });
+        super::threads::reward(state);
     }
 
     let mut battle_next = None;

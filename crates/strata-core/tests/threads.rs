@@ -308,3 +308,81 @@ fn one_question_fits_the_tellers_existing_lines() {
         }
     }
 }
+
+#[test]
+fn the_road_alone_and_the_long_way_both_finish() {
+    use strata_core::pilot::{Pilot, Profile};
+    for seed in [42, 7, 1234] {
+        let mut road = Pilot::new(seed, Profile::Befriend);
+        road.direct = true;
+        let mut seeker = Pilot::new(seed, Profile::Befriend);
+        let a = road.run().unwrap();
+        let b = seeker.run().unwrap();
+        assert_eq!((a.beats, b.beats), (12, 12));
+        assert!(road.game.state.run.rewarded.is_empty());
+        assert!(!seeker.game.state.run.rewarded.is_empty());
+        assert!((a.lessons..=a.lessons + 6).contains(&b.lessons));
+        assert!((a.level..=a.level + 4).contains(&b.level));
+    }
+}
+
+#[test]
+fn only_the_first_tie_pays_and_training_caps_it() {
+    use strata_core::raising;
+    let mut game = Game::from_save_json(include_str!("fixtures/phase1.json")).unwrap();
+    game.state.lesson_due = false;
+    let mut loose = game.state.clone();
+    loose.run.decisions.clear();
+    start(&mut loose, "writing_desk");
+    answer(&mut loose, 0);
+    assert!(!loose.lesson_due && loose.run.rewarded.is_empty());
+
+    let mut capped = game.state.clone();
+    capped.run.seeking_hours = 1;
+    start(&mut capped, "writing_desk");
+    answer(&mut capped, 0);
+    assert!(!capped.lesson_due);
+    assert_eq!(capped.run.seeking_hours, 1);
+
+    let s = &mut game.state;
+    start(s, "writing_desk");
+    answer(s, 0);
+    assert!(s.lesson_due);
+    assert_eq!(s.run.seeking_hours, 1);
+    answer(s, 0);
+    raising::rest(s);
+    raising::after_rest(s);
+    assert_eq!(s.dialogue.as_ref().unwrap().id, "lesson_who");
+    raising::answer(s, "4:0").unwrap();
+    assert!(!s.lesson_due);
+    let mut s = Game::from_save_json(&game.to_save_json()).unwrap().state;
+    s.player.chimes.insert(Chime::Stone);
+    s.run.decisions.iter_mut().filter(|d| d.hub == "writing_desk").for_each(|d| d.unpicked = true);
+    s.run.closed.remove("writing_desk");
+    start(&mut s, "writing_desk");
+    answer(&mut s, 0);
+    assert!(!s.lesson_due);
+    assert_eq!(s.run.seeking_hours, 1);
+}
+
+#[test]
+fn no_condition_can_charge_for_seeking() {
+    for name in ["standing:grown", "rewarded", "seeking_hours", "lesson_due", "weave"] {
+        assert!(graph::parse::parse_cond(&format!("{name}>=1")).is_err());
+    }
+    let a = GameState::new(42);
+    let mut b = a.clone();
+    b.lesson_due = true;
+    b.run.seeking_hours = 5;
+    b.run.rewarded.extend(graph().threads.iter().map(|t| t.id.clone()));
+    for map in strata_core::World::shared().maps.keys() {
+        b.run.standing.insert(map.clone(), 9);
+    }
+    for h in &graph().hubs {
+        assert_eq!(graph::is_open(&a, h), graph::is_open(&b, h));
+        for c in h.nodes.iter().flat_map(|n| &n.choices) {
+            assert_eq!(graph::holds(&a, &c.cond), graph::holds(&b, &c.cond));
+        }
+    }
+    assert_eq!(graph::resolve_ending(&a).id, graph::resolve_ending(&b).id);
+}

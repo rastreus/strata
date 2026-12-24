@@ -184,3 +184,27 @@ pub fn threads(state: &GameState) -> Vec<FoundThread> {
     found.sort_by_key(|t| t.opened);
     found
 }
+
+/// Only the decision that actually ties the thread pays. Meetings and
+/// discoveries share one spare hour, however many come before a rest.
+pub(super) fn reward(s: &mut GameState) {
+    let last = s.run.decisions.len() - 1;
+    for t in &graph().threads {
+        if t.tie.iter().any(|a| a.matches(&s.run.decisions[last]))
+            && t.read(s).is_some_and(|f| f.tied == Some(last))
+            && s.run.rewarded.insert(t.id.clone())
+        {
+            // One hour of headroom to begin with, one more per chime.
+            // Count the sanctuary too. Spending on roads cannot reset the cap.
+            let trained: u32 = s.party.iter().chain(&s.sanctuary)
+                .map(|c| c.lessons_taken()).sum();
+            if !s.lesson_due && trained.max(s.run.seeking_hours) <= s.player.chimes.len() as u32 {
+                s.run.seeking_hours += 1;
+                s.lesson_due = true;
+            }
+            let country = crate::folk::country(&s.player.map_id);
+            let known = s.run.standing.entry(country.into()).or_default();
+            *known = (*known + 1).clamp(1, 9);
+        }
+    }
+}

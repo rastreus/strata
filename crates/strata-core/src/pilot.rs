@@ -123,6 +123,8 @@ pub struct Pilot {
     /// Heeds the chart, rests before a guardian, and eats when hurt. Without it a
     /// pilot walks in with whoever happens to be in front, and rests only for the roads.
     pub heeds: bool,
+    /// Follow the parcel without exploring or taking optional conversations.
+    pub direct: bool,
     limit: usize,
     bfs: BfsScratch,
 }
@@ -146,6 +148,7 @@ impl Pilot {
             lowest: i32::MAX,
             worn_out: 0,
             heeds: false,
+            direct: false,
             limit: 12_000,
             bfs: BfsScratch::default(),
         }
@@ -221,7 +224,7 @@ impl Pilot {
             self.explore()?;
         }
         // Two slower laps, for whatever the first lap set in motion.
-        if self.profile != Profile::Random || self.dice.chance(60) {
+        if !self.direct && (self.profile != Profile::Random || self.dice.chance(60)) {
             for map in ["shallows", "grown", "stone", "deep", "sky"].repeat(2) {
                 self.visit(map)?;
             }
@@ -313,6 +316,7 @@ impl Pilot {
 
     fn visit(&mut self, map: &str) -> Res<()> {
         self.travel(map)?;
+        if self.direct { return Ok(()); }
         self.explore()?;
         let inside = match map {
             "shallows" => vec!["cottage", "cairn_study"],
@@ -330,6 +334,7 @@ impl Pilot {
     /// Everything on this map worth walking to: caches, marks, and people with
     /// something new to say.
     fn explore(&mut self) -> Res<()> {
+        if self.direct { return Ok(()); }
         for _ in 0..80 {
             let Some((name, x, y, on)) = self.next_errand() else {
                 return Ok(());
@@ -584,6 +589,9 @@ impl Pilot {
         let Some((hub, node)) = graph::active_node(&self.game.state) else {
             return 0;
         };
+        if self.direct {
+            if let Some(i) = ids.iter().position(|&id| id == KEEP) { return i; }
+        }
         let score = |id: &str| -> i32 {
             if id == KEEP {
                 // Meeting a guardian plainly is worth a point to those two.

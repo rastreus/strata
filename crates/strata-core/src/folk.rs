@@ -292,7 +292,7 @@ pub fn hushed(s: &GameState) -> bool {
    Nobody explains a joke. BYOS, OTT, the W.C.A., and the third plank are each heard from
    several people who are all quite sure, and no two of whom agree. */
 
-fn country(map: &str) -> &str {
+pub(crate) fn country(map: &str) -> &str {
     match map {
         "cottage" | "cairn_study" => "shallows",
         "conservatory" => "grown",

@@ -531,6 +531,9 @@ pub enum Memory {
 #[serde(default)]
 pub struct RunState {
     pub tallies: BTreeMap<String, u32>,
+    /// Unpicking a decision cannot earn the same hour twice.
+    pub seeking_hours: u32,
+    pub rewarded: BTreeSet<String>,
     pub standing: BTreeMap<String, i32>,
     /// Hubs decided, or shut by a decision elsewhere.
     pub closed: BTreeSet<String>,
@@ -591,7 +594,7 @@ pub struct GameState {
     /// Lay down, and has not got up yet.
     #[serde(default)]
     pub rested: bool,
-    /// Something has been met since the last lesson, so there is something to learn.
+    /// A meeting or discovery has left a quiet hour to spend.
     #[serde(default)]
     pub lesson_due: bool,
     #[serde(default)]

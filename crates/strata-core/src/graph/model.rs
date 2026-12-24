@@ -75,7 +75,6 @@ pub enum Term {
     Story(String),
     Tally(Lean, i32),
     Leaning(Lean),
-    Standing(String, i32),
     Chimes(i32),
     Party(i32),
     With(u8),
