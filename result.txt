@@ -1,116 +1,217 @@
-Phase 7 — Accounts that disagree
-24 December 2026 · main · based on be7d304
+Phase 8 — The crescendo
+24 December 2026 · main · based on 7ed173c
 
-Two versions of what happened now stand side by side until you go and
-look. Two disagreements over what a thing means stay open to both sides,
-and the game never picks one. The walk did not move.
-
-Housekeeping
-
-PLAN.md’s phase-6 record now records Russell’s ruling of 2026-12-24:
-keep the quiet-hour cap tight as built.
+Mystery and activity now rise from Act I through Act II to Act III on the
+phase-2 measure, by reworking what was already there (decision 11): zero
+new @mark hubs, zero changes to Act I, and no spine gate asking for two
+things at once (decision 12). The 1,126-turn walk did not move.
 
 What was built
 
-Six marks in accounts.graph, read after roads.graph so no earlier mark
-moved on any seed:
+Reworked existing Act II and Act III encounters in grown.graph (chimes>=1),
+stone.graph (chimes>=2), deep.graph (chimes>=2), sky.graph (chimes>=3),
+rim.graph (Act III, teaching no new condition rule), and only the Act II
+grafts in shallows.graph (corvus_terms, strix_watch, mentor_leave):
 
-  full_bucket   Shallows       evening (crab)
-  loose_gate    Grown Country  no Vigilia lead/road (snails)
-  milestone     Stone Country  market day (prices)
-  tucked_rock   The Deep       noon (shrimp reading tides)
-  lone_ladder   The Sky        morning (spider wiping the sky)
-  rain_glasses  Shallows       at least one chime heard
+  - Paired conditions on existing road marks and grafts, scaling with
+    chimes heard. Trying one condition alone yields a non-refusal
+    consequence in field-note voice (what was seen, what was tried, what
+    is still not known, something practical to bring next time; one line,
+    no digits) revealing something true about the other. Combined
+    discoveries carry zero tallies and leave all existing choice indices,
+    tallies, and KEEP paths intact.
+  - One-step middle observation nodes (:_check) on reworked hubs so an
+    answer turns cleanly between opening and closing.
+  - Twenty-eight @thread entries in threads.graph: Act II cross-turns on
+    existing threads and threads wired onto existing unthreaded Act II
+    hubs, keeping Act I openings untouched and Act III openings minimal
+    (cradle, stair_draft).
+  - Phase 6 thin spot closed in folk.rs: once you are known in a country,
+    every local across all five countries opens with a distinct further
+    line and follow-up.
+  - Engine helpers: graph::hub_map maps every @mark and @graft to its
+    country (shared by view.rs, folk.rs, and threads tests); parse_creature
+    accepts conditional asides, conditional choices, and extra :nodes
+    backwards-compatibly.
 
-Each follows notice, try, see, find out. Trying something practical
-leaves a visible consequence when you come back and never shuts the
-finding. Every condition is the same in every seed and repeatable; the
-seed is never involved, and wild meetings keep their rolls.
+Creature audit (four questions)
 
-Each has a home teller who is right and an abroad teller wrong in one
-word. Both accounts go into run.heard (serde-defaulted, unreadable by
-any condition) and sit side by side in the Journal at desktop and
-390px, stacking cleanly at 320px. At four chimes the abroad teller’s
-facts coalesce to a revised account that replaces the stale abroad line
-on the page while keeping history in the save. Going to look settles
-the fact and clears hearsay from the Journal.
+All 39 later-act wild creatures across Grown, Stone, the Folded Loom Vault,
+Deep, Sky, and the Quiet Rim — plus the story cast — were audited against
+the four questions: legible silhouette (checked off the art, never redrawn),
+one uncanny detail, one ordinary need, and one discoverable behaviour.
 
-Two of the six — bucket and rock — also have separate @talk
-conversations for what the thing means (bucket_oniscus / bucket_cometes
-and rock_polypus / rock_lacuna). They open only after looking, carry no
-tallies, never close each other, and pay the same bond+10 each. At four
-chimes one neighbour in each pair thinks again, without turning it into
-a verdict.
+Repairs in creatures.graph (writing and behaviour only):
+  - Fixed 15 drawing contradictions against species.rs: clathrus-cinnabar,
+    arcus-karst, furca-rutile, plica-talc, umbra-graphite, stilla-calcite,
+    fumus-barite, ala-selenite, ovum-regolith, anulus-chondrite,
+    tripus-taenite, scissio-breccia, vesica-borax, auris-troilite, and
+    lingua-suevite.
+  - Added paired-condition partial field-note asides and discoverable
+    :probe nodes to all 39 later-act wild creatures (zero tallies, zero
+    Act I spoiler words).
 
-Twelve companion parts span all five distinctives, gated on lead: and
-road:. Any raised companion of the matching nature opens its part, not
-just one species, and its observation stays in the Journal even after
-looking.
+Closed-artwork silhouette notes (recorded, untouched — artwork is closed):
+  - arcus-karst: pillars turn to crates edge-on.
+  - Existing DESIGN.md notes left untouched: hippocampus-fern,
+    strata-roundel, lophius-geode, and gallery-only equus, cygnus, bufo,
+    erinaceus, and anguis.
 
-Engine fixes on the way in: folk::note checks home vs. abroad against
-the speaker’s country so post-four-chime gossip cannot file an abroad
-teller as “home”; exchange trims page-0 tales when accounts or opinions
-are offered so small screens stay uncrowded; gate’s away/late lines say
-“dreamer” instead of “sleeper” to keep Act I’s silence clean.
+The measure (Phase 2 vs Phase 8)
+
+Run with strata-cli --threads and strata-cli --threads --heed (15 runs each
+on seeds 42, 7, 1234). Mean of both routes by act:
+
+  Hooks/100:     Act I 1.21 -> 1.21 | Act II 0.41 -> 1.23 | Act III 0.30 -> 1.78
+  Decisions/100: Act I 4.05 -> 4.05 | Act II 3.28 -> 4.15 | Act III 3.33 -> 4.33
+
+Ordinary routes (Phase 8, heed false):
+
+  Stage     Turns  Opened  Turned  Tied  Hooks/100  Decisions  Decisions/100
+  Act I     595.6    6.87    0.00  0.60       1.25      24.87           4.18
+  Act II   2916.6   20.67    8.73  7.27       1.26     123.20           4.22
+  Act III   767.1    1.20    3.13  9.40       1.79      33.27           4.34
+  Heard 0  1125.4   11.33    1.07  1.00       1.19      48.87           4.34
+  Heard 1   579.4    4.13    1.33  1.07       1.13      23.53           4.06
+  Heard 2   550.7    4.00    0.80  1.40       1.13      21.93           3.98
+  Heard 3   581.3    4.27    0.93  1.40       1.14      24.47           4.21
+  Heard 4  1442.5    5.00    7.73 12.40       1.74      62.53           4.33
+
+Heeding routes (Phase 8, heed true):
+
+  Stage     Turns  Opened  Turned  Tied  Hooks/100  Decisions  Decisions/100
+  Act I     644.4    6.87    0.00  0.60       1.16      25.27           3.92
+  Act II   3070.7   20.73    8.73  7.27       1.20     124.87           4.07
+  Act III   779.1    1.20    3.13  9.40       1.76      33.67           4.32
+  Heard 0  1194.8   11.33    1.07  1.00       1.12      48.87           4.09
+  Heard 1   620.3    4.13    1.33  1.07       1.05      24.07           3.88
+  Heard 2   594.1    4.07    0.80  1.40       1.05      23.60           3.97
+  Heard 3   599.6    4.27    0.93  1.40       1.10      24.47           4.08
+  Heard 4  1485.3    5.00    7.73 12.40       1.69      62.80           4.23
+
+Full before/after tables live in perf/THREADS.md.
+
+Invariants and itemized movements vs 7ed173c
+
+  - Seed 42 walkthrough: byte-for-byte identical (1,126 turns, 12 beats,
+    victory).
+  - Planted marks (seeds 0-199): all 8,787 marks byte-for-byte identical
+    (0 moved, 0 added).
+  - Rest views: all 67 of 67 pixel-exact (0 moved).
+  - tests/journey.json: 4,268 -> 4,315 commands (+47 from reworked Act II
+    and Act III middle observation steps). befriend 42 still wins The
+    Chord Held at level 13, 63 befriended, 0 defeats, 6 lessons.
+
+Matrix movements (--matrix 42 7 1234 and --matrix --heed 42 7 1234):
+All 36 runs finish at 12 beats. All 30 deliberate profile rows keep their
+exact endings. Both matrices reach all five endings.
+
+Ordinary (--matrix 42 7 1234), middle-step turns/chose increases unless
+noted:
+  befriend 42      turns 4267->4314 (+47), chose 121->145 (+24)
+  befriend 7       turns 4031->4074 (+43), chose 111->132 (+21)
+  befriend 1234    turns 4183->4231 (+48), chose 113->134 (+21)
+  fight 42         turns 4221->4257 (+36), chose  94->115 (+21)
+  fight 7          turns 3969->3999 (+30), chose  84->102 (+18)
+  fight 1234       turns 3955->3987 (+32), chose  86->104 (+18)
+  opportunist 42   turns 4576->4631 (+55), chose 145->170 (+25)
+  opportunist 7    turns 4450->4499 (+49), chose 139->161 (+22)
+  opportunist 1234 turns 4330->4395 (+65), chose 150->173 (+23)
+  quiet 42         turns 4249->4313 (+64), chose 151->175 (+24)
+  quiet 7          turns 4144->4195 (+51), chose 144->166 (+22)
+  quiet 1234       turns 4284->4347 (+63), chose 148->172 (+24)
+  idler 42         turns 4193->4245 (+52), chose 155->176 (+21),
+                   lowest 36->32, worn 0->1, lessons 9->8 (thread-tie timing)
+  idler 7          turns 4276->4326 (+50), chose 144->164 (+20)
+  idler 1234       turns 4315->4377 (+62), chose 152->172 (+20)
+  random 42        turns 4325->3860, lvl 12->13, chose 109->120,
+                   friend 13->14, fight 45->50, falls 1->3, worn 5->6,
+                   lessons 2->3; ending unchanged (The Struck Bell)
+  random 7         turns 4194->4178, chose 103->116, friend 17->15,
+                   fight 30->32, close 2->0, lowest 15->28, lessons 5->3;
+                   ending The Open Quiet -> The Struck Bell
+  random 1234      turns 4167->4304, chose 117->136, friend 11->8,
+                   fight 42->37, close 5->0, lowest 5->27, lessons 1->2;
+                   ending unchanged (The Struck Bell)
+
+Heeding (--matrix --heed 42 7 1234), middle-step turns/chose increases
+unless noted:
+  befriend 42      turns 4539->4586 (+47), chose 121->145 (+24)
+  befriend 7       turns 4160->4206 (+46), chose 111->132 (+21)
+  befriend 1234    turns 4468->4519 (+51), chose 113->134 (+21)
+  fight 42         turns 4352->4389 (+37), chose  94->115 (+21)
+  fight 7          turns 4069->4099 (+30), chose  84->102 (+18)
+  fight 1234       turns 4321->4353 (+32), chose  86->104 (+18)
+  opportunist 42   turns 5023->5081 (+58), chose 145->170 (+25)
+  opportunist 7    turns 4632->4687 (+55), chose 145->167 (+22)
+  opportunist 1234 turns 4550->4613 (+63), chose 148->171 (+23)
+  quiet 42         turns 4551->4613 (+62), chose 156->179 (+23)
+  quiet 7          turns 4493->4549 (+56), chose 145->168 (+23)
+  quiet 1234       turns 4467->4525 (+58), chose 155->177 (+22)
+  idler 42         turns 4255->4314 (+59), chose 156->178 (+22)
+  idler 7          turns 4375->4432 (+57), chose 148->168 (+20)
+  idler 1234       turns 4388->4447 (+59), chose 150->170 (+20)
+  random 42        turns 3925->4610, lvl 12->13, chose 100->141,
+                   friend 13->16, fight 41->46, close 1->0, lowest 2->27,
+                   worn 5->6, lessons 9->10; ending unchanged (The Struck Bell)
+  random 7         turns 4181->4267, chose 106->117, close 2->3,
+                   worn 4->6, lessons 8->9; ending unchanged (The Struck Bell)
+  random 1234      turns 4313->4173, lvl 13->12, chose 106->110,
+                   friend 13->11, fight 40->39, falls 1->0, close 3->0,
+                   lowest 0->30, lessons 6->5;
+                   ending The Open Quiet -> The Chord Held
+
+Random rows drift as expected from RNG consumption over expanded choice
+lists. Every deliberate row keeps its ending, level, friend, fight, falls,
+and close count; only idler 42 ordinary shifts lowest/worn/lessons by
+thread-tie timing.
 
 Checks
 
-Cargo passed 118 tests (0 failed, 0 ignored), including 5 new law
-tests in crates/strata-core/tests/accounts.rs pinning side-by-side
-accounts and coalescing, unsettled meanings with equal pay and zero
-tallies, raised-companion parts across two species of each distinctive,
-seed-independent repeatable conditions, and old-save round-tripping.
-graph.rs now ticks the clock, rotates and raises leads, and makes
-second stops so every @talk hub and aside is reached in play.
-threads.rs covers learnable conditions across 10,000 deals and rejects
-“heard” as a condition name.
+Cargo passed 124 tests (0 failed, 0 ignored), including:
+  - crates/strata-core/tests/crescendo.rs: per-local standing variation
+    across all five countries, paired-condition partial field notes (no
+    digits) and combined unlock, Decision 12 check on crossings(), Act III
+    introducing no new Term discriminant, and writing guards.
+  - crates/strata-cli/src/threads.rs: crescendo_rises_or_holds_across_acts
+    asserting non-falling Hooks/100 and Decisions/100 across Acts I, II,
+    and III in both ordinary and heeding routes.
+  - crates/strata-core/tests/graph.rs: Tour hits all 864 nodes, 2,014
+    answers, and all 5 endings (including wild battles across all three
+    hours so every creature :probe node is reached).
+  - crates/strata-core/tests/threads.rs: updated middle-step expectations
+    for letter_due and writing_desk.
 
-Node passed all 231 tests serially with Chrome under /strata/ (0
-failed, 0 skipped, 0 flakes, 0 retries). journal.test.js now checks
-accounts.graph against the Journal style rules and tests side-by-side
-rendering at 1000, 390 and 320 in light and dark themes. fog.test.js
-checks accounts.graph for Act I silence.
+Node passed all 231 tests serially with Chrome under /strata/ (0 failed,
+0 skipped, 0 flakes, 0 retries), including eye.test.js (all 67 rest views
+pixel-exact), fog.test.js, journal.test.js, and site.test.js.
 
-Seed 42 won in 1,126 turns and 12 beats. Both matrices reached all five
-endings, 18 runs each, all at 12 beats. Walkthrough, --matrix and
---matrix --heed matched be7d304 byte for byte. Across seeds 0–199,
-7,587 existing marks checked, 0 moved, 1,200 added (the 6 new marks on
-all 200 seeds), 0 unexpected.
+perf/run.py fog-phase8 confirmed shipped_match: true, 1,126 turns, and
+all five endings in both matrices. Wasm grew from 725,900 to 834,125 bytes
+raw (+108,225 B) and from 259,096 to 294,134 bytes gzip (+35,038 B).
+perf/LEDGER.md, perf/run.py, and perf/view.mjs are updated to 4,315
+commands.
 
-Rest pictures
-
-  the beginning, looking north        shallows (7,11) Up
-  the wedding, from the road          shallows (16,11) Up
-  the wedding, among the guests       shallows (15,10) Up
-  the plates, that evening            shallows (14,10) Up
-
-Each now sees full_bucket (A Bucket Above the Tide) at (11, 5) on seed
-42. Closing only full_bucket restored the exact be7d304 SHA-256 pixels
-in all four views. The other 63 of 67 rest views matched unchanged.
-
-Reviewed desktop and phone screenshots of play, Bestiary, country and
-the Journal’s side-by-side accounts in light and dark themes (including
-320×568). Overflow, console errors, theme persistence and reduced
+Reviewed desktop (1440) and phone (390) screenshots of Play, Bestiary,
+Country, and the Journal (scrolled to live Phase 8 threads) in light and
+dark themes. Overflow, console errors, theme persistence, and reduced
 motion checks passed.
-
-perf/run.py fog-phase7 confirmed shipped_match: true and 1,126 turns.
-Wasm grew from 682,394 to 725,900 bytes raw (+43,506 B) and from
-244,598 to 259,096 bytes gzip (+14,498 B).
 
 Russell, when you play
 
-Stop at the bucket in the Shallows before evening. Tip it out or drop a
-stone in, then come back to see what happened. Ask Oniscus at home and
-Cometes in the Sky, and check the Journal — do the two versions read
-clearly side by side on your phone, and does it feel natural to wait
-for evening to go and look?
+Visit a road mark such as root_door in the Grown Country or half_statue in
+Stone Country with only one of its two conditions in hand, then come back
+with both. Does the partial aside feel like a useful field note rather
+than a locked door, and does the middle step between opening and answer
+keep the right pace?
 
-After you have seen the bucket or the rock for yourself, stop a second
-time with both neighbours who care about it. Does helping both feel
-fair and unforced, without the game nudging you toward either reading?
-Does the change of heart at four chimes sound like a person thinking
-again?
+Stop to probe a few repaired later-act creatures — Clathrus Cinnabar,
+Furca Rutile, Ala Selenite, Vesica Borax — at different hours or with
+different companions leading. Do their words match what you see drawn,
+and does the uncanny detail sit comfortably beside an ordinary need?
 
-Swap a raised companion of the right distinctive to the front at any
-of the six marks. Does the second look make raising a companion feel
-worthwhile?
+Once you are known in a country, stop twice with two different locals in
+the same place. Do their extra opening lines sound like distinct people?
+
+Open the Journal while crossing between the four roads and the Rim. Do the
+Act II cross-threads feel earned without crowding out Act I's quiet opening?

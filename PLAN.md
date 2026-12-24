@@ -1,6 +1,6 @@
 # The unknown, in phases
 
-How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 7 are
+How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 8 are
 built. The rest is design only. Each phase is one job, leaves the game whole, and can ship alone.
 Russell's decisions are at the end, and each phase names the ones it waits for. He took all
 sixteen as recommended on 2026-12-24.
@@ -353,6 +353,37 @@ the length of Act I, so most of the work is there. New tallied answers can move 
   because a number says how many there are.
 
 **Protects most:** five endings, no dead ends, the four roads in any order.
+
+**Built 2026-12-24.** The later acts now rise past the first on the Phase 2 measure, by reworking
+existing Act II and Act III hubs, threads, and creatures — with zero new `@mark` hubs, zero changes
+to Act I, and no spine gate asking for two things at once (decision 12).
+
+- **Two known things in hand.** Existing encounters across Grown (`chimes>=1`), Stone and Deep
+  (`chimes>=2`), and Sky (`chimes>=3`) now pair previously met conditions. Trying one alone gives a
+  non-refusal field-note aside revealing something true about the other, with no digits. Combined
+  discoveries carry zero tallies, and reworked hubs gain one-step middle observation nodes (`:_check`).
+  Quiet Rim (Act III) carries middle steps and known pairs while teaching no new condition rule.
+- **Threads cross and rise.** Twenty-eight `@thread` entries were added in `threads.graph`, with
+  Act II cross-turns and threads wired onto existing unthreaded Act II hubs, keeping Act I openings
+  untouched and Act III openings minimal. `hub_map` maps every `@mark` and `@graft` to its country.
+- **Four-question creature audit.** All 39 later-act wild creatures across Grown, Stone, the Folded
+  Loom Vault, Deep, Sky, and the Quiet Rim (plus the story cast) were audited in `creatures.graph`.
+  Fifteen drawing contradictions against `species.rs` were repaired in writing, and every audited
+  creature gained paired-condition partial asides and a discoverable `:probe` node (zero tallies,
+  zero Act I spoiler words). Closed-artwork silhouette notes (`arcus-karst`, and existing gallery and
+  Act I notes in DESIGN.md) were recorded and left untouched.
+- **Standing lines vary.** The Phase 6 thin spot in `folk.rs` is closed: once known in a country,
+  every local in all five countries opens with a distinct further line and follow-up.
+- **The measure.** Across the 15 ordinary and 15 heeding runs on seeds 42, 7 and 1234
+  (`perf/THREADS.md`), mean Hooks/100 by act moved from `1.21, 0.41, 0.30` to `1.21, 1.23, 1.78`,
+  and mean Decisions/100 from `4.05, 3.28, 3.33` to `4.05, 4.15, 4.33` — strictly rising across
+  acts in both ordinary (`1.25 / 1.26 / 1.79` hooks, `4.18 / 4.22 / 4.34` decisions) and heeding
+  (`1.16 / 1.20 / 1.76` hooks, `3.92 / 4.07 / 4.32` decisions) routes.
+
+The seed 42 walkthrough (1,126 turns, 12 beats, victory), all 8,787 planted marks across seeds 0
+through 199, and all 67 rest views match `7ed173c` byte for byte or pixel for pixel. Both matrices
+reach all five endings at 12 beats; all 30 deliberate profile rows keep their endings.
+`tests/journey.json` grew from 4,268 to 4,315 commands.
 
 **Russell plays here.**
 
