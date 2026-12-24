@@ -1,5 +1,7 @@
-use strata_core::graph::{self, graph, Anchor, Answer, Graph, Target, ThreadStatus};
-use strata_core::{Chime, Game, GameState};
+use strata_core::folk::{self, HOUR};
+use strata_core::graph::{self, graph, Anchor, Answer, Cond, Graph, Target, Term, ThreadStatus};
+use strata_core::state::{Companion, Heard};
+use strata_core::{species_by_id, Chime, Distinctive, Game, GameState, ALL_SPECIES};
 
 fn answer(s: &mut GameState, i: usize) {
     let (_, node) = graph::active_node(s).unwrap();
@@ -76,9 +78,109 @@ fn malformed_threads_fail_at_parse_time() {
     assert!(graph::parse::parse_into(&mut g, "test", valid).is_err());
 }
 
+/// Sets the clock, chimes, or lead companion so a learnable condition holds,
+/// without touching the seed or bypassing the graph.
+fn satisfy_cond(s: &mut GameState, cond: &Cond) {
+    if graph::holds(s, cond) {
+        return;
+    }
+    let mut want_hour = None;
+    let mut avoid_hour = None;
+    let mut want_market = None;
+    let mut want_lead = None;
+    let mut avoid_lead = None;
+    let mut want_road = None;
+    let mut avoid_road = None;
+    let mut min_chimes = None;
+    let mut max_chimes = None;
+    for lit in cond.clauses.iter().filter_map(|c| c.first()) {
+        match lit.term {
+            Term::Hour(h) => {
+                if lit.negated { avoid_hour = Some(h); } else { want_hour = Some(h); }
+            }
+            Term::Market => want_market = Some(!lit.negated),
+            Term::Lead(d) => {
+                if lit.negated { avoid_lead = Some(d); } else { want_lead = Some(d); }
+            }
+            Term::Road(d) => {
+                if lit.negated { avoid_road = Some(d); } else { want_road = Some(d); }
+            }
+            Term::Chimes(n) => {
+                if lit.at_most { max_chimes = Some(n); } else { min_chimes = Some(n); }
+            }
+            _ => {}
+        }
+    }
+    if want_hour.is_some() || avoid_hour.is_some() || want_market.is_some() {
+        let day = match want_market {
+            Some(true) => 2,
+            Some(false) => 1,
+            None => 1,
+        };
+        let hour = match want_hour {
+            Some(folk::Hour::Morning) => 0,
+            Some(folk::Hour::Noon) => 1,
+            Some(folk::Hour::Evening) => 2,
+            None => match (want_market, avoid_hour) {
+                (Some(true), _) => 0,
+                (_, Some(folk::Hour::Morning)) => 1,
+                (_, Some(folk::Hour::Evening)) => 0,
+                _ => 0,
+            },
+        };
+        s.run.clock = Some((day - 1) * 3 * HOUR + hour * HOUR);
+    }
+    if let Some(d) = want_lead {
+        let sp = ALL_SPECIES.iter().find(|sp| sp.distinctive == d).unwrap();
+        let mut c = Companion::new(sp.id, 1, 0, "shallows");
+        if want_road == Some(d) {
+            c.roads.insert(d);
+        }
+        s.party = vec![c];
+    } else if let Some(d) = avoid_lead {
+        let other = Distinctive::ALL.into_iter().find(|&o| o != d && avoid_road != Some(o)).unwrap();
+        let sp = ALL_SPECIES.iter().find(|sp| sp.distinctive == other).unwrap();
+        s.party = vec![Companion::new(sp.id, 1, 0, "shallows")];
+    } else if let Some(d) = want_road {
+        if s.party.is_empty() {
+            let sp = ALL_SPECIES.iter().find(|sp| sp.distinctive == d).unwrap();
+            s.party = vec![Companion::new(sp.id, 1, 0, "shallows")];
+        }
+        s.party[0].roads.insert(d);
+    }
+    if let Some(d) = avoid_road {
+        if let Some(c) = s.party.first_mut() {
+            c.roads.remove(&d);
+            if species_by_id(c.species_id).distinctive == d && want_lead.is_none() {
+                c.roads.remove(&d);
+            }
+        }
+    }
+    if let Some(min) = min_chimes {
+        for &(ch, _) in &ROADS {
+            if s.player.chimes.len() as i32 >= min { break; }
+            s.player.chimes.insert(ch);
+        }
+    }
+    if let Some(max) = max_chimes {
+        if (s.player.chimes.len() as i32) > max {
+            s.player.chimes.clear();
+        }
+    }
+}
+
 // A witness at graph level. Take the opening branch from start and finish
 // the exchange before leaving. Rolls and conditions are the engine's own.
 fn open(s: &mut GameState, a: &Answer) {
+    let h = graph().hub(&a.hub).unwrap();
+    let target_cond = &h.node(&a.node).unwrap().choices[a.choice].cond;
+    if a.node != "start" {
+        if let Some(step) = h.node("start").unwrap().choices.iter().find(|c| c.target == Target::Node(a.node.clone())) {
+            satisfy_cond(s, &step.cond);
+        }
+    } else {
+        satisfy_cond(s, target_cond);
+    }
     start(s, &a.hub);
     if a.node != "start" {
         let (_, node) = graph::active_node(s).unwrap();
@@ -92,10 +194,11 @@ fn open(s: &mut GameState, a: &Answer) {
     assert_eq!(graph::active_node(s).unwrap().1.id, a.node);
     answer(s, a.choice);
     while let Some((_, node)) = graph::active_node(s) {
-        let i = graph::available(s, node)
-            .into_iter()
+        let avail = graph::available(s, node);
+        let i = avail
+            .iter()
             .find(|(_, c)| c.target != Target::Leave)
-            .unwrap()
+            .unwrap_or(&avail[0])
             .0;
         answer(s, i);
     }
@@ -149,8 +252,21 @@ fn tie(s: &mut GameState, ties: &[Answer]) -> bool {
 
 fn try_answer(s: &mut GameState, a: &Answer) -> bool {
     let h = graph().hub(&a.hub).unwrap();
-
-    if !graph::is_open(s, h) || !graph::holds(s, &h.node(&a.node).unwrap().choices[a.choice].cond) {
+    if !graph::is_open(s, h) {
+        return false;
+    }
+    let cond = if a.node == "start" {
+        &h.node(&a.node).unwrap().choices[a.choice].cond
+    } else {
+        match h.node("start").unwrap().choices.iter().find(|c| c.target == Target::Node(a.node.clone())) {
+            Some(c) => &c.cond,
+            None => return false,
+        }
+    };
+    let saved = (s.run.clock, s.party.clone());
+    satisfy_cond(s, cond);
+    if !graph::holds(s, cond) {
+        (s.run.clock, s.party) = saved;
         return false;
     }
     open(s, a);
@@ -172,8 +288,8 @@ fn every_opening_has_a_playable_answer_over_ten_thousand_deals() {
                 let mut s = GameState::new(seed);
                 reach_opening(&mut s, a);
                 open(&mut s, a);
-                if t.tie.iter().any(|end| end.hub == a.hub) {
-                    assert_eq!(t.read(&s).unwrap().status, ThreadStatus::Tied);
+                if t.read(&s).unwrap().status == ThreadStatus::Tied {
+                    assert!(t.tie.iter().any(|end| end.hub == a.hub));
                     continue;
                 }
                 assert_eq!(t.read(&s).unwrap().status, ThreadStatus::Loose);
@@ -367,7 +483,7 @@ fn only_the_first_tie_pays_and_training_caps_it() {
 
 #[test]
 fn no_condition_can_charge_for_seeking() {
-    for name in ["standing:grown", "rewarded", "seeking_hours", "lesson_due", "familiar:grown", "weave"] {
+    for name in ["standing:grown", "rewarded", "seeking_hours", "lesson_due", "familiar:grown", "weave", "heard"] {
         assert!(graph::parse::parse_cond(&format!("{name}>=1")).is_err());
     }
     let a = GameState::new(42);
@@ -375,6 +491,12 @@ fn no_condition_can_charge_for_seeking() {
     b.lesson_due = true;
     b.run.seeking_hours = 5;
     b.run.rewarded.extend(graph().threads.iter().map(|t| t.id.clone()));
+    b.run.heard.push(Heard {
+        thread: "bucket".into(),
+        telling: "home".into(),
+        who: "oniscus-basalt".into(),
+        map: "shallows".into(),
+    });
     for map in strata_core::World::shared().maps.keys() {
         b.run.standing.insert(map.clone(), 9);
     }

@@ -62,6 +62,15 @@ fn every_name_in_the_data_resolves() {
             assert!(!keep.is_empty(), "{} has no keep", h.id);
             assert!(h.who.is_some(), "{} has no speaker", h.id);
         }
+        if let Anchor::Talk { person, ask } = &h.anchor {
+            assert!(!ask.is_empty(), "{} has no ask", h.id);
+            assert!(h.who.is_some(), "{} has no speaker", h.id);
+            assert!(
+                strata_core::folk::home_of(person).is_some(),
+                "{} talks to unknown person {person}",
+                h.id
+            );
+        }
         let mut nodes = BTreeSet::new();
         for n in &h.nodes {
             assert!(nodes.insert(&n.id), "duplicate node {}/{}", h.id, n.id);
@@ -131,6 +140,15 @@ fn every_flag_is_both_set_and_read() {
                 read.insert(f.clone());
             }
         }
+        for n in &h.nodes {
+            for (when, _) in &n.asides {
+                for l in when.literals() {
+                    if let Term::Flag(f) = &l.term {
+                        read.insert(f.clone());
+                    }
+                }
+            }
+        }
     }
     assert_eq!(set, read, "a decision with no consequence, or the reverse");
 }
@@ -149,15 +167,36 @@ fn text_fits_the_box_and_the_house_style() {
     };
     for h in &graph().hubs {
         fits(&h.title, 44, &h.id);
+        if let Anchor::Talk { ask, .. } = &h.anchor {
+            fits(ask, 56, &format!("{}:ask", h.id));
+        }
         for n in &h.nodes {
             for l in &n.lines {
                 fits(l, 215, &format!("{}/{}", h.id, n.id));
+            }
+            for (_, l) in &n.asides {
+                fits(l, 215, &format!("{}/{}:aside", h.id, n.id));
             }
         }
     }
     for t in &graph().threads {
         fits(&t.question, 215, &t.id);
         fits(&t.kept, 215, &t.id);
+        if !t.local.is_empty() {
+            fits(&t.local, 215, &format!("{}:local", t.id));
+            fits(&t.away, 215, &format!("{}:away", t.id));
+        }
+        if !t.say.is_empty() {
+            fits(&t.say, 56, &format!("{}:say", t.id));
+            fits(&t.reply, 215, &format!("{}:reply", t.id));
+        }
+        if let Some(a) = &t.accounts {
+            fits(&a.asked, 56, &format!("{}:asked", t.id));
+            fits(&a.late, 215, &format!("{}:late", t.id));
+        }
+        for p in &t.parts {
+            fits(&p.line, 215, &format!("{}:part:{}", t.id, p.nature.name()));
+        }
     }
     for (h, n, i, c) in choices() {
         fits(&c.label, 56, &at(h, n, i));
@@ -605,8 +644,37 @@ impl Tour<'_> {
         panic!("never settled: {:?}", self.s.run.active);
     }
 
+    fn rotate_lead(&mut self) {
+        if self.s.party.is_empty() {
+            return;
+        }
+        let all = self.s.party.len() + self.s.sanctuary.len();
+        let pick = self.dice.range(0, all as u32 - 1) as usize;
+        if pick < self.s.party.len() {
+            self.s.party.swap(0, pick);
+        } else {
+            let si = pick - self.s.party.len();
+            std::mem::swap(&mut self.s.party[0], &mut self.s.sanctuary[si]);
+        }
+        let c = &mut self.s.party[0];
+        c.hp = c.max_hp;
+        if self.dice.chance(60) {
+            c.roads.insert(strata_core::species_by_id(c.species_id).distinctive);
+        }
+    }
+
+    fn talk_person(&mut self, id: &str) {
+        if self.dice.chance(50) {
+            self.rotate_lead();
+        }
+        start_npc_dialogue(&mut self.s, id);
+        self.settle();
+    }
+
     fn visit(&mut self, map: &str, skip: &[&str]) {
+        self.s.run.clock.get_or_insert(0);
         for _ in 0..3 {
+            *self.s.run.clock.as_mut().unwrap() += strata_core::folk::HOUR;
             let mut marks: Vec<_> = {
                 self.s.player.map_id = map.to_string();
                 graph::open_marks(&self.s)
@@ -614,19 +682,28 @@ impl Tour<'_> {
             while !marks.is_empty() {
                 let i = self.dice.range(0, marks.len() as u32 - 1) as usize;
                 let (_, x, y) = marks.swap_remove(i);
+                self.rotate_lead();
                 self.s.player.map_id = map.to_string();
                 self.s.player.x = x;
                 self.s.player.y = y;
                 self.go(Command::Confirm);
                 self.settle();
             }
-            for n in &self.world.map(map).npcs {
-                if skip.contains(&n.id.as_str()) || self.dice.chance(15) {
+            let people: Vec<String> = strata_core::folk::people(&self.s, self.world.map(map))
+                .filter(|p| p.species_id.is_some())
+                .map(|p| p.id.to_string())
+                .collect();
+            for id in people {
+                if skip.contains(&id.as_str()) || self.dice.chance(15) {
                     continue;
                 }
                 self.s.player.map_id = map.to_string();
-                start_npc_dialogue(&mut self.s, &n.id);
-                self.settle();
+                self.talk_person(&id);
+                // Talk a second time in the same hour so neighbours with accounts or
+                // opinions open their second-stop exchange.
+                if self.s.run.spoke.contains(&id) {
+                    self.talk_person(&id);
+                }
             }
         }
         for _ in 0..3 {
