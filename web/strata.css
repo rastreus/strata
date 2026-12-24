@@ -1055,6 +1055,8 @@ button.dex-plate:active .dex-expand {
   height: 4px;
   background: var(--line);
 }
+/* Before the last act nothing shows how many are to come: each is its own size, not a share of the whole. */
+.beat-rail.is-open .beat-pip { flex: 0 0 1.5rem; }
 .beat-pip.is-done { background: var(--ink-faint); }
 .beat-pip.is-cur { background: var(--accent); }
 .game-bag-row {

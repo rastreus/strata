@@ -986,9 +986,11 @@
     if (!there.length && solidAt(dir)) there.push(solidAt(dir));
     return there.length ? there.join(', ') + ' ahead.' : '';
   }
+  // How long the journey is stays unsaid until its last act.
+  function isLengthTold(v) { return v.act.indexOf('III') === 0; }
   function surroundings(stopped) {
     var said = [];
-    var place = view.map.name + ', Beat ' + view.current_beat_index + ' of 12.';
+    var place = view.map.name + ', Beat ' + view.current_beat_index + (isLengthTold(view) ? ' of ' + view.beats.length : '') + '.';
     if (view.toast) said.push(/[.!?…]$/.test(view.toast) ? view.toast : view.toast + '.');
     else if (place !== toldPlace) said.push(toldPlace = place);
     var within = nearby().filter(function (f) { return f.far === 1; });
@@ -2778,8 +2780,10 @@
       return '<p class="game-muted">' + v.seen_count + '/64 seen · ' + v.befriend_count + '/64 befriended</p>';
     }
     var jh = worldGraphHtml(v) + '<p class="game-subhead">' + v.act + (v.when ? ' · ' + v.when : '') + '</p>';
-    var rail = '<div class="beat-rail" aria-label="' + v.beats_visited + ' of 12">';
+    var told = isLengthTold(v);
+    var rail = '<div class="beat-rail' + (told ? '' : ' is-open') + '" aria-label="Beats: ' + v.beats_visited + (told ? ' of ' + v.beats.length : ' so far') + '">';
     v.beats.forEach(function (b) {
+      if (!told && !b.visited && !b.current) return;
       rail += '<span class="beat-pip' + (b.visited ? ' is-done' : '') + (b.current ? ' is-cur' : '') + '"></span>';
     });
     rail += '</div>';

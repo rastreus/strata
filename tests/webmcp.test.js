@@ -210,7 +210,7 @@ test('strata_state tells what the player sees, and no more', async () => {
   const call = await play(scriptGame());
   const state = await call('strata_state');
   assert.deepEqual(state, {
-    scene: 'overworld', place: 'Shallows, Tide Village', act: 'I · The shore', beat: '2/12 Call to Adventure', seed: 7, turn: 0,
+    scene: 'overworld', place: 'Shallows, Tide Village', act: 'I · The shore', beat: '2 Call to Adventure', seed: 7, turn: 0,
     you: { hp: '30/42', sp: '3/18', level: 3 },
     party: [{
       name: 'Hippocampus Fern', distinctive: 'Silentium', level: 2, hp: '9/20',
@@ -230,6 +230,18 @@ test('strata_state tells what the player sees, and no more', async () => {
     choices: { 'move-left': 'MOVE-LEFT', 'move-right': 'MOVE-RIGHT' }
   });
   assert.doesNotMatch(JSON.stringify(state), /secret|not yet seen/);
+});
+
+test('strata_state gives the length of the journey in its last act, and never before', async () => {
+  const beat = async (act, index) => {
+    const game = scriptGame();
+    const view = game.view;
+    game.view = () => ({ ...view(), act, current_beat_index: index, beats: Array(12).fill({}) });
+    return (await (await play(game))('strata_state')).beat;
+  };
+  assert.equal(await beat('I · The shore', 5), '5 Call to Adventure');
+  assert.equal(await beat('II · The four roads', 6), '6 Call to Adventure');
+  assert.equal(await beat('III · The stair', 7), '7/12 Call to Adventure');
 });
 
 test('strata_state exposes distinctive matchups and enemy level in battle', async () => {

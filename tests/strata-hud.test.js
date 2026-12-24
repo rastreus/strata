@@ -490,7 +490,7 @@ test('the map can be walked by ear: what stops you, who is near, and L for the r
     };
   });
   await at(...spots.water);
-  assert.match(await live(), /^.+, Beat 1 of 12\.$/, 'a place is named on arrival');
+  assert.match(await live(), /^.+, Beat 1\.$/, 'a place is named on arrival, and not how far there is to go');
   const turn = await page.run('StrataGame.view().player_x');
   await page.press('ArrowUp');
   assert.equal(await page.run('StrataGame.view().player_x'), turn);

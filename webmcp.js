@@ -160,7 +160,8 @@
       Object.assign(state, {
         place: view.map.region + ', ' + view.map.name,
         act: view.act,
-        beat: view.current_beat_index + '/12 ' + view.current_beat_label,
+        // How long the journey is stays unsaid until its last act
+        beat: view.current_beat_index + (view.act.indexOf('III') === 0 ? '/' + view.beats.length : '') + ' ' + view.current_beat_label,
         seed: view.seed,
         turn: view.turn,
         when: view.when || undefined,

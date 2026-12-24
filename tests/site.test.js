@@ -68,6 +68,8 @@ test('the README and both files for agents keep the game’s secrets', () => {
     assert.deepEqual(holds(flat(text), ['the Stair', ...endings]), [], file);
     const own = flat(text.replace(/<!-- (\w+): written by pieces\.mjs -->[\s\S]*?<!-- \/\1 -->/g, ''));
     assert.deepEqual(holds(own, ['stairs?', 'endings?', 'chimes?', 'sleeper', 'sleeping', 'Roundel', 'Rim', 'Vault', 'Excubitor', 'Hematite Key']), [], file);
+    // Nor how long the journey is, which the game itself keeps until its last act
+    assert.doesNotMatch(own, /\b(?:12|twelve)\b[^.]{0,24}\bbeats?\b|\bbeats?\b[^.]{0,12}\b(?:12|twelve)\b/i, file);
   }
 });
 
