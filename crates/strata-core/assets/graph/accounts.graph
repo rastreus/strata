@@ -1,0 +1,432 @@
+// Things that are told two ways.
+//
+// Each has a cause, and it is written here first. Each happens under a condition that is
+// the same in every seed: an hour, market day, who is in front, or what has been heard.
+// Going to look settles what happens. Trying something first opens the question and shuts
+// nothing. Nobody here decides what any of it means.
+//
+// These marks stay. What happens at them goes on happening, whoever has seen it. No answer
+// here carries a tally, so none of them leans on an ending.
+
+// A hermit crab tries the bucket on for size every evening, walks down to the water in it,
+// and puts it back full, because that is how it was the first time.
+@mark full_bucket map=shallows always
+title A Bucket Above the Tide
+:start
+> A bucket lives here on its own, on dry sand, a long way up from the water.
+> [!hour:evening] It is full to the brim. There has been no rain.
+> [!hour:evening & bucket_tipped] You emptied it yourself. Somebody has not let that stand.
+> [!hour:evening & bucket_stone] Your stone is out again, and drying on a leaf.
+> [bucket_brush] There is a brush leaning on it. The brush is wet.
+> [bucket_shell] There is a shell leaning on it that says COME IN. The shell is wet as well.
+> [hour:evening] Just now it is upside down, and it has legs.
+> [lead:gravitas & !road:gravitas & !bucket_carried] Your companion puts a foot to the handle, and frowns. It knows there is something in that. It has not been taught what.
+> [lead:vigilia & !road:vigilia & !bucket_watched] Your companion would like to sit up with it. It has not been taught how to stay awake.
+> [bucket_seen & !bucket_carried & !lead:gravitas] The handle is worn on one side only. Somebody who knew about weight could make something of that.
+* Tip it out [!hour:evening & !bucket_tipped] -> tipped {flag:bucket_tipped}
+* Drop a stone in [!hour:evening & !bucket_stone] -> stone {flag:bucket_stone}
+* Stand very still [hour:evening & !bucket_seen] -> legs
+* Have your companion try the handle [lead:gravitas & road:gravitas & !bucket_carried] -> carried {flag:bucket_carried, bond+6}
+* Ask your companion what it saw [lead:vigilia & road:vigilia & !bucket_watched] -> watched {flag:bucket_watched, bond+6}
+* Leave the brush here [brush_carried & !bucket_brush] -> brush {flag:bucket_brush, bond+10}
+* Leave the shell here [shell_carried & !bucket_shell] -> shell {flag:bucket_shell, bond+10}
+* Leave it be -> leave
+:tipped
+> The sand drinks it in one go. The bucket rocks on its bottom and settles, a little put out.
+* Set it straight -> leave
+:stone
+> Plop. Some of the sea goes over the side and off down the beach, quite fast, as if it were late.
+* Let it go -> leave
+:legs
+> The bucket stops where it is. One eye comes out on a stalk and looks at your boots for a long time.
+* Look at your boots as well -> seen {flag:bucket_seen, bond+10, xp+20}
+* Wish it a good evening -> seen {flag:bucket_seen, bond+10, xp+20}
+:seen
+> "Only seeing if I've grown," says a crab, from underneath. It wears the bucket down to the water, and walks it back up again full. "There. That's how I found it."
+* Say that it suits them -> leave
+* Nod, and go quietly -> leave
+:carried
+> Your companion takes the handle for a moment. Somebody has carried this who has a great many feet and no hands, and who stopped to rest at every step but the last.
+* Put it down gently -> leave
+:watched
+> Your companion kept one eye open for it. It came back the long way round, so as not to walk over a sandcastle.
+* Go and look at the sandcastle -> leave
+:brush
+> You stand the brush against the bucket. It looks as if it had always been there.
+* Go quietly -> leave
+:shell
+> You prop the shell against the bucket. It falls over. You prop it up again.
+* Go quietly -> leave
+
+// The gate was hung between two fields that have since been made into one. It still sees
+// things through. It has been told that gates do not wander, and minds being caught at it.
+@mark loose_gate map=grown always
+title A Gate and No Fence
+:start
+> A wooden gate stands shut in the long grass. There is no fence on either side of it, and no sign that there ever was one.
+> [lead:vigilia|road:vigilia] It keeps perfectly still. All around it the grass is dented in the shape of gates.
+> [lead:vigilia|road:vigilia & gate_opened] You left it open. It has seen to that.
+> [lead:vigilia|road:vigilia & gate_tied] The string you tied it with is on the latch, in a bow.
+> [!lead:vigilia & !road:vigilia] It was further off when you started walking over. It seems a little out of breath.
+> [lead:sonus & !road:sonus & !gate_heard] Your companion tips its head at the hinge. It can hear that it is words. It has not been taught to hear which.
+> [lead:somnus & !road:somnus & !gate_dreamt] Your companion yawns at it. There is something underneath. It has not been taught to go down and see.
+> [gate_seen & !gate_heard & !lead:sonus] The hinge says something each time it swings. Somebody with an ear could tell you what.
+* Go through it [lead:vigilia|road:vigilia & !gate_opened] -> through {flag:gate_opened}
+* Tie it to a tree [lead:vigilia|road:vigilia & !gate_tied] -> string {flag:gate_tied}
+* Shut your eyes [!lead:vigilia & !road:vigilia & !gate_seen] -> steps
+* Have your companion listen to the hinge [lead:sonus & road:sonus & !gate_heard] -> heard {flag:gate_heard, bond+6}
+* Let your companion lean on it [lead:somnus & road:somnus & !gate_dreamt] -> dreamt {flag:gate_dreamt, bond+6}
+* Leave it be -> leave
+:through
+> You go through, and leave it open behind you. It is much the same on the other side, but you do feel let in.
+* Look back, once -> leave
+:string
+> You use your second-best knot. Whoever is keeping watch does not look away from it for a moment, and nor does it move.
+* Pat the knot -> leave
+:steps
+> Something goes by you on one post, trying not to creak.
+* Count to ten -> seen {flag:gate_seen, bond+10, xp+20}
+* Open one eye -> seen {flag:gate_seen, bond+10, xp+20}
+:seen
+> It has set itself down across a very small path. It opens. A snail goes through, and nods. The gate shuts after it, and hurries along to the next one.
+* Hold the grass back for them -> leave
+* Look somewhere else, to be kind -> leave
+:heard
+> Your companion has it by the second swing. "Mind the step," says the hinge. There is no step. There is a dip in the grass where there used to be one.
+* Mind it -> leave
+:dreamt
+> Your companion leans on it and is gone for a minute. Underneath, it tells you, the gate is dreaming about a field. It has the field just right, down to the puddle.
+* Let them both wake up slowly -> leave
+
+// The milestone likes to hear the prices called. It has nothing to pay with.
+@mark milestone map=stone always
+title The Place for a Milestone
+:start
+> There is a place for a milestone here, at the side of the road.
+> [!market] The milestone is in it. It says FOUR. It does not say what of.
+> [!market & milestone_paced] You paced it out yourself. It has the look of somebody who knows that.
+> [!market & milestone_pebble] Your pebble is still up against the foot of it.
+> [market] The milestone is not. There is a scrape in the grass, going away.
+> [market & milestone_pebble] Your pebble has stayed where you put it.
+> [lead:vigilia & !road:vigilia & !milestone_watched] Your companion looks up and down the road. It could keep count of this, if it had been taught to.
+> [lead:silentium & !road:silentium & !milestone_hushed] Your companion will not look at the back of the stone. It has not been taught how to say so.
+> [milestone_seen & !milestone_watched & !lead:vigilia] There are a great many scrapes, some of them old. It would take somebody who sat up to know how many.
+* Pace it out [!market & !milestone_paced] -> paced {flag:milestone_paced}
+* Put a pebble at the foot of it [!market & !milestone_pebble] -> pebble {flag:milestone_pebble}
+* Follow the scrape [market & !milestone_seen] -> scrape
+* Ask your companion what it has counted [lead:vigilia & road:vigilia & !milestone_watched] -> watched {flag:milestone_watched, bond+6}
+* Go round the back with your companion [!market & lead:silentium & road:silentium & !milestone_hushed] -> hushed {flag:milestone_hushed, bond+6}
+* Leave it be -> leave
+:paced
+> You walk off in the likeliest direction, counting. At four there is a blade of grass, no better than the others. You suppose that is fair.
+* Walk back -> leave
+:pebble
+> You push the pebble right up against the stone, so that you will know. The milestone looks straight ahead. So do you.
+* Whistle a bit -> leave
+:scrape
+> It goes down toward the stalls and stops behind the last one. Somebody is standing there, leaning, the way people lean to hear.
+* Lean there too -> seen {flag:milestone_seen, bond+10, xp+20}
+* Give a small cough -> seen {flag:milestone_seen, bond+10, xp+20}
+:seen
+> The milestone says TWO. "One pebble, two pebbles!" calls the stall, and the milestone does the words along with it. It comes in to hear the prices. It has nowhere to keep a pebble.
+* Stay for the big finish -> leave
+* Save it a place at the front -> leave
+:watched
+> Your companion has it all by heart. It always stands behind the same stall. It always goes home before they sweep up.
+* Sweep a bit, to help -> leave
+:hushed
+> There is a number on the back, between the two and the four, rubbed out with great care. Your companion sits down in front of it until you have finished looking.
+* Say nothing either -> leave
+
+// An old shrimp has read the tide table to the same rock every noon since before anybody can
+// say. Whether the rock is ill, or is a rock, she has never been asked.
+@mark tucked_rock map=deep always
+title A Rock with a Blanket On
+:start
+> Somebody has tucked a blanket round a small rock, and has done the corners.
+> [!hour:noon & rock_tucked] One of the corners is out again. It has been folded back, for the cool.
+> [!hour:noon & rock_felt] There is a damp cloth where you put your hand.
+> [rock_warm] There is a warm stone in beside it.
+> [rock_cushion] There is a cushion on the silt, with a dent in the middle.
+> [hour:noon] There is somebody with it.
+> [lead:somnus & !road:somnus & !rock_dreamt] Your companion lies down against it, and gets up again. It has not been taught to go as far under as that.
+> [lead:silentium & !road:silentium & !rock_hushed] Your companion has seen something behind the rock. It has not been taught how to show you without telling.
+> [rock_seen & !rock_dreamt & !lead:somnus] You put your ear to it, and hear your ear. Somebody who knew how to sleep might get further.
+* Tuck in the loose corner [!hour:noon & !rock_tucked] -> tucked {flag:rock_tucked}
+* Feel its forehead [!hour:noon & !rock_felt] -> felt {flag:rock_felt}
+* Sit down as well [hour:noon & !rock_seen] -> sitting
+* Let your companion sleep against it [lead:somnus & road:somnus & !rock_dreamt] -> dreamt {flag:rock_dreamt, bond+6}
+* Let your companion show you behind it [lead:silentium & road:silentium & !rock_hushed] -> hushed {flag:rock_hushed, bond+6}
+* Put the warm stone in beside it [stone_carried & !rock_warm] -> warm {flag:rock_warm, bond+10}
+* Put the cushion down [cushion_carried & !rock_cushion] -> cushion {flag:rock_cushion, bond+10}
+* Leave it be -> leave
+:tucked
+> You make a good job of it. The rock puts up with this.
+* Smooth it down -> leave
+:felt
+> It is a rock. If anything it is a little warm. You leave your hand there for longer than you meant to.
+* Take your hand away -> leave
+:sitting
+> An old shrimp moves over without looking up. She is wearing two pairs of spectacles, and reading aloud from a table of the tides.
+* Hold her place in the book -> seen {flag:rock_seen, bond+10, xp+20}
+* Listen to the end of the page -> seen {flag:rock_seen, bond+10, xp+20}
+:seen
+> "High water, nine," she reads. "Low water, four." She turns over. "No better," she tells you, "and no worse. The numbers go down very well." She has not missed a noon yet.
+* Stay for another page -> leave
+* Leave them to it -> leave
+:dreamt
+> Your companion is asleep before you have sat down. Underneath, it tells you afterwards, somebody was reading out numbers, and it was always nearly high water.
+* Ask nothing else -> leave
+:hushed
+> There is a second cup back there, upside down on a clean saucer. Your companion looks at the cup, and at you, and lets the blanket down again.
+* Keep it to yourselves -> leave
+:warm
+> You lift the edge and slide the stone in. The blanket settles.
+* Do the corner again -> leave
+:cushion
+> You set it down where the silt is most worn. It looks a good deal softer than the silt.
+* Plump it up -> leave
+
+// A spider wipes the finger marks off the sky before anybody is up to see them.
+@mark lone_ladder map=sky always
+title A Ladder Leaning on Nothing
+:start
+> A ladder is leaning on the air, and the air is holding up.
+> [!hour:morning & ladder_climbed] The top rung has been wiped since you stood on it.
+> [!hour:morning & ladder_moved] You moved it a foot to the left. It is back where it was, to the inch.
+> [hour:morning] The bottom rung is creaking.
+> [lead:gravitas & !road:gravitas & !ladder_weighed] Your companion leans on it, and it leans back. It could tell you who the ladder is used to, if it had been taught to.
+> [lead:somnus & !road:somnus & !ladder_dreamt] Your companion noses at a heap of old dusters underneath. It has not been taught what a dent like that is for.
+> [ladder_seen & !ladder_weighed & !lead:gravitas] One of the rungs has been mended. Somebody who knew about weight might say what broke it.
+* Climb it [!hour:morning & !ladder_climbed] -> climbed {flag:ladder_climbed}
+* Move it a foot to the left [!hour:morning & !ladder_moved] -> moved {flag:ladder_moved}
+* Hold it steady [hour:morning & !ladder_seen] -> steady
+* Have your companion lean on it [lead:gravitas & road:gravitas & !ladder_weighed] -> weighed {flag:ladder_weighed, bond+6}
+* Let your companion try the dusters [lead:somnus & road:somnus & !ladder_dreamt] -> dreamt {flag:ladder_dreamt, bond+6}
+* Leave it be -> leave
+:climbed
+> There are eleven rungs. From the last of them you can just reach a smear on the sky, about the size of a hand. It has been half rubbed out.
+* Come down again -> leave
+:moved
+> It comes quite easily. It goes on leaning, against a different piece of nothing.
+* Dust your hands -> leave
+:steady
+> A spider in an apron goes up past you with a cloth over one shoulder, and says "thank you" on every rung.
+* Keep a foot on the bottom rung -> seen {flag:ladder_seen, bond+10, xp+20}
+* Pass the bucket up after her -> seen {flag:ladder_seen, bond+10, xp+20}
+:seen
+> At the top she breathes on the sky, and rubs. A piece of the morning comes up quite clean. "You would not believe the state of it," she calls down. "Every day. Fingers."
+* Say that it looks very nice -> leave
+* Put your hands in your pockets -> leave
+:weighed
+> One person, says your companion, and light. The fifth rung has been mended twice, with two kinds of string. Whatever broke it was heavier, and was being helped up.
+* Try the string -> leave
+:dreamt
+> Your companion turns round once in the dusters, and yawns somebody else's yawn. She sleeps down here, so as not to be late.
+* Fold the top one -> leave
+
+// Catena Opal put the glasses out to practise with. Notes that have lost their place like
+// something to stand in.
+@mark rain_glasses map=shallows always
+title Four Glasses on a Wall
+:start
+> Four glasses stand in a row on a low wall, with a different amount of rain in each.
+> [chimes<=0] They are perfectly quiet.
+> [chimes<=0 & glasses_tapped] The one you tapped has been turned round, so that the chip is at the back.
+> [chimes<=0 & glasses_sung] The one you sang to has been topped up.
+> [chimes>=1] There is no wind, and one of them is singing to itself.
+> [chimes>=2] It is not the only one.
+> [lead:sonus & !road:sonus & !glasses_heard] Your companion breathes across the fullest one. It nearly has something. It has not been taught to hold the note.
+> [lead:silentium & !road:silentium & !glasses_hushed] Your companion goes and stands at the end of the row, beside nothing. It has not been taught how to tell you why.
+> [glasses_seen & !glasses_heard & !lead:sonus] The fullest one seems to be holding on to something. It would take somebody with the breath for it.
+* Tap one [chimes<=0 & !glasses_tapped] -> tapped {flag:glasses_tapped}
+* Sing to one [chimes<=0 & !glasses_sung] -> sung {flag:glasses_sung}
+* Put your ear to it [chimes>=1 & !glasses_seen] -> hum
+* Have your companion blow across the fullest [lead:sonus & road:sonus & !glasses_heard] -> heard {flag:glasses_heard, bond+6}
+* Stand at the end with your companion [lead:silentium & road:silentium & !glasses_hushed] -> hushed {flag:glasses_hushed, bond+6}
+* Leave them be -> leave
+:tapped
+> Tink. Then nothing, not even the end of the tink.
+* Say sorry to the others -> leave
+:sung
+> You do your best. The rain goes once round the glass, politely, and stops.
+* Take a small bow -> leave
+:hum
+> It is a note you know. It had gone flat, and you were there when it came right.
+* Hum it back -> seen {flag:glasses_seen, bond+10, xp+20}
+* Keep your ear there -> seen {flag:glasses_seen, bond+10, xp+20}
+:seen
+> The note goes along the row, looks into each of the glasses, and comes home to its own. There is a glass for every note, and they seem to know which is whose.
+* Wipe the wall for them -> leave
+* Leave them a little more room -> leave
+:heard
+> A speech comes out, word for word, with the laughing left in. It is mostly thank-yous.
+* Clap at the right bit -> leave
+:hushed
+> There is a ring on the wall where another glass has stood. Your companion waits beside the ring for a while, and then a little closer.
+* Wait as well -> leave
+
+// ---------- what they make of it ----------
+// Two people who agree about what happens, and not about what it is for. Both can be helped,
+// for the same pay. One in each pair may think again. The traveller is not asked to judge.
+
+@talk bucket_oniscus with=oniscus
+title What Oniscus Makes of the Bucket
+ask Why does it come back full?
+who oniscus-basalt
+when bucket_seen
+:start
+> "Full is thank you," says Oniscus Basalt. "Anybody knows that. I've made a brush, for the backs of the knees. Would you leave it down there?"
+> [chimes>=4] "Cometes says it's lonely. Well. You can be lonely and have manners."
+> [lead:silentium] Your companion looks at how many brushes there are on the shelf. Oniscus moves to stand in front of them.
+* "I'll take it down" [!brush_carried] -> took {flag:brush_carried}
+* "I'll think about it" -> leave
+:took
+> It is a very good brush. It was made by somebody with fourteen knees, who has thought about all of them.
+* Put it in your pocket -> leave
+
+@talk bucket_cometes with=cometes
+title What Cometes Makes of the Bucket
+ask Why does it come back full?
+who cometes-rime
+when bucket_seen
+:start
+> "That's somebody who wants asking in," says Cometes Rime. "You don't carry the sea up a beach for fun. I've written on a shell. Would you put it by the bucket?"
+> [chimes>=4] "Oniscus told me it's only manners. I've been thinking about that. I've been thanked quite a lot, and I never noticed. I'd still ask them in."
+> [lead:sonus] Your companion hears it say "come in" over again, under its breath, a few different ways.
+* "I'll take it down" [!shell_carried] -> took {flag:shell_carried}
+* "I'll think about it" -> leave
+:took
+> The shell says COME IN, in large letters, and then in smaller ones, IF YOU LIKE.
+* Put it in your pocket -> leave
+
+@talk rock_polypus with=polypus
+title What Polypus Makes of the Rock
+ask What is the matter with that rock?
+who polypus-agate
+when rock_seen
+:start
+> "It's poorly," says Polypus Agate. "Anyone can see that. It's good of her to come. I've had a stone by the vent all night. Would you put it in beside him?"
+> [chimes>=4] "Lacuna says it's only a rock. Well, I'm only an octopus."
+> [lead:gravitas] Your companion feels the weight of the stone, and then of the shelf it came from. There are a lot of warm stones on it.
+* "I'll take it over" [!stone_carried] -> took {flag:stone_carried}
+* "I'll think about it" -> leave
+:took
+> Polypus wraps it in a sock, and that sock in another sock. There are six more socks where those came from.
+* Hold it in both hands -> leave
+
+@talk rock_lacuna with=lacuna
+title What Lacuna Makes of the Rock
+ask What is the matter with that rock?
+who lacuna-chert
+when rock_seen
+:start
+> "Nothing. It's a rock. I know rocks," says Lacuna Chert. "It's the old shrimp who wants sitting with. I was keeping a cushion for somebody. Would you take it down to her?"
+> [chimes>=4] "I went and kept her a place, in the end. I don't know, now. Polypus was there as well. We both had a very nice time with that rock."
+> [lead:vigilia] Your companion has been watching the hollow while it talks. It has shuffled over, as if to make room for one more.
+* "I'll take it down" [!cushion_carried] -> took {flag:cushion_carried}
+* "I'll think about it" -> leave
+:took
+> The cushion has never been sat on. It has been kept for so long that it has a kept look.
+* Carry it carefully -> leave
+
+// ---------- the questions ----------
+// `local` is what happens. `away` has one word of it wrong.
+
+@thread bucket
+asked Who keeps filling that bucket?
+home oniscus
+abroad cometes
+local Somebody borrows that bucket every evening. It always comes back full.
+away Somebody borrows that bucket every morning. It always comes back full.
+late Oniscus says it's every evening. I'd been telling people morning. I only see the one end of a day, coming down.
+question Who fills a bucket so far from the sea?
+open full_bucket/start/0,1,2,3,4
+tie full_bucket/legs/0,1
+part gravitas full_bucket/start/3 No hands carried it. They rested at every step but the last.
+part vigilia full_bucket/start/4 It came back the long way, round a sandcastle.
+differ bucket_oniscus bucket_cometes
+kept In the evening there was a crab in it, going down to the water and back.
+say A crab borrows the bucket every evening.
+reply "It was a teapot last year. We lent it the lid."
+
+@thread gate
+asked Does that gate ever move?
+home filix
+abroad stilla
+local That gate gets about on its own. It only stops for a watcher.
+away That gate gets about on its own. It only stops for a dreamer.
+late Filix says it stops for a watcher. We'd always had it as a dreamer. One of us must have nodded.
+question Where does a gate go without a fence?
+open loose_gate/start/0,1,2,3,4
+tie loose_gate/steps/0,1
+part sonus loose_gate/start/3 The hinge says to mind the step. There used to be one.
+part somnus loose_gate/start/4 It dreams about a field, down to the puddle.
+kept With no watcher by, it went from path to path and let the snails through.
+say That gate goes round letting snails through.
+reply "So that's how they got here before me."
+
+@thread milestone
+asked What does the milestone say to you?
+home rota
+abroad clathrus
+local That milestone comes in closer on market days. The rest of the time it says FOUR.
+away That milestone comes in closer on washing days. The rest of the time it says FOUR.
+late Rota says it's market days. I'd told everybody washing days. I only know what day it is by the cups.
+question Why does the milestone keep changing its mind?
+open milestone/start/0,1,2,3,4
+tie milestone/scrape/0,1
+part vigilia milestone/start/3 It stands behind the same stall each time, and goes home before the sweeping.
+part silentium milestone/start/4 There is a number on the back that somebody rubbed out with great care.
+kept On market day it was down behind the stalls, and said TWO.
+say The milestone comes in to hear the prices.
+reply "It's no trouble. It never pushes in."
+
+@thread rock
+asked Who tucked in that rock?
+home polypus
+abroad lacuna
+local Somebody sits with that rock every noon. She has never missed.
+away Somebody sits with that rock every evening. She has never missed.
+late Polypus says it's every noon. I'd been keeping an evening free for it. I'll keep a noon instead.
+question Who sits up with a rock?
+open tucked_rock/start/0,1,2,3,4
+tie tucked_rock/sitting/0,1
+part somnus tucked_rock/start/3 Underneath, somebody was reading out numbers. It was always nearly high water.
+part silentium tucked_rock/start/4 There is a second cup behind it, on a clean saucer.
+differ rock_polypus rock_lacuna
+kept An old shrimp came at noon and read it the tides.
+say An old shrimp reads the tides to a rock.
+reply "My aunt had one of those. It was a great comfort to one of them."
+
+@thread ladder
+asked Who is that ladder for?
+home cometes
+abroad oniscus
+local Somebody goes up that ladder every morning, with a cloth.
+away Somebody goes down that ladder every morning, with a cloth.
+late Cometes says they go up it. I'd had them coming down. It's a ladder, so I was half right.
+question What is there to reach at the top of the ladder?
+open lone_ladder/start/0,1,2,3,4
+tie lone_ladder/steady/0,1
+part gravitas lone_ladder/start/3 The fifth rung was mended twice. Somebody heavier was being helped up.
+part somnus lone_ladder/start/4 She sleeps underneath, in the dusters, so as not to be late.
+kept A spider went up in the morning and wiped the sky.
+say A spider goes up and wipes the sky.
+reply "I've always said they keep it nicer up there."
+
+@thread glasses
+asked What are those glasses for?
+home catena
+abroad polypus
+local Somebody set those glasses out. One sings up for every note put right.
+away Somebody set those glasses out. One sings up for every note put wrong.
+late Catena says it's every note put right. I'd written to seven people that it was wrong. I'll have to write again.
+question What are the glasses waiting for?
+open rain_glasses/start/0,1,2,3,4
+tie rain_glasses/hum/0,1
+part sonus rain_glasses/start/3 There is a speech in the fullest one, with the laughing left in.
+part silentium rain_glasses/start/4 There is a ring at the end of the row, where another glass has stood.
+kept One glass had taken up the note that came right.
+say The glasses sing when a note comes right.
+reply "I wondered who was doing the low part."
