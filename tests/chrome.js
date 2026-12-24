@@ -168,6 +168,8 @@ async function launch({ root = ROOT, flags = [] } = {}) {
     const gone = new Promise(resolve => chrome.once('exit', resolve));
     chrome.kill();
     await gone;
+    // A helper can outlive Chrome and keep the inherited pipe open.
+    chrome.stderr.destroy();
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
   }
   return { open, close };
