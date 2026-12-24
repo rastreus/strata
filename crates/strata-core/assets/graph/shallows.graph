@@ -288,16 +288,33 @@ keep Say caw back
 * Ask what it does with all of it -> hoard {listen+1}
 * Propose a second trade -> trade {bargain+1}
 * Take back the spore while it blinks -> steal {strike+1}
+* Check the neat shelf of shiny bits [lead:sonus & chimes>=1] -> hoard_tone
+:hoard_tone
+> Every button and buckle sits sorted by the ring it makes on dry flint. Corvus only keeps the dull ones so they won't feel left out.
+* Tap one bright buckle politely -> end {bond+6}
+* Dust the shelf edge -> end {pebbles+5}
 :hoard
 > "Nobody asks!" It shows you: spoons, buckles, a good word somebody dropped. Everything is arranged by how lonely it had looked.
+* Glance over the neat rows -> hoard_check
+* Hold up a small polished pebble -> hoard_check
+:hoard_check
+> Even the dropped word sits tucked under a warm button so the sea breeze won't blow it off.
 * Add something of yours [pebbles>=5] -> end {pebbles-5, listen+1}
 * Ask to be arranged with the buckles -> end {rest+1, bond+8}
 :trade
 > "One of my secrets for one of yours. Mine first, so you can see the quality. There is a stair in The Deep that lies."
+* Count the damp steps in your head -> trade_check
+* Keep your face politely straight -> trade_check
+:trade_check
+> Corvus tilts its flint beak, waiting fairly to hear which side of the swap you picked.
 * Tell it a true secret -> end {listen+1, flag:stair_warned, xp+16}
 * Tell it a splendid false one -> end {bargain+1, flag:stair_warned, flag:corvus_fooled}
 :steal
 > You are quick. Corvus Flint is a crow. You find you are holding your own bootlace.
+* Look down at the untied shoe -> steal_check
+* Check if your other pocket stayed shut -> steal_check
+:steal_check
+> Corvus clinks its beak once, deeply pleased at how neatly it kept the trade honest.
 * Laugh -> end {listen+1}
 * Try again -> end {strike+1, hp-6, shut:pearl_wager, spar:corvus-flint:3}
 
@@ -310,10 +327,18 @@ keep Blink back
 * Ask it to watch the house tonight -> watch {bargain+1}
 :flat
 > Strix Burl turns its head all the way round, once, slowly, which is as near as it gets to crying.
+* Wait while its feathers settle -> flat_check
+* Keep your voice down beside the log -> flat_check
+:flat_check
+> Its bracket-fungus ears soften slightly, glad somebody else noticed the pitch.
 * Hum it the right note -> end {listen+1, omen:chime_deep:trust+15}
 * Turn your head as far as it goes -> end {hush+1, bond+8}
 :watch
 > "I shall need paying in quiet," it says. "One evening. Do not be interesting."
+* Check the lamp wick inside -> watch_check
+* Promise to shut the gate softly -> watch_check
+:watch_check
+> One tree-ring eye blinks half shut, approving the plain terms.
 * Agree -> end {rest+2, heal}
 * Admit you cannot promise that -> end {strike+1, xp+14}
 
@@ -358,14 +383,26 @@ keep Head for the Sky
 * Ask how being level feels [stone_placed] -> level {listen+1}
 :come
 > "I have not left this room since it was a beach," says Nautilus Cairn. All three stones are already packed.
+* Check the neat hemp strap -> come_check
+* Give the shell a clear shoulder -> come_check
+:come_check
+> The middle river stone clicks once softly, eager to see past the study sill.
 * Carry the middle stone -> end {join:nautilus-cairn, rest+1}
 * Tell it someone should keep the lamp lit -> end {hush+1, item:prism_biscuit+1}
 :level
 > "Dreadful," says Nautilus Cairn, happily. "I can see the tops of the shelves. There is a whole book up there I had forgotten that I wrote."
+* Dust the upper ledge softly -> level_check
+* Reach the spine straight out -> level_check
+:level_check
+> Faint pencil marks in the margin read like notes left by a younger archivist.
 * Fetch it down -> end {join:nautilus-cairn, listen+1}
 * Ask what it is about -> end {xp+36, rest+1}
 :read
 > It turns the ledger round. Under today it says: ARRIVED. The ink is quick, and wet, and in your hand.
+* Tilt the page toward the lamp -> read_check
+* Touch a knuckle near the margin -> read_check
+:read_check
+> Not dry yet, only waiting plainly for whatever comes after the line.
 * Write something after it -> end {bargain+1}
 * Close the ledger -> end {hush+1}
 

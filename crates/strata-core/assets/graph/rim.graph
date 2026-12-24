@@ -297,16 +297,28 @@ keep Hold steady
 * Hang it on a post -> end {win:ordeal, hush+1, xp+76}
 :net
 > Six eyes come round. "The harbour net," it says. "That was the other side of this. I felt you doing it. I wondered who."
+* Check the damp salt on the bone -> net_check
+* Wait while all six eyes settle -> net_check
+:net_check
+> Not a tangle left once both ends recognize they were pulling the same cord.
 * "I cut it" [knot_cut] -> end {strike+1, omen:ordeal:hp-40, fight:ordeal}
 * "I undid one, for practice" [knot_undone] -> end {win:ordeal, listen+1, xp+76}
 * "I tied one on" [knot_added] -> end {win:ordeal, bargain+1, xp+76}
 * "I hoped it helped" -> end {listen+1, omen:ordeal:trust+30, fight:ordeal}
 :hand
 > It is cold as far as the wrist, and then it is not. Something in there takes your hand as if it had been about to fall.
+* Steady your elbow on the frame -> hand_check
+* Breathe slow beside the dark heart -> hand_check
+:hand_check
+> Warm pulse meets your knuckles, patient rather than pulling.
 * Pull -> end {strike+2, omen:ordeal:hp-30, omen:ordeal:atk+2, fight:ordeal}
 * Hold on, and do not pull -> end {win:ordeal, hush+1, xp+76}
 :down
 > "If I let go, everything starts," it says. "I know," you say. It looks at the twelve bones as if they were somebody else's.
+* Keep still beside the loose frame -> down_check
+* Let the wind settle round you -> down_check
+:down_check
+> Even tired, the six eyes stay polite while weighing the quiet.
 * "Then we'll start" -> end {strike+1, omen:ordeal:trust+40, fight:ordeal}
 * "I'll wait here while you decide" -> end {win:ordeal, rest+1, xp+76}
 
@@ -322,20 +334,36 @@ keep Meet it in the road
 :what
 who eclipsis-tektite
 > "You did," says Eclipsis Tektite. "You came round the corner with that thing all lit up. I am a shadow. How did you think it would feel?"
+* Shield the bright rim gently -> what_check
+* Step back one polite pace -> what_check
+:what_check
+> The dark glass eases to half-shut, glad nobody expects it to blink into the glare.
 * Cover the Chord with your coat -> end {win:road_back, listen+1, join:eclipsis-tektite, xp+76}
 * Say you had not thought -> end {win:road_back, rest+1, xp+76}
 :between
 who eclipsis-tektite
 > You stand there and make a shade. It fits itself into it, sighs, and turns out to be exactly your size.
+* Hold your shoulders level -> between_check
+* Check the edge along your boots -> between_check
+:between_check
+> Cool and unhurried, fitting neatly without treading on your heels.
 * Walk up the hill like that -> end {win:road_back, hush+1, xp+76}
 * Ask it whose it is -> end {listen+1, omen:road_back:trust+45, fight:road_back}
 :many
 > Behind you, a good many creatures try to look like more creatures.
+* Notice the smallest wave a hand -> many_check
+* Wait while they form a calm row -> many_check
+:many_check
+> Nobody shouts; they simply fill the road wide enough to look ordinary together.
 * Offer it a place in the line -> end {win:road_back, bargain+1, join:eclipsis-tektite, xp+76}
 * Let them see it off -> end {strike+1, omen:road_back:hp-40, fight:road_back}
 :charge
 who eclipsis-tektite
 > It gets much bigger. That is what they do, if you run at them with a light.
+* Check your footing on the bend -> charge_check
+* Watch the dark glass flare bright -> charge_check
+:charge_check
+> The rim crackles briskly, waiting to see whether you hurry or dim the wick.
 * Keep running -> end {strike+1, omen:road_back:hp-24, omen:road_back:atk+2, fight:road_back}
 * Put out the light -> end {hush+1, omen:road_back:trust+45, fight:road_back}
 
