@@ -1,0 +1,159 @@
+// hub/node/answer, counting from zero as in a saved decision.
+// Several answers on one line are alternatives. A turn is optional.
+
+@thread letter
+question Who writes to Whoever Comes After?
+open pier_letter/start/0,1,2
+turn letter_due/start/0,1,2
+tie writing_desk/start/0,1,2
+kept I sat down at the desk with a wet pen in my hand.
+
+@thread minnow
+question How big a world does one minnow need?
+open tide_pool/start/0,2 tide_pool/asked/0,1
+tie minnow_grown/start/0,1,2
+kept The fish that knew me was the size of a barn.
+
+@thread net
+question Who is tying the knots while I blink?
+open pole_net/start/0,1,2
+tie ordeal_knot/start/1
+kept There were six eyes at the other side of the net.
+
+@thread bell
+question Where has the sound of the harbour bell gone?
+open soft_bell/start/0,1,2
+turn chorus_parley/start/2
+tie bell_answer/start/0,1,2,3
+kept The rope hung out of the clouds, worn to the shape of a hand.
+
+@thread window
+question Who sits up behind the one lit window?
+open lit_window/start/0,1,2
+tie vigil_eyes/start/2
+kept One sister reads and the other looks.
+
+@thread cup
+question Who else has tea in my house?
+open second_cup/start/0,1,2
+tie walker/start/5
+kept They thought the house was being nice to them.
+
+@thread floor
+question Who moves when the floorboards rise?
+open under_floor/start/0,1,2
+tie baiulus_strap/start/2,3 waking/start/1,5
+kept There is somebody very large underfoot.
+
+@thread stone
+question Why are there four stones for a cairn that stands on three?
+open fourth_stone/start/1,2
+tie mentor_lesson/start/3 mentor_leave/start/0,2
+kept Three will do for travelling. The fourth is a possibility.
+
+@thread name
+question What becomes of a line in the ledger?
+open ledger_name/start/0,1,2
+tie wind_toll/start/0,1,2
+kept Even a blank will serve the wind for a word.
+
+@thread ink
+question Where would a name go on its first night out?
+open lost_line/errand/0
+tie stray_name/start/0,1
+kept Raft was here before the houses.
+
+@thread roots
+question What grows the other way up?
+open root_door/start/1
+tie root_grove/start/0,1,2
+kept An orchard in flower hangs from the roof of the sea.
+
+@thread draught
+question Who felt the draught through the roots?
+open root_door/start/0,2
+turn radix_parley/news/1
+tie cetus_parley/start/4,6
+kept The other side of the door belongs to Cetus.
+
+@thread vote
+question What happens when the ring counts again?
+open ring_vote/start/0,1,2
+turn radix_parley/news/0
+tie verdict/start/0,1,2
+kept The answer came uphill on a single spore.
+
+@thread coat
+question How can we both be wearing my coat?
+open scarecrow/start/0,1,2
+turn ferry_fare/start/2
+tie walker/start/4
+kept The other coat had the missing button.
+
+@thread credit
+question What is SOMETHING LATER worth?
+open seed_seller/start/0
+turn libra_scale/start/0
+tie bloom_due/start/0,1,2
+kept The flowers opened and there was my name on a leaf.
+
+@thread fruit
+question Which half of the tree bears the better fruit?
+open two_fruits/start/0,1,2
+tie kettle/start/2,3,4
+kept Both halves claimed the jam.
+
+@thread weather
+question How long can a storm stay in one place?
+open glass_weather/start/0,1,2
+tie iron_rain/start/2,3,4 cervus_glass/start/1
+kept Weather can outlast its first flash by years.
+
+@thread seventh
+question How far has the missing lobe gone?
+open find_seventh/errand/0
+tie seventh/start/0,1
+kept The trees began walking before the count was done.
+
+@thread giant
+question Who has been working on the giant?
+open half_statue/start/0,1,2
+turn claviger_ring/start/2
+tie statue_turned/start/0,1,2,3
+kept Two grooves led from the work to the sea. The giant had moved.
+
+@thread quarry
+question Who else knows what it costs to hold things up?
+open worker_tally/start/0
+tie chorus_parley/start/3 her_eye/start/0
+kept The stones have company.
+
+@thread clock
+question Where is the other hand of the clock?
+open slow_clock/start/0,1,2
+tie hour_late/start/0,1,2,3
+kept The sun had it.
+
+@thread ribs
+question Who remembers the tune the water plays?
+open whale_fall/start/0,1,2
+tie cetus_parley/start/1,2,3
+kept Cetus knew those ribs.
+
+@thread afternoon
+question Where does a sold afternoon go?
+open dark_offer/start/0
+tie memory_stall/start/0,1,2,3
+kept There was a summer lawn in a jar.
+
+@thread star
+question Where could one spare star be kept?
+open star_gap/start/0,1,2
+tie grus_wing/start/1 custos_parley/start/2,3
+kept A light in the sky can be carried by hand or wing.
+
+@thread cradle
+question What could fit inside a single rib?
+open mend_frame/errand/0
+tie spare_rib/start/0,1
+kept Once she fitted in it, all of her.

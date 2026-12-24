@@ -268,6 +268,7 @@ pub struct Ending {
 #[derive(Debug, Clone, Default)]
 pub struct Graph {
     pub hubs: Vec<Hub>,
+    pub threads: Vec<super::Thread>,
     pub endings: Vec<Ending>,
     /// Opening tells, by appetite.
     pub tells: Vec<(String, String)>,

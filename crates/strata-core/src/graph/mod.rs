@@ -10,6 +10,8 @@ pub mod engine;
 pub mod model;
 pub mod parse;
 pub mod seed;
+mod threads;
+pub use threads::*;
 
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
@@ -26,6 +28,7 @@ const FILES: &[(&str, &str)] = &[
     ("rim.graph", include_str!("../../assets/graph/rim.graph")),
     ("creatures.graph", include_str!("../../assets/graph/creatures.graph")),
     ("roads.graph", include_str!("../../assets/graph/roads.graph")),
+    ("threads.graph", include_str!("../../assets/graph/threads.graph")),
     ("endings.graph", include_str!("../../assets/graph/endings.graph")),
 ];
 

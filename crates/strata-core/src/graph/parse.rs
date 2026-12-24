@@ -318,6 +318,10 @@ fn parse_block(graph: &mut Graph, block: &[(usize, &str)]) -> Result<(), (usize,
                 graph.tells.push((id.clone(), text.to_string()));
             }
         }
+        "@thread" if rest.is_empty() => {
+            let thread = super::threads::parse_thread(graph, id, body, n0)?;
+            graph.threads.push(thread);
+        }
         "@ending" => {
             let mut e = Ending {
                 id,

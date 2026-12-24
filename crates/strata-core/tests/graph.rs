@@ -155,6 +155,10 @@ fn text_fits_the_box_and_the_house_style() {
             }
         }
     }
+    for t in &graph().threads {
+        fits(&t.question, 215, &t.id);
+        fits(&t.kept, 215, &t.id);
+    }
     for (h, n, i, c) in choices() {
         fits(&c.label, 56, &at(h, n, i));
     }
