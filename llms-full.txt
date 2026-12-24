@@ -2,7 +2,27 @@
 
 [Play Strata, a 1-bit RPG — Russell Dillin](index.html)
 
-Skip to content. Theme options are Light, Auto and Dark.
+Three pages: Play (`index.html`), Bestiary (`bestiary/`), Country (`country/`). On each, a masthead with the name Strata and those three links, “Skip to content”, and a foot: “Russell Dillin. Code MIT, words CC BY 4.0.” and the theme, Light, Auto or Dark.
+
+## The country (`country/`)
+
+“That is Strata ahead: a low shore, and four countries behind it, one of them mostly underneath.” “The people who live there are part animal and part stone, and a few are mainly an idea. They were here first.” “You do not catch anybody here. You meet them. Most mean you no harm. Some do.” (Portitor Lignite, on the boat.)
+
+A shore, and four countries:
+
+- The Sky. Broken high ground, long spans and wind. (Pictured: Grus Iolite)
+- Shallows. Salt flats, reed beds, and planks across the tide. (Nautilus Cairn)
+- Grown Country. A winding dirt road through fern and tree. (Agaricus Jasper)
+- Stone Country. Bare shelves and square cuts. (Arcus Karst)
+- The Deep. Silt islands in a dark mist. (Talpa Anthracite)
+
+The five distinctives: “Everybody here is made of one. Each is strong over two, and gives way to two.” Their names and one line each are as in the table under Game, below.
+
+How to play: Turn, Left and Right, or A and D. Looking is free. Walk, Up and Down, or W and S. Meet, walk into somebody. Choose, arrows, then Enter. Esc goes back. Menu, M. Bestiary, B, at any time. The game waits. Phone, use the buttons by the picture. Controller, connect it and press a button. Your journey is saved in this browser.
+
+## Bestiary (`bestiary/`)
+
+Eighty pieces, numbered, each with its picture and name. A filter, “Name or number”, finds them as you type and counts what it found (“3 of 80”), or says “Nothing found.” Choosing one shows its card: the picture large, its number, name, and description, and its part in Strata, as Layer, Temperament, Distinctive, Strikes hard, Struck hard, Skill, and Base. Pressing the picture opens a full-screen viewer with the piece’s number, name, and a top-right Close button, plus previous/next, zoom (`1×` to `6×`, or back to the `1/8×` board and `1/64×` Mola Strata), and specimen notes; exit by Close, Esc, tapping beside the piece, pulling down on touch, or Back. Strata’s creatures are 001 to 064; the last sixteen, on the Back Step and in the Spare Room, are only in the Bestiary. Each piece has an address, `bestiary/#` and its name in lower case with a hyphen; `bestiary/#all` is the board.
 
 ## Game
 
@@ -34,10 +54,10 @@ Each distinctive has a signature, heard when a creature is met, in battle, and w
 
 #### Bestiary
 
-All eighty pieces turn all the way round. On the title, Left and Right turn Mola. Use Turn left and Turn right on a Bestiary card. Tap either half in the game’s Bestiary to turn. Met in the wild, one has its back to you and turns to face you. Under reduced motion they turn only by hand. These are visual changes only.
+All eighty pieces turn all the way round. On the title, Left and Right turn Mola. Use Turn left and Turn right on a Bestiary card. Press the picture on the Bestiary page to look closer, or tap either half in the game’s Bestiary to turn. Met in the wild, one has its back to you and turns to face you. Under reduced motion they turn only by hand. These are visual changes only.
 
 
-The Bestiary’s index and cards, as a page over the game’s screen, inside the frame. It opens at any time, over any scene. The game waits, and closing it goes on from exactly the same place. “Seen 1/64 · Befriended 0/64” counts this journey, and a mark beside a number shows who has been met. Filter: “Name or number”, or “Nothing found.” Each card shows Befriended, Seen, or Not yet seen beside its number (Only in the Bestiary for 065 to 080, which the game does not have), and “All 80” to go back to the list. In a battle or a conversation it opens at the card of the creature there. The menu’s Bestiary page has the same count and “Open the Bestiary”.
+The Bestiary’s index and cards, as a page over the game’s screen, inside the frame. It opens at any time, over any scene. The game waits, and closing it goes on from exactly the same place. “Seen 1/64 · Befriended 0/64” counts this journey, and a mark beside a number shows who has been met. Filter: “Name or number”, or “Nothing found.” Each card is the one on the Bestiary page, with Befriended, Seen, or Not yet seen beside its number (Only in the Bestiary for 065 to 080, which the game does not have), and “All 80” to go back to the list. In a battle or a conversation it opens at the card of the creature there. The menu’s Bestiary page has the same count and “Open the Bestiary”.
 
 “Distinctives” in its bar, or a creature’s own distinctive on its card, opens the chart of the five and what they do to each other. “Each row strikes each column.” A creature’s card draws its Strikes hard and Struck hard from the same chart. In the game’s Bestiary, a creature in the party or Sanctuary adds a “Yours” row with its level, stats (and gains over base), and lessons taken.
 
@@ -94,6 +114,7 @@ The victory screen names the ending reached, its closing lines, the seed, the tu
 
 | Page | Tool | Input | Answer |
 |---|---|---|---|
+| Bestiary | `get_bestiary_piece` | `number`, 1 to 80 (optional) | The piece’s name, description, `layer`, `temperament`, `distinctive`, `skill`, `base` (HP, attack, defence), address, and artwork file. Without a number, every name with its number |
 | Game | `strata_state` | none | The game’s state, as below |
 | Game | `strata_choose` | `id` of an open choice; `steps`, 1 to 20 (optional, for walking) | Takes the choice and gives the state that follows |
 | Game | `strata_new_game` | `seed`, 0 to 999999999 (optional) | Starts a new journey and gives its state. Marked consequential: it replaces the journey in progress, and its first autosave replaces the saved one |

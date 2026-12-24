@@ -496,3 +496,166 @@ How it is kept, in `web/strata-score.js`:
   number of screen pixels per game pixel comes close to filling the space, as on a TV, it
   takes that size. With the buttons on, the body is the whole screen. An iPhone cannot give a page the screen, so the game takes the viewport
   instead (theatre mode), upright or sideways.
+
+## The site
+
+Strata is a game with a place of its own around it, not a page of somebody else's site.
+Three pages, and no fourth without a reason:
+
+- **The game is the front door.** It is at the root, under a slim masthead, and needs no
+  press to reach. The law of one screen is the game's: the masthead and the foot are
+  outside the frame, say nothing for the game, and never cover it. Where a screen held
+  with its buttons is too short for the device and the masthead both, the device comes
+  first and whole, and the masthead waits under it.
+- **The Bestiary**, `bestiary/`: the eighty, to look down and to look into. Below.
+- **The country**, `country/`: where you are, who is there, the five distinctives, and how
+  to play. It obeys the boat. Three of Portitor's lines from before the first step are
+  quoted as he says them, and nothing is told that he would not tell: not where the
+  journey goes, how it ends, who is asleep, or that there is anything to find out. It adds the names of the shore and the four countries, no other place, and
+  one inhabitant of each who gives nothing away. `tests/site.test.js` reads it for slips.
+
+What they share:
+
+- **Strata on both sides.** The masthead is the top stratum and the foot is the ground.
+  The masthead's lower edge wears away into the page in three rows of the one 4×4 screen,
+  four pixels to a block, and the foot's upper edge thickens into its line the same way.
+- **The masthead is a command strip.** The name in the title's own italic, then the places
+  as chips: Play, Bestiary, Country. The open one is ink, as a chosen layout is under
+  Controller. Terracotta stays with what begins something. One row at every width.
+- **The foot** holds who made it, the two licences, and the theme. Nothing else.
+- **A core through the country.** On the country page one unbroken bore runs down the
+  layers, sky to deep, in 8-pixel blocks at 2, 4, 6, 9 and 13 of 16. The rows are whole
+  32-pixel tiles high, so one layer meets the next on a block. Hairlines stop beside it.
+- **Quiet pages.** A line, not a paragraph; when in doubt, delete. Flat ground, no shadow,
+  gradient, blur or glow, no colour or typeface but the tokens', no picture but the
+  creatures. The serif names things and speaks; the sans explains. Look at 1440, 390 and
+  320, light and dark. Nothing overflows.
+- **Static and relative.** Each page says what it has to say without scripts. Every
+  address is relative, so the site works in whatever directory it is served from.
+
+## The Bestiary
+
+- **The page** — a reference, not a wall (the owner's direction, 2026-12-22: "more like an
+  informational Pokédex"). An index of all eighty, each a number (001–080), the piece
+  at 64px or the nearest whole size in a hairline frame, and its name in the italic serif:
+  eight across from 720px, so a row is a layer (eight of the game's, then the Back Step and the Spare Room), and four across a phone. The
+  chosen one has a terracotta frame. A filter above it, held at the top while scrolling,
+  finds by name or number. The art is sized by `round()` to `--art-step`, so every source
+  pixel covers the same whole number of device pixels at any width.
+- **The card** — one piece and what is known of it: the picture at the largest whole size
+  its column holds, then number, name, description, and seven hairline-ruled facts: layer,
+  temperament, distinctive, what it strikes hard, what strikes it hard, skill, base. The
+  two about striking are read off the matrix, never written for a creature. Beside the
+  index from 1000px, always there and held in view. Below that it is a drawer: a sheet from the foot of a phone, a panel from the right of
+  anything wider, edged with one ink line, the page softly dimmed behind it (`closedby="any"`
+  with a pointer fallback). It slides in and out over 200ms in the top layer only when motion is
+  allowed. What a creature likes is not on it: in Strata, Inspect is how that is learned. Compact
+  in the index is not diminished: the card gives the piece its size, a small corner expand glyph
+  marks the picture as interactive (visible on hover, focus, and touch), and pressing the picture
+  gives it the whole screen (the lightbox).
+- **The Bestiary (in Strata)** — in Strata, the same index and cards as a page over the one
+  screen, at any time: the game waits under it, unchanged, and the buttons below still work it.
+  Four across on a phone, eight on a desk. Where the screen is wide enough a card
+  sets its picture beside its facts. A small square after a number says how the player stands with a creature:
+  hollow in ink for seen, solid terracotta for befriended. The card says it in words, in
+  terracotta only when befriended. Over a battle or a conversation it opens at the card of
+  the creature there. All eighty can be read from the start, as they can on the Bestiary
+  page. The last sixteen are not in the game: their cards say "Only in the Bestiary", and the counts stay out of 64.
+  A creature in the party or Sanctuary gains an eighth row, "Yours", showing its level, current stats with gains above base, and lessons taken.
+- **The chart** — the five distinctives in five rows and five columns, one step from the
+  Bestiary's index or from a card's own distinctive, which it then marks in terracotta. It
+  is a table with its numbers in it. A cell struck hard is solid ink and every other cell is
+  paper, so the pattern reads before the numbers do, in either theme and without colour.
+  Under it each distinctive has its Latin name, plain English, one line, and why it
+  overcomes the two it does.
+- **Creatures** — `creature-*.svg`, seventy-eight 128-grid 1-bit pieces. Six cross an
+  animal with something from the ground, as Mola Strata does: Nautilus Cairn,
+  Lophius Geode, Hippocampus Fern, Saturnia Shale, Corvus Flint, Strix Burl. Eight
+  are stranger, crossing an idea with a stone: Nodus Gneiss (a knot), Lacuna Chert
+  (an absence), Rota Pyrite (wheels), Arcus Karst (a country that walks), Medusa
+  Obsidian (a night), Persona Mica (a mask), Chorus Tufa (one voice), Hydra Halite
+  (a crystal). Eight come from deep water and deep earth, slow and patient: Talpa
+  Anthracite (a mole), Cetus Marl (a whale), Stilla Calcite (a drop), Oniscus Basalt
+  (a sea louse), Catena Opal (a chain), Sopor Granite (a sleep), Polypus Agate (an
+  octopus), Fumus Barite (a smoke). Eight come from the sky and the void, circling and
+  watching: Ala Selenite (a wing), Cometes Rime (a comet), Ovum Regolith (an egg),
+  Eclipsis Tektite (an eclipse), Anulus Chondrite (a ring), Grus Iolite (a crane),
+  Satelles Kamacite (a satellite), Custos Pallasite (a keeper). Eight are grown, not
+  born, fruiting and spreading: Agaricus Jasper (a mushroom), Filix Malachite (a fern),
+  Radix Peat (a root), Drosera Amber (a sundew), Physarum Ochre (a slime mould),
+  Lycoperdon Chalk (a puffball), Clathrus Cinnabar (a cage fungus), Arum Onyx (an arum).
+  Eight are shapes first, pure structure with intent: Trigon Beryl (a triangle), Furca
+  Rutile (a fork), Plica Talc (a fold), Tessera Slate (a tile), Stella Galena (a star),
+  Vortex Bismuth (a whirl), Libra Zircon (a balance), Umbra Graphite (a shadow). Eight
+  are mythic, archetypes and never a named figure, each at some threshold: Portitor
+  Lignite (a ferryman), Textrix Chrysotile (a weaver), Limen Travertine (a gate), Vigil
+  Dolerite (a watcher), Excubitor Porphyry (a guardian), Cervus Fulgurite (a guide),
+  Baiulus Dunite (a bearer), Claviger Hematite (a keeper of keys). Eight are
+  alien, nothing earthly in the anatomy: Tripus Taenite (three legs), Instar Olivine
+  (four ages), Scissio Breccia (a splitting), Vesica Borax (a gasbag), Auris Troilite (an
+  ear), Lingua Suevite (a tongue), Reticulum Perovskite (a net), Nidus Lonsdaleite (a
+  nest). With Mola Strata and the Roundel those make sixty-four, the cast of the game. The
+  last sixteen are strays, only in the Bestiary. Eight are on the Back Step (the
+  owner's direction, 2026-12-22: "unique and distinct and whimsical"). Each crosses an animal
+  with something from around the house, and each is one joke: Giraffa Septaria (a giraffe
+  bent to fit its picture), Canis Vermiculite (a dachshund and a concertina), Bufo Hiddenite
+  (a toad with somebody in), Erinaceus Ozokerite (a hedgehog and birthday candles), Cuculus
+  Quartz (a clock running late), Pagurus Kaolin (a hermit crab in a teapot), Milvus Aerinite
+  (a kite that is a kite), Felis Bitumen (a cat poured down the stairs). Eight have been let
+  in, to the layer beside it, the Spare Room, on the same terms: Helix Coquina (a snail and a
+  tape measure), Spheniscus Cryolite (a penguin and a refrigerator), Equus Wollastonite (a
+  zebra and a ball of wool), Crocodilus Phonolite (a crocodile and a grand piano), Lepus
+  Mirabilite (a rabbit with a magician in its hat), Cygnus Steatite (a swan and a bathtub),
+  Anguis Electrum (a snake and an extension lead), Bradypus Pumice (a sloth on the washing line).
+  All are named the same way: the being, then the material. Pure black on white, 2px
+  outlines, Bayer and checker shading, solid black masses, a telling eye, no text. They
+  invert via `--plate-filter` like the rest.
+  Measure a new piece against every other before it goes in: never within 2 points of
+  ink coverage, 0.1 of aspect, and 0.1 of mirror symmetry all at once. Ink is a share of the
+  whole square; aspect is width over height of what is drawn; symmetry is ink on ink over all
+  ink when that box is mirrored. `tests/art.test.js` measures all eighty. Then look:
+  a piece that passes and still reads as another's sibling is redrawn.
+  One accepted exception (the owner, 2026-12-21): Nautilus Cairn and Corvus Flint sit
+  within all three of each other and stay; the measures are a guardrail, the pieces unmistakable.
+- **Lightbox** — a full-viewport native `<dialog closedby="any">` on the soft ground:
+  a top header bar with the piece's index (`018 / 80`), its name as an `<h1>`, and an
+  unmistakable framed `Close ×` button (`command="close"`, initial focus for single
+  pieces); the whole-pixel piece centred in the stage; and a bottom bar with previous
+  and next in the corners and zoom (`−`, scale readout, `+`) and specimen note (`i`)
+  between them in the same logical DOM order at every width. It opens from the card's
+  picture with no blank flash. The note drawer reveals each piece's index, ink coverage,
+  and description. `1×` is the largest whole-pixel size that fits; it zooms to 6×, and the
+  scale readout itself steps between whole piece, `1/8×`, and `1/64×`. Click the piece for
+  detail, drag or scroll to pan; exit via the Close button, Esc, clicking the empty stage
+  margin around the piece, browser Back, or pulling down on touch. A finger works the
+  dissolve itself: a sideways drag brings the neighbour in under it and can be taken back;
+  pulling down dissolves the piece to paper and closes; two fingers zoom (one pinch stops
+  at whole-piece scale). Entry and exit animate in the top layer over 160ms via
+  `@starting-style`, `overlay`, and `transition-behavior: allow-discrete` (with a
+  `data-closing` exit fallback where unsupported) only when motion is allowed. An open
+  piece has an address (`bestiary/#nautilus-cairn`), and closing returns focus and
+  scroll position to where you left off.
+- **The board** — eighty pieces are ten rows of eight. Zooming out past `1×`
+  steps back to the whole set as one plate, `1/8×`, with a terracotta frame on the
+  piece you came from; moving over or scrubbing across it says each name, choosing
+  one brings it forward.
+  The glyph beside the page title (sixteen dots on a 7×7 grid) opens it directly.
+  A cell is always the piece at 1, ½, or ¼ of its pixels, never in between.
+- **The kin** — one step further back, `1/64×`, the set becomes Mola Strata. She is
+  64 pixels square and the game's cast is sixty-four pieces, so every pixel of her is one of
+  them (the strays stay on the board: XOR needs a power of two): white on black where she
+  is ink, black on white where she is paper. The piece
+  at column x, row y is number x XOR y, so each appears once in every row and once in
+  every column. Selecting or scrubbing any piece lights up all sixty-four of its
+  `x ⊕ y` positions in terracotta on Mola Strata and shows a crisp 1-bit specimen
+  loupe in the corner to open it directly. It is a view, not one more piece;
+  nothing on the page announces it. Keys: `+` `-` `0` `i` `b`, `Home`, `End`, and
+  the arrows.
+  One piece dissolves into the next in Bayer order, in 4-pixel blocks, over 320ms,
+  from the side it is coming from; every frame of it is still 1-bit. Under reduced
+  motion it is simply there.
+- **The blink** — whatever has eyes here can blink: the Bestiary pieces, the inhabitants on the
+  country page. One at a time, every few
+  seconds, for 230ms, and only on screen; linger on a piece and it notices you. The lid
+  is two flat frames drawn over the art on the art's own pixels, never in the file.
+  The two sleepers, Talpa and Sopor, stay asleep. Off under reduced motion.

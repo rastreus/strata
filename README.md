@@ -6,6 +6,18 @@ You arrive by boat in a country built around the sleeping Mola Strata.
 Meet its inhabitants, find the four chimes and carry your choices through
 twelve maps to one of five endings.
 
+## The site
+
+| Page | What it is |
+| --- | --- |
+| [`index.html`](index.html) | The game, at the front door |
+| [`bestiary/`](bestiary/index.html) | All eighty creatures: a numbered index with a filter, a card for each, and a full-screen viewer |
+| [`country/`](country/index.html) | The country, the five distinctives, and how to play |
+
+The three share a masthead and a foot of Strata's own (`web/site.css`). Each is plain
+HTML, so a change to either is made in all three. `tests/site.test.js` holds the copies
+alike, every address relative, and the country page to its silence about the journey.
+
 ## Play
 
 Open [Strata](index.html) over HTTP. Use the arrow keys or WASD to turn,
@@ -25,8 +37,14 @@ Neither port replaces the engine yet.
 
 - `Cargo.toml` and `Cargo.lock` govern `crates/strata-core`, `crates/strata-cli` and `crates/strata-wasm`.
 - `index.html` loads the shell in `web/`, including `web/strata.css` and `web/strata.wasm`.
-  The SVG filenames at the root are also the names the engine returns.
-- `pieces.mjs` reads species and distinctives to generate `pieces.js` and
+  The eighty SVGs stay at the root, one copy each: their filenames are the names the engine
+  returns, and both Bestiaries, the country page and the views read the same files.
+- `bestiary/` holds its page, `bestiary.js` (the panel, addresses and viewer) and
+  `bestiary.css`. `country/` is one page and uses `web/site.css` alone.
+- A page in a directory of its own sets `data-root="../"` on `<html>`. `dex.js` and
+  `web/strata-views.js` find the art and the strips by it.
+- `pieces.mjs` reads species and distinctives to generate `pieces.js`, the index in
+  `bestiary/index.html`, the distinctives in `country/index.html` and
   the reference lists. Run `node pieces.mjs` after a table change.
 - [Design](DESIGN.md) covers play and presentation. [Agent notes](AGENTS.md)
   cover maintenance. [The ledger](perf/LEDGER.md) records measurements.
@@ -46,9 +64,10 @@ target/release/strata-cli --matrix 42 7 1234
 target/release/strata-cli --matrix 42 7 1234 --heed
 ```
 
-The Chrome harness serves only the project prefix. Run
-`node --test tests/subpath.test.js` for a quick check. Set `SHOTS` to an
-existing directory for screenshots. The full suite checks all 67 rest views.
+The Chrome harness serves only the project prefix, `/strata/`. Run
+`node --test tests/subpath.test.js tests/site.test.js` for a quick check of every
+page. Set `SHOTS` to an existing directory for screenshots. The full suite checks
+all 67 rest views.
 
 ## Maintenance
 
@@ -86,9 +105,22 @@ Anything random about a run must come from `mix(seed, name)` in `crates/strata-c
 - Take positions from the drawing. The first cut dissolves out of it. Check the printed overlap and look at the interior marks, holes and back. A perfect outline can still hide a missing eye.
 - `tests/depth.test.js` fails if a strip is over its allowance, jumps, leaves its drawing in another outline, turns to a beat of its own, or is not what its model gives. Then watch it turn: "Faux depth" in `DESIGN.md` says what to look for.
 
+### Add a Bestiary piece
+
+1. Add the art at the root as a square 1-bit SVG, 64 or 128 pixels to a side: pure black on white, `shape-rendering="crispEdges"`, no text.
+2. Add its row at the end of `GALLERY_ONLY` in `crates/strata-core/src/species.rs`: the slug is its address, `description` is the Bestiary's text, and `field_note` is the short form for `llms.txt`. Then run `node pieces.mjs`. The compiled game does not change.
+3. If it has open eyes, add their boxes to `EYES` in `blink.js`, or it will never blink.
+4. Run `node --test tests/*.test.js`. `art.test.js` measures it against every other piece; if it is too close to one, redraw it.
+
+The set is eighty: the game's cast of sixty-four (`ALL_SPECIES`), then sixteen the game has not met (`GALLERY_ONLY`). The tests, the tool in `webmcp.js`, and the words on the pages count on that number, and the board on whole rows of eight. The kin is made of the first sixty-four and stays so. Moving a piece into the cast changes the game: its maps, its tests, and the seeded walkthrough.
+
+`species.rs` is the only place a piece is described. After any change to it run `node pieces.mjs` and `sh build-wasm.sh`. `tests/pieces.test.js` fails if a page, a list, or the compiled game is behind.
+
 ### Change the Bestiary
 
-- `web/strata-dex.js` puts the Bestiary's index and cards (`dex.js`, `pieces.js`) in a page over the game's screen, inside the frame.
+- There are two, made of the same index, card and data (`dex.js`, `pieces.js`), so a change to either file reaches both. `tests/bestiary.test.js` compares their cards.
+- `bestiary/bestiary.js` is the page: the card beside the index or in a sheet, an address for each piece (`bestiary/#cetus-marl`), and the viewer behind the card's picture (whole-pixel zoom, pan, swipe, notes, the board and kin). `tests/bestiary-page.test.js` works it by mouse, keyboard and finger.
+- `web/strata-dex.js` puts the index and cards in a page over the game's screen, inside the frame. The rest of this list is about that one.
 - Its chart, and what each card says of who strikes whom, come from the matrix in `crates/strata-core/src/distinctive.rs`, by way of `node pieces.mjs`. Change it there and nowhere else.
 - It only reads the game's view. Opening, looking, and closing must never send a game command: `tests/bestiary.test.js` compares the whole save before and after, over every scene.
 - The engine still has a Bestiary page of its own in the menu, since old traces step through it. The page shows it as the count and a button to it.
