@@ -4,19 +4,38 @@
 title The Root Door
 :start
 > Roots have grown shut across a hole in the ground. Cold air comes up between them, and it smells of the sea.
+> [lead:somnus & !hour:evening] Your companion yawns at the salt air, yet the gap stays cold and pinched. By evening the drift usually warms enough to carry sound.
+> [!lead:somnus & hour:evening] Evening hush rises from the hole, thicker with salt. Somebody who knows sleep could feel how far down the breath goes.
 * Pull the roots apart -> pull {strike+1, flag:root_open, stray:grown:polypus-agate, stray:deep:filix-malachite}
 * Plant something in the gap -> plant {listen+1, flag:root_planted}
 * Weave the roots tighter -> weave {hush+1, flag:root_shut}
+* Listen along the evening gap [lead:somnus & hour:evening] -> evening_drift
+:evening_drift
+> Far below, steady breathing keeps pace with the cold salt. Somebody huge down there wakes only when the wind shifts above.
+* Leave the gap propped clear -> end {omen:chime_deep:trust+15}
+* Tuck a warm leaf across the rim -> end {bond+6}
 :pull
 > They let go one at a time, like fingers. Something with eight arms looks up at you, and then at the sky, and says "Oh, there's more?"
+* Measure the draft coming past it -> pull_check
+* Steady the loose root beside it -> pull_check
+:pull_check
+> The arm dips once toward the damp bark, testing whether the sky stays open when nobody leans on it.
 * Hold the way open -> end {omen:chime_deep:trust+25}
 * Shout down a greeting -> end {strike+1, omen:chime_deep:hp-15}
 :plant
 > You have one seed in your cuff from somewhere. It goes in upside down, which you decide is the right way for a hole.
+* Press the damp peat around it -> plant_check
+* Shield it from the salt breeze -> plant_check
+:plant_check
+> The rootlets hesitate, smelling the salt below instead of the rain above.
 * Tell it which way is down -> end {listen+1}
 * Let it find out -> end {hush+1, xp+12}
 :weave
 > You tuck in the last root. The draught stops. A very long way down, somebody huge notices it has gone dark.
+* Hold an ear to the woven bark -> weave_check
+* Brush the loose soil off your cuff -> weave_check
+:weave_check
+> Not anger, only a heavy turn beneath the floorboards of the wood, checking whether the lid came loose or stayed put.
 * Feel bad about it -> end {rest+1, omen:chime_deep:trust+5}
 * Pat it flat -> end {omen:chime_deep:atk+2, omen:chime_deep:hp+10, item:strata_tonic+1}
 
@@ -24,27 +43,54 @@ title The Root Door
 title A Cloud at Head Height
 :start
 > A cloud of spores hangs over the path at exactly the height of your face. It seems to have been waiting for a face.
+> [lead:sonus & !hour:noon] Your companion hums a steady note, yet the cloud hovers tight in the cool shade. At noon the heat lifts it loose.
+> [!lead:sonus & hour:noon] Noon light warms the spores till they shimmer and tilt. Somebody tuned to sound could coax a clear chord out of them.
 * Breathe in -> ?small/song/wrong {strike+1}
 * Walk under it on your knees -> under {hush+1}
 * Ask it to lunch -> lunch {bargain+1}
+* Hum into the noon shimmer [lead:sonus & hour:noon] -> noon_chord
+:noon_chord
+> Every drifting speck turns on the pitch and rings like sugar glass. The cloud was only pausing for a dry key before crossing the clearing.
+* Carry the chord clear of the brambles -> end {omen:chime_growth:trust+15}
+* Let it scatter over the fern tips -> end {bond+6}
 :small
 > For a minute you are the size of a seed. Everything is taller and kinder and has a great deal to do.
+* Check what the ants are hauling -> small_check
+* Look straight up through the grass -> small_check
+:small_check
+> A blade overhead creaks like a mast, carrying one dewdrop toward a beetle's doorstep.
 * Help carry something -> end {xp+24, listen+1}
 * Lie down in a leaf -> end {heal, rest+1}
 :song
 > You cough, and it comes out in tune. All over the field, small mouths open and join in.
+* Wait for the second bar -> song_check
+* Step left to hear the echo -> song_check
+:song_check
+> Three moss beds hold the harmony steady while a fern tip tries the low part twice and gets it on the third try.
 * Conduct -> end {strike+1, omen:chime_growth:trust+20}
 * Harmonise -> end {listen+1, omen:chime_growth:trust+20}
 :wrong
 > You sneeze for some time. When you can see again your pockets have been gone through, neatly.
+* Turn the cuff out slowly -> wrong_check
+* Listen for small heels in the grass -> wrong_check
+:wrong_check
+> Every button is lined up by size on a toadstool beside your boot, and only the heaviest pebbles moved.
 * Check what is missing -> end {pebbles-6, item:tidestone+1}
 * Say "keep it" to the grass -> end {hush+1, bond+6}
 :under
 > From below you can see that it is not a cloud. It is a great many people holding hands.
+* Count the damp boots overhead -> under_check
+* Keep your knees dry on a stone -> under_check
+:under_check
+> Whoever stands at the west end keeps shuffling back to catch a latecomer by the sleeve.
 * Wave -> end {listen+1}
 * Do not tell anyone -> end {hush+1}
 :lunch
 > It rains gently on your biscuit and declares it the best it ever had.
+* Set out a clean leaf for crumbs -> lunch_check
+* Ask whether it likes salt or rain -> lunch_check
+:lunch_check
+> It pats your coat politely with damp air, clearly pleased not to eat standing alone over the path.
 * Send it the bill -> end {bargain+1, item:prism_biscuit+1}
 * Offer it seconds -> end {standing:grown+1, bond+8}
 
@@ -52,19 +98,38 @@ title A Cloud at Head Height
 title The Ring Votes
 :start
 > Thirteen mushrooms in a ring are deciding whether the tide should come back. It stands at six and six. One is asleep.
+> [lead:vigilia & !chimes>=1] Your watcher notes one tilted cap nodding off, yet the count stays deadlocked. Nothing shifts until the wood answers back.
+> [!lead:vigilia & chimes>=1] Since the Growth note rang, the mossy edges twitch whenever the sleeper sighs. A watchful lead could count who leans first.
 * Vote for the tide -> tide {flag:voted_tide, listen+1}
 * Vote for the quiet -> quiet {flag:voted_quiet, hush+1}
 * Wake the sleeper -> wake {flag:voted_none, strike+1}
+* Watch which caps lean first [lead:vigilia & chimes>=1] -> ring_watch
+:ring_watch
+> Two caps on the uphill edge quietly shift closer to the sleeper whenever it turns over. It is less a vote than a neighbourly check.
+* Leave a pebble between them -> end {bond+6}
+* Mark the uphill cap quietly -> end {omen:chime_growth:trust+10}
 :tide
 > Six of them cheer. Six of them ask, reasonably, whether you have ever been a mushroom in a flood.
+* Check the slope behind the cheers -> tide_check
+* Hear out the worried half -> tide_check
+:tide_check
+> The dampest caps have already edged uphill a thumb's width, just in case the vote carries.
 * Promise them a wall -> end {bargain+1, flag:ring_promised}
 * Admit that you have not -> end {listen+1}
 :quiet
 > "Finally," says one of them. Then nobody says anything. It is a very good nobody says anything.
+* Look down at the moss between them -> quiet_check
+* Wait out one full breeze -> quiet_check
+:quiet_check
+> Every cap relaxes half an inch toward the middle, glad not to be shouting about weather for once.
 * Join the ring for a while -> end {rest+1, hush+1}
 * Go before somebody spoils it -> end {xp+12}
 :wake
 > The sleeper opens one gill. "I vote we ask the sunfish," it says, and goes back to sleep. No one had thought of that.
+* Note who wrote down the suggestion -> wake_check
+* Keep the moss tucked over the gill -> wake_check
+:wake_check
+> Nobody moves to ask her, yet all thirteen look relieved to have put the argument in somebody else's keeping for an afternoon.
 * Offer to ask her -> end {bargain+1, flag:ring_promised}
 * Move the ring's meeting to never -> end {strike+1, shut:verdict}
 
@@ -72,19 +137,38 @@ title The Ring Votes
 title The Scarecrow in Your Coat
 :start
 > A scarecrow is wearing your coat. You are also wearing your coat.
+> [lead:silentium & !chimes>=1] Quiet leaves the cuffs hanging loose, yet the buttons stay warm. Wait until the first chime stirs the clearing.
+> [!lead:silentium & chimes>=1] The Growth breeze lifts the borrowed sleeve just once. Somebody who keeps silence could watch where the pocket tilts.
 * Swap coats -> swap {bargain+1, flag:coat_swapped}
 * Mend the elbow on its one -> mend {listen+1, flag:coat_mended}
 * Knock the thing down -> knock {strike+1, flag:coat_felled}
+* Hold still beside the borrowed sleeve [lead:silentium & chimes>=1] -> coat_hush
+:coat_hush
+> Under the seam sits a careful stitch in thread you have not bought yet. Somebody mends this coat on the way back through.
+* Smooth the sleeve down -> end {bond+6}
+* Check your own cuff quietly -> end {item:salt_biscuit+1}
 :swap
 > It fits better. There is a ticket in the pocket for a boat you have not taken yet.
+* Turn the ticket over in your hand -> swap_check
+* Smell the salt on the torn stub -> swap_check
+:swap_check
+> The punch hole is clean and dry, not used yet, only warmed by sitting near a steady chest.
 * Keep the ticket -> end {item:strata_tonic+1, flag:has_ticket}
 * Put the ticket back -> end {hush+1}
 :mend
 > You have just tied off the thread when you notice your own elbow has stopped being cold.
+* Test the stitch with one tug -> mend_check
+* Check your own coat pocket -> mend_check
+:mend_check
+> The same loose knot sits inside your lining, only neatened up while your back was turned.
 * Do the other elbow -> end {listen+1, bond+8}
 * Look at it quite hard -> end {xp+14}
 :knock
 > It falls in a heap and does not get up. It was not going to. All the same you wait for a bit.
+* Listen for the wind in the straw -> knock_check
+* Straighten the hat beside it -> knock_check
+:knock_check
+> Only dry stalks and damp soil, yet the coat still holds the shape of narrow shoulders.
 * Stand it up again -> end {rest+1}
 * Take the hat -> end {strike+1, pebbles+7}
 
@@ -92,19 +176,38 @@ title The Scarecrow in Your Coat
 title Seeds, Payable on Flowering
 :start
 > A beetle has a tray of seeds and a sign: NOTHING NOW, SOMETHING LATER. It will not say what the something is.
+> [lead:gravitas & !chimes>=1] Your heavy lead tilts the tray a hair, yet the beetle barely blinks. Once Growth wakes, those seeds start counting days.
+> [!lead:gravitas & chimes>=1] The tray rattles softly with the Growth hum. Somebody grounded in weight could steady it while the beetle checks its ledger.
 * Take a handful on credit -> owe {bargain+2, flag:seeds_owed}
 * Pay now and be done [pebbles>=10] -> paid {pebbles-10, flag:seeds_paid}
 * Free the beetle from its tray -> free {strike+1}
+* Steady the rattling tray [lead:gravitas & chimes>=1] -> tray_weight
+:tray_weight
+> Freed from bracing the strap, the beetle shows you two dry leaves tucked under the corner. Every debt it keeps is just a note to come back and look.
+* Pat the corner straight -> end {bond+6}
+* Dust the soil off a leaf -> end {pebbles+5}
 :owe
 > It writes your name on a leaf and eats the leaf. That is the filing system.
+* Ask if it ever forgets a spelling -> owe_check
+* Check the dampness of the soil -> owe_check
+:owe_check
+> It pats its stomach with dignity and points downhill where the grass sits warmer than the rest.
 * Plant them all here -> end {item:prism_biscuit+1, standing:grown+1}
 * Scatter them as you walk -> end {listen+1, item:tidestone+1}
 :paid
 > The beetle is upset. Nobody has ever paid now. It does not know what to do with its afternoon.
+* Set the pebbles on its clean leaf -> paid_check
+* Offer to mind the strap a minute -> paid_check
+:paid_check
+> It nudges one pebble back and forth, trying to turn a neat finish into a small conversation.
 * Teach it to nap -> end {rest+2}
 * Ask for a receipt -> end {bargain+1, item:tidestone+2}
 :free
 > The strap comes off. The beetle flexes six shoulders, thanks you, picks up the tray, and holds it exactly as before.
+* Test the strap's worn leather -> free_check
+* Ask why it kept the tray -> free_check
+:free_check
+> "Habit," it admits, shifting comfortably. "Plus nobody else minds the damp corners as neatly."
 * Nod, as if that had been the plan -> end {hush+1}
 * Take the tray too -> end {strike+1, item:tidestone+1}
 
@@ -112,19 +215,38 @@ title Seeds, Payable on Flowering
 title One Tree, Two Fruits
 :start
 > The left half of the tree bears one kind of fruit and the right half another. The trunk is not enjoying this.
+> [lead:vigilia & !hour:morning] Your watcher checks the bark split, yet afternoon shade hides where the sap turns. Morning light shows which side wakes first.
+> [!lead:vigilia & hour:morning] Morning catches the paler bark seam right up the middle. A watchful lead could trace which branch leans across first.
 * Eat from the left -> ?sweet/bitter {flag:fruit_left}
 * Eat from the right -> ?bitter/sweet {flag:fruit_right}
 * Tie the two halves together -> tie {listen+1, flag:fruit_both}
+* Follow the morning sap seam [lead:vigilia & hour:morning] -> sap_seam
+:sap_seam
+> Neither side steals water; both roots drink clean and split politely at the fork. The trunk only groans when both drop fruit at once.
+* Brace the lower fork -> end {bond+6}
+* Brush moss off the seam -> end {heal}
 :sweet
 > It tastes like being forgiven for something small.
+* Look up at the leafy half -> sweet_check
+* Hold the warm stone in your palm -> sweet_check
+:sweet_check
+> The other side rattles two leaves softly, clearly waiting to hear whether it came off worse.
 * Thank that side -> end {heal, listen+1}
 * Tell the other side it was only all right -> end {bargain+1, heal}
 :bitter
 > It tastes like being right. The other half of the tree says nothing, very loudly.
+* Check the damp rings in the bark -> bitter_check
+* Wipe the sharp juice off your thumb -> bitter_check
+:bitter_check
+> Even sour, the flesh keeps clean and tight; the roots only want both arguments heard before frost.
 * Finish it anyway -> end {strike+1, xp+22}
 * Plant the stone on the other side -> end {hush+1, xp+10}
 :tie
 > You use your belt. The halves lean in. By the time you have found some string for your trousers there is a third fruit.
+* Check how the third fruit smells -> tie_check
+* Ease the belt buckle a notch -> tie_check
+:tie_check
+> Half sweet, half sharp, and perfectly pleased to sit where both sides can reach it.
 * Leave it on the branch -> end {hush+1, standing:grown+1}
 * Pick it -> end {item:prism_biscuit+1}
 
@@ -133,19 +255,38 @@ title Something Later
 when seeds_owed & chimes>=2
 :start
 > Everything you planted has flowered at once. The beetle is waiting under it with the leaf. It has your name on, only longer.
+> [lead:gravitas & !chimes>=3] Your lead checks the stalk weight; the stems lean slightly north. By the third note they usually turn fully toward the wind.
+> [!lead:gravitas & chimes>=3] Three chimes pull every blossom straight upward. Somebody steady with weight could keep the beetle's ledger dry beneath the petals.
 * Pay in full [pebbles>=20] -> full {pebbles-20, listen+1}
 * Pay with a favour -> favour {bargain+2, flag:favour_owed}
 * Refuse -> refuse {strike+2}
+* Shield the beetle's leaf from pollen [lead:gravitas & chimes>=3] -> leaf_shield
+:leaf_shield
+> Dry underneath, your full name runs clear down to the tip of the leaf. The beetle only kept it clean so the flowers could prove you stopped by.
+* Smooth the wet margin -> end {bond+8}
+* Leave a pebble corner-weight -> end {item:tidestone+1}
 :full
 > The beetle counts twice, weeps, and gives you the leaf to eat. It is quite a nice leaf.
+* Turn the stem over once -> full_check
+* Thank the nearest open bloom -> full_check
+:full_check
+> Crisp as garden lettuce, with a faint stamp of rain from the afternoon you took the tray.
 * Eat it -> end {heal, xp+30}
 * Press it in your notebook -> end {hush+1, item:prism_biscuit+1}
 :favour
 > "Good," says the beetle. "When you see her, ask her to leave the flowers up." It means Mola Strata. It has always meant her.
+* Promise to carry the plain words -> favour_check
+* Check which bloom looks newest -> favour_check
+:favour_check
+> Every petal faces slightly uphill toward the high water, patient as a porch light left on.
 * Shake its hand, all of them -> end {omen:resurrection:trust+15}
 * Ask it to put that in writing -> end {bargain+1}
 :refuse
 > The flowers all turn round to look at you. There are a great many of them. They have a beetle on their side.
+* Back a step toward the path -> refuse_check
+* Stand firm by the tray -> refuse_check
+:refuse_check
+> Behind the stems something amber glistens, already curling one sticky leaf across the exit.
 * Hold your ground -> end {spar:drosera-amber:4}
 * Run -> end {hp-10, xp+12}
 
@@ -153,23 +294,46 @@ when seeds_owed & chimes>=2
 title The Seventh Maze
 :start
 > Physarum Ochre has laid out a maze of damp string. "Six we solved," it says. "This one keeps solving us."
+> [lead:vigilia & !chimes>=1] Your watcher spots one wet knot tucked sideways, yet the string stays slack. Wait for Growth to wake the floorboards.
+> [!lead:vigilia & chimes>=1] Since the Growth note hummed, the damp string twitches gently at every turn. A watchful lead could trace which knot cheats.
 * Walk it honestly -> ?out/in
 * Step over the string -> over {strike+1}
 * Sit down in the middle -> middle {rest+1}
+* Trace the twitching corner knot [lead:vigilia & chimes>=1] -> maze_knot
+:maze_knot
+> The knot slides two inches whenever nobody looks, folding the exit back onto the middle. Six lobes groan, relieved not to be imagining it.
+* Pin the corner flat with a pebble -> end {standing:grown+1}
+* Leave it sliding for sport -> end {bond+6}
 :out
 > You come out on the other side of the room, one step to the left of yourself.
+* Check your bootprint behind you -> out_check
+* Count the damp tiles across -> out_check
+:out_check
+> All six lobes stare at the wet floor, arguing politely over which step belonged first.
 * Step back in line -> end {xp+24, listen+1}
 * Stay one step to the left -> end {hush+1}
 :in
 > You come out in the middle. You go in again. You come out in the middle. The lobes are taking notes.
+* Ask what the string smells like -> in_check
+* Flip the chalk note upside down -> in_check
+:in_check
+> Damp cotton and warm peat; the string itself keeps looping around the one quiet square in the glasshouse.
 * Ask to see the notes -> end {listen+1, xp+18}
 * Declare the middle to be the exit -> end {bargain+1, xp+18}
 :over
 > There is a silence of the kind that follows a rude word. Then six lobes say, together, "OH."
+* Look back at the neat square -> over_check
+* Point gently at your dry boots -> over_check
+:over_check
+> Nobody had ever treated the string as string before; they had assumed it was a wall.
 * Bow -> end {strike+1, item:strata_tonic+1}
 * Show them how -> end {listen+1, standing:grown+1}
 :middle
 > The maze waits. You wait. After a while it comes to you.
+* Feel the damp thread at your heel -> middle_check
+* Hold still till the corners settle -> middle_check
+:middle_check
+> One lobe tucks a loose loop quietly behind your boot so you will stay warm.
 * Pat it -> end {rest+1, bond+8}
 * Untie one knot of it for luck -> end {hush+1, xp+12}
 
@@ -177,19 +341,38 @@ title The Seventh Maze
 title Weather Kept Under Glass
 :start
 > There is a small storm in the top corner of the glasshouse. It has been in here for years. There is a window, with a latch.
+> [lead:sonus & !chimes>=1] Your companion rings a small pitch; the glass barely ticks. Once Growth wakes, that latch begins answering the wind outside.
+> [!lead:sonus & chimes>=1] Since Growth woke, thunder taps the pane in clean intervals. Somebody tuned to sound could knock back through the glass.
 * Open the window -> open {flag:storm_loose, strike+1}
 * Leave it, but tell it about outside -> tell {flag:storm_told, listen+1}
 * Shut the vent above it -> shut {flag:storm_shut, hush+1}
+* Tap the Growth note on the latch [lead:sonus & chimes>=1] -> pane_tap
+:pane_tap
+> The little storm drops straight down an inch and answers with a polite puff of mist. It wanted news from the high sky, not just a dry ceiling.
+* Promise to listen up top -> end {omen:chime_sky:trust+15}
+* Wipe the mist off the pane -> end {bond+6}
 :open
 > It is out before the latch stops swinging. Far overhead something says, in thunder, "WHERE HAVE YOU BEEN."
+* Watch the damp ribbon climb -> open_check
+* Steady the swinging brass hook -> open_check
+:open_check
+> The glasshouse air tastes sudden and plain, smelling only of wet soil and old pots.
 * Wave it off -> end {listen+1}
 * Ask it to remember you -> end {bargain+1}
 :tell
 > You do your best with the horizon. The storm rains the whole time, softly, and will not be told why.
+* Describe the salt wind slowly -> tell_check
+* Hold out a dry hand for one drop -> tell_check
+:tell_check
+> Cool on the knuckles, smelling faintly of iron roofs and high grass.
 * Do the bit about gulls again -> end {listen+1, heal}
 * Say you will bring word back -> end {bargain+1}
 :shut
 > It gets warmer. The storm curls up. The ferns look at you as people look at someone who has talked at a concert.
+* Check the dampness on the latch -> shut_check
+* Listen to the small warm rumble -> shut_check
+:shut_check
+> Safe from drafts, the cloud tucks its last spark beneath a fern frond and settles like a cat.
 * Enjoy the warmth -> end {rest+1}
 * Turn the lamp down for it -> end {hush+1, item:salt_biscuit+1}
 
@@ -228,10 +411,18 @@ keep Step along the vines
 * Ask for a root to take with you -> root {bargain+1}
 :feel
 > "Four footsteps that are not yours," says Radix Peat. "They go where you go. They are lighter. I thought you knew."
+* Check the damp moss beside your heel -> feel_check
+* Hold still to count the weight -> feel_check
+:feel_check
+> The soil holds two faint prints an inch ahead of yours, as if somebody walked the loop slightly earlier every time.
 * Look behind you -> end {strike+1, flag:followed}
 * Do not look behind you -> end {hush+1, flag:followed}
 :root
 > "You may have one that has finished," it says, and thinks for a long time about which of them has finished.
+* Wait patiently while it checks -> root_check
+* Brush loose peat off the knuckle -> root_check
+:root_check
+> It settles on a small dry bend that curls neatly like a kettle handle and smells of sweet earth.
 * Take it, and promise to plant it -> end {bargain+1, item:strata_tonic+2}
 * Let it keep them all -> end {hush+1, bond+10}
 
@@ -245,16 +436,33 @@ keep Sip and go
 * Offer the left-hand fruit [fruit_left] -> jam {bargain+1}
 * Offer the right-hand fruit [fruit_right] -> jam {bargain+1}
 * Mention the third fruit [fruit_both] -> jam {listen+1}
+* Check the kettle's heft [lead:gravitas & chimes>=1] -> kettle_weight
+:kettle_weight
+> Beneath the copper sit two flat river stones warmed straight through from deeper down. Nobody here boils water alone.
+* Set the kettle squarely back -> end {bond+6}
+* Wipe soot from the spout -> end {item:salt_biscuit+1}
 :strong
 > You can see through your hand. You can see through the hill. There is someone under the hill, carrying it.
+* Steady your cup on the moss -> strong_check
+* Blink twice to check the steam -> strong_check
+:strong_check
+> The silhouette breathes out slow and careful so not a single teacup slides off the grass above.
 * Wave to him -> end {listen+1, xp+20}
 * Have another -> end {strike+1, xp+34, hp-14}
 :recipe
 > "Rain that was going to be snow," says Agaricus Jasper. "And patience. I am nearly out of patience. Could you?"
+* Stir once clockwise with a twig -> recipe_check
+* Smell the bitter steam politely -> recipe_check
+:recipe_check
+> The young caps crowd round your bootlaces, watching whether the lid rattles twice before settling.
 * Lend it some of yours -> end {rest+1, item:prism_biscuit+1}
 * Say you are out too -> end {bargain+1, item:salt_biscuit+2}
 :jam
 > It makes a jam so good that both halves of the tree apply for the credit.
+* Taste a corner on a spoon -> jam_check
+* Check the neat label on the jar -> jam_check
+:jam_check
+> Agaricus underlines neither name and leaves a small dab of butter beside the pot instead.
 * Say it was the left -> end {strike+1, item:prism_biscuit+1}
 * Say it was the string -> end {listen+1, item:prism_biscuit+1, standing:grown+1}
 
@@ -267,10 +475,18 @@ keep Admire them from here
 * Compliment the lashes -> praise {listen+1}
 :stick
 > You are now attached to Drosera Amber. It is mortified. It has read about this.
+* Hold utterly still for a moment -> stick_check
+* Tug softly at the cuff edge -> stick_check
+:stick_check
+> One amber bead stretches out thin as sewing thread and blushes with mortification.
 * Wait for it to let go -> end {rest+1, bond+6}
 * Leave the glove behind -> end {strike+1, pebbles+5}
 :praise
 > "You're only saying that." It checks, sideways, whether you are only saying that.
+* Name your favourite drop plainly -> praise_check
+* Hold your hands where it can see -> praise_check
+:praise_check
+> Three small lashes uncurl shyly toward the morning light, shining clean as tea drops.
 * You are not only saying that -> end {listen+1, item:tidestone+1}
 * You were, a bit -> end {hush+1, xp+14}
 
@@ -283,10 +499,18 @@ keep Tiptoe away
 * Catch one of the spores -> catch {bargain+1}
 :doze
 > You dream you are a sunfish dreaming about a person asleep beside a mushroom. One of you is about to wake up.
+* Listen for the tide inside the dream -> doze_check
+* Hold still against the damp moss -> doze_check
+:doze_check
+> Neither of you hurries; the dream only tilts gently like a boat moored in shallow weeds.
 * Make it the sunfish -> end {listen+1, omen:resurrection:trust+10}
 * Make it you -> end {strike+1, heal}
 * Stay in the dream a while -> end {rest+2, heal}
 :catch
 > It sits in your palm and looks up, pleased, like somebody who has been chosen for a team.
+* Cup your thumb out of the draft -> catch_check
+* Check if the others miss it -> catch_check
+:catch_check
+> Two more spores hover near your cuff, curious where their friend has booked a seat.
 * Keep it in your hat -> end {bond+10}
 * Blow it toward the sea -> end {hush+1}
