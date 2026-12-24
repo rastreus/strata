@@ -395,14 +395,6 @@ h1:focus-visible {
   #strata-dex .dex-chart tr > :first-child { width: 3rem; }
   #strata-dex .dex-chart thead th { letter-spacing: -0.02em; }
 }
-/* Sideways phones leave less than a word per column. */
-@container glass (max-width: 16rem) {
-  #strata-dex .dex-chart thead th {
-    writing-mode: vertical-rl;
-    padding-block: 0;
-    padding-inline: 2px;
-  }
-}
 .dex-tool {
   appearance: none;
   flex: none;
