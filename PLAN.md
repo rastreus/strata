@@ -348,7 +348,42 @@ longest thread is still unexplained.
 **Risks.** The gathering line is where the game is most tempted to explain itself. It
 says that things belong together and not what they mean.
 
+**Added 2026-12-24,** from *Cause and pattern* in DESIGN.md. One or two callbacks, and no more.
+
+- **A small scene comes round again, late.** Its cause could be found early, on the shore or the
+  roads. The words say only what is there. Whoever found the cause knows why. Whoever did not sees
+  one more small odd thing and has missed nothing they need.
+- **Nobody remarks on it.** The Journal does not take it up, no gathered line mentions it, and no
+  ending counts it. It is there because its cause still holds, not because the player came back.
+- **The first scene stands in every seed,** so it is not a `sometimes` mark, and it is no part of the
+  longest thread. Consider `seventh` for the stair and `stray_name` for the way home. Both always stand,
+  and each gives up its cause on the spot. Check that the cause still holds after every answer.
+- **It is not another reunion.** `writing_desk` and `walker` already come back to early scenes, and
+  they answer them. These answer nothing.
+- **It costs nothing.** No turn on the pinned walk, and no change to a rest view.
+- **The last audit listens for one more thing:** any voice that claims to know how it all fits.
+
 **Protects most:** the spoiler law, public secrecy, old saves.
+
+### After phase 9: three fresh players
+
+This is how the whole arc is accepted. It is not a phase, and nothing is built for it. Three people
+who have never played, and have not read this file, each play alone from the boat to an ending, in
+as many sittings as they like. Nobody helps. Nobody tells them there is anything to notice. Then ask:
+
+1. Did you enjoy it? Did you ever feel you were missing a reference?
+2. What was that creature doing, and how did you work it out? Ask about one that stands in every
+   seed, since each player is dealt their own.
+3. What do the people there believe about what happened? Did any of it feel forced, or preachy?
+4. Did your choices matter? If something came round again, did it feel earned or contrived?
+
+**It passes when** at least two of the three, without hearing each other, enjoyed it, can say what a
+creature was doing in practical terms and from which clues, and noticed something strange left over
+that nobody had pointed out to them.
+
+**If it does not,** mend the meeting that failed before adding anything. Then find new players, as
+nobody is fresh twice. The record gives counts and what was changed. It names no player and quotes
+nothing that gives away an ending.
 
 ## Decisions for Russell
 
