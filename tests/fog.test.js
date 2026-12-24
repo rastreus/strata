@@ -111,7 +111,7 @@ test('the other shore lines and field hints keep the same silence', () => {
     .filter(h => /^@(graft lost_line|mark stray_name) /m.test(h));
   assert.equal(roads.length, 2);
   const sources = [
-    ...roads, ...['shallows', 'creatures', 'threads'].map(id => read('graph/' + id + '.graph')),
+    ...roads, ...['shallows', 'creatures', 'threads', 'accounts'].map(id => read('graph/' + id + '.graph')),
     ...['doorstep', 'folk', 'raising'].map(id => read('../src/' + id + '.rs')),
     ...read('graph/endings.graph').match(/^echo .+$/gm),
     ...read('../src/species.rs').match(/^ +inspect_hint: .+$/gm)

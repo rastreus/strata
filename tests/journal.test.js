@@ -6,7 +6,8 @@ const { launch, missing } = require('./chrome.js');
 
 const core = path.join(__dirname, '../crates/strata-core');
 const old = JSON.parse(fs.readFileSync(path.join(core, 'tests/fixtures/phase1.json')));
-const graph = fs.readFileSync(path.join(core, 'assets/graph/threads.graph'), 'utf8');
+const graph = ['threads.graph', 'accounts.graph']
+  .map(name => fs.readFileSync(path.join(core, 'assets/graph', name), 'utf8')).join('\n');
 
 test('a thread wonders, never directs, scores or names a destination', () => {
   const lines = [...graph.matchAll(/^(question|kept) (.+)$/gm)];
@@ -132,5 +133,69 @@ test('only the weave changes as a pier becomes familiar, even with the save alon
     assert.deepEqual(seen.more, seen.full, 'and there is nothing past full');
     assert.deepEqual(seen.passing, seen.read, 'meeting everybody the road meets is not seeking');
     assert.deepEqual(page.errors, []);
+  } finally { await chrome.close(); }
+});
+
+test('conflicting accounts stand side by side until looked at, while a companion’s part stays', { skip: missing }, async () => {
+  const chrome = await launch();
+  try {
+    const sizes = [
+      { width: 1000, height: 900, dark: false, touch: false },
+      { width: 390, height: 844, dark: false, touch: true },
+      { width: 390, height: 844, dark: true, touch: true },
+      { width: 320, height: 568, dark: true, touch: true }
+    ];
+    for (const opts of sizes) {
+      const page = await chrome.open('./', { ...opts, still: true });
+      await page.until('window.StrataGame');
+      const seen = await page.run(() => {
+        ashore(42);
+        const save = JSON.parse(StrataGame.save());
+        save.run.decisions.push({ hub: 'full_bucket', node: 'start', choice: 0, unpicked: false });
+        save.run.heard.push(
+          { thread: 'bucket', telling: 'home', who: 'oniscus-basalt', map: 'shallows' },
+          { thread: 'bucket', telling: 'away', who: 'cometes-rime', map: 'sky' }
+        );
+        StrataGame.load(JSON.stringify(save));
+        StrataGame.choose('journal');
+        const panel = document.querySelector('#strata-menu-panel');
+        const looseCards = [...panel.querySelectorAll('.thread-account')];
+        const loose = {
+          count: looseCards.length,
+          tops: looseCards.map(el => Math.round(el.getBoundingClientRect().top)),
+          texts: looseCards.map(el => el.textContent),
+          over: panel.scrollWidth - panel.clientWidth,
+          kept: panel.querySelector('.game-thread > span')?.textContent || ''
+        };
+        if (window.SHOT_ACCOUNTS) {
+          panel.querySelector('.game-thread').scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+        save.run.heard.push({ thread: 'bucket', telling: 'Gravitas', who: 'nodus-gneiss', map: 'shallows' });
+        save.run.decisions.push({ hub: 'full_bucket', node: 'legs', choice: 0, unpicked: false });
+        StrataGame.load(JSON.stringify(save));
+        StrataGame.choose('journal');
+        const tiedCards = [...panel.querySelectorAll('.thread-account')];
+        const tied = {
+          count: tiedCards.length,
+          texts: tiedCards.map(el => el.textContent),
+          kept: panel.querySelector('.game-thread > span')?.textContent || '',
+          over: panel.scrollWidth - panel.clientWidth
+        };
+        return { loose, tied };
+      });
+      assert.equal(seen.loose.count, 2);
+      assert.match(seen.loose.texts[0], /Oniscus Basalt.*Tide Village.*every evening/);
+      assert.match(seen.loose.texts[1], /Cometes Rime.*Sky.*every morning/);
+      assert.equal(seen.loose.kept, '');
+      assert.equal(seen.loose.over, 0, `${opts.width} ${opts.dark}`);
+      if (opts.width >= 390) {
+        assert.equal(seen.loose.tops[0], seen.loose.tops[1], `side by side at ${opts.width}`);
+      }
+      assert.equal(seen.tied.count, 1, 'hearsay leaves the page once looked at');
+      assert.match(seen.tied.texts[0], /Nodus Gneiss.*Tide Village.*No hands carried it/);
+      assert.match(seen.tied.kept, /crab in it/);
+      assert.equal(seen.tied.over, 0, `tied ${opts.width} ${opts.dark}`);
+      assert.deepEqual(page.errors, []);
+    }
   } finally { await chrome.close(); }
 });

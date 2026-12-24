@@ -2890,9 +2890,12 @@
     if (v.threads.length) {
       jh += '<p class="game-subhead">Threads</p>';
       v.threads.forEach(function (t) {
+        var acc = t.accounts && t.accounts.length ? '<div class="thread-accounts">' + t.accounts.map(function (a) {
+          return '<p class="thread-account"><cite>' + a.who + ' · ' + a.place + '</cite>' + a.line + '</p>';
+        }).join('') + '</div>' : '';
         jh += '<div class="game-thread is-' + t.status + '" role="group" aria-label="' +
           t.status.replace('-', ' ') + '"><strong>' + t.place + '</strong> · ' +
-          t.question + (t.kept ? '<span>' + t.kept + '</span>' : '') + '</div>';
+          t.question + (t.kept ? '<span>' + t.kept + '</span>' : '') + acc + '</div>';
       });
     }
     v.beats.forEach(function (b) {
