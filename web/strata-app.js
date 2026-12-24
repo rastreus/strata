@@ -2741,11 +2741,30 @@
     var byId = {};
     var chimes = v.chimes || [];
     var been = GRAPH_NODES.filter(function (n) { return n.id in trail.seen; });
+    // A memory can thicken an existing pier. It never draws one or a span.
+    var familiar = JSON.parse(engine.save()).run.familiar || {};
+    // Even the fullest keeps a few holes, or the face runs into the side and is no weave.
+    var weaves = [3, 7, 11, 14].map(function (density) {
+      var path = '';
+      for (var i = 0; i < 16; i++) {
+        if (bayer4[i] < density) path += 'M' + (i % 4 * 2) + ' ' + (Math.floor(i / 4) * 2) + 'h2v2h-2z';
+      }
+      return path;
+    });
+    // The road itself makes the traveller some acquaintance everywhere, so everybody met
+    // counts once. Each mark read and question answered counts for itself.
+    var depths = {};
+    been.forEach(function (n) {
+      var found = familiar[n.id] || [];
+      var sought = found.filter(function (k) { return k.indexOf('met:') !== 0; }).length;
+      depths[n.id] = Math.min(sought + (found.length > sought ? 1 : 0), weaves.length - 1);
+    });
     var supports = been.map(function (n) {
+      var depth = depths[n.id];
       var x = topX(n.x, n.h), y = topY(n.y, n.h);
       byId[n.id] = { x: x, y: y };
       var side = x < n.x ? 12 : -12;
-      return '<g class="strata-pier"><path d="M' + (x - 12) + ' ' + y +
+      return '<g class="strata-pier" fill="url(#route-weave-' + depth + ')"><path d="M' + (x - 12) + ' ' + y +
         'h24l' + (n.x - x) + ' ' + (n.y - y) + 'h-24Z"/>' +
         '<path fill="currentColor" d="M' + (x + side) + ' ' + y + 'V' + n.y +
         'H' + (n.x + side) + 'Z"/></g>';
@@ -2764,7 +2783,9 @@
       var x = byId[n.id].x, y = byId[n.id].y;
       var tx = x + (n.dx || (n.anchor === 'middle' ? 0 : n.anchor === 'start' ? 18 : -18));
       var ty = y + (n.dy || (n.anchor === 'middle' ? -14 : 5));
-      var cap = '<rect class="strata-cap" x="' + (x - 12) + '" y="' + (y - 6) + '" width="24" height="12"/>';
+      // The lowest piers are all cap, so the weave is on that too, over paper that hides the spans.
+      var top = ' x="' + (x - 12) + '" y="' + (y - 6) + '" width="24" height="12"/>';
+      var cap = '<rect class="strata-cap"' + top + '<rect fill="url(#route-weave-' + depths[n.id] + ')"' + top;
       return '<g class="' + cls + '" data-node="' + n.id + '">' +
         cap +
         (here ? '<rect class="strata-graph-pulse" x="' + (x - 8) + '" y="' + (y - 8) + '" width="16" height="16" />' : '') +
@@ -2782,10 +2803,14 @@
       box = (centre - 90) + ' 180 180 90';
     }
     return '<svg class="strata-graph' + (island ? ' is-island' : '') + '" viewBox="' + box + '" role="img" aria-label="World routes. Been to: ' + been.map(function (n) {
-      return n.label + (n.chime && chimes.indexOf(n.chime) >= 0 ? ' (its chime awake)' : '');
-    }).join(', ') + '. Here: ' + v.map.name + '.">' +
-      '<defs><pattern id="route-weave" width="4" height="4" patternUnits="userSpaceOnUse">' +
-      '<path fill="currentColor" d="M0 0h2v2H0zM2 2h2v2H2z"/></pattern></defs>' +
+      // The weave, for whoever cannot see it
+      return n.label + ['', ', a little known', ', half known', ', well known'][depths[n.id]] +
+        (n.chime && chimes.indexOf(n.chime) >= 0 ? ' (its chime awake)' : '');
+    }).join('; ') + '. Here: ' + v.map.name + '.">' +
+      '<defs>' + weaves.map(function (path, i) {
+        return '<pattern id="route-weave-' + i + '" width="8" height="8" patternUnits="userSpaceOnUse">' +
+          '<path fill="currentColor" d="' + path + '"/></pattern>';
+      }).join('') + '</defs>' +
       supports + edges + nodes + '</svg>';
   }
 

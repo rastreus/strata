@@ -67,3 +67,70 @@ test('the phone Journal reads from the crossing to the last path and back', { sk
     }
   } finally { await chrome.close(); }
 });
+
+test('only the weave changes as a pier becomes familiar, even with the save alone', { skip: missing }, async () => {
+  const chrome = await launch();
+  try {
+    const page = await chrome.open('./', { width: 390, height: 844, still: true, touch: true });
+    await page.until('window.StrataGame');
+    const seen = await page.run(() => {
+      ashore(42);
+      const g = StrataGame;
+      const save = JSON.parse(g.save());
+      const { x, y } = save.run.marks.find(m => m.hub === 'stray_name');
+      Object.assign(save.player, { x, y });
+      g.load(JSON.stringify(save));
+      const chart = () => {
+        const raw = g.save();
+        g.choose('journal');
+        const svg = document.querySelector('.strata-graph').cloneNode(true);
+        const pier = svg.querySelector('.strata-pier');
+        const fill = pier.getAttribute('fill'), said = svg.getAttribute('aria-label');
+        const dark = svg.querySelector(fill.slice(4, -1) + ' path').getAttribute('d').split('M').length - 1;
+        // The pier and its cap, which is all there is to see of the lowest, wear one weave
+        const worn = [...svg.querySelectorAll('[fill^="url("]')];
+        if (worn.length !== 2 || worn.some(el => el.getAttribute('fill') !== fill)) throw Error('two weaves');
+        worn.forEach(el => el.removeAttribute('fill'));
+        svg.removeAttribute('aria-label');
+        g.load(raw);
+        return { fill, dark, said, html: svg.outerHTML };
+      };
+      const thin = chart();
+      g.step('Confirm');
+      g.step('Cancel');
+      const read = chart();
+      g.step('Confirm');
+      g.step({ Select: 0 });
+      g.step({ Select: 1 });
+      const tied = chart();
+      const raw = g.save();
+      const as = change => {
+        const next = JSON.parse(raw);
+        change(next.run);
+        g.load(JSON.stringify(next));
+        return chart();
+      };
+      localStorage.removeItem('strata-trail-v1');
+      ashore(7);
+      const restored = as(() => {});
+      const hearsay = as(run => { run.standing.sky = 9; run.familiar.sky = ['met:cometes', 'read:slow_clock', 'tied:clock']; });
+      const full = as(run => run.familiar.shallows.push('met:hydra'));
+      const more = as(run => run.familiar.shallows.push('met:hydra', 'met:nodus', 'read:tide_pool'));
+      const passing = as(run => { run.decisions = []; run.familiar.shallows = ['met:catena', 'met:hydra', 'met:nodus', 'met:oniscus']; });
+      return { thin, read, tied, restored, hearsay, full, more, passing, here: JSON.parse(raw).run.familiar.shallows };
+    });
+    assert.deepEqual(seen.here, ['read:stray_name', 'tied:ink']);
+    const steps = [seen.thin, seen.read, seen.tied, seen.full];
+    assert.equal(new Set(steps.map(s => s.fill)).size, 4);
+    steps.reduce((a, b) => { assert.ok(a.dark < b.dark, 'each step is a fuller weave'); return b; });
+    // The ear gets the weave in words, and never a number of them
+    assert.deepEqual(steps.map(s => s.said), ['', ', a little known', ', half known', ', well known']
+      .map(known => `World routes. Been to: Tide Village${known}. Here: Tide Village.`));
+    for (const other of Object.values(seen).filter(s => s.html)) assert.equal(other.html, seen.thin.html);
+    assert.deepEqual(seen.restored, seen.tied);
+    assert.deepEqual(seen.hearsay, seen.tied, 'a place not visited draws nothing');
+    assert.deepEqual(seen.more, seen.full, 'and there is nothing past full');
+    assert.deepEqual(seen.passing, seen.read, 'meeting everybody the road meets is not seeking');
+    assert.deepEqual(page.errors, []);
+  } finally { await chrome.close(); }
+});
