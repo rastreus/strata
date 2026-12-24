@@ -1,6 +1,6 @@
 # Content License — CC BY 4.0
 
-All written content on rastreus.com — blog posts, essays, and prose — is
+Strata’s written content is
 licensed under the **Creative Commons Attribution 4.0 International
 License (CC BY 4.0)**.
 
@@ -31,5 +31,5 @@ Under the following terms:
 
 ## Scope
 
-This license covers written content only. The site's code (HTML, CSS,
+This license covers written content only. The game’s code (Rust, Blood, HTML, CSS,
 JavaScript) is licensed under the MIT License — see `LICENSE`.

@@ -1,0 +1,90 @@
+# Strata
+
+- [Strata](index.html): A complete 1-bit tile-based RPG, its country seen in first person, written in pure Rust (`crates/strata-core`) and compiled to static WebAssembly (`web/strata.wasm`). Plays across 12 data-driven maps (The Doorstep, The Far Side, Tide Village, Your Cottage, Cairn Study, Grown Country, The Conservatory, Stone Country, Folded Loom Vault, The Deep, The Sky, The Quiet Rim) through all 12 Hero's Journey beats. A new run opens on the boat crossing (ten lines with one destination, the Stair, and one reminder that you meet the inhabitants instead of catching them) and crosses a quiet tutorial island one concept at a time (a player who has reached an ending may go straight across). From landing on, steps walked turn a world clock (`Day N · Morning/Noon/Evening`) with local routines, missable events (the Day 1 Noon wedding, market days, the Standing-Still contest, and a bridge built plank by plank across visits), conflicting shorthand with no glossary, and cross-country gossip. Underneath runs a data-driven decision graph (`crates/strata-core/assets/graph/`): 139 conversations, 524 nodes and 1,256 answers with delayed and mutually exclusive consequences, leading to five endings. Every run has a seed, received on the endings screen; the same seed is always the same world. Features the Bestiary's first 64 pieces as creatures (using their existing SVG art), five distinctives in a 5×5 effectiveness matrix, battle or befriending (temperament + Trust acts + swapping leads), companion leveling from battle experience and rest-time lessons (up to five permanent stat gains per creature), three acts shown in the Journal, a native road learned with a stat lesson, other roads learned at rest after befriending or defeating a creature of that distinctive, gates that require a trained lead and cottage shortcuts for roads already walked, a five-step trading chain required at Excubitor, and optional errands in each act, keyboard, touch (an on-screen 1-bit D-pad, A, B, Select, and Start, upright or sideways), full screen (for a TV, from a mirrored phone), and controller play (PlayStation 5 DualSense, Xbox, and Nintendo Switch Pro layouts, every action remappable), a soundtrack and effects synthesised live with WebAudio (no audio files; silent until the first touch, and Sound in the game's own menu hushes all of it, remembered between visits), localStorage saves (taken from the game's menu, never the title screen), a Bestiary inside the frame (the index and cards, over the game at any time, changing nothing), and full headless CLI / walkthrough testability. Every control is drawn on the picture itself, as a command strip worked by keys, controller, touch deck, or a finger on the glass. Everything is said once, inside the frame, in larger type on a phone; a hidden live region repeats it for screen readers. Continue reports “Could not open this save.” if the journey cannot be loaded.
+
+## Bestiary
+
+All eighty pieces turn all the way round.
+
+<!-- pieces: written by pieces.mjs -->
+- [Mola Strata](avatar.svg): 64×64; a sunfish spirit with a serrated sail crest, chanterelle horns, and a basalt keel
+- [Strata Roundel](roundel.svg): 128×128; a battened sail, an ocean sunfish, stepped basalt, and twin chanterelles composed as one emblem
+- [Nautilus Cairn](creature-nautilus-cairn.svg): 128×128; a chambered nautilus balanced on three river stones
+- [Lophius Geode](creature-lophius-geode.svg): 128×128; an anglerfish with needle teeth, a crystal lure, and a geode in its flank
+- [Hippocampus Fern](creature-hippocampus-fern.svg): 128×128; a seahorse with fern fins and a fiddlehead tail
+- [Saturnia Shale](creature-saturnia-shale.svg): 128×128; a moth with bedded shale wings, one slipped along a fault
+- [Corvus Flint](creature-corvus-flint.svg): 128×128; a raven knapped from flint among chips of struck stone
+- [Strix Burl](creature-strix-burl.svg): 128×128; an owl of bark and tree rings, one eye half shut
+- [Nodus Gneiss](creature-nodus-gneiss.svg): 128×128; a banded stone body tied into a knot with no head and no tail
+- [Lacuna Chert](creature-lacuna-chert.svg): 128×128; a hollow in the rock with an eye and one arm reaching out through the edge
+- [Rota Pyrite](creature-rota-pyrite.svg): 128×128; two interlocked wheels rimmed with eyes turning around a watching cube
+- [Arcus Karst](creature-arcus-karst.svg): 128×128; a limestone table walking on eight thin legs, towers on its back
+- [Medusa Obsidian](creature-medusa-obsidian.svg): 128×128; a drifting bell of black glass holding a night sky
+- [Persona Mica](creature-persona-mica.svg): 128×128; a mask split into thin sheets that have slid out of line
+- [Chorus Tufa](creature-chorus-tufa.svg): 128×128; ten stone pipes grown from one crust, every mouth open
+- [Hydra Halite](creature-hydra-halite.svg): 128×128; a stepped salt crystal with five necks of small cubes
+- [Talpa Anthracite](creature-talpa-anthracite.svg): 128×128; a coal mole with shut eyes, a star for a nose, and two pale hands
+- [Cetus Marl](creature-cetus-marl.svg): 128×128; a whale of bedded seafloor with fossils in its side and sea lilies on its back
+- [Stilla Calcite](creature-stilla-calcite.svg): 128×128; two cave beings cradling a single falling drop between four hands
+- [Oniscus Basalt](creature-oniscus-basalt.svg): 128×128; a giant sea louse paved in six-sided basalt columns
+- [Catena Opal](creature-catena-opal.svg): 128×128; a one-eyed bell leading a long spiral of opal beads
+- [Sopor Granite](creature-sopor-granite.svg): 128×128; a granite giant curled asleep under a hill with pines on its back
+- [Polypus Agate](creature-polypus-agate.svg): 128×128; eight banded arms curling out from one heavy-lidded eye
+- [Fumus Barite](creature-fumus-barite.svg): 128×128; a being of black smoke leaning out of a vent among tube worms
+- [Ala Selenite](creature-ala-selenite.svg): 128×128; six clear crystal wings framing a calm face and hanging blade
+- [Cometes Rime](creature-cometes-rime.svg): 128×128; a hound of faceted ice falling nose-first, mane streaming behind
+- [Ovum Regolith](creature-ovum-regolith.svg): 128×128; a cratered moon cracked like an egg, eyes peering from the dark inside
+- [Eclipsis Tektite](creature-eclipsis-tektite.svg): 128×128; a black glass disc standing in front of its own fire
+- [Anulus Chondrite](creature-anulus-chondrite.svg): 128×128; a small round world looking sideways over its ring of rubble
+- [Grus Iolite](creature-grus-iolite.svg): 128×128; a crane in flight holding a constellation inside its raised wing
+- [Satelles Kamacite](creature-satelles-kamacite.svg): 128×128; an iron satellite with etched panel wings and an eye in its dish
+- [Custos Pallasite](creature-custos-pallasite.svg): 128×128; a crescent-headed keeper robed in iron and crystal, holding a dark sun
+- [Agaricus Jasper](creature-agaricus-jasper.svg): 128×128; an old mushroom under a banded jasper cap with its young around it
+- [Filix Malachite](creature-filix-malachite.svg): 128×128; a coiled fern frond with one eye awake at the center
+- [Radix Peat](creature-radix-peat.svg): 128×128; a root-mind buried in black peat, folded around one open eye
+- [Drosera Amber](creature-drosera-amber.svg): 128×128; a sundew with amber beads on every lash and two curled arms
+- [Physarum Ochre](creature-physarum-ochre.svg): 128×128; a slime mould spreading in six lobes, an eye in each
+- [Lycoperdon Chalk](creature-lycoperdon-chalk.svg): 128×128; a chalk-white puffball asleep and breathing out watching spores
+- [Clathrus Cinnabar](creature-clathrus-cinnabar.svg): 128×128; a cage fungus risen from its egg with something small gripping the bars
+- [Arum Onyx](creature-arum-onyx.svg): 128×128; a striped hood of banded onyx with two level eyes inside
+- [Trigon Beryl](creature-trigon-beryl.svg): 128×128; an impossible triangle of three straight beams, an eye on each
+- [Furca Rutile](creature-furca-rutile.svg): 128×128; a block with a calm face, two shoulders, and three booted legs
+- [Plica Talc](creature-plica-talc.svg): 128×128; one long strip folded back and forth until the last fold looked down
+- [Tessera Slate](creature-tessera-slate.svg): 128×128; a pavement of sleeping faces, one come loose and wide awake
+- [Stella Galena](creature-stella-galena.svg): 128×128; a many-pointed solid balanced on its two longest points
+- [Vortex Bismuth](creature-vortex-bismuth.svg): 128×128; a square stair turning down inside itself with two small eyes at the bottom
+- [Libra Zircon](creature-libra-zircon.svg): 128×128; a circle and a square balanced on one beam, watching each other
+- [Umbra Graphite](creature-umbra-graphite.svg): 128×128; a small plain cube and the cube-headed shadow bending to inspect it
+- [Portitor Lignite](creature-portitor-lignite.svg): 128×128; a one-eyed ferryman poling three small passengers in a watching boat
+- [Textrix Chrysotile](creature-textrix-chrysotile.svg): 128×128; a weaver who is her own loom, her eyes shut and the cloth's eyes open
+- [Limen Travertine](creature-limen-travertine.svg): 128×128; a seated colossus of banded stone with a doorway for a chest
+- [Vigil Dolerite](creature-vigil-dolerite.svg): 128×128; a caped watcher folded on a stone post, three eyes on three horizons
+- [Excubitor Porphyry](creature-excubitor-porphyry.svg): 128×128; a horned guardian beast with a small door ajar in its side
+- [Cervus Fulgurite](creature-cervus-fulgurite.svg): 128×128; a stag guide with antlers of forked lightning glass, a flame at every tip
+- [Baiulus Dunite](creature-baiulus-dunite.svg): 128×128; a bent giant carrying a hill and a village by a strap across its brow
+- [Claviger Hematite](creature-claviger-hematite.svg): 128×128; a keeper of keys that is itself a key, a keyhole for a pupil
+- [Tripus Taenite](creature-tripus-taenite.svg): 128×128; three etched iron legs with eyes for knees and a young one beneath
+- [Instar Olivine](creature-instar-olivine.svg): 128×128; one being at four ages nested inside each other, four eyes down to one
+- [Scissio Breccia](creature-scissio-breccia.svg): 128×128; a stone being becoming two, one long eye still stretched between them
+- [Vesica Borax](creature-vesica-borax.svg): 128×128; a striped gasbag whose senses hang down on five neat strings
+- [Auris Troilite](creature-auris-troilite.svg): 128×128; five horns to hear by, a tiny one-eyed creature whispering into the largest
+- [Lingua Suevite](creature-lingua-suevite.svg): 128×128; a round dark thing of five open mouths, an eye at the tip of its tongue
+- [Reticulum Perovskite](creature-reticulum-perovskite.svg): 128×128; six eyes joined by twelve bones around nothing but a small dark heart
+- [Nidus Lonsdaleite](creature-nidus-lonsdaleite.svg): 128×128; a black comb of seven cells holding every age of its brood at once
+- [Giraffa Septaria](creature-giraffa-septaria.svg): 128×128; a giraffe too tall for its picture, its neck bent along the top edge and down again to look itself in the knees
+- [Canis Vermiculite](creature-canis-vermiculite.svg): 128×128; a dachshund with a concertina for a middle, the front half setting off, the back half still lying down
+- [Bufo Hiddenite](creature-bufo-hiddenite.svg): 128×128; a wide toad with its mouth open and somebody at home in it, reading by a lamp
+- [Erinaceus Ozokerite](creature-erinaceus-ozokerite.svg): 128×128; a hedgehog with seven striped candles for spines, looking up at the one that has gone out
+- [Cuculus Quartz](creature-cuculus-quartz.svg): 128×128; a cuckoo clock running late on two bird legs, its cuckoo calling back for it to hurry
+- [Pagurus Kaolin](creature-pagurus-kaolin.svg): 128×128; a hermit crab that has moved into a teapot, its lid worn for a hat, pouring itself a cup
+- [Milvus Aerinite](creature-milvus-aerinite.svg): 128×128; a kite that is both kinds of kite, with a mouse on the string who had only meant to hold it
+- [Felis Bitumen](creature-felis-bitumen.svg): 128×128; a black cat poured down a flight of stairs, wide awake at the bottom
+- [Helix Coquina](creature-helix-coquina.svg): 128×128; a snail with a tape measure for a shell, one eye on the road and one on the flag it set off from
+- [Spheniscus Cryolite](creature-spheniscus-cryolite.svg): 128×128; a penguin that is a refrigerator, holding its own door open and wondering what it came for
+- [Equus Wollastonite](creature-equus-wollastonite.svg): 128×128; a zebra coming undone, half its stripes already wound into a ball of wool behind it
+- [Crocodilus Phonolite](creature-crocodilus-phonolite.svg): 128×128; a crocodile that is a grand piano, its own keys for teeth and a small bird at the stool
+- [Lepus Mirabilite](creature-lepus-mirabilite.svg): 128×128; a rabbit in a starry waistcoat pulling a magician out of a hat by the hair
+- [Cygnus Steatite](creature-cygnus-steatite.svg): 128×128; a swan that is a bathtub, running itself, with a rubber duck aboard that is not impressed
+- [Anguis Electrum](creature-anguis-electrum.svg): 128×128; a snake that is an extension lead, about to plug itself into itself
+- [Bradypus Pumice](creature-bradypus-pumice.svg): 128×128; a sloth pegged out on the washing line between a pair of socks, dripping and content
+<!-- /pieces -->
