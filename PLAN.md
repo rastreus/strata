@@ -272,6 +272,25 @@ raised in time; and what is told at home is always the true one.
 **Risks.** This is the most writing of any phase, and the easiest to make muddy. One disagreement, one
 particular. The softlock and reach tests have to learn about the lead.
 
+**Added 2026-12-24,** from *Cause and pattern* in DESIGN.md. The phase is as it was. These say how to
+write it.
+
+- **The shape of play is notice, try, see, find out.** Something behaves oddly. The player tries
+  something practical. What follows is what would follow, whichever answer was taken. Then there is
+  something to know. In a thread these are what opens it, an answer, what turns it and what ties
+  it. Here the trying is mostly going to look, or coming back with another companion in front. No
+  try shuts the way to the finding.
+- **People may differ over what a thing means, as well as over what it was.** Let one or two of the
+  six do both. Going to look settles the particular, as above, and leaves the meaning
+  where it was. Both people can be helped, for the same pay, and neither answer carries a tally.
+  Keep the two kinds of difference in separate conversations, or neither will be heard.
+- **One of them may think again.** When those who hold a part have heard the others, their facts
+  come together. Their opinions need not.
+- **Some of what looks like chance has a condition.** It may be the hour, the day, who leads, or what
+  has been heard. It is the same in every seed, it can be noticed from inside the country, and it
+  holds when tried again. Market days and the Standing-Still already work this way. The seed itself
+  is never the thing to learn. Wild meetings keep their rolls, because moving one moves the walk.
+
 **Protects most:** reachability, route determinism.
 
 ### 8. The crescendo
@@ -290,6 +309,23 @@ requires has become harder to have by the time it is asked for.
 
 **Risks.** The figures can be met by padding. Count what is asked, then play it. Act II is five times
 the length of Act I, so most of the work is there. New tallied answers can move the endings.
+
+**Added 2026-12-24,** from *Cause and pattern* in DESIGN.md. This is what the rework is held to.
+
+- **The same four steps, with two things in hand.** Where a meeting asks for two known things, trying
+  one alone shows something true about the other. That is a consequence, and not only a refusal.
+- **Conditions may be paired** once each has been met alone: an hour and a companion, say. Nothing
+  the spine requires waits on one.
+- **Four questions for each creature whose meeting is reworked.** Does its outline read at its own size?
+  Is there one uncanny detail? Has it one ordinary need? Is there one thing it does that a player can find
+  out by trying? The first two are read off the drawing, which stays as it is. Write down anything
+  short and leave it. The last two are writing, and can be put right here.
+- **New writing is measured too.** Ordinary words. Nobody explains the game, and no group exists
+  to. People disagree, get things wrong and think again. No voice says that a loss was meant, or
+  was for the best.
+- **The field note is the voice for what is observed:** what was seen, what was tried, what is still
+  not known, and something practical to bring next time. One line is enough. It has no number,
+  because a number says how many there are.
 
 **Protects most:** five endings, no dead ends, the four roads in any order.
 
