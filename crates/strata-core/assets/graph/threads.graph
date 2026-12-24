@@ -9,6 +9,8 @@ open pier_letter/start/0,1,2
 turn letter_due/start/0,1,2
 tie writing_desk/start/0,1,2
 kept I sat down at the desk with a wet pen in my hand.
+say I had the wet pen in my hand.
+reply "Then whose hand was it when I saw it writing?"
 
 @thread minnow
 local A minnow goes round and round the last pool. Never in a hurry.
@@ -17,6 +19,8 @@ question How big a world does one minnow need?
 open tide_pool/start/0,2 tide_pool/asked/0,1
 tie minnow_grown/start/0,1,2
 kept The fish that knew me was the size of a barn.
+say The minnow knew me. It was as big as a barn.
+reply "I lent it a thimble. Oh dear."
 
 @thread net
 local One blink and the net has another knot. I keep both eyes open.
@@ -25,6 +29,8 @@ question Who is tying the knots while I blink?
 open pole_net/start/0,1,2
 tie ordeal_knot/start/1
 kept There were six eyes at the other side of the net.
+say There were six eyes on the far side of the net.
+reply "I waved at one. I hope the others saw."
 
 @thread bell
 local The harbour bell swings without a sound. Makes my ears ache.
@@ -34,6 +40,8 @@ open soft_bell/start/0,1,2
 turn chorus_parley/start/2
 tie bell_answer/start/0,1,2,3
 kept The rope hung out of the clouds, worn to the shape of a hand.
+say The bell rope fits a hand exactly.
+reply "I always thought it wore the hand to fit."
 
 @thread window
 local A light in a house without a door. Somebody up late again.
@@ -42,6 +50,8 @@ question Who sits up behind the one lit window?
 open lit_window/start/0,1,2
 tie vigil_eyes/start/2
 kept One sister reads and the other looks.
+say One sister reads. The other looks.
+reply "And all this time I've been waving at the wrong window."
 
 @thread cup
 local Two cups on the table and one still warm. Funny, for an empty house.
@@ -50,6 +60,8 @@ question Who else has tea in my house?
 open second_cup/start/0,1,2
 tie walker/start/5
 kept They thought the house was being nice to them.
+say They thought the house was being kind.
+reply "I wonder what it made of the saucer I put out."
 
 @thread floor
 local The floorboards go up and down. Just a finger's width.
@@ -58,6 +70,8 @@ question Who moves when the floorboards rise?
 open under_floor/start/0,1,2
 tie baiulus_strap/start/2,3 waking/start/1,5
 kept There is somebody very large underfoot.
+say There's somebody very large underfoot.
+reply "I shall take these off." A small struggle with a boot.
 
 @thread stone
 local Somebody wrote DO NOT on a stone in pencil. I wonder how long that will hold.
@@ -66,6 +80,8 @@ question Why are there four stones for a cairn that stands on three?
 open fourth_stone/start/1,2
 tie mentor_lesson/start/3 mentor_leave/start/0,2
 kept Three will do for travelling. The fourth is a possibility.
+say Three for travelling. A fourth in case.
+reply "In case of what?" A pause. "Oh. In case of whom."
 
 @thread name
 local The last line of the ledger had a date and no name. Poor thing.
@@ -74,6 +90,8 @@ question What becomes of a line in the ledger?
 open ledger_name/start/0,1,2
 tie wind_toll/start/0,1,2
 kept Even a blank will serve the wind for a word.
+say Even a blank will do for the wind.
+reply "And I've been giving it my good words."
 
 @thread ink
 local A name got out of the ledger with the ink still wet. Tiny tracks, I hear.
@@ -82,6 +100,8 @@ question How far can a wet word walk?
 open lost_line/errand/0 stray_name/start/0,1
 tie stray_name/found/0,1
 kept Raft was here before the houses.
+say Raft was here before the houses.
+reply "That's why the oldest floorboards have rowlocks."
 
 @thread roots
 local A smell of sea coming up through the roots. I had a noseful of it.
@@ -90,6 +110,8 @@ question What grows the other way up?
 open root_door/start/1
 tie root_grove/start/0,1,2
 kept An orchard in flower hangs from the roof of the sea.
+say An orchard flowers on the roof of the sea.
+reply "So it was a petal. I put it back in the shell."
 
 @thread draught
 local A cold draught coming up between the roots. Right up the trouser leg.
@@ -99,6 +121,8 @@ open root_door/start/0,2
 turn radix_parley/news/1
 tie cetus_parley/start/4,6
 kept The other side of the door belongs to Cetus.
+say It's Cetus on the other side of that door.
+reply "I knocked once. The whole door knocked back."
 
 @thread vote
 local The mushrooms took a vote. One slept right through it.
@@ -108,6 +132,8 @@ open ring_vote/start/0,1,2
 turn radix_parley/news/0
 tie verdict/start/0,1,2
 kept The answer came uphill on a single spore.
+say The answer came uphill on a spore.
+reply "I held my breath all the way through the count."
 
 @thread coat
 local A scarecrow had the very same coat as a passer-by. Awkward.
@@ -117,6 +143,8 @@ open scarecrow/start/0,1,2
 turn ferry_fare/start/2
 tie walker/start/4
 kept The other coat had the missing button.
+say The button was on the other coat.
+reply "Then who put this one in my pocket?"
 
 @thread credit
 local A beetle sells seeds on credit. I wouldn't like to owe a beetle.
@@ -126,6 +154,8 @@ open seed_seller/start/0
 turn libra_scale/start/0
 tie bloom_due/start/0,1,2
 kept The flowers opened and there was my name on a leaf.
+say My name came out on a leaf.
+reply "Was it in your writing?" You hadn't thought to look.
 
 @thread fruit
 local Two kinds of fruit on one tree. I feel for the trunk.
@@ -134,6 +164,8 @@ question Which half of the tree bears the better fruit?
 open two_fruits/start/0,1,2
 tie kettle/start/2,3,4
 kept Both halves claimed the jam.
+say Both halves wanted the jam.
+reply "I only gave them one spoon."
 
 @thread weather
 local A storm took up a corner of the glasshouse. Years it stayed there.
@@ -142,6 +174,8 @@ question How long can a storm stay in one place?
 open glass_weather/start/0,1,2
 tie iron_rain/start/2,3,4 cervus_glass/start/1
 kept Weather can outlast its first flash by years.
+say A flash can last for years.
+reply "I shut my eyes for that one. Is it over?"
 
 @thread seventh
 local The oldest lobe went measuring the wood. Still going round, I hear.
@@ -150,6 +184,8 @@ question Why does the count keep starting over?
 open find_seventh/errand/0 seventh/start/0,1
 tie seventh/home/0,1
 kept Both ends of the line led home.
+say Both ends led home.
+reply "How did they know which end to leave by?"
 
 @thread giant
 local Whoever carved that giant left a warm chisel behind. Just stepped out, I suppose.
@@ -159,6 +195,8 @@ open half_statue/start/0,1,2
 turn claviger_ring/start/2
 tie statue_turned/start/0,1,2,3
 kept Two grooves led from the work to the sea. The giant had moved.
+say The giant moved. There are two grooves.
+reply "I used to sit in one of those and eat my lunch."
 
 @thread quarry
 local The stones went on strike. Tired of holding things up.
@@ -167,6 +205,8 @@ question Who else knows what it costs to hold things up?
 open worker_tally/start/0
 tie chorus_parley/start/3 her_eye/start/0
 kept The stones have company.
+say The stones have company.
+reply "I do hope they like a long silence."
 
 @thread clock
 local The clock pointed to NEARLY. That's about when I got there.
@@ -175,6 +215,8 @@ question Where is the other hand of the clock?
 open slow_clock/start/0,1,2
 tie hour_late/start/0,1,2,3
 kept The sun had it.
+say The sun had the missing hour.
+reply "I knew it. There was time for a second shadow."
 
 @thread ribs
 local The water plays on the ribs of a whale. Almost a tune.
@@ -183,6 +225,8 @@ question Who remembers the tune the water plays?
 open whale_fall/start/0,1,2
 tie cetus_parley/start/1,2,3
 kept Cetus knew those ribs.
+say Cetus knew those ribs.
+reply "I thought I was the only one who recognised them."
 
 @thread afternoon
 local The dark bought an afternoon. I wonder what it does for the evenings.
@@ -191,6 +235,8 @@ question Where does a sold afternoon go?
 open dark_offer/start/0
 tie memory_stall/start/0,1,2,3
 kept There was a summer lawn in a jar.
+say There was a summer lawn in a jar.
+reply "Was there a bare patch under the swing?"
 
 @thread star
 local A hole drilled for a star. Somebody wrote ANY IDEAS beside it.
@@ -199,6 +245,8 @@ question Where could one spare star be kept?
 open star_gap/start/0,1,2
 tie grus_wing/start/1 custos_parley/start/2,3
 kept A light in the sky can be carried by hand or wing.
+say A light can travel by hand or wing.
+reply "I saw it change hands. I took it for a blink."
 
 @thread cradle
 local A rib rolled out of a lantern. Light spills out on one side now.
@@ -207,3 +255,5 @@ question What could fit inside a single rib?
 open mend_frame/errand/0 spare_rib/start/0,1
 tie spare_rib/rock/0,1
 kept The hollow was worn smooth like a cradle.
+say The hollow was smooth as a cradle.
+reply "I used to hum when I passed it. I couldn't tell you why."

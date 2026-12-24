@@ -386,3 +386,40 @@ fn no_condition_can_charge_for_seeking() {
     }
     assert_eq!(graph::resolve_ending(&a).id, graph::resolve_ending(&b).id);
 }
+
+#[test]
+fn every_tie_can_be_told_and_every_country_recognises_its_own() {
+    use strata_core::folk;
+    let mut s = GameState::new(42);
+    s.run.clock = Some(900);
+    for (home, id) in [
+        ("shallows", "hydra"), ("grown", "filix"), ("stone", "rota"),
+        ("deep", "stilla"), ("sky", "cometes"),
+    ] {
+        s.player.map_id = home.into();
+        folk::heard(&mut s, id);
+        assert!(folk::talk(&s, id).unwrap().choices.is_empty());
+        s.run.standing.insert(home.into(), 1);
+        let d = folk::talk(&s, id).unwrap();
+        let more = folk::answer(&mut s, &d.choices[1].next_id).unwrap().0;
+        assert_ne!(more.lines, d.lines);
+    }
+    for t in &graph().threads {
+        let a = &t.open[0];
+        let seed = (0..10_000).find(|&seed| graph::seed::present(seed, graph().hub(&a.hub).unwrap())).unwrap();
+        let mut s = GameState::new(seed);
+        reach_opening(&mut s, a);
+        open(&mut s, a);
+        if t.read(&s).unwrap().tied.is_none() {
+            assert!(tie(&mut s, &t.tie));
+        }
+        assert!(s.run.rewarded.contains(&t.id));
+        s.player.map_id = "deep".into();
+        s.run.clock = Some(900);
+        folk::heard(&mut s, "stilla");
+        let d = folk::talk(&s, "stilla").unwrap();
+        let c = d.choices.iter().find(|c| c.label == t.say).unwrap();
+        assert!(!t.say.is_empty());
+        assert_eq!(folk::answer(&mut s, &c.next_id).unwrap().0.lines, [t.reply.clone()]);
+    }
+}

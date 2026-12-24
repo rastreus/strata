@@ -501,19 +501,86 @@ impl Said {
     }
 }
 
+/// There is time for the traveller's news when she stops a second time.
+/// Leave the first conversation, including any business, intact.
+fn confidence(s: &GameState) -> Option<(&'static str, &'static str)> {
+    let home = country(&s.player.map_id);
+    if *s.run.standing.get(home)? <= 0 { return None; }
+    Some(match home {
+        "shallows" => ("\"Oh, it's you. Sit here. Mind that cup, it's been put out for somebody.\"",
+            "\"Nobody uses it. Somebody washes it every morning, though.\""),
+        "grown" => ("\"Saved your place. See that gap in the queue? It's been moving all morning.\"",
+            "\"It went round the back of the tree and came out ahead of us.\""),
+        "stone" => ("\"Come in close. The big one was facing this way yesterday. I'd swear to it.\"",
+            "\"I know because I had my lunch in the shade of its nose.\""),
+        "deep" => ("\"I can tell you this. There's blossom in the water again.\"",
+            "\"Put your ear to a shell in spring. All you hear is bees.\""),
+        "sky" => ("\"You're among friends. Hold still a moment. You've got two shadows.\"",
+            "\"One keeps very good time. The other likes to stop and watch the birds.\""),
+        _ => return None,
+    })
+}
+
+fn exchange(s: &GameState, id: &str, page: usize) -> Option<DialogueState> {
+    let post = TOWN.iter().chain(ABROAD).find(|p| p.id == id)?;
+    let sp = species_by_slug(post.slug)?;
+    let known = confidence(s);
+    let tales: Vec<_> = graph::threads(s).into_iter().rev()
+        .filter(|f| f.tied.is_some()).map(|f| f.thread).collect();
+    if known.is_none() && tales.is_empty() { return None; }
+    let line = known.map_or("\"You've been somewhere. What did you see?\"", |k| k.0);
+    let mut d = make_dialogue(&format!("{id}_again"), sp.name, Some(sp.slug),
+        vec![line], vec![("Say goodbye", "leave")], None);
+    let mut offer = |label: &str, topic: &str| d.choices.push(crate::state::DialogueChoice {
+        label: label.into(), next_id: format!("tell:{id}:{topic}"),
+    });
+    if known.is_some() { offer("Go on.", "more"); }
+    for t in tales.iter().skip(page).take(3) {
+        offer(&t.say, &t.id);
+    }
+    if page + 3 < tales.len() { offer("Something else", &(page + 3).to_string()); }
+    Some(d)
+}
+
+fn tell(s: &GameState, what: &str) -> Option<DialogueState> {
+    let (id, topic) = what.split_once(':')?;
+    if let Ok(page) = topic.parse() { return exchange(s, id, page); }
+    let sp = species_by_slug(TOWN.iter().chain(ABROAD).find(|p| p.id == id)?.slug)?;
+    let line = if topic == "more" {
+        confidence(s)?.1
+    } else {
+        &graph::threads(s).into_iter().find(|f| f.tied.is_some() && f.thread.id == topic)?.thread.reply
+    };
+    Some(make_dialogue("heard_news", sp.name, Some(sp.slug), vec![line], vec![], None))
+}
+
 /// An opening line for anybody in the tables above. None if there is no such person.
 pub fn talk(s: &GameState, id: &str) -> Option<DialogueState> {
     let slug = [TOWN, ABROAD, DOORSTEP].into_iter().flatten().find(|p| p.id == id)?.slug;
     let name = species_by_slug(slug).map_or("The Table", |sp| sp.name);
-    let said = if slug.is_empty() {
+    let mut said = if slug.is_empty() {
         furniture(s, id)
     } else if id.starts_with("door_") {
         crate::doorstep::talk(s, id)?
     } else if s.run.spoke.iter().any(|k| k == id) {
+        if let Some(d) = exchange(s, id, 0) { return Some(d); }
         Said::of(&format!("{id}_again"), &[again(s, id)])
     } else {
         said(s, id, now(s).unwrap_or(UNLANDED))
     };
+    // Give her a reason to linger without adding a press to the road.
+    if !slug.is_empty() && !id.starts_with("door_") && said.choices.is_empty() {
+        let invite = if confidence(s).is_some() {
+            " \"Stay a bit. I know you.\""
+        } else if graph::threads(s).iter().any(|f| f.tied.is_some()) {
+            " \"What about you?\""
+        } else { "" };
+        if let Some(last) = said.lines.last_mut() {
+            if last.chars().count() + invite.chars().count() <= 215 {
+                last.push_str(invite);
+            }
+        }
+    }
     let name = if id == "stall" { "The Stall" } else { name };
     Some(make_dialogue(
         &said.id,
@@ -704,6 +771,7 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
 pub fn answer(s: &mut GameState, id: &str) -> Option<(DialogueState, &'static str)> {
     let (kind, what) = id.split_once(':')?;
     match (kind, what) {
+        ("tell", _) => Some((tell(s, what)?, "blip")),
         ("wed", _) => {
             let first = match what {
                 "spoon" => {
