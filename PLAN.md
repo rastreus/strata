@@ -1,6 +1,6 @@
 # The unknown, in phases
 
-How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 3 are
+How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 4 are
 built. The rest is design only. Each phase is one job, leaves the game whole, and can ship alone.
 Russell's decisions are at the end, and each phase names the ones it waits for. He took all
 sixteen as recommended on 2026-12-24.
@@ -172,6 +172,16 @@ leave the Roundel knowing something is wrong, that it is theirs to put right, an
 next. Keep the number of lines in each conversation, because every line is a turn in the 1,126.
 
 **Protects most:** the spine, the turn count.
+
+**Built 2026-12-24.** The Roundel asks for the four notes. Neither its
+closed beat nor the mentor explains them. Two keepers on different roads
+have a part each, in either order. All eighty cards stay open. The quilt
+keeps its picture and bears its own name. A save made during either shore
+conversation resumes on the same line with the new words.
+
+The line audit is in result.txt. The shore tests include unchosen replies,
+the Journal, the live words and the state layer. No conversation gained a
+turn. The walkthrough and both matrices match f8aae60 byte for byte.
 
 ### 5. Oddity before errand
 

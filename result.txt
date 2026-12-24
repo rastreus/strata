@@ -1,51 +1,105 @@
-Phase 3 — The Journal asks
-24 December 2026 · main · based on 8d9cb0f
+Phase 4 — Answers held back
+24 December 2026 · main · based on f8aae60
 
-The first line comes from the crossing. Portitor still says the same ten lines.
-The current beat keeps its question until the next beat opens. Victory closes
-the last one. Only closed beats have names and summaries.
+The Roundel asks the traveller to sound four flat notes. It still points to
+Nautilus and the quilt. The ledger has no column for what happened. The
+Journal remembers the request when the beat closes. Each road keeper has
+only a part, heard before the choice of how to meet them, in either order.
 
-Questions stay in discovery order with the place where they arose. The page
-uses a dashed line for a loose question, a double line and a heavier sentence
-for a tied one, and a faint dotted line for one gone by. Each has a screen reader
-label. There are no totals or ticks. The Journal scrolls as one page.
-strata_state carries up to five recent discoveries. The full view keeps them
-all and agrees with a fresh reading after a change of seed, closure or answer.
-The save format, storage keys, route and next-step guidance are unchanged.
+All eighty Bestiary cards stay open with their species names. The two
+inspect hints keep their practical advice. The quilt still has its original
+drawing. Its name in the country, the live words and the state layer is now
+Your Quilt. Old saves carrying the former lines of the call or first lesson
+resume with the new words at the same position. No save field, storage key,
+choice, tally or conversation length changed.
 
-Verification
+Line audit
 
-Cargo passed 102 tests, including old saves, the fresh and kept views, and
-playable answers across 10,000 seeds. The browser binary matches a clean
-release build. The performance ledger records a 9,935 byte increase in Wasm
-and 4,181 bytes more compressed.
+These are first possible hearings. A line can still be heard on a later
+visit. Numbers refer to fc0b65c under crates/strata-core, with Rust files
+in src, graph files in assets/graph and signs in assets/maps. The references
+keep the answers in the game.
+
+I · The shore
+
+  doorstep.rs 25–26 and state.rs 110 keep the crossing and first question.
+  dialogue.rs 174–177 (call at 11), 191, 216 and 248–249 (ledger at 12)
+  give the wrong, the request and the next person. See also cottage.map 25
+  and shallows.graph 31. The desk can carry endings.graph 13, 25, 37, 49
+  or 60 from a previous journey. None gives a cause.
+  state.rs 111–114 and 127–131 cover the other questions and closed lines.
+  The call closes at 128. The threshold line first shows as II begins.
+  dialogue.rs 263, 265 and 272 give the latch, key and parcel on a return
+  to Nautilus. These directions are available before leaving the village.
+  state.rs 283 describes the glass. Neither the glass nor the ledger names
+  the sleeper. species.rs 94 and 672 no longer identify a role or a lock.
+  The drawing described at 670–671 remains visible from the start.
+
+II · The four roads
+
+  dialogue.rs 345–346 gives the four keepers. Arcus at 581 hears a fault
+  without tracing its cause. Chorus at 605 gives the reason without a name.
+  Cetus at 788 gives the name without the reason. Custos at 850 speaks
+  only for the Sky, which may have been first. See also 545, 593, 776 and
+  862 for the local effects and the keeper's question.
+  state.rs 115 and 199–202, dialogue.rs 1333, 1341, 1354, 1362 and
+  species.rs 252, 286, 441, 475 cover the question, notes and gifts.
+  grown.graph 57, 67, 144, 202, 285–286, deep.graph 210, 214, 218, 224
+  and sky.graph 112, 120, 212, 223, 275–301 give the optional accounts.
+  The other stair in shallows.graph 296, stone.graph 39 and deep.graph
+  4–19 is a local story, separate from the crossing.
+  dialogue.rs 263–265, 280–282, 289–290, 712, 803, 814, 825 and
+  state.rs 284–289 follow the parcel through the key. Excubitor counts
+  at dialogue.rs 893–896, promises the key at 901 and, with four notes
+  but no key, points to the outstanding exchange at 875. sky.map 52
+  names the way. Opening the door itself starts III.
+
+III · The stair
+
+  dialogue.rs 883–885, 1297, sky.graph 308, 314, 318, roads.rs 34–35
+  and species.rs 675 cover the opening, the post and the crossing.
+  state.rs 132 first appears here, followed by 133–138 as beats close.
+  Questions 116–121 and the act title at 88 now belong to this act.
+  dialogue.rs 943, 959, 970, 984–985, 992, 999–1000, 1011–1012,
+  1370, 1374 and 1380 cover the warning, road, basin and return.
+  state.rs 277, 292, quiet_rim.map 50 and species.rs 95–97 give the
+  item's purpose, the sign and the encounter.
+  roads.graph 105, 113 and rim.graph 142, 167–226, 244–287, 289–326
+  hold the optional glimpses, the choices at the knot and shadow, the
+  waking and the questions afterwards.
+  dialogue.rs 133–150 and endings.graph 7–12, 19–24, 31–36, 43–48
+  and 54–59 give the five homecomings and what each costs. Only the
+  separate desk echoes can travel back to I.
+
+Checks
+
+Cargo passed 104 tests, including directions_follow_the_parcel_in_hand
+unchanged. The shipped Wasm matches a clean build. The ledger records
+755 bytes more raw and 375 bytes more compressed.
 
 Seed 42 reached victory in 1,126 turns and 12 beats. Both matrices reached
-all five endings across 18 runs each, with 12 beats in every run.
-The walkthrough and both matrix reports matched 8d9cb0f byte for byte.
+all five endings across 18 runs each, every run at 12 beats. The walkthrough
+and both reports matched f8aae60 byte for byte.
+All 36 individual command traces and run reports also matched the parent.
 
-The first serial Node run hit the Bestiary phone race in “on a phone,
-pull-down and rapid sheet/viewer transitions never race or lose the place”
-at tests/bestiary-page.test.js:342. The scroll position drifted by 153 pixels.
-It passed alone here and on 8d9cb0f. The complete serial rerun with Chrome
-passed all 227 tests with none skipped.
+Node passed all 229 tests serially with Chrome under /strata/. Nothing
+skipped or needed a retry. The new replay checks the call, the Journal
+before and after the beat closes, the live words, L and strata_state,
+then hears each half on its own road.
 
-All 67 rest views matched pixel for pixel. No reference moved or was recorded.
-The Journal is a menu over the picture, outside those references. Its island
-map now frames the first piers more closely so a phone can show the name
-legibly under the question. The mainland chart retains its coordinates.
+All 67 rest views matched pixel for pixel. No reference moved or was
+recorded. The dialogue overlays are outside the rest pictures. The
+quilt's spoken name changed without changing its image.
 
-Reviewed the game, Bestiary and country at desktop and phone widths in light
-and dark under /strata/. Overflow, console, theme persistence and reduced
-motion checks passed. Up and Down reached both ends of the Journal at 390
-and 320 pixels.
+Reviewed desktop and phone screenshots of play, Bestiary and country in
+light and dark. Overflow, console, theme persistence and reduced motion
+checks passed. The call, first lesson and both keepers' lines also fit
+with the controls and available answers at 320 by 568.
 
 Russell, when you play
 
-Open the Journal as soon as you step off the boat. Does the first question
-sound like something you carried ashore? At the far pier, check that you can
-read the map and still know what to do when you close the page.
+When the Roundel falls quiet, do you know what it wants of you and who
+to see next? Read the entry after the quilt. Does the question still hold?
 
-After a few discoveries, read the questions together. Does any one feel like
-an assignment or give away its answer? Watch what changes when a beat closes.
-When a question fades, does it feel possible to leave it there and walk on?
+Try reaching Stone before the Deep, then the other way round. What did
+you make of the first voice by itself? When did the two belong together?
