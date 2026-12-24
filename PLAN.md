@@ -59,7 +59,7 @@ A phase is not done until all of these hold.
   every seed, so there are none.
 - **The endings keep their balance.** `supply()` weighs every tallied answer in the graph. A
   new answer carries no tally unless the job means it to and shows the matrices.
-- **The picture is untouched.** All 67 rest views stay pixel-exact unless a phase says otherwise.
+- **The picture is untouched.** All 67 rest views, every one of the country, stay pixel-exact.
   Text fits the box: 215 characters a line, 56 an answer, 44 a title.
 - **The usual finish.** AGENTS.md's, whole. A new pin is recorded with its reason and
   Russell's word. It is never quietly changed to match.
@@ -166,7 +166,8 @@ reward before the deed; and the marks of seeds 0 to 199 stand where they stood.
 
 **Risks.** `each_errand_opens_a_local_mark_and_pays_bond_without_moving_the_spine` checks that the
 mark is shut until asked. It changes on purpose. A mark that opens early must not close
-its errand's conversation behind it.
+its errand's conversation behind it. A mark drawn sooner could also come into a rest view, so check
+that before starting.
 
 **Protects most:** planting, the spine that counts nothing.
 
