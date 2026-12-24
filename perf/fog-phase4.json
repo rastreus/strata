@@ -1,0 +1,101 @@
+{
+  "wasm": 665084,
+  "gzip": 237965,
+  "shipped_match": true,
+  "wasm_s": 7.472498791990802,
+  "cli_s": 9.841799124958925,
+  "steps": {
+    "commands": 4268,
+    "ns": [
+      475.1152764761012,
+      472.08880037488285,
+      475.91565135895036,
+      483.0325679475164,
+      475.9058106841612,
+      477.07755388940956,
+      471.4247891283974,
+      474.48055295220246,
+      471.35660731021557
+    ],
+    "new_run_ns": [
+      56167.0,
+      56416.0,
+      56000.0,
+      56750.0,
+      59584.0,
+      57833.0,
+      56709.0,
+      56209.0,
+      56167.0
+    ]
+  },
+  "victory": {
+    "battles_won_befriend": 17,
+    "battles_won_fight": 0,
+    "beats_visited": 12,
+    "befriended": 16,
+    "level": 8,
+    "mode": "victory",
+    "party_size": 3,
+    "seed": 42,
+    "seen": 16,
+    "trading_complete": true,
+    "turns": 1126
+  },
+  "walk": [
+    0.007942292024381459,
+    0.007998916087672114,
+    0.008283125003799796,
+    0.007846250082366168,
+    0.00776558299548924,
+    0.008056832943111658,
+    0.00810070801526308
+  ],
+  "matrix_endings": [
+    "The Chord Held",
+    "The Open Quiet",
+    "The Struck Bell",
+    "The Tide on Loan",
+    "The Traded Quilt"
+  ],
+  "matrix": [
+    0.11069816700182855,
+    0.11074679205194116,
+    0.11256491590756923
+  ],
+  "heed_endings": [
+    "The Chord Held",
+    "The Open Quiet",
+    "The Struck Bell",
+    "The Tide on Loan",
+    "The Traded Quilt"
+  ],
+  "heed": [
+    0.11412208306137472,
+    0.11357387504540384,
+    0.11339666706044227
+  ],
+  "browser_us": {
+    "init": [
+      41.98875000000001,
+      42.41042,
+      42.49291999999997
+    ],
+    "step": [
+      15.31227530459232,
+      15.298559044048742,
+      15.383249297094643
+    ]
+  },
+  "opening_bytes": [
+    1455,
+    156
+  ],
+  "label": "fog-phase4",
+  "revision": "f8aae605e80b4e2c2f1d0917e9e539f70cbda7a2",
+  "host": "macOS-27.3-arm64-arm-64bit",
+  "rust": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "native": "release",
+  "python": "3.11.7",
+  "cargo": "[workspace]\nresolver = \"2\"\nmembers = [\n    \"crates/strata-core\",\n    \"crates/strata-wasm\",\n    \"crates/strata-cli\",\n]\n\n[profile.release]\nopt-level = \"z\"\nlto = true\ncodegen-units = 1\nstrip = true\n\n# The graph proofs play thousands of runs; unoptimised they take minutes.\n[profile.dev]\nopt-level = 2\n\n# Native pilots and CLI benchmarks favour speed. Keep browser release small.\n[profile.speed]\ninherits = \"release\"\nopt-level = 3\n"
+}
