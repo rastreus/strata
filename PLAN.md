@@ -1,6 +1,6 @@
 # The unknown, in phases
 
-How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 4 are
+How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 5 are
 built. The rest is design only. Each phase is one job, leaves the game whole, and can ship alone.
 Russell's decisions are at the end, and each phase names the ones it waits for. He took all
 sixteen as recommended on 2026-12-24.
@@ -179,7 +179,7 @@ have a part each, in either order. All eighty cards stay open. The quilt
 keeps its picture and bears its own name. A save made during either shore
 conversation resumes on the same line with the new words.
 
-The line audit is in result.txt. The shore tests include unchosen replies,
+The line audit is in result.txt at `60d1ffd`. The shore tests include unchosen replies,
 the Journal, the live words and the state layer. No conversation gained a
 turn. The walkthrough and both matrices match f8aae60 byte for byte.
 
@@ -201,6 +201,18 @@ its errand's conversation behind it. A mark drawn sooner could also come into a 
 that before starting.
 
 **Protects most:** planting, the spine that counts nothing.
+
+**Built 2026-12-24.** All three marks stand from the first visit. The
+first answer there can open the question and the second ties it. A later
+conversation stays open and the same question stays tied. Strix and
+Tessera speak of the trouble. Each loose question has a local telling
+and one detail that travels badly. Gossip takes no extra turn.
+
+The pilots still follow up the errands they took. The walkthrough and
+both matrices match `60d1ffd` byte for byte. No planting moved in seeds
+0 through 199. Four views in the Shallows and one on the Rim now show
+the stones sooner. The five views and the check against the old pictures
+are in result.txt.
 
 ### 6. What seeking earns
 

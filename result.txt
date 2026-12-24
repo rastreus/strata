@@ -1,105 +1,86 @@
-Phase 4 — Answers held back
-24 December 2026 · main · based on f8aae60
+Phase 5 — Oddity before errand
+24 December 2026 · main · based on 60d1ffd
 
-The Roundel asks the traveller to sound four flat notes. It still points to
-Nautilus and the quilt. The ledger has no column for what happened. The
-Journal remembers the request when the beat closes. Each road keeper has
-only a part, heard before the choice of how to meet them, in either order.
+All three oddities could come forward without moving the walk. None
+waits on Russell’s word.
 
-All eighty Bestiary cards stay open with their species names. The two
-inspect hints keep their practical advice. The quilt still has its original
-drawing. Its name in the country, the live words and the state layer is now
-Your Quilt. Old saves carrying the former lines of the call or first lesson
-resume with the new words at the same position. No save field, storage key,
-choice, tally or conversation length changed.
+The road and the conversation
 
-Line audit
+  stray_name · Shallows · Nautilus
+  seventh · Grown Country · Physarum
+  spare_rib · Quiet Rim · Reticulum
 
-These are first possible hearings. A line can still be heard on a later
-visit. Numbers refer to fc0b65c under crates/strata-core, with Rust files
-in src, graph files in assets/graph and signs in assets/maps. The references
-keep the answers in the game.
+Each stands where the seed put it. From a distance the eye and the ear
+get the same stack of stones as anywhere else. The Rim title is now
+A Hollow in the Bone. The former title gave away the second line.
 
-I · The shore
+The first answer at the stones opens the question if it is new. The
+second ties it. Going to the stones first leaves the conversation there
+for later. The Journal keeps the first place and a single tied question.
+Taking the errand first still leaves a loose question until the deed.
 
-  doorstep.rs 25–26 and state.rs 110 keep the crossing and first question.
-  dialogue.rs 174–177 (call at 11), 191, 216 and 248–249 (ledger at 12)
-  give the wrong, the request and the next person. See also cottage.map 25
-  and shallows.graph 31. The desk can carry endings.graph 13, 25, 37, 49
-  or 60 from a previous journey. None gives a cause.
-  state.rs 111–114 and 127–131 cover the other questions and closed lines.
-  The call closes at 128. The threshold line first shows as II begins.
-  dialogue.rs 263, 265 and 272 give the latch, key and parcel on a return
-  to Nautilus. These directions are available before leaving the village.
-  state.rs 283 describes the glass. Neither the glass nor the ledger names
-  the sleeper. species.rs 94 and 672 no longer identify a role or a lock.
-  The drawing described at 670–671 remains visible from the start.
+The two orders earn the same bond and the same consequences for the
+same answers. Someone who comes straight across without a companion
+can stop for the word alone. Fern gets that bond on joining.
 
-II · The four roads
+Strix misses a sound. The pines can be heard before Strix has spoken.
+Vigil has seen a tile sit up. The tile moves underfoot before Tessera
+speaks of the sea. Gifts are named only after the deed. A save paused
+during the old offer from Strix resumes without the promise.
 
-  dialogue.rs 345–346 gives the four keepers. Arcus at 581 hears a fault
-  without tracing its cause. Chorus at 605 gives the reason without a name.
-  Cetus at 788 gives the name without the reason. Custos at 850 speaks
-  only for the Sky, which may have been first. See also 545, 593, 776 and
-  862 for the local effects and the keeper's question.
-  state.rs 115 and 199–202, dialogue.rs 1333, 1341, 1354, 1362 and
-  species.rs 252, 286, 441, 475 cover the question, notes and gifts.
-  grown.graph 57, 67, 144, 202, 285–286, deep.graph 210, 214, 218, 224
-  and sky.graph 112, 120, 212, 223, 275–301 give the optional accounts.
-  The other stair in shallows.graph 296, stone.graph 39 and deep.graph
-  4–19 is a local story, separate from the crossing.
-  dialogue.rs 263–265, 280–282, 289–290, 712, 803, 814, 825 and
-  state.rs 284–289 follow the parcel through the key. Excubitor counts
-  at dialogue.rs 893–896, promises the key at 901 and, with four notes
-  but no key, points to the outstanding exchange at 875. sky.map 52
-  names the way. Opening the door itself starts III.
-
-III · The stair
-
-  dialogue.rs 883–885, 1297, sky.graph 308, 314, 318, roads.rs 34–35
-  and species.rs 675 cover the opening, the post and the crossing.
-  state.rs 132 first appears here, followed by 133–138 as beats close.
-  Questions 116–121 and the act title at 88 now belong to this act.
-  dialogue.rs 943, 959, 970, 984–985, 992, 999–1000, 1011–1012,
-  1370, 1374 and 1380 cover the warning, road, basin and return.
-  state.rs 277, 292, quiet_rim.map 50 and species.rs 95–97 give the
-  item's purpose, the sign and the encounter.
-  roads.graph 105, 113 and rim.graph 142, 167–226, 244–287, 289–326
-  hold the optional glimpses, the choices at the knot and shadow, the
-  waking and the questions afterwards.
-  dialogue.rs 133–150 and endings.graph 7–12, 19–24, 31–36, 43–48
-  and 54–59 give the five homecomings and what each costs. Only the
-  separate desk echoes can travel back to I.
+Each of the 25 questions has a telling at home and one word changed
+abroad. A teller picks one loose question by seed, teller and day.
+It takes the place of news or fits in the same breath. Tied questions
+and those gone by drop out. No extra press, roll or saved field.
 
 Checks
 
-Cargo passed 104 tests, including directions_follow_the_parcel_in_hand
-unchanged. The shipped Wasm matches a clean build. The ledger records
-755 bytes more raw and 375 bytes more compressed.
+Cargo passed 108 tests. The order test checks reachable ground, the
+visible mark, the first words, both orders, the later conversation,
+the Journal and the payment. The thread witnesses cover 10,000 deals.
+Directions still follow the parcel. No storage key or save version changed.
 
-Seed 42 reached victory in 1,126 turns and 12 beats. Both matrices reached
-all five endings across 18 runs each, every run at 12 beats. The walkthrough
-and both reports matched f8aae60 byte for byte.
-All 36 individual command traces and run reports also matched the parent.
+The pilots still take these detours when they have accepted the errand.
+They read the decisions in the Journal in place of the old gates on the
+marks. The country itself admits either order.
+
+Seed 42 won in 1,126 turns and 12 beats. Both matrices reached all five
+endings, 18 runs each, all at 12 beats. The walkthrough, both matrices,
+all 36 command traces and their reports matched 60d1ffd byte for byte.
+Across seeds 0 through 199, all 7,587 marks kept their maps and tiles.
+Only the Rim title changed in the world listings.
+
+Rest pictures
+
+  the beginning, looking east along the road
+  Corvus Flint, one tile off
+  the middle road, looking east
+  the wedding, from the road
+
+Each now sees stray_name at (16, 11) in the Shallows. At the wedding
+the traveller stands on the stones.
+
+  through the Crown Basin arch
+
+This one now sees spare_rib at (15, 1) on the Rim. No reference looks
+onto seventh. Removing only the newly visible stack restored the exact
+old pixels in each of the five views. The other 62 matched unchanged.
 
 Node passed all 229 tests serially with Chrome under /strata/. Nothing
-skipped or needed a retry. The new replay checks the call, the Journal
-before and after the beat closes, the live words, L and strata_state,
-then hears each half on its own road.
+skipped. No timing race or retry. All 67 rest views passed. Reviewed
+desktop and phone pictures of play, Bestiary and country in light and
+dark. The checks for overflow, console errors, theme persistence and
+reduced motion passed.
 
-All 67 rest views matched pixel for pixel. No reference moved or was
-recorded. The dialogue overlays are outside the rest pictures. The
-quilt's spoken name changed without changing its image.
-
-Reviewed desktop and phone screenshots of play, Bestiary and country in
-light and dark. Overflow, console, theme persistence and reduced motion
-checks passed. The call, first lesson and both keepers' lines also fit
-with the controls and available answers at 320 by 568.
+The shipped Wasm matches a clean release build. The ledger records
+4,564 bytes more raw and 1,695 more compressed.
 
 Russell, when you play
 
-When the Roundel falls quiet, do you know what it wants of you and who
-to see next? Read the entry after the quilt. Does the question still hold?
+Stop for something odd before speaking to anyone about it. When you
+meet the person later, does the conversation still make sense? Read
+the question back. Does it sound like yours, in the place you saw it?
 
-Try reaching Stone before the Deep, then the other way round. What did
-you make of the first voice by itself? When did the two belong together?
+Leave another question loose. Listen near home and a country away.
+What changed in the telling? Can you still tell what to do next about
+the parcel without mistaking either story for directions?
