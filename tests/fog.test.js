@@ -104,6 +104,92 @@ test('eye and ear are held to one list, from the same tiles in the same countrie
   assert.deepEqual(page.errors, []);
 });
 
+// Include unchosen replies, encounters, later runs' echoes and seed-dependent marks.
+test('the other shore lines and field hints keep the same silence', () => {
+  const read = file => fs.readFileSync(path.join(CORE, file), 'utf8');
+  const roads = read('graph/roads.graph').split(/(?=^@)/m)
+    .filter(h => /^@(graft lost_line|mark stray_name) /m.test(h));
+  assert.equal(roads.length, 2);
+  const sources = [
+    ...roads, ...['shallows', 'creatures', 'threads'].map(id => read('graph/' + id + '.graph')),
+    ...['doorstep', 'folk', 'raising'].map(id => read('../src/' + id + '.rs')),
+    ...read('graph/endings.graph').match(/^echo .+$/gm),
+    ...read('../src/species.rs').match(/^ +inspect_hint: .+$/gm)
+  ];
+  for (const source of sources) {
+    for (const line of source.split('\n')) {
+      if (/^\s*\/\//.test(line)) continue;
+      assert.doesNotMatch(line, /\bmola\b|great sleeper|out of tune|too deeply|wake her|waking chord|quiet rim|four-chime lock/i);
+    }
+  }
+});
+
+test('the shore asks for four notes and only the roads say who and why', async () => {
+  const page = await start();
+  const result = await page.run(async trace => {
+    // Use the registered tool even in Chrome versions without WebMCP.
+    const tools = {};
+    Object.defineProperty(document, 'modelContext', { value: { registerTool(t) { tools[t.name] = t; } } });
+    const script = document.createElement('script');
+    script.src = './webmcp.js';
+    await new Promise((resolve, reject) => {
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.append(script);
+    });
+    const state = () => tools.strata_state.execute({});
+    const early = /\bmola\b|\bsleeper\b|sle(?:pt|eps?) too|dreams? (?:beneath|too)|deep asleep|out of tune|wake her|waking chord|quiet rim/i;
+    const wrong = [], answers = [], journals = [], call = [];
+    const check = (source, words) => {
+      if (early.test(words)) wrong.push([source, words.match(early)[0]]);
+    };
+    for (const cmd of trace) {
+      const v = StrataGame.step(cmd);
+      if (v.mode === 'title') continue;
+      if (v.act.startsWith('II')) {
+        if (v.act.startsWith('III')) break;
+        if (v.dialogue && early.test(v.dialogue.text)) {
+          answers.push([v.dialogue.speaker, v.dialogue.text, heard(), (await state()).text]);
+        }
+        continue;
+      }
+      check('live', heard());
+      check('state', JSON.stringify(await state()));
+      check('dialogue', JSON.stringify(v.dialogue));
+      check('Journal', JSON.stringify([v.beats, v.threads, v.decisions]));
+      if (v.dialogue?.id === 'roundel_call') call.push(v.dialogue.text);
+      if (v.mode !== 'overworld') continue;
+      check('L', listen());
+      check('people', v.map.entities.map(e => e.name).join(' '));
+      if (!journals.includes(v.current_beat_index)) {
+        journals.push(v.current_beat_index);
+        const save = StrataGame.save();
+        StrataGame.step({ MenuTab: 3 });
+        check('open Journal', document.querySelector('#strata-menu-panel').textContent);
+        check('Journal state', JSON.stringify(await state()));
+        StrataGame.load(save);
+      }
+    }
+    return { wrong, call, answers, journals };
+  }, JOURNEY);
+  assert.deepEqual(result.wrong, []);
+  assert.ok(result.journals.includes(2) && result.journals.includes(3));
+  assert.equal(result.call.length, 4);
+  assert.match(result.call[2], /Growth.*Stone.*Deep.*Sky.*flat.*Will you sound/);
+  assert.match(result.call[3], /Nautilus Cairn.*quilt/);
+  for (const [who, part, other] of [
+    ['Chorus Tufa', /layers drift out of tune/, /Mola/],
+    ['Cetus Marl', /Mola Strata dreams/, /out of tune/]
+  ]) {
+    const [, line, live, state] = result.answers.find(([speaker]) => speaker === who) || [];
+    for (const words of [line, live, state]) {
+      assert.match(words, part);
+      assert.doesNotMatch(words, other);
+    }
+  }
+  assert.deepEqual(page.errors, []);
+});
+
 test('through a whole journey the words and L name no place unvisited, and no total before Act III', async () => {
   const page = await start();
   const run = await page.run((trace, places) => {
