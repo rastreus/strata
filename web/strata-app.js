@@ -2773,7 +2773,15 @@
         '<text x="' + tx + '" y="' + ty + '" text-anchor="' + n.anchor + '">' + n.label + '</text>' +
         '</g>';
     }).join('');
-    return '<svg class="strata-graph" viewBox="0 0 400 270" role="img" aria-label="World routes. Been to: ' + been.map(function (n) {
+    // On the island, frame just the landing and the short span. Keep the
+    // same coordinates when the mainland comes onto the chart.
+    var island = been.length && been.every(function (n) { return n.id === 'doorstep' || n.id === 'doorstep_pier'; });
+    var box = '0 0 400 270';
+    if (island) {
+      var centre = been.length === 1 ? byId[been[0].id].x : (byId.doorstep.x + byId.doorstep_pier.x) / 2;
+      box = (centre - 90) + ' 180 180 90';
+    }
+    return '<svg class="strata-graph' + (island ? ' is-island' : '') + '" viewBox="' + box + '" role="img" aria-label="World routes. Been to: ' + been.map(function (n) {
       return n.label + (n.chime && chimes.indexOf(n.chime) >= 0 ? ' (its chime awake)' : '');
     }).join(', ') + '. Here: ' + v.map.name + '.">' +
       '<defs><pattern id="route-weave" width="4" height="4" patternUnits="userSpaceOnUse">' +
@@ -2842,7 +2850,10 @@
       // The strip's Bestiary chip opens it; this page only counts.
       return '<p class="game-muted">' + v.seen_count + '/64 seen · ' + v.befriend_count + '/64 befriended</p>';
     }
-    var jh = worldGraphHtml(v) + '<p class="game-subhead">' + v.act + (v.when ? ' · ' + v.when : '') + '</p>';
+    var jh = '<div class="game-journal">';
+    var open = v.beats.find(function (b) { return b.current; });
+    if (open) jh += '<p class="journal-question">' + open.question + '</p>';
+    jh += worldGraphHtml(v) + '<p class="game-subhead">' + v.act + (v.when ? ' · ' + v.when : '') + '</p>';
     var told = isLengthTold(v);
     var rail = '<div class="beat-rail' + (told ? '' : ' is-open') + '" aria-label="Beats: ' + v.beats_visited + (told ? ' of ' + v.beats.length : ' so far') + '">';
     v.beats.forEach(function (b) {
@@ -2850,14 +2861,19 @@
       rail += '<span class="beat-pip' + (b.visited ? ' is-done' : '') + (b.current ? ' is-cur' : '') + '"></span>';
     });
     rail += '</div>';
-    jh += rail + '<ol class="game-journal">';
+    jh += rail + '</div>';
+    if (v.threads.length) {
+      jh += '<p class="game-subhead">Threads</p>';
+      v.threads.forEach(function (t) {
+        jh += '<div class="game-thread is-' + t.status + '" role="group" aria-label="' +
+          t.status.replace('-', ' ') + '"><strong>' + t.place + '</strong> · ' +
+          t.question + (t.kept ? '<span>' + t.kept + '</span>' : '') + '</div>';
+      });
+    }
     v.beats.forEach(function (b) {
-      if (!b.visited && !b.current) return;
-      jh += '<li class="' + (b.visited ? 'is-done' : '') + (b.current ? ' is-cur' : '') + '">' +
-        '<strong>' + b.label + '</strong> — <span class="game-muted">' + b.summary + '</span>' +
-        '</li>';
+      if (b.label) jh += '<p class="journal-beat"><strong>' + b.label +
+        '</strong> — <span class="game-muted">' + b.summary + '</span></p>';
     });
-    jh += '</ol>';
     if (!v.flags.includes('called_to_adventure')) return jh; // the Roundel has not been met
     jh += '<p class="game-subhead">The Roundel</p><p class="game-hum">' + v.hum + '</p>';
     if (v.decisions.length === 0) return jh; // no path yet, and nothing to say there is none
