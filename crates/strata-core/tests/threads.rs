@@ -367,7 +367,7 @@ fn only_the_first_tie_pays_and_training_caps_it() {
 
 #[test]
 fn no_condition_can_charge_for_seeking() {
-    for name in ["standing:grown", "rewarded", "seeking_hours", "lesson_due", "weave"] {
+    for name in ["standing:grown", "rewarded", "seeking_hours", "lesson_due", "familiar:grown", "weave"] {
         assert!(graph::parse::parse_cond(&format!("{name}>=1")).is_err());
     }
     let a = GameState::new(42);
@@ -422,4 +422,36 @@ fn every_tie_can_be_told_and_every_country_recognises_its_own() {
         assert!(!t.say.is_empty());
         assert_eq!(folk::answer(&mut s, &c.next_id).unwrap().0.lines, [t.reply.clone()]);
     }
+}
+
+#[test]
+fn a_place_remembers_people_marks_and_answers_and_an_old_save_catches_up() {
+    use strata_core::folk;
+    let mut s = GameState::new(42);
+    s.player.map_id = "stone".into();
+    folk::heard(&mut s, "stall");
+    assert!(s.run.familiar.is_empty(), "a stall is not somebody");
+    folk::heard(&mut s, "rota");
+    folk::heard(&mut s, "rota");
+    assert_eq!(s.run.familiar["stone"].iter().collect::<Vec<_>>(), ["met:rota"]);
+
+    // As a save from before this was kept: the answers are there and the places are not.
+    let mut game = Game::from_save_json(include_str!("fixtures/phase1.json")).unwrap();
+    let s = &mut game.state;
+    let desk = s.run.marks.iter().find(|m| m.hub == "writing_desk").unwrap().map.clone();
+    start(s, "writing_desk");
+    answer(s, 0);
+    let due = s.lesson_due;
+    let mut old: serde_json::Value = serde_json::from_str(&game.to_save_json()).unwrap();
+    for key in ["familiar", "rewarded", "seeking_hours"] {
+        old["run"].as_object_mut().unwrap().remove(key).unwrap();
+    }
+    let back = Game::from_save_json(&old.to_string()).unwrap();
+    let known = &back.state.run.familiar[&desk];
+    assert!(known.contains("read:writing_desk") && known.contains("tied:letter"));
+    // It is remembered, and not paid for a second time.
+    assert_eq!(back.state.lesson_due, due);
+    assert_eq!(back.state.run.seeking_hours, 0);
+    let again = Game::from_save_json(&back.to_save_json()).unwrap();
+    assert_eq!(again.state.run.familiar, back.state.run.familiar);
 }

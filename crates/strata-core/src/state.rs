@@ -534,6 +534,9 @@ pub struct RunState {
     /// Unpicking a decision cannot earn the same hour twice.
     pub seeking_hours: u32,
     pub rewarded: BTreeSet<String>,
+    /// Who was met, which marks were read and what was tied, by place. For the map's
+    /// piers alone: no condition can name it.
+    pub familiar: BTreeMap<String, BTreeSet<String>>,
     pub standing: BTreeMap<String, i32>,
     /// Hubs decided, or shut by a decision elsewhere.
     pub closed: BTreeSet<String>,
@@ -652,6 +655,11 @@ impl GameState {
             lesson_due: false,
             run: RunState { act_told: 1, ..RunState::default() },
         }
+    }
+
+    pub(crate) fn remember_here(&mut self, kind: &str, id: &str) {
+        self.run.familiar.entry(self.player.map_id.clone()).or_default()
+            .insert(format!("{kind}:{id}"));
     }
 
     pub fn advance_beat(&mut self, beat: StoryBeat) {

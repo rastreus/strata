@@ -399,6 +399,7 @@ fn cross(state: &mut GameState, world: &World, portal: &crate::world::PortalDef,
 }
 
 fn open_mark(state: &mut GameState, hub: &'static graph::Hub, res: &mut StepResult) {
+    state.remember_here("read", &hub.id);
     graph::open_node(state, hub, "start");
     res.sounds.push("blip".to_string());
     res.events.push(format!("mark:{}", hub.id));

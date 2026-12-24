@@ -811,6 +811,10 @@ pub fn answer(s: &mut GameState, id: &str) -> Option<(DialogueState, &'static st
 
 /// Marks that somebody has had their say this hour.
 pub fn heard(s: &mut GameState, id: &str) {
+    // Sitting at a table is not meeting anybody.
+    if !posts(&s.player.map_id).iter().any(|p| p.id == id && p.slug.is_empty()) {
+        s.remember_here("met", id);
+    }
     if s.run.clock.is_some() && !s.run.spoke.iter().any(|k| k == id) {
         s.run.spoke.push(id.into());
     }

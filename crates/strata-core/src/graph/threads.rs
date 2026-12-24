@@ -215,6 +215,7 @@ pub(super) fn reward(s: &mut GameState) {
                 s.run.seeking_hours += 1;
                 s.lesson_due = true;
             }
+            s.remember_here("tied", &t.id);
             let country = crate::folk::country(&s.player.map_id);
             let known = s.run.standing.entry(country.into()).or_default();
             *known = (*known + 1).clamp(1, 9);

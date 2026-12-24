@@ -94,6 +94,16 @@ impl Game {
             }
             c.refit();
         }
+        // An old save kept its answers but not where it met people. The marks say where.
+        let read = state.run.decisions.iter().map(|d| (d, format!("read:{}", d.hub)));
+        let tied = graph::threads(&state).into_iter()
+            .filter_map(|f| Some((&state.run.decisions[f.tied?], format!("tied:{}", f.thread.id))));
+        let known: Vec<_> = read.chain(tied).filter_map(|(d, what)| {
+            state.run.marks.iter().find(|m| m.hub == d.hub).map(|m| (m.map.clone(), what))
+        }).collect();
+        for (map, what) in known {
+            state.run.familiar.entry(map).or_default().insert(what);
+        }
         // Honour completed lessons in old saves, never an unanswered gate offer.
         if state.dialogue.as_ref().is_some_and(|d| d.id == "field_lesson") {
             dialogue::close_dialogue(&mut state);
