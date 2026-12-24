@@ -424,22 +424,16 @@ fn beat_views(state: &GameState) -> Vec<BeatView> {
 }
 
 fn thread_views(state: &GameState, world: &World) -> Vec<ThreadView> {
-    use graph::{Anchor, ThreadStatus};
+    use graph::ThreadStatus;
     graph::threads(state)
         .into_iter()
         .map(|found| {
             let opener = &state.run.decisions[found.opened].hub;
             let hub = graph::graph().hub(opener).unwrap();
             // A graft belongs to its speaker's room, even after we leave it.
-            let place = match &hub.anchor {
-                Anchor::Mark { map } => &world.map(map).name,
-                _ => match opener.as_str() {
-                    "lost_line" => &world.map("cairn_study").name,
-                    "find_seventh" => &world.map("conservatory").name,
-                    "mend_frame" => &world.map("quiet_rim").name,
-                    _ => &hub.title,
-                },
-            };
+            let place = graph::hub_map(hub)
+                .map(|m| &world.map(m).name)
+                .unwrap_or(&hub.title);
             let has_late = state.run.heard.iter().any(|h| h.thread == found.thread.id && h.telling == "late");
             let accounts = state.run.heard.iter()
                 .filter(|h| h.thread == found.thread.id)

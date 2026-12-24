@@ -451,14 +451,46 @@ fn parse_creature(slug: &str, body: &[(usize, &str)]) -> Result<Hub, (usize, Str
         choices: Vec::new(),
     };
     let (mut start, mut near, mut turn) = (blank("start"), blank("near"), blank("turn"));
+    let mut extra: Vec<Node> = Vec::new();
     for &(n, line) in body {
+        if let Some(id) = line.strip_prefix(':') {
+            let id = id.trim();
+            if matches!(id, "end" | "leave" | "start" | "near" | "turn") {
+                return Err((n, format!("'{id}' cannot be an extra creature node")));
+            }
+            extra.push(blank(id));
+            continue;
+        }
+        if let Some(text) = line.strip_prefix("> ") {
+            let node = extra.last_mut().unwrap_or(&mut start);
+            match text.strip_prefix('[') {
+                Some(_) if node.lines.is_empty() => {
+                    return Err((n, "a node needs a plain line first".into()));
+                }
+                Some(rest) => {
+                    let (cond, body) = rest
+                        .split_once("] ")
+                        .ok_or((n, "unclosed condition".into()))?;
+                    node.asides
+                        .push((parse_cond(cond).map_err(|e| (n, e))?, body.to_string()));
+                }
+                None => node.lines.push(text.to_string()),
+            }
+            continue;
+        }
+        if let Some(choice) = line.strip_prefix("* ") {
+            let c = parse_choice(choice).map_err(|e| (n, e))?;
+            let node = extra.last_mut().unwrap_or(&mut start);
+            node.choices.push(c);
+            continue;
+        }
         let (k, v) = line
             .split_once(' ')
             .ok_or((n, format!("bad line '{line}'")))?;
-        let (text, extra) = split_effects(v).map_err(|e| (n, e))?;
+        let (text, extra_eff) = split_effects(v).map_err(|e| (n, e))?;
         let push = |node: &mut Node, target: Target, base: Vec<Effect>| {
             let mut effects = base;
-            effects.extend(extra.clone());
+            effects.extend(extra_eff.clone());
             node.choices.push(Choice {
                 label: text.to_string(),
                 cond: Cond::default(),
@@ -467,7 +499,6 @@ fn parse_creature(slug: &str, body: &[(usize, &str)]) -> Result<Hub, (usize, Str
             });
         };
         match k {
-            ">" => start.lines.push(v.to_string()),
             "near" => near.lines.push(v.to_string()),
             "turn" => turn.lines.push(v.to_string()),
             "give" => push(&mut start, Target::Read(Appetite::Hungry), vec![]),
@@ -501,9 +532,11 @@ fn parse_creature(slug: &str, body: &[(usize, &str)]) -> Result<Hub, (usize, Str
             _ => return Err((n, format!("unknown creature line '{k}'"))),
         }
     }
-    if start.choices.len() != 3 || near.choices.len() != 3 || turn.choices.len() != 2 {
+    if start.choices.len() < 3 || near.choices.len() != 3 || turn.choices.len() != 2 {
         return Err((n0, format!("creature '{slug}' is missing an answer")));
     }
+    let mut nodes = vec![start, near, turn];
+    nodes.extend(extra);
     Ok(Hub {
         id: format!("creature:{slug}"),
         title: sp.name.to_string(),
@@ -511,6 +544,6 @@ fn parse_creature(slug: &str, body: &[(usize, &str)]) -> Result<Hub, (usize, Str
         anchor: Anchor::Creature(sp.id),
         optional: false,
         when: Cond::default(),
-        nodes: vec![start, near, turn],
+        nodes,
     })
 }

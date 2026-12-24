@@ -48,6 +48,34 @@ pub fn graph() -> &'static Graph {
     })
 }
 
+/// The map a mark or grafted conversation lives on, if it is tied to one place.
+pub fn hub_map(hub: &Hub) -> Option<&str> {
+    match &hub.anchor {
+        Anchor::Mark { map } => Some(map.as_str()),
+        Anchor::Graft { dialogue, .. } => {
+            let first = dialogue.split(',').next()?;
+            Some(match first {
+                "limen_ready" | "limen_open" | "baiulus_npc" | "corvus_after"
+                | "corvus_trade" | "strix_after" | "roundel_done" => "shallows",
+                "mentor_first" | "mentor_progress" | "mentor_ready" => "cairn_study",
+                "radix_intro" | "radix_after" | "agaricus_trade" | "agaricus_after"
+                | "drosera_guard" => "grown",
+                "spore_get" | "spore_after" | "lycoperdon_npc" => "conservatory",
+                "vigil_npc" | "arcus_npc" | "chorus_intro" => "stone",
+                "textrix_trade" | "textrix_after" | "tessera_after" | "libra_intro" => "loom_vault",
+                "portitor_trade" | "portitor_after" | "sopor_sleep" | "talpa_sleep"
+                | "cetus_intro" => "deep",
+                "claviger_trade" | "claviger_after" | "grus_npc" | "custos_intro"
+                | "excubitor_open" => "sky",
+                "nidus_npc" | "reticulum_intro" | "reticulum_after" | "cervus_roadback"
+                | "cervus_idle" | "mola_wake_intro" | "mola_awake_talk" => "quiet_rim",
+                _ => return None,
+            })
+        }
+        Anchor::Creature(_) | Anchor::Talk { .. } => None,
+    }
+}
+
 impl Graph {
     pub fn hub(&self, id: &str) -> Option<&Hub> {
         self.hubs.iter().find(|h| h.id == id)

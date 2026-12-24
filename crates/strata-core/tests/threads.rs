@@ -1,5 +1,5 @@
 use strata_core::folk::{self, HOUR};
-use strata_core::graph::{self, graph, Anchor, Answer, Cond, Graph, Target, Term, ThreadStatus};
+use strata_core::graph::{self, graph, Answer, Cond, Graph, Target, Term, ThreadStatus};
 use strata_core::state::{Companion, Heard};
 use strata_core::{species_by_id, Chime, Distinctive, Game, GameState, ALL_SPECIES};
 
@@ -221,17 +221,13 @@ fn hear(s: &mut GameState, (road, parley): (Chime, &str)) {
 
 fn reach_opening(s: &mut GameState, a: &Answer) {
     let h = graph().hub(&a.hub).unwrap();
-    let place = match &h.anchor {
-        Anchor::Mark { map } => map.as_str(),
-        _ => h.id.as_str(),
-    };
+    let place = graph::hub_map(h).unwrap_or(h.id.as_str());
     let heard = match place {
-        "shallows" | "cottage" | "cairn_study" | "lost_line" => 0,
-        "grown" | "conservatory" | "find_seventh" => 0,
-        "stone" => 1,
+        "shallows" | "cottage" | "cairn_study" | "grown" | "conservatory" => 0,
+        "stone" | "loom_vault" => 1,
         "deep" => 2,
         "sky" => 3,
-        "mend_frame" | "quiet_rim" => 4,
+        "quiet_rim" => 4,
         _ => panic!("place {place} on the route"),
     };
     for road in &ROADS[..heard] {
@@ -350,15 +346,7 @@ fn a_loose_story_changes_in_one_detail_abroad_and_stops_when_settled() {
         let mut s = GameState::new(seed);
         reach_opening(&mut s, a);
         open(&mut s, a);
-        let home = match &h.anchor {
-            Anchor::Mark { map } => map.as_str(),
-            _ => match h.id.as_str() {
-                "lost_line" => "cairn_study",
-                "find_seventh" => "conservatory",
-                "mend_frame" => "quiet_rim",
-                _ => unreachable!(),
-            },
-        };
+        let home = graph::hub_map(h).unwrap_or_else(|| unreachable!("{}", h.id));
         s.run.clock = Some(300);
         s.player.map_id = home.into();
         assert_eq!(folk::gossip(&s, "hydra"), Some(t.local.as_str()));

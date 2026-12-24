@@ -400,10 +400,10 @@ fn rumour(s: &GameState, h: u64) -> Option<&'static str> {
     let mut loose = graph::threads(s);
     loose.retain(|f| f.status == ThreadStatus::Loose && !f.thread.local.is_empty());
     let t = loose.get((h % loose.len().max(1) as u64) as usize)?.thread;
-    let home = t.open.iter().find_map(|a| match &graph::graph().hub(&a.hub)?.anchor {
-        Anchor::Mark { map } => Some(country(map)),
-        _ => None,
-    })?;
+    let home = t
+        .open
+        .iter()
+        .find_map(|a| graph::hub_map(graph::graph().hub(&a.hub)?).map(country))?;
     let here = home == country(&s.player.map_id);
     Some(if here || t.accounts.is_some() && gone_round(s) { &t.local } else { &t.away })
 }
@@ -575,20 +575,102 @@ impl Said {
 
 /// There is time for the traveller's news when she stops a second time.
 /// Leave the first conversation, including any business, intact.
-fn confidence(s: &GameState) -> Option<(&'static str, &'static str)> {
+fn confidence(s: &GameState, id: &str) -> Option<(&'static str, &'static str)> {
     let home = country(&s.player.map_id);
     if *s.run.standing.get(home)? <= 0 { return None; }
-    Some(match home {
-        "shallows" => ("\"Oh, it's you. Sit here. Mind that cup, it's been put out for somebody.\"",
-            "\"Nobody uses it. Somebody washes it every morning, though.\""),
-        "grown" => ("\"Saved your place. See that gap in the queue? It's been moving all morning.\"",
-            "\"It went round the back of the tree and came out ahead of us.\""),
-        "stone" => ("\"Come in close. The big one was facing this way yesterday. I'd swear to it.\"",
-            "\"I know because I had my lunch in the shade of its nose.\""),
-        "deep" => ("\"I can tell you this. There's blossom in the water again.\"",
-            "\"Put your ear to a shell in spring. All you hear is bees.\""),
-        "sky" => ("\"You're among friends. Hold still a moment. You've got two shadows.\"",
-            "\"One keeps very good time. The other likes to stop and watch the birds.\""),
+    Some(match (home, id) {
+        ("shallows", "hydra") => (
+            "\"Sit here. We all saved you a stone, only nobody can agree which one.\"",
+            "\"The fifth head keeps the spare kettle lid under a damp rag.\"",
+        ),
+        ("shallows", "catena") => (
+            "\"I kept count while you were gone. Every bead stayed in its place.\"",
+            "\"Well, one went to look at the pier. It came back with salt on its hem.\"",
+        ),
+        ("shallows", "oniscus") => (
+            "\"Mind that plank. I put the flat side up, just for you.\"",
+            "\"The cup by the cottage door gets washed every morning. Never by me.\"",
+        ),
+        ("shallows", "nodus") => (
+            "\"Oh, it's you. You can stand on my good side, the one with the loop.\"",
+            "\"Someone mended the pier rope before I woke. Neater knot than mine.\"",
+        ),
+        ("shallows", "anulus") => (
+            "\"You came back. Here, look through the middle, the light is softer.\"",
+            "\"I saw the letter box hum before noon. It had nothing in it.\"",
+        ),
+        ("shallows", _) => (
+            "\"Oh, it's you. Sit here. Mind that cup, it's been put out for somebody.\"",
+            "\"Nobody uses it. Somebody washes it every morning, though.\"",
+        ),
+        ("grown", "filix") => (
+            "\"Saved your place in the queue. Not that anyone moved.\"",
+            "\"See that gap between the ferns? It went round the tree twice.\"",
+        ),
+        ("grown", "clathrus") => (
+            "\"Pull up a bar. Well, not really. I left the sunny patch for you.\"",
+            "\"The small one inside counts the snails. Always stops before the gate.\"",
+        ),
+        ("grown", "arum") => (
+            "\"Step into the shade a moment. You look like you've been standing still.\"",
+            "\"Even the judge loses count when the wind turns over a mushroom.\"",
+        ),
+        ("grown", _) => (
+            "\"Saved your place. See that gap in the queue? It's been moving all morning.\"",
+            "\"It went round the back of the tree and came out ahead of us.\"",
+        ),
+        ("stone", "lacuna") => (
+            "\"Come in close. I kept this hollow dry for when you passed.\"",
+            "\"The big stone turned a hand's width yesterday. I had my lunch in the shade.\"",
+        ),
+        ("stone", "rota") => (
+            "\"Slowed a wheel for you. That's more than I do for the market.\"",
+            "\"If you tap the cracked shelf before noon, the echo comes back late.\"",
+        ),
+        ("stone", "hydra") => (
+            "\"Five heads, one stall, and we still saved you the good corner.\"",
+            "\"Never ask the fourth head what day it is. It buys onions on Tuesdays.\"",
+        ),
+        ("stone", _) => (
+            "\"Come in close. The big one was facing this way yesterday. I'd swear to it.\"",
+            "\"I know because I had my lunch in the shade of its nose.\"",
+        ),
+        ("deep", "polypus") => (
+            "\"You've got dry boots. Come sit while I finish these last two letters.\"",
+            "\"Blossom came down the silt again. Somebody up top must be pruning.\"",
+        ),
+        ("deep", "stilla") => (
+            "\"We held the drop a breath longer. Thought you'd like to hear it.\"",
+            "\"Put your ear to a shell when the tide stills. All you hear is bees.\"",
+        ),
+        ("deep", "nodus") => (
+            "\"Didn't expect to see a friend down here. Keep close to the planks.\"",
+            "\"The knot in the ferry rope tightened itself while we were asleep.\"",
+        ),
+        ("deep", "anulus") => (
+            "\"Still travelling? I brought one pebble down just to see if it floated.\"",
+            "\"It didn't, of course. Still, it listened to the whale for a bit.\"",
+        ),
+        ("deep", _) => (
+            "\"I can tell you this. There's blossom in the water again.\"",
+            "\"Put your ear to a shell in spring. All you hear is bees.\"",
+        ),
+        ("sky", "cometes") => (
+            "\"You're among friends. Hold still a moment. You've got two shadows.\"",
+            "\"One keeps very good time. The other likes to stop and watch the birds.\"",
+        ),
+        ("sky", "nodus") => (
+            "\"Wind's kinder than it sounds. I tied my spare scarf to the post for you.\"",
+            "\"Up here the cloud-line forgets which direction it came from.\"",
+        ),
+        ("sky", "anulus") => (
+            "\"Catch your breath. My ring sits a little easier when you're nearby.\"",
+            "\"Every morning a spider comes past with a cloth and complains about thumbs.\"",
+        ),
+        ("sky", _) => (
+            "\"You're among friends. Hold still a moment. You've got two shadows.\"",
+            "\"One keeps very good time. The other likes to stop and watch the birds.\"",
+        ),
         _ => return None,
     })
 }
@@ -596,7 +678,7 @@ fn confidence(s: &GameState) -> Option<(&'static str, &'static str)> {
 fn exchange(s: &GameState, id: &str, page: usize) -> Option<DialogueState> {
     let post = TOWN.iter().chain(ABROAD).find(|p| p.id == id)?;
     let sp = species_by_slug(post.slug)?;
-    let known = confidence(s);
+    let known = confidence(s, id);
     let tales: Vec<_> = graph::threads(s).into_iter().rev()
         .filter(|f| f.tied.is_some()).map(|f| f.thread).collect();
     let asked: Vec<_> = holds(s, id).filter_map(|t| Some((t.accounts.as_ref()?.asked.as_str(), format!("tell:{id}:ask-{}", t.id))))
@@ -625,7 +707,7 @@ fn tell(s: &GameState, what: &str) -> Option<DialogueState> {
     if let Ok(page) = topic.parse() { return exchange(s, id, page); }
     let sp = species_by_slug(TOWN.iter().chain(ABROAD).find(|p| p.id == id)?.slug)?;
     let line = if topic == "more" {
-        confidence(s)?.1
+        confidence(s, id)?.1
     } else if let Some(t) = topic.strip_prefix("ask-") {
         let t = holds(s, id).find(|h| h.id == t)?;
         &format!("\"{}\"", t.telling(version(s, t, id)?)?)
@@ -656,7 +738,7 @@ pub fn talk(s: &GameState, id: &str) -> Option<DialogueState> {
             " \"You've seen it too, then.\""
         } else if opinions(s, id).any(|(h, _)| new(h)) {
             " \"So you went and looked.\""
-        } else if confidence(s).is_some() {
+        } else if confidence(s, id).is_some() {
             " \"Stay a bit. I know you.\""
         } else if graph::threads(s).iter().any(|f| f.tied.is_some()) {
             " \"What about you?\""
