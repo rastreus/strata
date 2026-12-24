@@ -2797,10 +2797,8 @@
     jh += '</ol>';
     if (!v.flags.includes('called_to_adventure')) return jh; // the Roundel has not been met
     jh += '<p class="game-subhead">The Roundel</p><p class="game-hum">' + v.hum + '</p>';
+    if (v.decisions.length === 0) return jh; // no path yet, and nothing to say there is none
     jh += '<p class="game-subhead">Paths</p>';
-    if (v.decisions.length === 0) {
-      return jh + '<p class="game-empty">None yet.</p>';
-    }
     // One line per conversation: answers given in a row at one place belong together.
     var talks = [];
     v.decisions.forEach(function (d) {
