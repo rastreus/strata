@@ -170,7 +170,7 @@ function scriptGame({ mode = 'overworld', stored = true } = {}) {
       ]
     },
     player_x: x, player_y: 1, facing: 'right', hp: 30, max_hp: 42, sp: 3, max_sp: 18, level: 3,
-    act: 'I · The shore', current_beat_index: 2, current_beat_label: 'Call to Adventure', party: [companion],
+    act: 'I · The shore', current_beat_index: 2, current_beat_label: 'Why that note?', party: [companion],
     dialogue: talk, battle: null, ending: null
   });
   const run = {
@@ -210,7 +210,7 @@ test('strata_state tells what the player sees, and no more', async () => {
   const call = await play(scriptGame());
   const state = await call('strata_state');
   assert.deepEqual(state, {
-    scene: 'overworld', place: 'Shallows, Tide Village', act: 'I · The shore', beat: '2 Call to Adventure', seed: 7, turn: 0,
+    scene: 'overworld', place: 'Shallows, Tide Village', act: 'I · The shore', beat: '2 Why that note?', seed: 7, turn: 0,
     you: { hp: '30/42', sp: '3/18', level: 3 },
     party: [{
       name: 'Hippocampus Fern', distinctive: 'Silentium', level: 2, hp: '9/20',
@@ -239,9 +239,9 @@ test('strata_state gives the length of the journey in its last act, and never be
     game.view = () => ({ ...view(), act, current_beat_index: index, beats: Array(12).fill({}) });
     return (await (await play(game))('strata_state')).beat;
   };
-  assert.equal(await beat('I · The shore', 5), '5 Call to Adventure');
-  assert.equal(await beat('II · The four roads', 6), '6 Call to Adventure');
-  assert.equal(await beat('III · The stair', 7), '7/12 Call to Adventure');
+  assert.equal(await beat('I · The shore', 5), '5 Why that note?');
+  assert.equal(await beat('II · The four roads', 6), '6 Why that note?');
+  assert.equal(await beat('III · The stair', 7), '7/12 Why that note?');
 });
 
 test('strata_state exposes distinctive matchups and enemy level in battle', async () => {
@@ -396,4 +396,13 @@ test('get_bestiary_piece reads the data the Bestiary page loads', async () => {
     isError(await call('get_bestiary_piece', { number }), /from 1 to 80/);
   }
   isError(await (await open('bestiary/')).call('get_bestiary_piece', { number: 1 }), /not ready/);
+});
+
+test('strata_state keeps the latest questions in order without a tally', async () => {
+  const game = scriptGame(), view = game.view;
+  const threads = Array.from('abcdef', letter => ({ place: letter, question: 'Who?', status: 'loose' }));
+  game.view = () => ({ ...view(), threads });
+  const state = await (await play(game))('strata_state');
+  assert.deepEqual(state.threads, threads.slice(-5));
+  assert.deepEqual(Object.keys(state).filter(k => /thread/i.test(k)), ['threads']);
 });

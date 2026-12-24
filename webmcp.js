@@ -174,6 +174,7 @@
           };
         })
       });
+      if (view.threads && view.threads.length) state.threads = view.threads.slice(-5);
       if (view.toast) state.text = view.toast;
     }
     if (view.battle && (view.mode === 'battle' || view.mode === 'dialogue')) {
