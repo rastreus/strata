@@ -1,100 +1,116 @@
-Motif addendum — cause and pattern
-24 December 2026 · main · based on df93812
+Phase 7 — Accounts that disagree
+24 December 2026 · main · based on be7d304
 
-Documents only. No code, test, game text or public page changed, and
-the plan’s phases stand as Russell approved them.
+Two versions of what happened now stand side by side until you go and
+look. Two disagreements over what a thing means stay open to both sides,
+and the game never picks one. The walk did not move.
 
-Phase six’s report was in this file before. It is at df93812, and its
-question about the cap on quiet hours still waits on Russell.
+Housekeeping
 
-What was adopted, and where
+PLAN.md’s phase-6 record now records Russell’s ruling of 2026-12-24:
+keep the quiet-hour cap tight as built.
 
-DESIGN.md, a new section, “Cause and pattern”, after “The unknown”
+What was built
 
-  The world kept up in small recurring things
-  A cause for every oddity, real agents, nobody a puppet
-  Anomalies rare, and never a rescue
-  Three layers of knowing: what happened, what people make of it,
-    what no one sees. Opinions may be wrong and may change.
-  Hardship never a verdict and never secretly a favour
-  The same weather opening one neighbour and closing another
-  A small place looking after its own
-  The tone: curious before ominous, tender before grandiose,
-    occasionally absurd
+Six marks in accounts.graph, read after roads.graph so no earlier mark
+moved on any seed:
 
-PLAN.md, phase 7
+  full_bucket   Shallows       evening (crab)
+  loose_gate    Grown Country  no Vigilia lead/road (snails)
+  milestone     Stone Country  market day (prices)
+  tucked_rock   The Deep       noon (shrimp reading tides)
+  lone_ladder   The Sky        morning (spider wiping the sky)
+  rain_glasses  Shallows       at least one chime heard
 
-  Notice, try, see, find out, laid over what already opens, turns
-    and ties a thread
-  Disagreement over meaning as well as fact. Help both, judge neither.
-  Things that look like chance and have a condition to be learned
+Each follows notice, try, see, find out. Trying something practical
+leaves a visible consequence when you come back and never shuts the
+finding. Every condition is the same in every seed and repeatable; the
+seed is never involved, and wild meetings keep their rolls.
 
-PLAN.md, phase 8
+Each has a home teller who is right and an abroad teller wrong in one
+word. Both accounts go into run.heard (serde-defaulted, unreadable by
+any condition) and sit side by side in the Journal at desktop and
+390px, stacking cleanly at 320px. At four chimes the abroad teller’s
+facts coalesce to a revised account that replaces the stale abroad line
+on the page while keeping history in the save. Going to look settles
+the fact and clears hearsay from the Journal.
 
-  The same four steps with two known things in hand
-  Paired conditions
-  Four questions for each creature whose meeting is reworked
-  The writing guards and the field-note voice
+Two of the six — bucket and rock — also have separate @talk
+conversations for what the thing means (bucket_oniscus / bucket_cometes
+and rock_polypus / rock_lacuna). They open only after looking, carry no
+tallies, never close each other, and pay the same bond+10 each. At four
+chimes one neighbour in each pair thinks again, without turning it into
+a verdict.
 
-PLAN.md, phase 9 and after
+Twelve companion parts span all five distinctives, gated on lead: and
+road:. Any raised companion of the matching nature opens its part, not
+just one species, and its observation stays in the Journal even after
+looking.
 
-  One or two callbacks, with two marks to consider first
-  Three fresh players, as the way the arc is accepted
-
-What I changed on the way in
-
-“Mundane” became ordinary by the country’s own measure. DESIGN.md
-calls the creatures alien, holy and other. A cause from our world for
-each of them would have weakened that.
-
-Every oddity has a cause, except that the one thing never explained
-stays so. The writer must know the cause. The player may not find it.
-
-Two kinds of difference are kept apart. Phase 7 promises that going to
-look settles an account, and that what is told at home is true. That
-holds for what happened. It cannot hold for what a thing means, so
-those differences go in other conversations. Neither answer there
-carries a tally, or the endings would be choosing a side.
-
-A learnable condition is the same in every seed and never is the seed,
-which the plan keeps out of sight. Wild meetings are left out. They
-draw on the running dice, and touching those moves the pinned walk.
-
-The creature questions about outline and uncanny detail only read the
-drawings. The artwork is closed. Need and behaviour can be rewritten.
-
-The callback must begin at a mark that stands in every seed. The game
-already has late scenes that answer early ones. These answer nothing.
-
-The playtest was written for one encounter. For the whole arc, players
-play to an ending, and are asked about a creature every seed has.
-
-What I would not adopt
-
-Numbered field notes. A number says how many there are, and the fog
-keeps no totals. The voice came across without it.
-
-The recurring drawn marks: the thread in the margins, the paired shapes
-and the notches. The sigils already do this work, the 67 views are
-fixed, and a private sign would be a code.
-
-New species, the example scene and the brief’s own vocabulary were left
-out as asked.
-
-One caution, for Russell
-
-Three fresh players after phase 9 is late to learn that a meeting does
-not work, and the brief itself would try one encounter first. I have
-not changed the plan. If you want an earlier warning, give one new
-player a single meeting when you play at the end of phase 8. They
-could not be one of the three.
+Engine fixes on the way in: folk::note checks home vs. abroad against
+the speaker’s country so post-four-chime gossip cannot file an abroad
+teller as “home”; exchange trims page-0 tales when accounts or opinions
+are offered so small screens stay uncrowded; gate’s away/late lines say
+“dreamer” instead of “sleeper” to keep Act I’s silence clean.
 
 Checks
 
-DESIGN.md has additions only. PLAN.md has additions, and two older
-mentions of this file now say which commit to read. The commission’s
-boundary was checked in every tracked file and in the new commit
-messages, and it holds. The site test passed. The full Node and Cargo
-suites were not run, because nothing they build or read has changed.
+Cargo passed 118 tests (0 failed, 0 ignored), including 5 new law
+tests in crates/strata-core/tests/accounts.rs pinning side-by-side
+accounts and coalescing, unsettled meanings with equal pay and zero
+tallies, raised-companion parts across two species of each distinctive,
+seed-independent repeatable conditions, and old-save round-tripping.
+graph.rs now ticks the clock, rotates and raises leads, and makes
+second stops so every @talk hub and aside is reached in play.
+threads.rs covers learnable conditions across 10,000 deals and rejects
+“heard” as a condition name.
 
-Nothing was pushed.
+Node passed all 231 tests serially with Chrome under /strata/ (0
+failed, 0 skipped, 0 flakes, 0 retries). journal.test.js now checks
+accounts.graph against the Journal style rules and tests side-by-side
+rendering at 1000, 390 and 320 in light and dark themes. fog.test.js
+checks accounts.graph for Act I silence.
+
+Seed 42 won in 1,126 turns and 12 beats. Both matrices reached all five
+endings, 18 runs each, all at 12 beats. Walkthrough, --matrix and
+--matrix --heed matched be7d304 byte for byte. Across seeds 0–199,
+7,587 existing marks checked, 0 moved, 1,200 added (the 6 new marks on
+all 200 seeds), 0 unexpected.
+
+Rest pictures
+
+  the beginning, looking north        shallows (7,11) Up
+  the wedding, from the road          shallows (16,11) Up
+  the wedding, among the guests       shallows (15,10) Up
+  the plates, that evening            shallows (14,10) Up
+
+Each now sees full_bucket (A Bucket Above the Tide) at (11, 5) on seed
+42. Closing only full_bucket restored the exact be7d304 SHA-256 pixels
+in all four views. The other 63 of 67 rest views matched unchanged.
+
+Reviewed desktop and phone screenshots of play, Bestiary, country and
+the Journal’s side-by-side accounts in light and dark themes (including
+320×568). Overflow, console errors, theme persistence and reduced
+motion checks passed.
+
+perf/run.py fog-phase7 confirmed shipped_match: true and 1,126 turns.
+Wasm grew from 682,394 to 725,900 bytes raw (+43,506 B) and from
+244,598 to 259,096 bytes gzip (+14,498 B).
+
+Russell, when you play
+
+Stop at the bucket in the Shallows before evening. Tip it out or drop a
+stone in, then come back to see what happened. Ask Oniscus at home and
+Cometes in the Sky, and check the Journal — do the two versions read
+clearly side by side on your phone, and does it feel natural to wait
+for evening to go and look?
+
+After you have seen the bucket or the rock for yourself, stop a second
+time with both neighbours who care about it. Does helping both feel
+fair and unforced, without the game nudging you toward either reading?
+Does the change of heart at four chimes sound like a person thinking
+again?
+
+Swap a raised companion of the right distinctive to the front at any
+of the six marks. Does the second look make raising a companion feel
+worthwhile?

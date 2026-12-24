@@ -1,6 +1,6 @@
 # The unknown, in phases
 
-How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 6 are
+How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 7 are
 built. The rest is design only. Each phase is one job, leaves the game whole, and can ship alone.
 Russell's decisions are at the end, and each phase names the ones it waits for. He took all
 sixteen as recommended on 2026-12-24.
@@ -240,7 +240,7 @@ of this uncommitted. result.txt at `df93812` says what was kept and what was don
   spare hour with meetings. Lessons taken and hours already paid may not have passed the number
   of chimes. In practice the cap is tight. Of 232 ties in the 36 pilot runs, 194 came with an
   hour already due and one paid. Counting only the hours paid keeps the walk but moves ten
-  matrix rows, two of them to another ending. That waits for Russell's word.
+  matrix rows, two of them to another ending. Russell ruled on 2026-12-24 to keep the cap tight as built.
 - Standing is read by the locals and by nothing else. Stop a second time in a country that knows
   you and there is a further line and a further answer. The word for standing has gone from
   the language of conditions, so no graph file can ask for it.
@@ -292,6 +292,31 @@ write it.
   is never the thing to learn. Wild meetings keep their rolls, because moving one moves the walk.
 
 **Protects most:** reachability, route determinism.
+
+**Built 2026-12-24.** Six marks stand in `accounts.graph`, after `roads.graph`, so nothing planted
+before them moved.
+
+- **Six accounts, one particular each.** `full_bucket`, `loose_gate`, `milestone`, `tucked_rock`,
+  `lone_ladder` and `rain_glasses` each have a learnable condition that is the same in every seed
+  (hour, market day, who leads, chimes heard), a practical try that leaves an observable consequence
+  without shutting the finding, a local telling that is right, and an abroad telling wrong in one
+  word. Wild meetings keep their rolls.
+- **Side by side until looked at.** `run.heard` (default empty) keeps what was said and who said
+  it, in order. The Journal shows both versions beside each other at desktop and 390px, and stacked
+  at 320px. No condition can read `run.heard`. At four chimes the abroad speaker's facts coalesce
+  to `late`, replacing `away` on the page while keeping history in the save. Going to look clears
+  hearsay from the page and keeps what was found.
+- **Two disagreements over meaning.** `bucket` (`bucket_oniscus` / `bucket_cometes`) and `rock`
+  (`rock_polypus` / `rock_lacuna`) run in separate `@talk` conversations after looking. Both sides
+  can be helped for the same `bond+10` with zero tallies; neither closes the other, and neither
+  answer settles the meaning. At four chimes one in each pair thinks again.
+- **Twelve companion parts.** All five distinctives are covered by `lead:` and `road:` conditions.
+  Each part needs a raised companion of that nature, not one species, and stays in the Journal
+  after looking.
+
+The walkthrough, both matrices and all 7,587 prior marks (seeds 0 through 199) match `be7d304` byte
+for byte. Four Shallows rest views moved solely because `full_bucket` stands at `(11, 5)` on seed
+42; hiding it restores the exact old pixels. The other 63 match unchanged.
 
 ### 8. The crescendo
 
