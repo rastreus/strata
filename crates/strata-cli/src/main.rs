@@ -352,15 +352,35 @@ fn show_bag(v: &GameView) {
     }
 }
 
+fn beat_total(v: &GameView) -> &'static str {
+    if v.act.starts_with("III") { "/12" } else { "" }
+}
+
 fn show_journal(v: &GameView) {
     println!(
-        "Beat {}/12: {} ({})",
-        v.current_beat_index, v.current_beat_label, v.act
+        "Beat {}{}: {} ({})",
+        v.current_beat_index, beat_total(v), v.current_beat_label, v.act
     );
     if let Some(when) = &v.when {
         println!("{when}");
     }
-    println!("{}", v.hum);
+    for t in &v.threads {
+        let edge = match t.status {
+            "gone-by" => "·",
+            "tied" => "║",
+            _ => "┊",
+        };
+        println!("{edge} {} — {}", t.place, t.question);
+        if let Some(line) = t.kept {
+            println!("{edge} {line}");
+        }
+    }
+    for b in v.beats.iter().filter(|b| !b.label.is_empty()) {
+        println!("{} — {}", b.label, b.summary);
+    }
+    if v.flags.iter().any(|f| f == "called_to_adventure") {
+        println!("{}", v.hum);
+    }
     for d in &v.decisions {
         let note = if d.unpicked { " (unpicked)" } else { "" };
         println!("  {} — {}{note}", d.place, d.choice);
@@ -459,9 +479,9 @@ fn show(g: &Game, describe: bool) {
         println!("  Seed {}, {} turns", v.seed, v.turn);
     } else if describe {
         let map = g.world.map(&v.map.id);
-        println!("{} ({}, {}), facing {}. HP {}/{} SP {}/{} Lv {} | Beat {}/12: {}",
+        println!("{} ({}, {}), facing {}. HP {}/{} SP {}/{} Lv {} | Beat {}{}: {}",
             v.map.name, v.player_x, v.player_y, v.facing, v.hp, v.max_hp,
-            v.sp, v.max_sp, v.level, v.current_beat_index, v.current_beat_label);
+            v.sp, v.max_sp, v.level, v.current_beat_index, beat_total(&v), v.current_beat_label);
         for (direction, dx, dy) in [
             ("North", 0, -1), ("East", 1, 0), ("South", 0, 1), ("West", -1, 0),
         ] {

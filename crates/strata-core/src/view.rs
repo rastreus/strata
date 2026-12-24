@@ -30,6 +30,15 @@ pub struct MapEntityView {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct ThreadView {
+    pub place: String,
+    pub question: &'static str,
+    pub status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kept: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct DecisionView {
     pub place: &'static str,
     pub choice: &'static str,
@@ -94,6 +103,8 @@ pub struct KeyItemView {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct BeatView {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub question: Option<&'static str>,
     pub index: u8,
     pub label: &'static str,
     pub summary: &'static str,
@@ -163,6 +174,7 @@ pub struct GameView<
     Bs = Vec<BestiaryItemView>,
     F = Vec<String>,
     D = Vec<DecisionView>,
+    Th = Vec<ThreadView>,
 > {
     pub mode: &'static str,
     pub turn: u64,
@@ -210,6 +222,7 @@ pub struct GameView<
     /// The Roundel's reading of the run so far.
     pub hum: &'static str,
     pub decisions: D,
+    pub threads: Th,
     pub ending: Option<EndingView>,
     pub endings_total: usize,
 }
@@ -252,6 +265,7 @@ pub fn build_view(state: &GameState, world: &World) -> GameView {
         bestiary_items(state),
         state.flags.iter().cloned().collect(),
         decision_views(state),
+        thread_views(state, world),
     )
 }
 
@@ -365,18 +379,67 @@ fn item_views(state: &GameState) -> Vec<ItemView> {
         .collect()
 }
 
+fn beat_closed(state: &GameState, beat: StoryBeat) -> bool {
+    state.visited_beats.contains(&beat)
+        && (beat != state.current_beat || state.has_flag("elixir_returned"))
+}
+
+fn beat_line(state: &GameState) -> &'static str {
+    // Let Portitor say it first.
+    if state.mode == Mode::Title || state.dialogue.as_ref().is_some_and(|d| d.id == "crossing") {
+        ""
+    } else if beat_closed(state, state.current_beat) {
+        state.current_beat.label()
+    } else {
+        state.current_beat.question()
+    }
+}
+
 fn beat_views(state: &GameState) -> Vec<BeatView> {
     StoryBeat::ALL
         .iter()
-        .map(|&b| BeatView {
-            index: b.index(),
-            label: b.label(),
-            summary: match b {
-                StoryBeat::OrdinaryWorld if folk::on_doorstep(state) => "A small island, a short way off the shore. The boat goes on from the far side of it.",
-                _ => b.summary(),
-            },
-            visited: state.visited_beats.contains(&b),
-            current: state.current_beat == b,
+        .map(|&b| {
+            let closed = beat_closed(state, b);
+            let current = state.current_beat == b && !closed && !beat_line(state).is_empty();
+            BeatView {
+                index: b.index(),
+                question: current.then(|| b.question()),
+                label: if closed { b.label() } else { "" },
+                summary: if closed { b.summary() } else { "" },
+                visited: state.visited_beats.contains(&b),
+                current,
+            }
+        })
+        .collect()
+}
+
+fn thread_views(state: &GameState, world: &World) -> Vec<ThreadView> {
+    use graph::{Anchor, ThreadStatus};
+    graph::threads(state)
+        .into_iter()
+        .map(|found| {
+            let opener = &state.run.decisions[found.opened].hub;
+            let hub = graph::graph().hub(opener).unwrap();
+            // A graft belongs to its speaker's room, even after we leave it.
+            let place = match &hub.anchor {
+                Anchor::Mark { map } => &world.map(map).name,
+                _ => match opener.as_str() {
+                    "lost_line" => &world.map("cairn_study").name,
+                    "find_seventh" => &world.map("conservatory").name,
+                    "mend_frame" => &world.map("quiet_rim").name,
+                    _ => &hub.title,
+                },
+            };
+            ThreadView {
+                place: place.clone(),
+                question: &found.thread.question,
+                status: match found.status {
+                    ThreadStatus::Loose => "loose",
+                    ThreadStatus::Tied => "tied",
+                    ThreadStatus::GoneBy => "gone-by",
+                },
+                kept: found.tied.map(|_| found.thread.kept.as_str()),
+            }
         })
         .collect()
 }
@@ -562,7 +625,7 @@ pub struct ViewWriter {
     sanctuary_json: String,
     items_key: Option<[u32; 4]>,
     items_json: String,
-    beats_key: Option<(u8, u16, bool)>,
+    beats_key: Option<(u8, u16, &'static str)>,
     beats_json: String,
     bestiary_key: Option<[u8; 64]>,
     bestiary_json: String,
@@ -570,6 +633,8 @@ pub struct ViewWriter {
     flags_json: String,
     decisions_key: Option<Vec<Decision>>,
     decisions_json: String,
+    threads_key: Option<(u64, std::collections::BTreeSet<String>)>,
+    threads_json: String,
 }
 
 /// Holds each kept section's place. JSON leaves DEL as it is, so it can be found by its byte.
@@ -617,7 +682,7 @@ impl ViewWriter {
         for &b in &state.visited_beats {
             beat_mask |= 1u16 << b.index();
         }
-        let bkey = (state.current_beat.index(), beat_mask, folk::on_doorstep(state));
+        let bkey = (state.current_beat.index(), beat_mask, beat_line(state));
         if self.beats_key != Some(bkey) {
             self.beats_key = Some(bkey);
             self.beats_json = to_json(&beat_views(state));
@@ -656,13 +721,23 @@ impl ViewWriter {
             self.entities_json = to_json(&entity_views(state, world, map));
         }
 
-        if self.decisions_key.as_deref() != Some(state.run.decisions.as_slice()) {
+        let changed = self.decisions_key.as_deref() != Some(state.run.decisions.as_slice());
+        if changed {
             self.decisions_key = Some(state.run.decisions.clone());
             self.decisions_json = to_json(&decision_views(state));
         }
 
+        // Threads share the decisions key. A closed keeper or a different
+        // deal can also change the page without changing a single decision.
+        if changed || self.threads_key.as_ref().is_none_or(|(seed, closed)| {
+            *seed != state.seed || *closed != state.run.closed
+        }) {
+            self.threads_key = Some((state.seed, state.run.closed.clone()));
+            self.threads_json = to_json(&thread_views(state, world));
+        }
+
         let json = to_json(&view_with(
-            state, world, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE,
+            state, world, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE,
         ));
 
         let slots = [
@@ -675,6 +750,7 @@ impl ViewWriter {
             ("\"bestiary\":\"", self.bestiary_json.as_str()),
             ("\"flags\":\"", self.flags_json.as_str()),
             ("\"decisions\":\"", self.decisions_json.as_str()),
+            ("\"threads\":\"", self.threads_json.as_str()),
         ];
 
         let total: usize = json.len() + slots.iter().map(|(_, v)| v.len()).sum::<usize>();
@@ -719,7 +795,7 @@ fn to_json(value: &impl Serialize) -> String {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn view_with<T, E, C, I, Bt, Bs, F, D>(
+fn view_with<T, E, C, I, Bt, Bs, F, D, Th>(
     state: &GameState,
     world: &World,
     tiles: T,
@@ -731,7 +807,8 @@ fn view_with<T, E, C, I, Bt, Bs, F, D>(
     bestiary: Bs,
     flags: F,
     decisions: D,
-) -> GameView<T, E, C, I, Bt, Bs, F, D> {
+    threads: Th,
+) -> GameView<T, E, C, I, Bt, Bs, F, D, Th> {
     let map = world.map(&state.player.map_id);
 
     let key_items = state
@@ -912,7 +989,7 @@ fn view_with<T, E, C, I, Bt, Bs, F, D>(
         key_items,
         act: state.current_beat.act().into(),
         current_beat_index: state.current_beat.index(),
-        current_beat_label: state.current_beat.label(),
+        current_beat_label: beat_line(state),
         beats_visited: state.visited_beats.len(),
         beats,
         seen_count: state.seen_count(),
@@ -934,6 +1011,7 @@ fn view_with<T, E, C, I, Bt, Bs, F, D>(
         when: folk::now(state).map(folk::Now::name),
         hum: graph::hum(state),
         decisions,
+        threads,
         ending: state
             .run
             .ending
@@ -957,7 +1035,7 @@ pub fn render_ascii(state: &GameState, world: &World) -> String {
     let map = world.map(&state.player.map_id);
     let mut out = String::new();
     out.push_str(&format!(
-        "[{} — {}] HP {}/{} SP {}/{} Lv {} | Beat {}/12: {}\n",
+        "[{} — {}] HP {}/{} SP {}/{} Lv {} | Beat {}{}: {}\n",
         map.region,
         map.name,
         state.player.hp,
@@ -966,7 +1044,8 @@ pub fn render_ascii(state: &GameState, world: &World) -> String {
         state.player.max_sp,
         state.player.level,
         state.current_beat.index(),
-        state.current_beat.label()
+        if state.current_beat.act_number() == 3 { "/12" } else { "" },
+        beat_line(state)
     ));
     for y in 0..map.height {
         for x in 0..map.width {

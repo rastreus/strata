@@ -105,6 +105,23 @@ impl StoryBeat {
         }
     }
 
+    pub fn question(self) -> &'static str {
+        match self {
+            Self::OrdinaryWorld => "What is the Stair?",
+            Self::CallToAdventure => "Why does one flat note make the whole shore sound wrong?",
+            Self::Refusal => "What would I miss if I stayed?",
+            Self::MeetingMentor => "What can I hear if I hold still?",
+            Self::CrossingThreshold => "What lies past the stone doorway?",
+            Self::TestsAlliesEnemies => "How far apart can four notes be and still make a tune?",
+            Self::ApproachInmostCave => "Why is it so quiet in here?",
+            Self::Ordeal => "What holds the knot so tight?",
+            Self::Reward => "How long will a note stay warm in my hand?",
+            Self::RoadBack => "Will the ground hold under me?",
+            Self::Resurrection => "What will the tide bring in?",
+            Self::ReturnWithElixir => "What has changed at home?",
+        }
+    }
+
     pub fn summary(self) -> &'static str {
         match self {
             StoryBeat::OrdinaryWorld => "Tide Village hums softly in the shallows, though the tide has stopped answering.",
