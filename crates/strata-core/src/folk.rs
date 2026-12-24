@@ -7,6 +7,7 @@
 
 use crate::dialogue::{make_dialogue, DialogueEffect};
 use crate::graph::seed::mix;
+use crate::graph::{self, Anchor, ThreadStatus};
 use crate::species::{species_by_id, species_by_slug};
 use crate::state::{DialogueState, GameState, ItemKind, Mode};
 use crate::world::{MapDef, TileKind};
@@ -393,12 +394,35 @@ const DEEDS: &[Deed] = &[
         hard: ["", ""] },
 ];
 
-/// A deed from some other country, told by someone who was not there.
+/// The first mark where a question can arise is home, even if a
+/// conversation in the same country was what first put it in the book.
+fn rumour(s: &GameState, h: u64) -> Option<&'static str> {
+    let mut loose = graph::threads(s);
+    loose.retain(|f| f.status == ThreadStatus::Loose && !f.thread.local.is_empty());
+    let t = loose.get((h % loose.len().max(1) as u64) as usize)?.thread;
+    let home = t.open.iter().find_map(|a| match &graph::graph().hub(&a.hub)?.anchor {
+        Anchor::Mark { map } => Some(country(map)),
+        _ => None,
+    })?;
+    Some(if home == country(&s.player.map_id) { &t.local } else { &t.away })
+}
+
+// Keep the teller's old pause for news from abroad. When there was
+// no such pause, a loose question fits in the same breath.
+fn news(s: &GameState, teller: &str) -> (Option<&'static str>, Option<&'static str>) {
+    let Some(n) = now(s) else { return (None, None) };
+    let h = mix(s.seed, &format!("gossip:{teller}:{}", n.day));
+    (rumour(s, h), deed(s, h))
+}
+
 pub fn gossip(s: &GameState, teller: &str) -> Option<&'static str> {
+    let (question, deed) = news(s, teller);
+    question.or(deed)
+}
+
+fn deed(s: &GameState, h: u64) -> Option<&'static str> {
     let here = country(&s.player.map_id);
-    let day = now(s)?.day;
     let known: Vec<&Deed> = DEEDS.iter().filter(|d| country(d.map) != here && s.has_flag(d.flag)).collect();
-    let h = mix(s.seed, &format!("gossip:{teller}:{day}"));
     let d = known.get((h % known.len().max(1) as u64) as usize)?;
     let beaten = species_by_slug(d.foe)
         .and_then(|sp| s.bestiary.get(&sp.id))
@@ -454,6 +478,17 @@ impl Said {
     }
     fn and(mut self, line: Option<&str>) -> Self {
         self.lines.extend(line.map(str::to_string));
+        self
+    }
+    fn gossip(mut self, s: &GameState, id: &str, wedding: bool) -> Self {
+        let (question, deed) = news(s, id);
+        if deed.is_some() || wedding {
+            return self.and(Some(question.or(deed).unwrap_or_else(|| hearsay(s, id))));
+        }
+        if let Some(line) = question {
+            let last = self.lines.last_mut().unwrap();
+            last.push_str(&format!(" \"{line}\""));
+        }
         self
     }
     pub(crate) fn ask(mut self, choices: &[(&'static str, &'static str)]) -> Self {
@@ -517,7 +552,6 @@ fn again(s: &GameState, id: &str) -> &'static str {
 fn said(s: &GameState, id: &str, n: Now) -> Said {
     let tide = s.has_flag("elixir_returned");
     let guest = s.has_flag("wedding_seen");
-    let news = gossip(s, id);
     match id {
         "hydra" if n.wedding() => Said::of("hydra_wedding", &[
             "\"—I am not crying, he's crying,\" says one head, of the one beside it.",
@@ -537,12 +571,12 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
         "hydra" if n.market() => Said::of("hydra_market", &[
             "\"How much is the big one?\" \"Four.\" \"And the bigger one?\" \"There isn't a price for that. It'd be three.\"",
             "\"Everybody knows about three,\" one head tells you, kindly. \"Don't ask Oniscus about it.\"",
-        ]).and(news),
+        ]).gossip(s, id, false),
         "hydra" => Said::of("hydra_home", &[
             "\"—so I said he could have it back OTT, and he said when's that, and I said, exactly.\"",
             if tide { "They all look at the water. \"It came in,\" says the smallest head. \"I owe people so much.\"" }
             else { "\"On The Tide,\" says one. \"It means yes.\" \"It means no,\" says another. The water, which is not moving, stays out of it." },
-        ]).and(news),
+        ]).gossip(s, id, false),
 
         "catena" if n.wedding() => Said::of("catena_wedding", &[
             "Catena Opal is conducting a choir made entirely of Catena Opal. You have walked into the second verse.",
@@ -559,7 +593,7 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
         "catena" => Said::of("catena_later", &[
             "Catena Opal is practising a rest. She has been holding it since breakfast.",
             if guest { "\"You sang at the wedding, didn't you? No? Somebody did.\"" } else { "\"We were one short at the wedding. We sang round you.\"" },
-        ]).and(news),
+        ]).gossip(s, id, false),
 
         "oniscus" if n.wedding() => Said::of("oniscus_wedding", &[
             "\"Lovely legs,\" says Oniscus Basalt, with feeling. It is talking about the table.",
@@ -568,18 +602,21 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
             "\"—no, that's the sitting-down end,\" Oniscus Basalt is telling a table. It has carried it here on its back.",
             "\"Mind yourself. It's for noon. After that I've a bridge to be getting on with, and I'd rather have the bridge.\"",
         ]),
-        "oniscus" => Said::of(&format!("oniscus_bridge{}", s.run.planks.min(PLANKS)), &match s.run.planks {
-            0 => ["\"One, two, four, five.\" Oniscus is pacing out the water from the edge of it. \"Four planks. That'll reach.\"",
-                  "\"I'll lay one whenever somebody comes home. It isn't a rule. It's just when I look up.\""],
-            1 => ["\"One!\" says Oniscus Basalt, and thumps it, and the bridge, which is a plank, holds.",
-                  "\"What's it for? It's for the other side. There's a way round already. That isn't the same.\""],
-            2 => ["\"One, two.\" Oniscus is walking up and down as much of the bridge as there is.",
-                  "\"Next is four. I don't lay the third one. My mother didn't lay it either, and hers are all still standing.\""],
-            3 => ["\"One, two, four!\" There is a gap still, about as wide as an opinion.",
-                  "\"People will tell you there's a story about the third plank. There isn't. It's just bad luck to say so.\""],
-            _ => ["\"One, two, four, five.\" It reaches. Oniscus Basalt is lying in the road beside it with all its feet in the air, very happy.",
-                  "\"Five planks, and I only had to make four. That's the trade for you.\""],
-        }).and(if s.run.planks >= PLANKS { news } else { None }),
+        "oniscus" => {
+            let bridge = Said::of(&format!("oniscus_bridge{}", s.run.planks.min(PLANKS)), &match s.run.planks {
+                0 => ["\"One, two, four, five.\" Oniscus is pacing out the water from the edge of it. \"Four planks. That'll reach.\"",
+                      "\"I'll lay one whenever somebody comes home. It isn't a rule. It's just when I look up.\""],
+                1 => ["\"One!\" says Oniscus Basalt, and thumps it, and the bridge, which is a plank, holds.",
+                      "\"What's it for? It's for the other side. There's a way round already. That isn't the same.\""],
+                2 => ["\"One, two.\" Oniscus is walking up and down as much of the bridge as there is.",
+                      "\"Next is four. I don't lay the third one. My mother didn't lay it either, and hers are all still standing.\""],
+                3 => ["\"One, two, four!\" There is a gap still, about as wide as an opinion.",
+                      "\"People will tell you there's a story about the third plank. There isn't. It's just bad luck to say so.\""],
+                _ => ["\"One, two, four, five.\" It reaches. Oniscus Basalt is lying in the road beside it with all its feet in the air, very happy.",
+                      "\"Five planks, and I only had to make four. That's the trade for you.\""],
+            });
+            if s.run.planks >= PLANKS { bridge.gossip(s, id, false) } else { bridge }
+        }
 
         "nodus" | "anulus" if n.wedding() && !guest => Said::of("wedding", &[
             "The ring and the knot are standing side by side in the long grass, and for once neither of them is turning.",
@@ -600,7 +637,7 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
             if s.has_flag("wedding_spoon") { "\"You're the one who brought the stone! We still have it.\" You brought a spoon." }
             else if guest { "\"You're the one who brought the spoon! We use it every day.\" You did not bring a spoon." }
             else { "\"You were at ours, weren't you? You had the hat.\" You were not, and you had not." },
-        ]).and(news),
+        ]).gossip(s, id, false),
         "anulus" => Said::of("anulus_wed", &[
             "\"—and then we just stayed like that,\" Anulus Chondrite is telling a stone. \"That's all it is. You just stay like that.\"",
             "\"Everyone cried, you know. Well, one did. It went round.\"",
@@ -614,7 +651,7 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
             "\"This is the queue,\" says Filix Malachite, who is all of it.",
             if s.has_flag("trade_2_done") { "\"Tea's on! It said OTT on the kettle for years. I thought that was the make.\"" }
             else { "\"The kettle's OTT. Over The Top, that is. Any minute, then.\" Behind Filix the kettle is stone cold." },
-        ]).and(news.or_else(|| n.wed().then(|| hearsay(s, id)))),
+        ]).gossip(s, id, n.wed()),
         "arum" => Said::of("arum_judge", &[
             "\"Shh. The Standing-Still,\" says Arum Onyx, out of the side of its hood. \"First, second, and fourth. Sopor Granite's winning.\"",
             "You look for Sopor Granite. \"Not here,\" says Arum. \"Down in the Deep. Has been winning for years. We don't like to wake it and say.\"",
@@ -626,39 +663,39 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
             "Somebody small is passing cups out between the bars of Clathrus Cinnabar, and somebody else, who is nobody, is not taking them.",
             if n.day >= 3 { "\"I came fourth,\" says the small voice. \"There were three of us. It's the best I've ever done.\"" }
             else { "\"It's the Standing-Still on the third day. I practise in here. You can't fall over in here.\"" },
-        ]).and(news.or_else(|| n.wed().then(|| hearsay(s, id)))),
+        ]).gossip(s, id, n.wed()),
 
         "lacuna" if n.market() => Said::of("lacuna_market", &[
             "\"Holes! Fresh holes! You put them in things.\" Lacuna Chert is one, and is doing very well out of it.",
             "\"Spoons are off. There was a run on spoons. BYOS. Bring Your Own Seat, it means, and none of them had anywhere to sit.\"",
-        ]).and(news.or_else(|| n.wed().then(|| hearsay(s, id)))),
+        ]).gossip(s, id, n.wed()),
         "lacuna" => Said::of("lacuna_place", &[
             "\"You can't stand there, I'm keeping it for somebody,\" says a hollow in the rock. It is the hollow it is keeping.",
             "\"It's market on the even days. Come then. I'm much more there.\"",
-        ]).and(news),
+        ]).gossip(s, id, false),
         "rota" if n.market() => Said::of("rota_market", &[
             "\"One, two, four, sold!\" Rota Pyrite has bought its own stall, and looks as surprised as anyone.",
             "\"You're the W.C.A.! Welcome Committee, isn't it? Acting. Well, I feel very welcome, thank you.\"",
-        ]).and(news),
+        ]).gossip(s, id, false),
         "rota" => Said::of("rota_errand", &[
             "\"Can't stop!\" says Rota Pyrite, going round. \"I'm late. It's OTT, this one. On The Turn.\"",
             "It goes round again. \"No, you go on,\" it says. \"I'll only be here.\"",
-        ]).and(news.or_else(|| n.wed().then(|| hearsay(s, id)))),
+        ]).gossip(s, id, n.wed()),
 
         "polypus" => Said::of("polypus_errands", &[
             "Polypus Agate is writing seven letters at once. The eighth arm holds up a finger, or all of itself, to say: one moment.",
             "\"Are you the W.C.A.? There's post for you. Has been for ages. I'd have to look. Whoever, something, After. Is that you?\"",
-        ]).and(news.or_else(|| n.wed().then(|| hearsay(s, id)))),
+        ]).gossip(s, id, n.wed()),
         "stilla" => Said::of("stilla_drop", &[
             "\"One,\" says the one hanging up. \"Two,\" says the one below. They look at the drop between them. It does not fall.",
             "\"Four,\" they both say, relieved, and start again.",
-        ]).and(news),
+        ]).gossip(s, id, false),
         "cometes" => Said::of("cometes_late", &[
             "\"Has it started? Have I missed it?\" Cometes Rime has come down nose first and is still sliding.",
             if n.wedding() || n == UNLANDED || n == (Now { day: 1, hour: Hour::Morning }) { "\"It's noon at the Roundel! I've got a spoon and a stone! I'm not getting caught out again!\"" }
             else if n.wed() && n.day < 4 { "\"I've brought a spoon,\" it says, and then sees your face. \"Oh. What was it like? No. Don't. Who cried?\"" }
             else { "\"There'll be another one,\" it says. \"I'm early for that.\"" },
-        ]).and(news),
+        ]).gossip(s, id, false),
         _ => Said::of(id, &["Nobody you know, and busy."]),
     }
 }

@@ -210,3 +210,101 @@ fn a_keeper_passed_early_still_leaves_an_answer() {
         }
     }
 }
+
+#[test]
+fn a_loose_story_changes_in_one_detail_abroad_and_stops_when_settled() {
+    use strata_core::folk;
+    for t in &graph().threads {
+        let local: Vec<_> = t.local.split_whitespace().collect();
+        let away: Vec<_> = t.away.split_whitespace().collect();
+        assert_eq!(local.len(), away.len());
+        assert_eq!(
+            local
+                .iter()
+                .zip(away.iter())
+                .filter(|(a, b)| a != b)
+                .count(),
+            1,
+            "{}",
+            t.id
+        );
+        let a = &t.open[0];
+        let h = graph().hub(&a.hub).unwrap();
+        let seed = (0..10_000).find(|&n| graph::seed::present(n, h)).unwrap();
+        let mut s = GameState::new(seed);
+        reach_opening(&mut s, a);
+        open(&mut s, a);
+        let home = match &h.anchor {
+            Anchor::Mark { map } => map.as_str(),
+            _ => match h.id.as_str() {
+                "lost_line" => "cairn_study",
+                "find_seventh" => "conservatory",
+                "mend_frame" => "quiet_rim",
+                _ => unreachable!(),
+            },
+        };
+        s.run.clock = Some(300);
+        s.player.map_id = home.into();
+        assert_eq!(folk::gossip(&s, "hydra"), Some(t.local.as_str()));
+        s.player.map_id = if home == "deep" { "grown" } else { "deep" }.into();
+        assert_eq!(folk::gossip(&s, "hydra"), Some(t.away.as_str()));
+        assert!(tie(&mut s, &t.tie));
+        assert_ne!(folk::gossip(&s, "hydra"), Some(t.away.as_str()));
+    }
+}
+
+#[test]
+fn one_question_fits_the_tellers_existing_lines() {
+    use strata_core::folk;
+    let mut s = GameState::new(42);
+    s.player.map_id = "shallows".into();
+    s.run.clock = Some(900);
+    let before = folk::talk(&s, "hydra").unwrap().lines.len();
+    for mark in ["pier_letter", "tide_pool"] {
+        start(&mut s, mark);
+        answer(&mut s, 0);
+        answer(&mut s, 0);
+    }
+    let loose = graph::threads(&s);
+    assert_eq!(loose.len(), 2);
+    let said = folk::talk(&s, "hydra").unwrap().lines;
+    assert_eq!(said.len(), before);
+    let words = said.join(" ");
+    assert_eq!(
+        loose
+            .iter()
+            .filter(|f| words.contains(&f.thread.local))
+            .count(),
+        1
+    );
+    assert!(words.contains(folk::gossip(&s, "hydra").unwrap()));
+
+    // Any teller may draw the longest variant, even when there isn't
+    // a separate pause for news. Check the assembled line in that case.
+    let longest = graph()
+        .threads
+        .iter()
+        .flat_map(|t| [&t.local, &t.away])
+        .map(|line| line.chars().count())
+        .max()
+        .unwrap();
+    s.run.planks = folk::PLANKS;
+    for hour in 0..21 {
+        s.run.clock = Some(hour * folk::HOUR);
+        for id in [
+            "hydra", "catena", "oniscus", "nodus", "filix", "clathrus", "lacuna", "rota",
+            "polypus", "stilla", "cometes",
+        ] {
+            let line = folk::gossip(&s, id).unwrap();
+            let d = folk::talk(&s, id).unwrap();
+            for text in &d.lines {
+                if text.contains(line) {
+                    assert!(
+                        text.chars().count() - line.chars().count() + longest <= 215,
+                        "{text}"
+                    );
+                }
+            }
+        }
+    }
+}

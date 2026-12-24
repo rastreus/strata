@@ -24,6 +24,8 @@ pub struct Thread {
     pub turn: Vec<Answer>,
     pub tie: Vec<Answer>,
     pub kept: String,
+    pub local: String,
+    pub away: String,
 }
 
 pub(super) fn parse_thread(
@@ -44,6 +46,14 @@ pub(super) fn parse_thread(
             .split_once(' ')
             .ok_or((n, format!("bad thread line {line}")))?;
         let answers = match key {
+            "local" if t.local.is_empty() => {
+                t.local = value.into();
+                continue;
+            }
+            "away" if t.away.is_empty() => {
+                t.away = value.into();
+                continue;
+            }
             "question" if t.question.is_empty() => {
                 t.question = value.into();
                 continue;
@@ -84,6 +94,7 @@ pub(super) fn parse_thread(
     }
     if !t.question.ends_with('?')
         || t.question.chars().count() > 215
+        || t.local.is_empty() != t.away.is_empty()
         || t.kept.is_empty()
         || t.kept.chars().count() > 215
         || t.open.is_empty()
