@@ -671,7 +671,7 @@ impl Tour<'_> {
         self.settle();
     }
 
-    fn visit(&mut self, map: &str, skip: &[&str]) {
+    fn visit(&mut self, map: &str, skip: &[&str], defer_marks: bool) {
         self.s.run.clock.get_or_insert(0);
         for _ in 0..3 {
             *self.s.run.clock.as_mut().unwrap() += strata_core::folk::HOUR;
@@ -682,6 +682,9 @@ impl Tour<'_> {
             while !marks.is_empty() {
                 let i = self.dice.range(0, marks.len() as u32 - 1) as usize;
                 let (_, x, y) = marks.swap_remove(i);
+                if defer_marks {
+                    continue;
+                }
                 self.rotate_lead();
                 self.s.player.map_id = map.to_string();
                 self.s.player.x = x;
@@ -694,7 +697,7 @@ impl Tour<'_> {
                 .map(|p| p.id.to_string())
                 .collect();
             for id in people {
-                if skip.contains(&id.as_str()) || self.dice.chance(15) {
+                if skip.contains(&id.as_str()) || self.dice.chance(if defer_marks { 50 } else { 15 }) {
                     continue;
                 }
                 self.s.player.map_id = map.to_string();
@@ -745,8 +748,9 @@ impl Tour<'_> {
         if self.dice.chance(50) {
             shore.swap(0, 1);
         }
+        self.s.run.clock = Some(self.dice.range(0, 2) * strata_core::folk::HOUR);
         for m in shore {
-            self.visit(m, &bosses);
+            self.visit(m, &bosses, false);
         }
         self.until("threshold_crossed", "shallows", "limen_npc");
         for (m, room, flag, npc) in [
@@ -755,32 +759,33 @@ impl Tour<'_> {
             ("deep", None, "chime_deep", "cetus_boss"),
             ("sky", None, "chime_sky", "custos_boss"),
         ] {
-            self.visit(m, &bosses);
+            let defer = self.dice.chance(50);
+            self.visit(m, &bosses, defer);
             if let Some(r) = room {
-                self.visit(r, &bosses);
+                self.visit(r, &bosses, defer);
             }
             self.until(flag, m, npc);
-            self.visit("shallows", &[]);
+            self.visit("shallows", &[], false);
         }
         for m in ["grown", "conservatory", "stone", "loom_vault", "deep", "sky", "cairn_study"] {
-            self.visit(m, &[]);
+            self.visit(m, &[], false);
         }
         for (flag, map, npc) in CHAIN {
             self.until(flag, map, npc);
         }
         self.until("excubitor_open", "sky", "excubitor_npc");
-        self.visit("quiet_rim", &bosses);
+        self.visit("quiet_rim", &bosses, false);
         self.until("ordeal_won", "quiet_rim", "reticulum_boss");
         self.until("road_back_cleared", "quiet_rim", "cervus_npc");
-        self.visit("quiet_rim", &["mola_crown"]);
+        self.visit("quiet_rim", &["mola_crown"], false);
         self.until("mola_awake", "quiet_rim", "mola_crown");
-        self.visit("quiet_rim", &[]);
+        self.visit("quiet_rim", &[], false);
         self.until("elixir_returned", "shallows", "roundel_shrine");
         assert_eq!(self.s.mode, Mode::Victory);
         assert_eq!(self.s.visited_beats.len(), 12);
         let ending = self.s.run.ending.clone().unwrap();
         self.go(Command::ContinueAfterVictory);
-        self.visit("shallows", &[]);
+        self.visit("shallows", &[], false);
         ending
     }
 }
@@ -798,7 +803,7 @@ fn every_node_every_answer_and_every_ending_is_reached_in_play() {
         .collect();
     let all_edges: BTreeSet<String> = choices().map(|(h, n, i, _)| at(h, n, i)).collect();
     let mut runs = 0;
-    for seed in 0..1500u64 {
+    for seed in 0..2500u64 {
         let g = Game::ashore(seed);
         let mut t = Tour {
             s: g.state,
@@ -1006,12 +1011,12 @@ fn a_door_opened_in_the_grown_country_changes_the_deep() {
     let plain = meet(&mut fresh(3));
 
     let mut open = fresh(3);
-    decide(&mut open, "root_door", &["Pull the roots apart", "Hold the way open"]);
+    decide(&mut open, "root_door", &["Pull the roots apart", "Measure the draft coming past it", "Hold the way open"]);
     assert!(open.state.run.strays.contains_key("grown"));
     assert_eq!(meet(&mut open), (plain.0 + 25, plain.1));
 
     let mut shut = fresh(3);
-    decide(&mut shut, "root_door", &["Weave the roots tighter", "Pat it flat"]);
+    decide(&mut shut, "root_door", &["Weave the roots tighter", "Brush the loose soil off your cuff", "Pat it flat"]);
     assert_eq!(meet(&mut shut), (plain.0, plain.1 + 2));
     // And Cetus has something different to say about each.
     shut.state.battle = None;
@@ -1032,7 +1037,7 @@ fn planting_the_door_grows_a_garden_below() {
     g.state.player.map_id = "deep".into();
     let has = |g: &Game| graph::open_marks(&g.state).iter().any(|(h, _, _)| h.id == "root_grove");
     assert!(!has(&g));
-    decide(&mut g, "root_door", &["Plant something in the gap", "Let it find out"]);
+    decide(&mut g, "root_door", &["Plant something in the gap", "Press the damp peat around it", "Let it find out"]);
     g.state.player.map_id = "deep".into();
     assert!(has(&g));
 }
@@ -1040,7 +1045,7 @@ fn planting_the_door_grows_a_garden_below() {
 #[test]
 fn the_weaver_can_unpick_the_last_decision() {
     let mut g = fresh(3);
-    decide(&mut g, "root_door", &["Weave the roots tighter", "Feel bad about it"]);
+    decide(&mut g, "root_door", &["Weave the roots tighter", "Hold an ear to the woven bark", "Feel bad about it"]);
     assert!(g.state.has_flag("g:root_shut"));
     g.state.set_flag("trade_3_done");
     g.state.player.map_id = "loom_vault".into();
@@ -1051,13 +1056,14 @@ fn the_weaver_can_unpick_the_last_decision() {
         g.step(Command::Select(i));
     };
     pick(&mut g, "Ask if she can undo a thing you did");
+    pick(&mut g, "Trace the slack end along the beam");
     pick(&mut g, "Let her unpick it");
     assert!(!g.state.has_flag("g:root_shut"));
     assert!(!g.state.run.closed.contains("root_door"));
     assert!(g.state.run.closed.contains("textrix_unpick"));
     assert!(g.view().decisions[0].unpicked);
     // The mark is there again, to be decided differently.
-    decide(&mut g, "root_door", &["Plant something in the gap", "Let it find out"]);
+    decide(&mut g, "root_door", &["Plant something in the gap", "Press the damp peat around it", "Let it find out"]);
     assert!(g.state.has_flag("g:root_planted"));
 }
 

@@ -119,14 +119,20 @@ pub fn report(seeds: &[u64], heed: bool) {
 }
 
 #[test]
-fn current_routes_thin_out_by_act() {
-    for heed in [false, true] {
-        let m = measure(&[42, 7, 1234], heed);
+fn crescendo_rises_or_holds_across_acts() {
+    let ord = measure(&[42, 7, 1234], false);
+    let heed = measure(&[42, 7, 1234], true);
+    for m in [&ord, &heed] {
         assert_eq!(m.runs, 15);
         let hooks = m.acts.each_ref().map(Counts::hooks);
+        let decs = m.acts.each_ref().map(|c| c.rate(c.decisions));
         assert!(
-            hooks[0] > hooks[1] && hooks[1] > hooks[2] && hooks[2] > 0.,
-            "{hooks:?}"
+            hooks[0] <= hooks[1] && hooks[1] <= hooks[2],
+            "hooks/100 fell across acts: {hooks:?}"
+        );
+        assert!(
+            decs[0] <= decs[1] && decs[1] <= decs[2],
+            "decisions/100 fell across acts: {decs:?}"
         );
         let totals = |b: &[Counts]| {
             b.iter().fold([0u64; 5], |mut sum, c| {

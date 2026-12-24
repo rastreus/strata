@@ -39,7 +39,7 @@ local The harbour bell swings without a sound. Makes my ears ache.
 away The chapel bell swings without a sound. Makes my ears ache.
 question Where has the sound of the harbour bell gone?
 open soft_bell/start/0,1,2
-turn chorus_parley/start/2
+turn chorus_parley/start/2 wind_toll/start/3,4
 tie bell_answer/start/0,1,2,3
 kept The rope hung out of the clouds, worn to the shape of a hand.
 say The bell rope fits a hand exactly.
@@ -83,7 +83,7 @@ local Somebody wrote DO NOT on a stone in pencil. I wonder how long that will ho
 away Somebody wrote DO NOT on a stone in chalk. I wonder how long that will hold.
 question Why are there four stones for a cairn that stands on three?
 open fourth_stone/start/1,2
-turn cairn_quarrel/start/0,1,2
+turn cairn_quarrel/start/0,1,2 vigil_eyes/start/0,1
 tie mentor_lesson/start/3 mentor_leave/start/0,2
 kept Three will do for travelling. The fourth is a possibility.
 say Three for travelling. A fourth in case.
@@ -459,7 +459,7 @@ local The crow keeps spoons and dropped words sorted by loneliness.
 away The crow keeps buttons and dropped words sorted by loneliness.
 question Why does the crow keep worn spoons sorted beside its trade?
 open corvus_terms/start/0,1,2
-turn claviger_ring/start/0,1
+turn claviger_ring/start/0,1 drowned_stair/start/0,1
 tie ferry_fare/start/0,1
 kept Everything in the hoard was simply left behind in a hurry.
 say The crow sorted lost spoons by loneliness.
