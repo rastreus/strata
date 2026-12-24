@@ -1,10 +1,14 @@
 /* dex.js — the reference to the eighty pieces: an index to look down, a filter to
    find one with, a card that says what is known of it, and a chart of the five
-   distinctives. The in-game Bestiary reads pieces.js. */
+   distinctives. The Bestiary page (bestiary/bestiary.js) and the game's Bestiary
+   (web/strata-dex.js) are both made of these parts, and both read pieces.js, so they
+   cannot disagree. */
 (function () {
   var pieces = window.RastreusPieces;
   var five = window.RastreusDistinctives; // the matrix the game's battles strike by
   if (!pieces || !five) return;
+  // The way back to the project root, where the art is: a page in a directory of its own says
+  var root = (window.document && document.documentElement.getAttribute('data-root')) || '';
 
   function numberOf(i) {
     return String(i + 1).padStart(3, '0');
@@ -33,7 +37,7 @@
     var img = make('img', 'piece-art');
     img.width = img.height = 128;
     img.alt = '';
-    img.src = piece.art;
+    img.src = root + piece.art;
     return img;
   }
 
@@ -131,7 +135,8 @@
   /* ---------- The index ----------
      `parts` are the list, the filter, the count, and the line for when nothing is
      found; `open` is told which piece was chosen. One stop for the Tab key: inside
-     it the arrows move. */
+     it the arrows move. A list with nothing in it is filled here. The Bestiary page's
+     comes written in the page, as links that work without scripts. */
   function index(parts, open) {
     var shown = find('');
     var at = 0; // where Tab enters the list
@@ -367,7 +372,7 @@
       show: function (i, known, yours) {
         var piece = pieces[i];
         current = i;
-        img.src = piece.art;
+        img.src = root + piece.art;
         if (closer) plate.setAttribute('aria-label', 'Look closer at ' + piece.name);
         number.textContent = numberOf(i);
         state.textContent = known || '';

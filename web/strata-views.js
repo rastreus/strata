@@ -3,8 +3,9 @@
 // hard cut after another, and comes back to it. Only between the drawing and the solid is
 // there a dissolve: between two views of the same solid there is nothing to hide.
 window.StrataViews = (function () {
+  const ROOT = document.documentElement.getAttribute('data-root') || ''; // as in dex.js
   const DRAWINGS = Object.fromEntries(window.RastreusPieces
-    .map(p => [p.id, p.art]));
+    .map(p => [p.id, ROOT + p.art]));
   const ROUND = 48, EIGHTH = ROUND / 8;
   const REST = 3200, HOLD = 1800, GAZE = 1200, SLOW = 190, QUICK = 70; // milliseconds
   const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -36,7 +37,7 @@ window.StrataViews = (function () {
     const ready = () => Boolean(solid);
     const frameKey = () => solid ? (turned() + ':' + cover) : '';
 
-    Promise.all([picture(DRAWINGS[id]), picture('web/views/' + id + '.png')]).then(([art, strip]) => {
+    Promise.all([picture(DRAWINGS[id]), picture(ROOT + 'web/views/' + id + '.png')]).then(([art, strip]) => {
       n = canvas.width = canvas.height = strip.width;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(art, 0, 0, n, n);
@@ -173,6 +174,8 @@ window.StrataViews = (function () {
       const box = plate.getBoundingClientRect();
       turn.step(e.clientX < box.left + box.width / 2 ? -1 : 1);
     };
+    // On the Bestiary page the picture already opens the viewer. Both cards have the
+    // same two buttons, with a tap on the picture as the game's shortcut.
     if (plate.tagName !== 'BUTTON') plate.addEventListener('click', push);
     const left = () => turn.step(-1), right = () => turn.step(1);
     controls.firstChild.addEventListener('click', left);
