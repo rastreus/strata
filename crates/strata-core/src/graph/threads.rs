@@ -1,7 +1,8 @@
 //! The graph names answers by the same address the save uses. We never
 //! infer an answer from a flag, a visible choice or the title of a mark.
-use super::{graph, seed, Graph, Target};
-use crate::state::{Decision, GameState};
+use super::{graph, seed, Anchor, Graph, Target};
+use crate::distinctive::Distinctive;
+use crate::state::{Decision, GameState, Heard};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Answer {
@@ -16,6 +17,25 @@ impl Answer {
     }
 }
 
+/// Something the traveller did not see for herself, told by one who was there and by one
+/// who was not. `local` is the first one's version of it and `away` the second's.
+#[derive(Clone, Debug, Default)]
+pub struct Accounts {
+    pub asked: String,
+    pub home: String,
+    pub abroad: String,
+    /// The one abroad, once news has gone round.
+    pub late: String,
+}
+
+/// What a companion of one nature makes of it, when it leads and has been raised.
+#[derive(Clone, Debug)]
+pub struct Part {
+    pub nature: Distinctive,
+    pub answer: Answer,
+    pub line: String,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Thread {
     pub id: String,
@@ -28,6 +48,28 @@ pub struct Thread {
     pub reply: String,
     pub local: String,
     pub away: String,
+    pub accounts: Option<Accounts>,
+    pub parts: Vec<Part>,
+    /// Two conversations about what it means. Nothing decides between them.
+    pub differ: Vec<String>,
+}
+
+/// `hub/node/answer`, with several answers between commas.
+fn parse_answers(g: &Graph, addr: &str) -> Result<Vec<Answer>, String> {
+    let bad = || format!("bad thread answer {addr}");
+    let (hub, rest) = addr.split_once('/').ok_or_else(bad)?;
+    let (node, indices) = rest.split_once('/').ok_or_else(bad)?;
+    let choices = &g.hub(hub).and_then(|h| h.node(node)).ok_or_else(bad)?.choices;
+    indices
+        .split(',')
+        .map(|index| {
+            let choice = index.parse::<usize>().map_err(|_| bad())?;
+            if choices.get(choice).is_none_or(|c| c.target == Target::Leave) {
+                return Err(bad());
+            }
+            Ok(Answer { hub: hub.into(), node: node.into(), choice })
+        })
+        .collect()
 }
 
 pub(super) fn parse_thread(
@@ -72,34 +114,45 @@ pub(super) fn parse_thread(
                 t.kept = value.into();
                 continue;
             }
+            "asked" | "home" | "abroad" | "late" => {
+                let a = t.accounts.get_or_insert_default();
+                let line = match key {
+                    "asked" => &mut a.asked,
+                    "home" => &mut a.home,
+                    "abroad" => &mut a.abroad,
+                    _ => &mut a.late,
+                };
+                if !std::mem::replace(line, value.into()).is_empty() {
+                    return Err((n, format!("repeated thread line {key}")));
+                }
+                continue;
+            }
+            "part" => {
+                let (nature, rest) = value.split_once(' ').ok_or((n, format!("bad part {value}")))?;
+                let (addr, words) = rest.split_once(' ').ok_or((n, format!("bad part {value}")))?;
+                let nature = super::parse::nature(nature).map_err(|e| (n, e))?;
+                for answer in parse_answers(g, addr).map_err(|e| (n, e))? {
+                    t.parts.push(Part { nature, answer, line: words.into() });
+                }
+                continue;
+            }
+            "differ" if t.differ.is_empty() => {
+                t.differ = value.split_whitespace().map(String::from).collect();
+                let talks = t.differ.iter().all(|id| {
+                    g.hub(id).is_some_and(|h| matches!(h.anchor, Anchor::Talk { .. }))
+                });
+                if t.differ.len() != 2 || !talks {
+                    return Err((n, format!("a meaning is for two to talk about: {value}")));
+                }
+                continue;
+            }
             "open" => &mut t.open,
             "turn" => &mut t.turn,
             "tie" => &mut t.tie,
             _ => return Err((n, format!("unknown or repeated thread line {key}"))),
         };
         for addr in value.split_whitespace() {
-            let bad = || (n, format!("bad thread answer {addr}"));
-            let (hub, rest) = addr.split_once('/').ok_or_else(bad)?;
-            let (node, indices) = rest.split_once('/').ok_or_else(bad)?;
-            let choices = &g
-                .hub(hub)
-                .and_then(|h| h.node(node))
-                .ok_or_else(bad)?
-                .choices;
-            for index in indices.split(',') {
-                let choice = index.parse::<usize>().map_err(|_| bad())?;
-                if choices
-                    .get(choice)
-                    .is_none_or(|c| c.target == Target::Leave)
-                {
-                    return Err(bad());
-                }
-                answers.push(Answer {
-                    hub: hub.into(),
-                    node: node.into(),
-                    choice,
-                });
-            }
+            answers.extend(parse_answers(g, addr).map_err(|e| (n, e))?);
         }
     }
     if !t.question.ends_with('?')
@@ -112,6 +165,13 @@ pub(super) fn parse_thread(
         || t.kept.chars().count() > 215
         || t.open.is_empty()
         || t.tie.is_empty()
+        || t.accounts.as_ref().is_some_and(|a| {
+            t.local.is_empty()
+                || [&a.asked, &a.home, &a.abroad, &a.late].iter().any(|l| l.is_empty())
+                || a.asked.chars().count() > 56
+                || a.late.chars().count() > 215
+        })
+        || t.parts.iter().any(|p| p.line.chars().count() > 215)
     {
         return Err((head, format!("incomplete or overlong thread {}", t.id)));
     }
@@ -219,6 +279,44 @@ pub(super) fn reward(s: &mut GameState) {
             let country = crate::folk::country(&s.player.map_id);
             let known = s.run.standing.entry(country.into()).or_default();
             *known = (*known + 1).clamp(1, 9);
+        }
+    }
+}
+
+/// Keeps who said what about a question, the first time each version of it is given.
+/// Neither version puts out the other.
+pub(crate) fn keep_account(s: &mut GameState, thread: &Thread, telling: &str, who: &str) {
+    if s.run.heard.iter().any(|h| h.thread == thread.id && h.telling == telling) {
+        return;
+    }
+    s.run.heard.push(Heard {
+        thread: thread.id.clone(),
+        telling: telling.into(),
+        who: who.into(),
+        map: s.player.map_id.clone(),
+    });
+}
+
+/// A companion's part is kept under the name of whoever was in front.
+pub(super) fn overhear(s: &mut GameState) {
+    let Some(last) = s.run.decisions.last() else { return };
+    let found = graph().threads.iter().find_map(|t| {
+        Some((t, t.parts.iter().find(|p| p.answer.matches(last))?))
+    });
+    if let (Some((t, p)), Some(c)) = (found, crate::raising::lead(s)) {
+        let who = crate::species::species_by_id(c.species_id).slug;
+        keep_account(s, t, p.nature.name(), who);
+    }
+}
+
+impl Thread {
+    /// The words of a kept account. A save can hold a name this graph does not.
+    pub fn telling(&self, key: &str) -> Option<&str> {
+        match key {
+            "home" => Some(&self.local),
+            "away" => Some(&self.away),
+            "late" => Some(&self.accounts.as_ref()?.late),
+            _ => self.parts.iter().find(|p| p.nature.name() == key).map(|p| p.line.as_str()),
         }
     }
 }

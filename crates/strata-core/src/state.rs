@@ -510,6 +510,16 @@ pub struct Decision {
     pub unpicked: bool,
 }
 
+/// Something said about a question while it was open, and who said it. The words
+/// themselves stay in the graph.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Heard {
+    pub thread: String,
+    pub telling: String,
+    pub who: String,
+    pub map: String,
+}
+
 /// How an earlier decision changes a later story battle.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 pub struct Omen {
@@ -544,6 +554,8 @@ pub struct RunState {
     pub map_revision: u8,
     pub marks: Vec<MarkState>,
     pub decisions: Vec<Decision>,
+    /// Accounts for the Journal, in the order they were given. No condition can name it.
+    pub heard: Vec<Heard>,
     /// Hub and node currently open, if any.
     pub active: Option<(String, String)>,
     pub notes: Vec<String>,

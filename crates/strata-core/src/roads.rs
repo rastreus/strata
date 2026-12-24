@@ -299,9 +299,16 @@ fn nothing_along_a_whole_journey_reads_what_seeking_earned() {
                 none.run.rewarded.clear();
                 none.run.standing.clear();
                 none.run.familiar.clear();
+                none.run.heard.clear();
                 all.lesson_due = true;
                 all.run.seeking_hours = 6;
                 all.run.rewarded.extend(graph().threads.iter().map(|t| t.id.clone()));
+                all.run.heard.push(crate::state::Heard {
+                    thread: "bucket".to_string(),
+                    telling: "home".to_string(),
+                    who: "oniscus-basalt".to_string(),
+                    map: "shallows".to_string(),
+                });
                 for map in world.maps.keys() {
                     all.run.standing.insert(map.clone(), 9);
                     all.run.familiar.entry(map.clone()).or_default()

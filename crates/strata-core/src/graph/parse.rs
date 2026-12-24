@@ -14,8 +14,15 @@
 //!
 //! `@graft id on=<dialogue id> always|sometimes` adds answers to an existing
 //! conversation (or to each of several, with commas between), and `@creature <slug>` is the short form for a wild species.
+//! `@talk id with=<person>` is a question for one of `folk`'s people, worded by its `ask` line.
+//!
+//! A line may have a condition, `> [hour:evening] It is out.`, and is then said after the plain
+//! ones if it holds. `lead:sonus` is the nature of whoever is in front and `road:sonus` what they
+//! have been taught. `hour:noon` and `market` are the same in every seed.
 
 use super::model::*;
+use crate::distinctive::Distinctive;
+use crate::folk::Hour;
 use crate::species::species_by_slug;
 use crate::state::ItemKind;
 
@@ -35,6 +42,13 @@ fn item_kind(s: &str) -> Res<ItemKind> {
         "strata_tonic" => ItemKind::StrataTonic,
         _ => return Err(format!("unknown item '{s}'")),
     })
+}
+
+pub(super) fn nature(s: &str) -> Res<Distinctive> {
+    Distinctive::ALL
+        .into_iter()
+        .find(|d| d.name().eq_ignore_ascii_case(s))
+        .ok_or_else(|| format!("unknown distinctive '{s}'"))
 }
 
 fn num(s: &str) -> Res<i32> {
@@ -103,6 +117,19 @@ fn parse_literal(raw: &str) -> Res<Literal> {
                 Term::With(slug_id(s)?)
             } else if let Some(s) = other.strip_prefix("friend:") {
                 Term::Friend(slug_id(s)?)
+            } else if let Some(s) = other.strip_prefix("lead:") {
+                Term::Lead(nature(s)?)
+            } else if let Some(s) = other.strip_prefix("road:") {
+                Term::Road(nature(s)?)
+            } else if let Some(s) = other.strip_prefix("hour:") {
+                Term::Hour(match s {
+                    "morning" => Hour::Morning,
+                    "noon" => Hour::Noon,
+                    "evening" => Hour::Evening,
+                    _ => return Err(format!("unknown hour '{s}'")),
+                })
+            } else if other == "market" {
+                Term::Market
             } else if other.contains(':') || other.contains(' ') {
                 return Err(format!("unknown condition '{other}'"));
             } else {
@@ -271,8 +298,9 @@ fn parse_block(graph: &mut Graph, block: &[(usize, &str)]) -> Result<(), (usize,
     let opt = |key: &str| rest.iter().find_map(|w| w.strip_prefix(key));
     let body = &block[1..];
     match kind {
-        "@mark" | "@graft" => {
+        "@mark" | "@graft" | "@talk" => {
             let optional = match (rest.contains(&"always"), rest.contains(&"sometimes")) {
+                (false, false) if kind == "@talk" => false,
                 (true, false) => false,
                 (false, true) => true,
                 _ => return Err((n0, "say 'always' or 'sometimes'".to_string())),
@@ -290,7 +318,12 @@ fn parse_block(graph: &mut Graph, block: &[(usize, &str)]) -> Result<(), (usize,
             for &(n, line) in body {
                 parse_hub_line(&mut hub, &mut keep, line).map_err(|e| (n, e))?;
             }
-            hub.anchor = if kind == "@mark" {
+            hub.anchor = if kind == "@talk" {
+                Anchor::Talk {
+                    person: opt("with=").ok_or((n0, "talk with nobody".to_string()))?.to_string(),
+                    ask: keep,
+                }
+            } else if kind == "@mark" {
                 Anchor::Mark {
                     map: opt("map=").ok_or((n0, "mark without a map".to_string()))?.to_string(),
                 }
@@ -360,16 +393,21 @@ fn parse_hub_line(hub: &mut Hub, keep: &mut String, line: &str) -> Res<()> {
             id: id.trim().to_string(),
             who: hub.who,
             lines: Vec::new(),
+            asides: Vec::new(),
             choices: Vec::new(),
         });
         return Ok(());
     }
     if let Some(text) = line.strip_prefix("> ") {
-        hub.nodes
-            .last_mut()
-            .ok_or("text before any node")?
-            .lines
-            .push(text.to_string());
+        let node = hub.nodes.last_mut().ok_or("text before any node")?;
+        match text.strip_prefix('[') {
+            Some(_) if node.lines.is_empty() => return Err("a node needs a plain line first".into()),
+            Some(rest) => {
+                let (cond, text) = rest.split_once("] ").ok_or("unclosed condition")?;
+                node.asides.push((parse_cond(cond)?, text.to_string()));
+            }
+            None => node.lines.push(text.to_string()),
+        }
         return Ok(());
     }
     if let Some(choice) = line.strip_prefix("* ") {
@@ -386,7 +424,7 @@ fn parse_hub_line(hub: &mut Hub, keep: &mut String, line: &str) -> Res<()> {
         .ok_or_else(|| format!("bad line '{line}'"))?;
     match k {
         "title" => hub.title = v.to_string(),
-        "keep" => *keep = v.to_string(),
+        "keep" | "ask" => *keep = v.to_string(),
         "when" => hub.when = parse_cond(v)?,
         "who" => {
             let id = Some(slug_id(v)?);
@@ -409,6 +447,7 @@ fn parse_creature(slug: &str, body: &[(usize, &str)]) -> Result<Hub, (usize, Str
         id: id.to_string(),
         who: Some(sp.id),
         lines: Vec::new(),
+        asides: Vec::new(),
         choices: Vec::new(),
     };
     let (mut start, mut near, mut turn) = (blank("start"), blank("near"), blank("turn"));

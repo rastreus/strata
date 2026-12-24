@@ -93,6 +93,7 @@ fn census() {
             Anchor::Mark { map } => format!("mark  {map}"),
             Anchor::Graft { .. } => "graft (conversations)".to_string(),
             Anchor::Creature(_) => "creature (battle)".to_string(),
+            Anchor::Talk { .. } => "talk (second stops)".to_string(),
         };
         let e = by.entry(place).or_default();
         e.0 += 1;

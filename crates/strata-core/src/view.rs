@@ -5,9 +5,9 @@ use crate::distinctive::Force;
 use crate::folk;
 use crate::graph;
 use crate::raising::{lead, LESSONS};
-use crate::species::{species_by_id, ALL_SPECIES};
+use crate::species::{species_by_id, species_by_slug, ALL_SPECIES};
 use crate::state::{
-    Ability, ActKind, BattleOutcome, Chime, Companion, Decision, GameState, ItemKind, KeyItem,
+    Ability, ActKind, BattleOutcome, Chime, Companion, Decision, GameState, Heard, ItemKind, KeyItem,
     MarkState, Mode, Mood, StoryBeat,
 };
 use crate::world::World;
@@ -36,6 +36,16 @@ pub struct ThreadView {
     pub status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kept: Option<&'static str>,
+    /// What people say of it until it is looked at, and what companions add at any time.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub accounts: Vec<AccountView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AccountView {
+    pub who: &'static str,
+    pub place: String,
+    pub line: &'static str,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -430,6 +440,19 @@ fn thread_views(state: &GameState, world: &World) -> Vec<ThreadView> {
                     _ => &hub.title,
                 },
             };
+            let has_late = state.run.heard.iter().any(|h| h.thread == found.thread.id && h.telling == "late");
+            let accounts = state.run.heard.iter()
+                .filter(|h| h.thread == found.thread.id)
+                // Once she has seen for herself, hearsay leaves the page and stays in the save.
+                .filter(|h| found.tied.is_none() || !matches!(h.telling.as_str(), "home" | "away" | "late"))
+                // Once news has coalesced, the revised account replaces the stale abroad one on the page.
+                .filter(|h| !has_late || h.telling != "away")
+                .filter_map(|h| Some(AccountView {
+                    who: species_by_slug(&h.who)?.name,
+                    place: world.maps.get(&h.map)?.name.clone(),
+                    line: found.thread.telling(&h.telling)?,
+                }))
+                .collect();
             ThreadView {
                 place: place.clone(),
                 question: &found.thread.question,
@@ -439,6 +462,7 @@ fn thread_views(state: &GameState, world: &World) -> Vec<ThreadView> {
                     ThreadStatus::GoneBy => "gone-by",
                 },
                 kept: found.tied.map(|_| found.thread.kept.as_str()),
+                accounts,
             }
         })
         .collect()
@@ -633,7 +657,7 @@ pub struct ViewWriter {
     flags_json: String,
     decisions_key: Option<Vec<Decision>>,
     decisions_json: String,
-    threads_key: Option<(u64, std::collections::BTreeSet<String>)>,
+    threads_key: Option<(u64, std::collections::BTreeSet<String>, Vec<Heard>)>,
     threads_json: String,
 }
 
@@ -727,12 +751,12 @@ impl ViewWriter {
             self.decisions_json = to_json(&decision_views(state));
         }
 
-        // Threads share the decisions key. A closed keeper or a different
-        // deal can also change the page without changing a single decision.
-        if changed || self.threads_key.as_ref().is_none_or(|(seed, closed)| {
-            *seed != state.seed || *closed != state.run.closed
+        // Threads share the decisions key. A closed keeper, a different deal or
+        // something said can also change the page without a single decision.
+        if changed || self.threads_key.as_ref().is_none_or(|(seed, closed, heard)| {
+            *seed != state.seed || *closed != state.run.closed || *heard != state.run.heard
         }) {
-            self.threads_key = Some((state.seed, state.run.closed.clone()));
+            self.threads_key = Some((state.seed, state.run.closed.clone(), state.run.heard.clone()));
             self.threads_json = to_json(&thread_views(state, world));
         }
 

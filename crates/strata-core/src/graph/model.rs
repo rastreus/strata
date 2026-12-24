@@ -1,6 +1,8 @@
 //! The declared shape of the decision graph: hubs, nodes, choices (edges),
 //! conditions, and effects. Nothing in here knows how to run; see `engine`.
 
+use crate::distinctive::Distinctive;
+use crate::folk::Hour;
 use crate::state::{ActKind, ItemKind};
 
 /// The five ways a traveller can lean. Never shown as numbers: the Roundel
@@ -84,6 +86,12 @@ pub enum Term {
     /// Creatures met, spoken with, and left free.
     Kith(i32),
     Fights(i32),
+    /// Whoever is in front is of this nature.
+    Lead(Distinctive),
+    /// Whoever is in front has been taught this road.
+    Road(Distinctive),
+    Hour(Hour),
+    Market,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -217,6 +225,8 @@ pub struct Node {
     pub id: String,
     pub who: Option<u8>,
     pub lines: Vec<String>,
+    /// Said after the rest, each if its condition holds.
+    pub asides: Vec<(Cond, String)>,
     pub choices: Vec<Choice>,
 }
 
@@ -229,6 +239,8 @@ pub enum Anchor {
     Graft { dialogue: String, keep: String },
     /// Opened by speaking to a creature mid-battle.
     Creature(u8),
+    /// Something to ask one of `folk`'s people, who has time on a second stop.
+    Talk { person: String, ask: String },
 }
 
 #[derive(Debug, Clone)]
@@ -279,6 +291,7 @@ pub struct Census {
     pub marks: usize,
     pub grafts: usize,
     pub creatures: usize,
+    pub talks: usize,
     pub optional_hubs: usize,
     pub nodes: usize,
     pub edges: usize,

@@ -390,6 +390,13 @@ mod tests {
             d.unpicked ^= true;
             same(&g);
         }
+        g.state.run.heard.push(state::Heard {
+            thread: "bucket".to_string(),
+            telling: "home".to_string(),
+            who: "oniscus-basalt".to_string(),
+            map: "shallows".to_string(),
+        });
+        same(&g);
         g.state.run.marks.pop();
         same(&g);
         g.state.run.closed.insert("baiulus_strap".to_string());

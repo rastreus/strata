@@ -2,9 +2,9 @@
 //! `assets/graph/*.graph` and run by the one engine in here.
 //!
 //! The fixed story (the twelve beats) lives in `dialogue.rs`. The graph is
-//! woven around it at three kinds of anchor: marks on the ground, extra
-//! answers grafted onto existing conversations, and creatures spoken to
-//! mid-battle. It can push the story forward; it has no means to pull it back.
+//! woven around it at four kinds of anchor: marks on the ground, extra
+//! answers grafted onto existing conversations, creatures spoken to
+//! mid-battle, and things to ask a neighbour on a second stop. It can push the story forward; it has no means to pull it back.
 
 pub mod engine;
 pub mod model;
@@ -29,6 +29,8 @@ const FILES: &[(&str, &str)] = &[
     ("creatures.graph", include_str!("../../assets/graph/creatures.graph")),
     ("roads.graph", include_str!("../../assets/graph/roads.graph")),
     ("threads.graph", include_str!("../../assets/graph/threads.graph")),
+    // Its marks come after all the others, so that nothing planted before them is moved.
+    ("accounts.graph", include_str!("../../assets/graph/accounts.graph")),
     ("endings.graph", include_str!("../../assets/graph/endings.graph")),
 ];
 
@@ -67,11 +69,13 @@ impl Graph {
                 Anchor::Mark { .. } => c.marks += 1,
                 Anchor::Graft { .. } => c.grafts += 1,
                 Anchor::Creature(_) => c.creatures += 1,
+                Anchor::Talk { .. } => c.talks += 1,
             }
             c.optional_hubs += h.optional as usize;
             c.conditions += h.when.literals().count();
             for n in &h.nodes {
                 c.nodes += 1;
+                c.conditions += n.asides.iter().map(|(when, _)| when.literals().count()).sum::<usize>();
                 for ch in &n.choices {
                     c.edges += 1;
                     c.arcs += ch.target.arcs();

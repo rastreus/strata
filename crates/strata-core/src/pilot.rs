@@ -776,6 +776,7 @@ pub fn anchor_name(hub: &Hub) -> &'static str {
         Anchor::Mark { .. } => "mark",
         Anchor::Graft { .. } => "graft",
         Anchor::Creature(_) => "creature",
+        Anchor::Talk { .. } => "talk",
     }
 }
 

@@ -5,6 +5,7 @@ use std::sync::OnceLock;
 use super::model::*;
 use super::{graph, seed};
 use crate::battle;
+use crate::folk;
 use crate::raising;
 use crate::dialogue::{
     apply_after_action, battle_action_for, close_dialogue, grant_boss_victory_rewards,
@@ -95,6 +96,10 @@ fn holds_literal(state: &GameState, lit: &Literal) -> bool {
         Term::Pebbles(n) => cmp(state.player.pebbles as i32, *n),
         Term::Kith(n) => cmp(state.run.kith.len() as i32, *n),
         Term::Fights(n) => cmp(state.battles_won_fight as i32, *n),
+        Term::Lead(d) => raising::lead(state).is_some_and(|c| species_by_id(c.species_id).distinctive == *d),
+        Term::Road(d) => raising::lead(state).is_some_and(|c| c.roads.contains(d)),
+        Term::Hour(h) => folk::now(state).is_some_and(|n| n.hour == *h),
+        Term::Market => folk::now(state).is_some_and(folk::Now::market),
     };
     holds != lit.negated
 }
@@ -187,6 +192,7 @@ pub fn open_node(state: &mut GameState, hub: &'static Hub, node_id: &str) {
     let node = hub.node(node_id).expect("validated graph target");
     let speaker = node.who.map(species_by_id);
     let mut lines = node.lines.clone();
+    lines.extend(node.asides.iter().filter(|(when, _)| holds(state, when)).map(|(_, l)| l.clone()));
     if let (Anchor::Creature(id), "start") = (&hub.anchor, node_id) {
         lines.push(seed::tell(state.seed, species_by_id(*id).slug));
     }
@@ -303,6 +309,7 @@ pub fn choose(
             unpicked: false,
         });
         super::threads::reward(state);
+        super::threads::overhear(state);
     }
 
     let mut battle_next = None;

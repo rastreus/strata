@@ -1038,6 +1038,7 @@ pub fn start_npc_dialogue(state: &mut GameState, npc_id: &str) -> Option<&'stati
     let (mut d, touch) = build_npc_dialogue(state, npc_id)?;
     d.lines.splice(0..0, folk::doing(state, npc_id).map(str::to_string));
     folk::heard(state, npc_id);
+    folk::note(state, npc_id, &d.lines);
     if let Some((flag, beat)) = touch {
         if let Some(beat) = beat {
             state.advance_beat(beat);
@@ -1058,6 +1059,10 @@ pub fn resolve_choice(state: &mut GameState, next_id: &str) -> DialogueEffect {
     }
     if let Some(what) = next_id.strip_prefix("door:") {
         return doorstep::answer(state, what);
+    }
+    if folk::ask(state, next_id) {
+        eff.sound = Some("blip");
+        return eff;
     }
     if let Some((d, sound)) = folk::answer(state, next_id) {
         eff.sound = Some(sound);

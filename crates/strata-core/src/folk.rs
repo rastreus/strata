@@ -7,7 +7,7 @@
 
 use crate::dialogue::{make_dialogue, DialogueEffect};
 use crate::graph::seed::mix;
-use crate::graph::{self, Anchor, ThreadStatus};
+use crate::graph::{self, Anchor, Hub, Thread, ThreadStatus};
 use crate::species::{species_by_id, species_by_slug};
 use crate::state::{DialogueState, GameState, ItemKind, Mode};
 use crate::world::{MapDef, TileKind};
@@ -404,7 +404,79 @@ fn rumour(s: &GameState, h: u64) -> Option<&'static str> {
         Anchor::Mark { map } => Some(country(map)),
         _ => None,
     })?;
-    Some(if home == country(&s.player.map_id) { &t.local } else { &t.away })
+    let here = home == country(&s.player.map_id);
+    Some(if here || t.accounts.is_some() && gone_round(s) { &t.local } else { &t.away })
+}
+
+/// Late in the journey people have heard each other.
+fn gone_round(s: &GameState) -> bool {
+    s.player.chimes.len() >= 4
+}
+
+/* ---------- What each of them holds ----------
+   Some of what they are asked about the traveller has not seen. One of them lives beside it
+   and has it right. One has it from somebody else. Neither knows there is another version, and
+   nobody says which of them to believe. What it means is another matter, and another talk. */
+
+/// The open questions this person can speak to.
+fn holds<'a>(s: &'a GameState, id: &'a str) -> impl Iterator<Item = &'static Thread> + 'a {
+    graph::graph().threads.iter().filter(move |t| {
+        t.accounts.as_ref().is_some_and(|a| a.home == id || a.abroad == id)
+            && t.read(s).is_some_and(|f| f.status == ThreadStatus::Loose)
+    })
+}
+
+/// What this person makes of something the traveller has now seen.
+fn opinions<'a>(s: &'a GameState, id: &'a str) -> impl Iterator<Item = (&'static Hub, &'static str)> + 'a {
+    graph::graph().hubs.iter().filter_map(move |h| match &h.anchor {
+        Anchor::Talk { person, ask } if person == id && graph::is_open(s, h) => Some((h, ask.as_str())),
+        _ => None,
+    })
+}
+
+/// Which version of it this person tells, today.
+fn version(s: &GameState, t: &'static Thread, id: &str) -> Option<&'static str> {
+    let a = t.accounts.as_ref()?;
+    Some(if a.home == id { "home" } else if gone_round(s) { "late" } else { "away" })
+}
+
+/// The country this person belongs to, for checking local vs. abroad accounts.
+pub fn home_of(id: &str) -> Option<&'static str> {
+    TOWN.iter().chain(ABROAD).find(|p| p.id == id).map(|p| country(p.map))
+}
+
+/// Writes down whose account it was, whichever way it came up.
+pub(crate) fn note(s: &mut GameState, id: &str, lines: &[String]) {
+    let Some(post) = TOWN.iter().chain(ABROAD).find(|p| p.id == id) else { return };
+    let here = country(&s.player.map_id).to_string();
+    for t in graph::graph().threads.iter().filter(|t| t.accounts.is_some()) {
+        let home = t.accounts.as_ref().and_then(|a| home_of(&a.home)).or_else(|| {
+            t.open.iter().find_map(|a| match &graph::graph().hub(&a.hub)?.anchor {
+                Anchor::Mark { map } => Some(country(map)),
+                _ => None,
+            })
+        });
+        let at_home = home == Some(here.as_str());
+        let said = ["late", "home", "away"].into_iter().find(|&k| {
+            let allowed = match k {
+                "home" => at_home,
+                "away" => !at_home,
+                _ => true,
+            };
+            allowed && t.telling(k).is_some_and(|words| lines.iter().any(|l| l.contains(words)))
+        });
+        if let (Some(k), Some(_)) = (said, t.read(s).filter(|f| f.status == ThreadStatus::Loose)) {
+            graph::keep_account(s, t, k, post.slug);
+        }
+    }
+}
+
+/// Opens the talk about what a thing means, if that is what was asked.
+pub(crate) fn ask(s: &mut GameState, next_id: &str) -> bool {
+    let Some((id, hub)) = next_id.strip_prefix("make:").and_then(|r| r.split_once(':')) else { return false };
+    let Some((hub, _)) = opinions(s, id).find(|(h, _)| h.id == hub) else { return false };
+    graph::open_node(s, hub, "start");
+    true
 }
 
 // Keep the teller's old pause for news from abroad. When there was
@@ -527,18 +599,24 @@ fn exchange(s: &GameState, id: &str, page: usize) -> Option<DialogueState> {
     let known = confidence(s);
     let tales: Vec<_> = graph::threads(s).into_iter().rev()
         .filter(|f| f.tied.is_some()).map(|f| f.thread).collect();
-    if known.is_none() && tales.is_empty() { return None; }
-    let line = known.map_or("\"You've been somewhere. What did you see?\"", |k| k.0);
+    let asked: Vec<_> = holds(s, id).filter_map(|t| Some((t.accounts.as_ref()?.asked.as_str(), format!("tell:{id}:ask-{}", t.id))))
+        .chain(opinions(s, id).map(|(h, ask)| (ask, format!("make:{id}:{}", h.id)))).collect();
+    if known.is_none() && tales.is_empty() && asked.is_empty() { return None; }
+    let line = known.map_or(if tales.is_empty() { "\"Back again? Go on, then. Ask.\"" }
+        else { "\"You've been somewhere. What did you see?\"" }, |k| k.0);
     let mut d = make_dialogue(&format!("{id}_again"), sp.name, Some(sp.slug),
         vec![line], vec![("Say goodbye", "leave")], None);
-    let mut offer = |label: &str, topic: &str| d.choices.push(crate::state::DialogueChoice {
-        label: label.into(), next_id: format!("tell:{id}:{topic}"),
+    let mut offer = |label: &str, next_id: String| d.choices.push(crate::state::DialogueChoice {
+        label: label.into(), next_id,
     });
-    if known.is_some() { offer("Go on.", "more"); }
-    for t in tales.iter().skip(page).take(3) {
-        offer(&t.say, &t.id);
+    if known.is_some() { offer("Go on.", format!("tell:{id}:more")); }
+    // On the first page only. Whoever asks for something else has passed these.
+    let shown = if page == 0 { 3usize.saturating_sub(asked.len()).max(1) } else { 3 };
+    for (label, next_id) in asked.into_iter().filter(|_| page == 0) { offer(label, next_id); }
+    for t in tales.iter().skip(page).take(shown) {
+        offer(&t.say, format!("tell:{id}:{}", t.id));
     }
-    if page + 3 < tales.len() { offer("Something else", &(page + 3).to_string()); }
+    if page + shown < tales.len() { offer("Something else", format!("tell:{id}:{}", page + shown)); }
     Some(d)
 }
 
@@ -548,6 +626,9 @@ fn tell(s: &GameState, what: &str) -> Option<DialogueState> {
     let sp = species_by_slug(TOWN.iter().chain(ABROAD).find(|p| p.id == id)?.slug)?;
     let line = if topic == "more" {
         confidence(s)?.1
+    } else if let Some(t) = topic.strip_prefix("ask-") {
+        let t = holds(s, id).find(|h| h.id == t)?;
+        &format!("\"{}\"", t.telling(version(s, t, id)?)?)
     } else {
         &graph::threads(s).into_iter().find(|f| f.tied.is_some() && f.thread.id == topic)?.thread.reply
     };
@@ -570,7 +651,12 @@ pub fn talk(s: &GameState, id: &str) -> Option<DialogueState> {
     };
     // Give her a reason to linger without adding a press to the road.
     if !slug.is_empty() && !id.starts_with("door_") && said.choices.is_empty() {
-        let invite = if confidence(s).is_some() {
+        let new = |h: &'static Hub| graph::available(s, h.node("start").unwrap()).iter().any(|(_, c)| c.target != graph::Target::Leave);
+        let invite = if holds(s, id).next().is_some() {
+            " \"You've seen it too, then.\""
+        } else if opinions(s, id).any(|(h, _)| new(h)) {
+            " \"So you went and looked.\""
+        } else if confidence(s).is_some() {
             " \"Stay a bit. I know you.\""
         } else if graph::threads(s).iter().any(|f| f.tied.is_some()) {
             " \"What about you?\""
@@ -771,7 +857,11 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
 pub fn answer(s: &mut GameState, id: &str) -> Option<(DialogueState, &'static str)> {
     let (kind, what) = id.split_once(':')?;
     match (kind, what) {
-        ("tell", _) => Some((tell(s, what)?, "blip")),
+        ("tell", _) => {
+            let d = tell(s, what)?;
+            note(s, what.split(':').next()?, &d.lines);
+            Some((d, "blip"))
+        }
         ("wed", _) => {
             let first = match what {
                 "spoon" => {
