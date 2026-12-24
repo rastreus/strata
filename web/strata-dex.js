@@ -1,4 +1,4 @@
-/* strata-dex.js — the Bestiary: the site's Bestiary index and cards (dex.js, pieces.js)
+/* strata-dex.js — the Bestiary: the index and cards (dex.js, pieces.js)
    as a page over the game's screen, with where the player stands with each creature.
    It only reads. Opening it, looking, and closing it send the game nothing, so the
    journey goes on from exactly where it was. */

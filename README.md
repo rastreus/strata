@@ -1,0 +1,112 @@
+# Strata
+
+A 1-bit RPG written in Blood
+
+You arrive by boat in a country built around the sleeping Mola Strata.
+Meet its inhabitants, find the four chimes and carry your choices through
+twelve maps to one of five endings.
+
+## Play
+
+Open [Strata](index.html) over HTTP. Use the arrow keys or WASD to turn,
+walk and back up. Enter confirms, Esc goes back, M opens the menu and B
+opens the Bestiary. Saves live in the browser on the same origin.
+
+For a local preview, run `python3 -m http.server 8000 --directory ..` from
+a checkout named `strata`, then open `localhost:8000/strata/`. GitHub Pages
+can publish the root of main as a project under `rastreus.com/strata/`.
+The static bundle is checked in. No package manager or build runs on page load.
+
+## Project map
+
+The shipping engine at the split is still Rust. The [Blood workspace](blood/README.md)
+contains the walkability and pathfinding ports and their comparisons with Rust.
+Neither port replaces the engine yet.
+
+- `Cargo.toml` and `Cargo.lock` govern `crates/strata-core`, `crates/strata-cli` and `crates/strata-wasm`.
+- `index.html` loads the shell in `web/`, including `strata.css` and `strata.wasm`.
+  The SVG filenames at the root are also the names the engine returns.
+- `pieces.mjs` reads species and distinctives to generate `pieces.js` and
+  the reference lists. Run `node pieces.mjs` after a table change.
+- [Design](DESIGN.md) covers play and presentation. [Agent notes](AGENTS.md)
+  cover maintenance. [The ledger](perf/LEDGER.md) records measurements.
+
+## Verify
+
+Use Node 24 and Chrome (set `CHROME` if needed), Rust with the
+`wasm32-unknown-unknown` target, and Blood 0.0.22 for the experimental workspace.
+
+```sh
+cargo test --locked
+sh build-wasm.sh
+node --test tests/*.test.js
+cargo build --locked --release -p strata-cli
+target/release/strata-cli --walkthrough --seed 42
+target/release/strata-cli --matrix 42 7 1234
+target/release/strata-cli --matrix 42 7 1234 --heed
+```
+
+The Chrome harness serves only the project prefix. Run
+`node --test tests/subpath.test.js` for a quick check. Set `SHOTS` to an
+existing directory for screenshots. The full suite checks all 67 rest views.
+
+## Maintenance
+
+### Change what happens in Strata
+
+The game's decisions are data: `crates/strata-core/assets/graph/*.graph`, one file per region plus `creatures.graph` and `endings.graph`. The engine that reads them is `crates/strata-core/src/graph/`.
+
+1. Edit a `.graph` file. Each hub is a floor mark, extra answers on an existing conversation, or a creature's Speak conversation.
+2. Run `cargo test`. It proves every node, answer, and ending is reachable, that no state is a dead end, and that the seed-42 walkthrough takes 1126 turns.
+3. Look at the result: `cargo run -p strata-cli -- --census` counts the graph, `--graph` prints it for Graphviz, `--matrix 42 7 1234` plays every profile on each seed (add `--heed` for a player who swaps leads, rests, and trains), and `--world --seed N` lists what a seed decided.
+4. Rebuild the browser copy with `sh build-wasm.sh` and commit `web/strata.wasm` with the change.
+
+Outdoor roads live in `crates/strata-core/assets/maps/*.map`. Check the landing tile on the other side of every crossing. When coordinates become incompatible with published saves, increment `MAP_REVISION` in `graph/seed.rs`. Older outdoor saves resume at that map’s spawn and replant marks from the seed. Decisions stay with their hubs.
+
+Anything random about a run must come from `mix(seed, name)` in `graph/seed.rs`, never from the game's own dice, or old seeds stop meaning the same world.
+
+### Change what a controller does
+
+- `web/strata-pad.js` holds all of it: button names and default buttons for each family, how an `id` is recognised, the stick's deadzone, and what each action means on each screen. It never touches the page. Run `node --test tests/*.test.js` after any change (Node only, nothing to install).
+- `web/strata-pad-panel.js` is the Controller settings. If a drawing (`web/pad-*.svg`, 160×120) changes, its button positions in `SPOTS` must follow.
+- Choices are kept in `localStorage["strata-pad-v1"]`, one map per family. Button names and defaults are also listed in `llms-full.txt`.
+- The tests and a virtual pad cannot vouch for real hardware. Check by hand: connect each controller, open Controller, press every button, and see the right one ring on the drawing; then unplug it mid-step and carry on with the keyboard.
+
+### Change the on-screen buttons
+
+- `web/strata-touch.js` turns fingers into a Gamepad-shaped object, and `strata-pad.js` reads that like any other controller. A button's meaning on each screen is therefore decided once, in `commandFor`. Never dispatch a game command from the buttons directly. Run `node --test tests/*.test.js` after any change.
+- The buttons are drawn inline in `index.html` (`#strata-deck`), three CSS pixels to one drawn pixel. Each has a face, a line, and a mark, and a pressed one swaps ink for paper.
+- They show where the main pointer is a finger. Touch controls, under Controller, turns them on or off anywhere, and is kept in `localStorage["strata-pad-v1"]`.
+- `web/strata.css` puts the screen and its buttons in one body (`.has-deck`), in two layouts: upright, with the buttons right under the picture, and sideways, with the picture between them. Check both, on a real phone if you can.
+
+### Change a creature that turns
+
+- Each entry in `MODELS` in `views.mjs` is one solid. Its parts live in `views/` by layer. Run `node views.mjs mola-strata` to cut one, pass several IDs to cut a batch, or omit the IDs to cut all of them.
+- A solid can use distances to its parts (`views/shapes.mjs`) or horizontal sections (`views/sections.mjs`). For sections, the SVG fixes the outline. The profile supplies the depth, half thickness, rear paint, front marks and relief. Return several sections where parts cross, as in Rota. Both methods use the same lamp, pens and five tones. Prefer distances for anything with a body, a coil, or a cage: sections stretch the front round the sides, and serrate in profile. `drawn` in `views/build.mjs` lets such a solid be written in the drawing's own pixels; `worn` lays the drawn eyes on it, and `cutout` cuts a ragged thing such as a flame from the drawing as a sheet to bend.
+- Take positions from the drawing. The first cut dissolves out of it. Check the printed overlap and look at the interior marks, holes and back. A perfect outline can still hide a missing eye.
+- `tests/depth.test.js` fails if a strip is over its allowance, jumps, leaves its drawing in another outline, turns to a beat of its own, or is not what its model gives. Then watch it turn: "Faux depth" in `DESIGN.md` says what to look for.
+
+### Change the Bestiary
+
+- `web/strata-dex.js` puts the Bestiary's index and cards (`dex.js`, `pieces.js`) in a page over the game's screen, inside the frame.
+- Its chart, and what each card says of who strikes whom, come from the matrix in `crates/strata-core/src/distinctive.rs`, by way of `node pieces.mjs`. Change it there and nowhere else.
+- It only reads the game's view. Opening, looking, and closing must never send a game command: `tests/bestiary.test.js` compares the whole save before and after, over every scene.
+- The engine still has a Bestiary page of its own in the menu, since old traces step through it. The page shows it as the count and a button to it.
+
+### Change what is heard
+
+- `web/strata-score.js` is the score: the chimes and how flat each begins, the signatures of the five distinctives, the accompaniment's phrases, and the notes for every effect. It takes the game's view and gives back notes, and never touches the page. `tests/audio.test.js` reads it in Node.
+- `web/strata-audio.js` is the instrument, seven voices and a tide made of sines and noise, and the rules for when it may be heard. `tests/sound.test.js` works it in headless Chrome, and measures some of it from an `OfflineAudioContext`.
+- The effects are read off the view before and after a command (`cues`), so the engine needs no change for a new one. Who strikes whom hard comes from `pieces.js`. Never write a match-up here.
+- The AudioContext is made only inside a real touch, click, or key, and stopped when the page is hidden or the sound is hushed. The hush is `localStorage["strata-muted"]`; it is never part of a save.
+- The tests describe an iPhone; they cannot be one. Check on a real one: the first tap with the silent switch off and then on, a call or Siri in the middle, locking and unlocking, headphones in and out, and music already playing in another app. Then listen, on its speaker and on headphones.
+
+### Full screen
+
+- Full Screen, on the title and in the game's menu, puts `.is-theatre` on the cabinet, which fills the viewport, and then asks for the screen with the Fullscreen API. If that is missing (iPhone Safari) or refused, theatre mode simply stays.
+- Once full screen, it asks to lock the phone to landscape. Android's browsers allow it; the others refuse, silently.
+- To play on a TV, mirror the phone (AirPlay Screen Mirroring, or Cast on Android) and turn it sideways. With a controller connected, set Touch controls to Off and the picture has the room.
+
+## Licensing
+
+[MIT](LICENSE) covers code and [CC BY 4.0](LICENSE-CONTENT.md) covers writing.

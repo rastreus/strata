@@ -69,7 +69,7 @@
     notifyThemeChange();
   }
 
-  // A chosen theme arrives as the pages do: dissolved in, block by block (styles.css)
+  // A chosen theme arrives as the pages do: dissolved in, block by block (web/strata.css)
   var stillQuery = window.matchMedia
     ? window.matchMedia('(prefers-reduced-motion: reduce)')
     : null;
