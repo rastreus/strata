@@ -357,11 +357,26 @@ test('HUD reflects active distinctive, chime stones, and world graph', async () 
   assert.deepEqual(page.errors, []);
 });
 
-test('The Bestiary renders all five sigils', async () => {
+test('the Bestiary page and the game render sigils for all five distinctives', async () => {
+  const page = await chrome.open('bestiary/', { still: true });
+  await page.until('window.RastreusDex');
+  const gal = await page.run(() => {
+    const kinds = new Set();
+    RastreusPieces.forEach((p, i) => {
+      document.querySelectorAll('.dex-entry')[i].click();
+      if (document.querySelector('.dex-card .kind-sigil')) {
+        kinds.add(document.querySelector('.dex-card').dataset.distinctive);
+      }
+    });
+    return [...kinds].sort();
+  });
+  assert.deepEqual(gal, ['gravitas', 'silentium', 'somnus', 'sonus', 'vigilia']);
+
   const game = await openGame({ still: true });
   await game.press('b');
   await game.run(() => [...document.querySelectorAll('.dex-bar button')].find(b => b.textContent === 'Distinctives').click());
   assert.equal(await game.run('document.querySelectorAll(".dex-words .kind-sigil").length'), 5);
+  assert.deepEqual(page.errors, []);
   assert.deepEqual(game.errors, []);
 });
 
@@ -764,12 +779,12 @@ test('game page fits without overflow and persists theme across navigation', asy
     assert.deepEqual(page.errors, []);
   }
 
-  // Theme toggle persists on a fresh navigation
+  // Theme toggle persists from the game to the Bestiary
   const page = await openGame({ width: 1440, height: 900, dark: false, still: true });
   await page.click('.theme-option[data-theme-value="dark"]');
   assert.equal(await page.run('localStorage.getItem("color-scheme")'), 'dark');
-  await page.go('./');
-  await page.until('window.StrataGame');
+  await page.click('.masthead a[href="bestiary/"]');
+  await page.until('document.querySelector("#dex-filter")');
   assert.equal(await page.run('document.querySelector("meta[name=color-scheme]").content'), 'dark');
   assert.deepEqual(page.errors, []);
 });

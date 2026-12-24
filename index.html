@@ -29,10 +29,22 @@
     <link rel="icon" href="avatar.svg" type="image/svg+xml" sizes="any" />
     <link rel="stylesheet" href="web/fonts/type.css" />
     <link rel="stylesheet" href="web/strata.css" />
+    <link rel="stylesheet" href="web/site.css" />
     <link rel="expect" href="#main" blocking="render" />
   </head>
   <body>
     <a class="skip" href="#content">Skip to content</a>
+
+    <header class="masthead">
+      <div class="wrap-wide masthead-row">
+        <a class="wordmark" href="./">Strata</a>
+        <nav aria-label="Strata">
+          <a href="./" aria-current="page">Play</a>
+          <a href="bestiary/">Bestiary</a>
+          <a href="country/">Country</a>
+        </nav>
+      </div>
+    </header>
 
     <main id="main">
       <div class="wrap-wide page-body game-page">
@@ -118,7 +130,10 @@
         <p class="sr-only">Controls: WASD or arrow keys, up and down to walk forward and back, left and right to turn, Enter to confirm, Escape to go back, M for the menu, where Save, Sound, Controller, and Full Screen are, B for Bestiary, L to hear what is on the map, nearest first</p>
       </div>
     </main>
-      <footer>
+
+    <footer class="foot">
+      <div class="wrap-wide foot-row">
+        <p class="foot-line">Russell Dillin. Code <a href="LICENSE">MIT</a>, words <a href="LICENSE-CONTENT.md">CC BY 4.0</a>.</p>
         <div class="foot-theme">
           <span class="theme-label" id="theme-group-label">Theme</span>
           <div class="theme-switch" role="radiogroup" aria-labelledby="theme-group-label">
@@ -156,7 +171,9 @@
             </button>
           </div>
         </div>
-      </footer>
+      </div>
+    </footer>
+
     <script src="theme.js" defer></script>
     <script src="pieces.js" defer></script>
     <script src="dex.js" defer></script>

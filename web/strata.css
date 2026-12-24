@@ -625,14 +625,10 @@ button.dex-plate:active .dex-expand {
 
 /* ---------- Footer theme switch ---------- */
 .foot-theme {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.625rem 1.25rem;
-  padding-top: 0.875rem;
-  border-top: 1px solid var(--line);
 }
 /* The switch needs theme.js; without scripting the page simply follows the OS */
 @media (scripting: none) {
@@ -1527,4 +1523,3 @@ html:has(.is-theatre) {
   .theme-option { min-height: 2.75rem; }
   .game-btn, .game-btn-sm, .pad-row { min-height: 2.75rem; min-width: 2.75rem; }
 }
-footer { display: flex; justify-content: center; padding: 1rem; }

@@ -1,0 +1,246 @@
+/* The site around the game: the masthead, the foot, and the country page.
+   Three pages wear them, and tests/site.test.js holds the copies alike. The tokens are in
+   web/strata.css. Nothing here reaches into the game's frame. */
+
+/* ---------- Masthead ----------
+   The top stratum: the name, and the three places as chips on the game's command strip.
+   The chosen one is ink, as a chosen layout is under Controller. Its lower edge wears
+   away in the one 4×4 screen, four pixels to a block. */
+.masthead { background: var(--bg); }
+.masthead-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding-block: max(0.25rem, env(safe-area-inset-top, 0px)) 0.25rem;
+}
+.masthead::after,
+.foot::before {
+  content: "";
+  display: block;
+  height: 12px;
+  background: var(--ink);
+  mask-size: 16px 12px;
+  mask-position: 50% 0;
+}
+.masthead::after { border-top: 1px solid var(--ink); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 4 3' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM2 2h1v1h-1z'/%3E%3C/svg%3E"); }
+.wordmark {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.625rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.012em;
+  text-decoration: none;
+  padding-block: 0.5rem;
+}
+.wordmark:hover { color: var(--accent); }
+.masthead nav { display: flex; gap: 0.25rem; }
+.masthead nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 2px;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+}
+.masthead nav a:hover { color: var(--ink); background: var(--bg-soft); }
+.masthead nav a[aria-current="page"] { color: var(--bg); background: var(--ink); }
+@media (forced-colors: active) {
+  .masthead nav a[aria-current="page"] { outline: 1px solid CanvasText; }
+}
+
+/* ---------- Foot ----------
+   The lowest stratum. The weave thickens down to its line, and the ground is under it. */
+.foot::before { border-bottom: 1px solid var(--ink); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 4 3' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM2 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1z'/%3E%3C/svg%3E"); }
+.foot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding-block: 0.75rem 1rem;
+}
+.foot-line {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 0.8125rem;
+  letter-spacing: 0.01em;
+  word-spacing: 0.06em;
+}
+.foot-line a {
+  color: var(--ink-soft);
+  text-decoration-color: var(--ink-faint);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.foot-line a:hover { color: var(--accent); }
+
+/* ---------- A page that is not the game ---------- */
+.page-body { padding-block: clamp(1.5rem, 4dvh, 3rem) clamp(3rem, 8dvh, 5rem); }
+.page-head { margin-bottom: 0.5rem; }
+.page-head h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(2.5rem, 1.5rem + 2.5vw, 3.75rem);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+}
+
+/* ---------- The country ---------- */
+.country h2 {
+  margin: clamp(2.5rem, 7dvh, 4.5rem) 0 1rem;
+  font-family: var(--serif);
+  font-size: 1.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.country p { margin: 0; text-wrap: pretty; }
+.country .piece-frame { width: 130px; } /* the art at 128, whole pixels at 1x, 2x and 3x, and its line */
+.country a:hover .piece-frame { border-color: var(--ink-faint); }
+
+/* What the ferryman says on the way over, and the ferryman */
+.crossing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.5rem clamp(1.5rem, 6vw, 5rem);
+  margin: 1rem 0 0;
+}
+.crossing blockquote {
+  display: grid;
+  gap: 0.75em;
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(1.25rem, 1rem + 1vw, 1.625rem);
+  line-height: 1.35;
+}
+.crossing .piece-frame { width: 258px; }
+.crossing figcaption { margin-top: 0.375rem; text-align: center; }
+.piece-link { display: block; color: inherit; text-decoration: none; }
+.crossing figure { margin: 0; }
+
+/* A core drilled through it, sky to deep: the lower, the more ink */
+.core {
+  --bore: 128px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--ink);
+}
+.core li {
+  display: grid;
+  grid-template-columns: var(--bore) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: clamp(1rem, 3vw, 2rem);
+  position: relative;
+  min-height: 160px; /* five whole tiles of the weave, so one layer meets the next on a block */
+}
+.core li + li::after { /* a hairline beside the core, never through it */
+  content: "";
+  position: absolute;
+  inset: 0 0 auto var(--bore);
+  border-top: 1px solid var(--line);
+}
+.core li::before {
+  content: "";
+  align-self: stretch;
+  background: var(--ink);
+  mask-image: var(--weave);
+  mask-size: 32px 32px;
+}
+.core .is-sky { --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM2 2h1v1h-1z'/%3E%3C/svg%3E"); }
+.core .is-shallows { --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM2 0h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1z'/%3E%3C/svg%3E"); }
+.core .is-grown { --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM2 0h1v1h-1zM1 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 3h1v1h-1z'/%3E%3C/svg%3E"); }
+.core .is-stone { --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1z'/%3E%3C/svg%3E"); }
+.core .is-deep { --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM0 1h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1z'/%3E%3C/svg%3E"); }
+.core h3, .five h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.core p, .five p, .keys dd { color: var(--ink-soft); font-size: 0.9375rem; line-height: 1.55; }
+.core .piece-link { margin-block: 0.75rem; }
+
+.five {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  gap: 1.75rem 2rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.five .pixel-glyph { display: block; margin-bottom: 0.625rem; }
+.five h3 span { font-family: var(--sans); font-size: 0.8125rem; font-style: normal; font-weight: 400; color: var(--ink-faint); }
+
+.keys { margin: 0; border-top: 1px solid var(--line); }
+.keys div {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 1rem;
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+@media (min-width: 900px) {
+  .keys { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3rem; }
+}
+.keys dt { font-weight: 600; font-size: 0.9375rem; }
+.keys dd { margin: 0; }
+.country .keys + p { margin-top: 1rem; color: var(--ink-soft); font-size: 0.9375rem; }
+
+/* The way in, as the title draws it: the chip, on its seat */
+.begin {
+  display: inline-block;
+  margin-top: 2rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--ink);
+  border-bottom-width: 3px;
+  background: var(--bg);
+  color: var(--bg);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.begin span { display: block; padding: 0.375rem 1rem; background: var(--accent); }
+.begin:hover span { background: var(--ink); }
+
+@media (max-width: 599.98px) {
+  .crossing { grid-template-columns: minmax(0, 1fr); }
+  .crossing .piece-link { justify-self: center; }
+  .core { --bore: 32px; }
+  .core li { column-gap: 0.75rem; min-height: 128px; }
+  .country .core .piece-frame { width: var(--dex-cell); } /* as in the index */
+}
+/* One screen: where the device and the masthead cannot both be whole, the device is first,
+   and the masthead waits under it. */
+@media (orientation: landscape) and (max-height: 800px), (orientation: portrait) and (max-height: 640px) {
+  body:has(.has-deck) .masthead { order: 1; }
+  body:has(.has-deck) .foot { order: 2; }
+  .page-body.game-page:has(.has-deck) { padding-top: 0.5rem; } /* what the device leaves above itself */
+}
+/* One row at every width, down to the narrowest phone */
+@media (max-width: 359.98px) {
+  .masthead nav { gap: 0; }
+  .masthead nav a { padding-inline: 0.5rem; }
+}
+@media (max-width: 479.98px) {
+  .foot-row, .foot-theme { justify-content: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wordmark, .masthead nav a, .foot-line a, .begin span {
+    transition: color 180ms ease, background-color 180ms ease;
+  }
+}
+@media (pointer: coarse) {
+  .masthead nav a, .wordmark { min-height: 2.75rem; }
+  .foot-line a { display: inline-block; padding-block: 0.75rem; }
+}
