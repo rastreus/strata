@@ -35,6 +35,24 @@ const ROADS: [Road; 6] = [
         trace: "Trace the stair to the Rim" },
 ];
 
+/// The headless report reads the same gates as the player, including
+/// crossings locked by the story alone.
+pub fn crossings() -> impl Iterator<Item = (&'static str, &'static str, Option<Distinctive>, Vec<&'static str>)> {
+    World::shared().maps.values().flat_map(|map| {
+        map.portals.iter().filter_map(move |p| {
+            let road = ROADS.iter().find(|r| r.from == map.id && r.to == p.target_map);
+            let mut flags = Vec::new();
+            if road.is_some_and(|r| !r.practice()) {
+                flags.push("threshold_crossed");
+            }
+            flags.extend(p.req_flag.as_deref());
+            (road.is_some() || !flags.is_empty()).then_some((
+                map.id.as_str(), p.target_map.as_str(), road.map(|r| r.gift), flags,
+            ))
+        })
+    })
+}
+
 impl Road {
     /// The gate on the Doorstep, which nobody comes back to.
     fn practice(&self) -> bool {

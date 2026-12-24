@@ -11,6 +11,7 @@ use crate::graph::{self, Anchor, Choice, Effect, Hub, Lean, Target, KEEP};
 use crate::rng::Rng;
 use crate::distinctive::{Distinctive, Force};
 use crate::raising;
+pub use crate::roads::crossings;
 use crate::species::species_by_id;
 use crate::state::{BattleOutcome, Companion, Dir, ItemKind, Mode};
 use crate::world::{TileKind, Visited};

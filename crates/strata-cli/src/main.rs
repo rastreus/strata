@@ -1,3 +1,4 @@
+mod threads;
 use std::collections::BTreeMap;
 use std::env;
 use std::io::{self, BufRead, Write};
@@ -22,6 +23,7 @@ strata-cli                              play here, by typing (--seed N)
   --graph                               the whole graph as Graphviz source
   --run PROFILE --seed N [--trace FILE] one headless run; PROFILE is befriend,
                                         fight, opportunist, quiet, idler, random
+  --threads [N...]                     thread and decision rates by act and chimes (also --heed)
   --matrix [N...]                       every profile on every seed given
   --heed                                with --run or --matrix: a player who minds the
                                         chart of distinctives, rests, and trains
@@ -51,9 +53,14 @@ fn main() {
         print!("{}", graph::graph().to_dot());
     } else if has("--world") {
         world(seed);
-    } else if has("--matrix") {
+    } else if has("--matrix") || has("--threads") {
         let seeds: Vec<u64> = args.iter().filter_map(|a| a.parse().ok()).collect();
-        matrix(if seeds.is_empty() { &[42, 7, 1234] } else { &seeds }, has("--heed"));
+        let seeds: &[u64] = if seeds.is_empty() { &[42, 7, 1234] } else { &seeds };
+        if has("--threads") {
+            threads::report(seeds, has("--heed"));
+        } else {
+            matrix(seeds, has("--heed"));
+        }
     } else if let Some(p) = after("--run") {
         let Some(profile) = Profile::from_key(p) else {
             eprintln!("no such profile: {p}\n\n{HELP}");
