@@ -162,7 +162,7 @@ test('the gallery-only rows are as whole as the cast’s', () => {
 
 test('nothing else keeps a copy of a description', () => {
   const from = load('pieces.js').RastreusPieces.map(p => p.description);
-  for (const file of ['index.html', 'dex.js', 'webmcp.js', 'web/strata-app.js']) {
+  for (const file of ['index.html', 'bestiary/index.html', 'bestiary/bestiary.js', 'country/index.html', 'dex.js', 'webmcp.js', 'web/strata-app.js']) {
     assert.ok(!from.some(text => read(file).includes(text)), file);
   }
 });

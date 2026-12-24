@@ -1,0 +1,146 @@
+// The site around the game: three pages under one directory, in one masthead and foot.
+// Run: node --test tests/site.test.js. Set SHOTS to a directory for pictures of them.
+const { describe, test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { launch, missing } = require('./chrome.js');
+
+const ROOT = path.join(__dirname, '..');
+const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const PAGES = { play: '', bestiary: 'bestiary/', country: 'country/' };
+const FILES = Object.values(PAGES).map(dir => dir + 'index.html');
+
+// Every address in a page or a stylesheet, but data and fragments
+const links = (file, text = read(file)) => (file.endsWith('.css')
+  ? [...text.matchAll(/url\((?!["']?data:)["']?([^"')]+)/g)]
+  : [...text.matchAll(/\s(?:href|src)="([^"]*)"/g)]).map(m => m[1]).filter(to => !to.startsWith('#'));
+
+test('every address is relative, and leads to something in the project', () => {
+  const css = ['web/strata.css', 'web/site.css', 'web/fonts/type.css', 'bestiary/bestiary.css'];
+  for (const file of [...FILES, ...css]) {
+    for (const to of links(file)) {
+      assert.doesNotMatch(to, /^(\/|[a-z][a-z+.-]*:)/i, `${file}: ${to}`);
+      const at = path.join(ROOT, path.dirname(file), to.replace(/[?#].*/, ''));
+      assert.ok(at === ROOT || at.startsWith(ROOT + path.sep), `${file}: ${to} leaves the project`);
+      assert.ok(fs.existsSync(at.endsWith(path.sep) || fs.statSync(at).isDirectory() ? path.join(at, 'index.html') : at), `${file}: ${to}`);
+    }
+  }
+  // Nor is one put together from the root of the host in a script
+  for (const file of ['bestiary/bestiary.js', 'dex.js', 'blink.js', 'theme.js', 'webmcp.js', ...fs.readdirSync(path.join(ROOT, 'web')).filter(f => f.endsWith('.js')).map(f => 'web/' + f)]) {
+    assert.doesNotMatch(read(file), /(?:src|href)\s*=\s*['"]\/|(?:fetch|URL)\(['"]\/|rastreus\.com/, file);
+  }
+});
+
+test('the three pages wear one masthead and one foot', () => {
+  const part = (file, tag) => {
+    const [found] = read(file).match(new RegExp(`<${tag}[ >][\\s\\S]*?</${tag}>`, 'g')).filter(s => /class="(masthead|foot)"/.test(s));
+    return found.replaceAll('../', '').replaceAll('href="./"', 'href=""').replace(' aria-current="page"', '');
+  };
+  for (const file of FILES.slice(1)) for (const tag of ['header', 'footer']) assert.equal(part(file, tag), part(FILES[0], tag), file);
+  for (const file of FILES) assert.equal(read(file).match(/aria-current="page"/g).length, 1, file);
+});
+
+// What the ferryman says is quoted as he says it, and what the game keeps is not given away.
+test('the country page keeps the game’s secrets', () => {
+  const page = read('country/index.html');
+  const seen = page.replace(/<!--[\s\S]*?-->|<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const endings = [...read('crates/strata-core/assets/graph/endings.graph').matchAll(/^title (.+)$/gm)].map(m => m[1]);
+  for (const word of ['Stair', 'ending', 'chime', 'Roundel', 'Rim', 'Vault', 'Mola', 'seed', 'spoiler', ...endings]) {
+    assert.ok(!seen.toLowerCase().includes(word.toLowerCase()), word);
+  }
+  const boat = read('crates/strata-core/src/doorstep.rs');
+  const quoted = [...page.match(/<blockquote>([\s\S]*?)<\/blockquote>/)[1].matchAll(/<p>(.*?)<\/p>/g)].map(m => m[1]);
+  assert.equal(quoted.length, 3);
+  for (const line of quoted) assert.ok(boat.includes(line), line);
+});
+
+describe('the site in a browser, under its directory', { skip: missing, concurrency: 4, timeout: 60000 }, () => {
+let chrome;
+before(async () => { chrome = await launch(); });
+after(async () => { await chrome.close(); });
+
+test('every page fits, in both themes, asks for nothing outside, and holds still', async () => {
+  for (const [name, dir] of Object.entries(PAGES)) {
+    await Promise.all([1440, 1000, 768, 390, 320].flatMap(width => [false, true].map(async dark => {
+      const phone = width < 600;
+      const page = await chrome.open(dir || './', { width, height: phone ? 844 : 900, touch: phone, scale: phone ? 2 : 1, dark, still: true });
+      if (name === 'play') await page.until('window.StrataGame');
+      await page.run('document.fonts.ready.then(() => {})');
+      const where = `${name} ${width} ${dark ? 'dark' : 'light'}`;
+      const seen = await page.run(() => ({
+        over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        rows: new Set([...document.querySelectorAll('.wordmark, .masthead nav a')].map(a => { const b = a.getBoundingClientRect(); return Math.round((b.top + b.bottom) / 2); })).size,
+        moving: document.getAnimations().length,
+        broken: [...document.images].filter(img => img.complete && img.getAttribute('src') && !img.naturalWidth).map(img => img.src),
+        asked: performance.getEntriesByType('resource').map(r => r.name),
+        ink: getComputedStyle(document.documentElement).getPropertyValue('--color-scheme').trim(),
+        current: document.querySelector('.masthead [aria-current]').getAttribute('href')
+      }));
+      assert.deepEqual([seen.over, seen.rows, seen.moving, seen.broken, seen.ink], [0, 1, 0, [], dark ? 'dark' : 'light'], where);
+      assert.deepEqual(seen.asked.filter(url => !url.startsWith(page.site)), [], where);
+      if (process.env.SHOTS) await page.shot(path.join(process.env.SHOTS, `${name}-${width}-${dark ? 'dark' : 'light'}.png`), name === 'country');
+      assert.deepEqual(page.errors, [], where);
+    })));
+  }
+});
+
+test('the masthead leads from page to page and back, and a theme goes along', async () => {
+  const page = await chrome.open('./', { still: true });
+  await page.until('window.StrataGame');
+  await page.click('[data-theme-value="dark"]');
+  const at = async (word, dir) => {
+    await page.run(word => { window.old = true; [...document.querySelectorAll('.masthead nav a')].find(a => a.textContent === word).click(); }, word);
+    await page.until('!window.old && document.readyState === "complete"');
+    assert.equal(await page.run('location.href'), page.site + dir);
+    assert.equal(await page.run('document.querySelector(".masthead [aria-current]").textContent'), word);
+    assert.equal(await page.run('document.querySelector("meta[name=color-scheme]").content'), 'dark');
+    assert.equal(await page.run('document.querySelector("[data-theme-value=dark]").getAttribute("aria-checked")'), 'true');
+  };
+  await at('Bestiary', 'bestiary/');
+  await at('Country', 'country/');
+  await at('Play', '');
+  await page.until('window.StrataGame');
+  await at('Country', 'country/');
+  await page.click('.core .is-deep .piece-link');
+  await page.until('location.hash === "#talpa-anthracite" && document.querySelector(".dex-name")?.textContent === "Talpa Anthracite"');
+  await at('Country', 'country/');
+  await page.click('.begin');
+  await page.until('window.StrataGame && StrataGame.view().mode === "title"');
+  assert.deepEqual(page.errors, []);
+});
+
+test('the game is whole on the first screen, and the masthead never in its way', async () => {
+  const sizes = [[390, 844], [390, 664], [375, 553], [320, 568], [430, 932], [768, 1024],
+    [844, 390], [932, 430], [667, 375], [1024, 768], [1280, 600], [1280, 720], [1366, 768], [1440, 900]];
+  await Promise.all(sizes.map(async ([width, height]) => {
+    const page = await chrome.open('./', { width, height, touch: true, still: true });
+    await page.until('window.StrataGame');
+    const seen = await page.run(() => {
+      const box = q => document.querySelector(q).getBoundingClientRect();
+      const game = box('.game-cabinet'), head = box('.masthead');
+      return { whole: game.top >= 0 && Math.floor(game.bottom) <= innerHeight, apart: head.bottom <= game.top || head.top >= game.bottom, y: scrollY };
+    });
+    assert.deepEqual(seen, { whole: true, apart: true, y: 0 }, width + 'x' + height);
+  }));
+});
+
+test('keys on the masthead are the page’s, and do not press the game', async () => {
+  const page = await chrome.open('./', { still: true });
+  await page.until('window.StrataGame');
+  await page.run('document.querySelector(".masthead nav a[href=\\"country/\\"]").focus()');
+  await page.press('Enter');
+  await page.until('location.pathname.endsWith("/country/")');
+  assert.deepEqual(page.errors, []);
+});
+
+test('the country page needs no scripts for what it says', async () => {
+  const page = await chrome.open('country/', { still: true });
+  assert.deepEqual(await page.run(() => [
+    [...document.querySelectorAll('.core h3')].map(h => h.textContent),
+    [...document.querySelectorAll('.five h3')].map(h => h.firstChild.data.trim()),
+    document.querySelectorAll('.keys dt').length
+  ]), [['The Sky', 'Shallows', 'Grown Country', 'Stone Country', 'The Deep'], ['Sonus', 'Somnus', 'Gravitas', 'Silentium', 'Vigilia'], 8]);
+});
+
+});

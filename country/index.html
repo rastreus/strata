@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en" data-root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" id="theme-color-light" media="(prefers-color-scheme: light)" content="#fcfcfa" />
+    <meta name="theme-color" id="theme-color-dark" media="(prefers-color-scheme: dark)" content="#000000" />
+    <script>
+      (function () {
+        var mode = 'auto';
+        try {
+          var saved = localStorage.getItem('color-scheme');
+          if (saved === 'light' || saved === 'dark') mode = saved;
+        } catch (e) {}
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.content = mode === 'auto' ? 'light dark' : mode;
+        var lightTc = document.getElementById('theme-color-light');
+        var darkTc = document.getElementById('theme-color-dark');
+        if (lightTc) lightTc.content = mode === 'dark' ? '#000000' : '#fcfcfa';
+        if (darkTc) darkTc.content = mode === 'light' ? '#fcfcfa' : '#000000';
+      })();
+    </script>
+    <title>The country — Strata</title>
+    <meta name="description" content="Strata is a low shore with four countries behind it. Who lives there, the five distinctives, and how to play." />
+    <meta name="author" content="Russell Dillin" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="alternate" type="text/plain" title="llms.txt — index for AI agents" href="../llms.txt" />
+    <link rel="icon" href="../avatar.svg" type="image/svg+xml" sizes="any" />
+    <link rel="stylesheet" href="../web/fonts/type.css" />
+    <link rel="stylesheet" href="../web/strata.css" />
+    <link rel="stylesheet" href="../web/site.css" />
+    <link rel="expect" href="#main" blocking="render" />
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+
+    <header class="masthead">
+      <div class="wrap-wide masthead-row">
+        <a class="wordmark" href="../">Strata</a>
+        <nav aria-label="Strata">
+          <a href="../">Play</a>
+          <a href="../bestiary/">Bestiary</a>
+          <a href="../country/" aria-current="page">Country</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="wrap-wide page-body country">
+        <header class="page-head">
+          <h1 id="content" tabindex="-1">The country</h1>
+        </header>
+
+        <!-- Portitor's own words from the boat (crates/strata-core/src/doorstep.rs), as
+             far as they go before a player has begun. The rest is for the game to say. -->
+        <div class="crossing">
+          <blockquote>
+            <p>That is Strata ahead: a low shore, and four countries behind it, one of them mostly underneath.</p>
+            <p>The people who live there are part animal and part stone, and a few are mainly an idea. They were here first.</p>
+            <p>You do not catch anybody here. You meet them. Most mean you no harm. Some do.</p>
+          </blockquote>
+          <figure>
+            <a class="piece-link" href="../bestiary/#portitor-lignite"><span class="piece-frame"><img class="piece-art" src="../creature-portitor-lignite.svg" alt="Portitor Lignite, a one-eyed ferryman" width="128" height="128" decoding="async" /></span></a>
+            <figcaption class="piece-name">Portitor Lignite</figcaption>
+          </figure>
+        </div>
+
+        <h2>A shore, and four countries</h2>
+        <ul class="core" role="list">
+          <li class="is-sky">
+            <div>
+              <h3>The Sky</h3>
+              <p>Broken high ground, long spans and wind.</p>
+            </div>
+            <a class="piece-link" href="../bestiary/#grus-iolite"><span class="piece-frame"><img class="piece-art" src="../creature-grus-iolite.svg" alt="Grus Iolite" width="128" height="128" loading="lazy" decoding="async" /></span></a>
+          </li>
+          <li class="is-shallows">
+            <div>
+              <h3>Shallows</h3>
+              <p>Salt flats, reed beds, and planks across the tide.</p>
+            </div>
+            <a class="piece-link" href="../bestiary/#nautilus-cairn"><span class="piece-frame"><img class="piece-art" src="../creature-nautilus-cairn.svg" alt="Nautilus Cairn" width="128" height="128" loading="lazy" decoding="async" /></span></a>
+          </li>
+          <li class="is-grown">
+            <div>
+              <h3>Grown Country</h3>
+              <p>A winding dirt road through fern and tree.</p>
+            </div>
+            <a class="piece-link" href="../bestiary/#agaricus-jasper"><span class="piece-frame"><img class="piece-art" src="../creature-agaricus-jasper.svg" alt="Agaricus Jasper" width="128" height="128" loading="lazy" decoding="async" /></span></a>
+          </li>
+          <li class="is-stone">
+            <div>
+              <h3>Stone Country</h3>
+              <p>Bare shelves and square cuts.</p>
+            </div>
+            <a class="piece-link" href="../bestiary/#arcus-karst"><span class="piece-frame"><img class="piece-art" src="../creature-arcus-karst.svg" alt="Arcus Karst" width="128" height="128" loading="lazy" decoding="async" /></span></a>
+          </li>
+          <li class="is-deep">
+            <div>
+              <h3>The Deep</h3>
+              <p>Silt islands in a dark mist.</p>
+            </div>
+            <a class="piece-link" href="../bestiary/#talpa-anthracite"><span class="piece-frame"><img class="piece-art" src="../creature-talpa-anthracite.svg" alt="Talpa Anthracite" width="128" height="128" loading="lazy" decoding="async" /></span></a>
+          </li>
+        </ul>
+
+        <h2>The five distinctives</h2>
+        <p>Everybody here is made of one. Each is strong over two, and gives way to two.</p>
+        <ul class="five" role="list">
+          <!-- distinctives: written by pieces.mjs -->
+          <li><svg class="pixel-glyph" width="42" height="42" viewBox="0 0 7 7" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M3 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM5 1h1v1h-1zM1 2h1v1h-1zM3 2h1v1h-1zM5 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1zM5 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM3 6h1v1h-1z" /></svg><h3>Sonus <span>sound</span></h3><p>A note struck, and whatever in you answers it.</p></li>
+          <li><svg class="pixel-glyph" width="42" height="42" viewBox="0 0 7 7" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM1 1h1v1h-1zM2 1h1v1h-1zM0 2h1v1h-1zM1 2h1v1h-1zM0 3h1v1h-1zM1 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1z" /></svg><h3>Somnus <span>sleep</span></h3><p>Sleep, and all that goes on underneath it.</p></li>
+          <li><svg class="pixel-glyph" width="42" height="42" viewBox="0 0 7 7" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM0 5h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1z" /></svg><h3>Gravitas <span>weight</span></h3><p>Heaviness, and the dignity of what bears it.</p></li>
+          <li><svg class="pixel-glyph" width="42" height="42" viewBox="0 0 7 7" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM0 2h1v1h-1zM6 2h1v1h-1zM0 3h1v1h-1zM6 3h1v1h-1zM0 4h1v1h-1zM6 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1z" /></svg><h3>Silentium <span>silence</span></h3><p>Not an absence. A thing that is kept, like a promise.</p></li>
+          <li><svg class="pixel-glyph" width="42" height="42" viewBox="0 0 7 7" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M2 1h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM1 2h1v1h-1zM5 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM6 3h1v1h-1zM1 4h1v1h-1zM5 4h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1z" /></svg><h3>Vigilia <span>the watch</span></h3><p>The night watch: staying awake so that another need not.</p></li>
+          <!-- /distinctives -->
+        </ul>
+
+        <h2>How to play</h2>
+        <dl class="keys">
+          <div><dt>Turn</dt><dd>Left and Right, or A and D. Looking is free.</dd></div>
+          <div><dt>Walk</dt><dd>Up and Down, or W and S.</dd></div>
+          <div><dt>Meet</dt><dd>Walk into somebody.</dd></div>
+          <div><dt>Choose</dt><dd>Arrows, then Enter. Esc goes back.</dd></div>
+          <div><dt>Menu</dt><dd>M.</dd></div>
+          <div><dt>Bestiary</dt><dd>B, at any time. The game waits.</dd></div>
+          <div><dt>Phone</dt><dd>Use the buttons by the picture.</dd></div>
+          <div><dt>Controller</dt><dd>Connect it and press a button.</dd></div>
+        </dl>
+        <p>Your journey is saved in this browser.</p>
+        <a class="begin" href="../"><span>Play</span></a>
+      </div>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap-wide foot-row">
+        <p class="foot-line">Russell Dillin. Code <a href="../LICENSE">MIT</a>, words <a href="../LICENSE-CONTENT.md">CC BY 4.0</a>.</p>
+        <div class="foot-theme">
+          <span class="theme-label" id="theme-group-label">Theme</span>
+          <div class="theme-switch" role="radiogroup" aria-labelledby="theme-group-label">
+            <button type="button" class="theme-option" role="radio" aria-checked="false" tabindex="-1" data-theme-value="light">
+              <svg class="theme-glyph" width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true">
+                <rect width="7" height="7" fill="var(--swatch-light)" />
+                <g fill="var(--swatch-dark)">
+                  <rect x="1" y="1" width="1" height="1" /><rect x="3" y="1" width="1" height="1" /><rect x="5" y="1" width="1" height="1" />
+                  <rect x="1" y="3" width="1" height="1" /><rect x="3" y="3" width="1" height="1" /><rect x="5" y="3" width="1" height="1" />
+                  <rect x="1" y="5" width="1" height="1" /><rect x="3" y="5" width="1" height="1" /><rect x="5" y="5" width="1" height="1" />
+                </g>
+              </svg>
+              <span>Light</span>
+            </button>
+            <button type="button" class="theme-option" role="radio" aria-checked="true" tabindex="0" data-theme-value="auto" aria-label="Auto">
+              <svg class="theme-glyph" width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true">
+                <rect width="7" height="7" fill="var(--swatch-light)" />
+                <g fill="var(--swatch-dark)">
+                  <rect x="0" y="0" width="1" height="1" /><rect x="2" y="0" width="1" height="1" /><rect x="4" y="0" width="1" height="1" /><rect x="6" y="0" width="1" height="1" />
+                  <rect x="1" y="1" width="1" height="1" /><rect x="3" y="1" width="1" height="1" /><rect x="5" y="1" width="1" height="1" />
+                  <rect x="0" y="2" width="1" height="1" /><rect x="2" y="2" width="1" height="1" /><rect x="4" y="2" width="1" height="1" /><rect x="6" y="2" width="1" height="1" />
+                  <rect x="1" y="3" width="1" height="1" /><rect x="3" y="3" width="1" height="1" /><rect x="5" y="3" width="1" height="1" />
+                  <rect x="0" y="4" width="1" height="1" /><rect x="2" y="4" width="1" height="1" /><rect x="4" y="4" width="1" height="1" /><rect x="6" y="4" width="1" height="1" />
+                  <rect x="1" y="5" width="1" height="1" /><rect x="3" y="5" width="1" height="1" /><rect x="5" y="5" width="1" height="1" />
+                  <rect x="0" y="6" width="1" height="1" /><rect x="2" y="6" width="1" height="1" /><rect x="4" y="6" width="1" height="1" /><rect x="6" y="6" width="1" height="1" />
+                </g>
+              </svg>
+              <span>Auto</span>
+            </button>
+            <button type="button" class="theme-option" role="radio" aria-checked="false" tabindex="-1" data-theme-value="dark">
+              <svg class="theme-glyph" width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true">
+                <rect width="7" height="7" fill="var(--swatch-dark)" />
+              </svg>
+              <span>Dark</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <script src="../theme.js" defer></script>
+    <script src="../blink.js" defer></script>
+  </body>
+</html>
