@@ -48,10 +48,13 @@ fn a_turn_belongs_between_the_two_answers() {
     start(&mut s, "letter_due");
     answer(&mut s, 0);
     answer(&mut s, 0);
+    answer(&mut s, 0);
     start(&mut s, "writing_desk");
     answer(&mut s, 1);
+    answer(&mut s, 0);
+    answer(&mut s, 0);
     let f = graph::threads(&s).pop().unwrap();
-    assert_eq!((f.opened, f.turned, f.tied), (0, Some(2), Some(4)));
+    assert_eq!((f.opened, f.turned, f.tied), (0, Some(2), Some(5)));
     s.run.decisions[2].unpicked = true;
     assert_eq!(f.thread.read(&s).unwrap().turned, None);
 }
@@ -453,6 +456,7 @@ fn only_the_first_tie_pays_and_training_caps_it() {
     answer(s, 0);
     assert!(s.lesson_due);
     assert_eq!(s.run.seeking_hours, 1);
+    answer(s, 0);
     answer(s, 0);
     raising::rest(s);
     raising::after_rest(s);
