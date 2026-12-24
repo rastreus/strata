@@ -18,7 +18,7 @@
 
   var tone = new Uint8Array(CELLS);
   var deep = new Float32Array(CELLS);  // how far off, in tiles
-  var kind = new Uint8Array(CELLS);    // 0 ground and air, 1 a solid, 2 a thread or a leaf, which has no outline
+  var kind = new Uint8Array(CELLS);    // 0 ground and air, 1 a solid, 2 a thread or a leaf, which has no outline, 3 a trunk of the wood
 
   function even4(n) { return n <= 0 ? 0 : n >= 16 ? 16 : 4 * Math.round(n / 4); }
   function toss(n) { return ((n * 7 + (n * n) % 11) % 13) / 12; }
@@ -812,9 +812,35 @@
     }
   }
 
+  // The trees behind the trees are one closed block, and near to, a flat face on it is a fence. So
+  // there the line of sight goes on into the tile, to the first trunk it meets: three to a side,
+  // each in a place of its own. Between them it comes out at the back, and that is dark.
+  var CLOSE = 3.6, BOLES = 3;
+  var bole = { depth: 0, shade: 0, kind: 0 };
+  function trunk(eye, x, y, from, to, dx, dy) {
+    var cx = Math.floor((eye.x + dx * (from + 1e-6)) * BOLES), cy = Math.floor((eye.y + dy * (from + 1e-6)) * BOLES);
+    var a = dx * dx + dy * dy;
+    x *= BOLES; y *= BOLES;
+    while (cx >= x && cy >= y && cx < x + BOLES && cy < y + BOLES) {
+      var own = hashOf(cx, cy), round = 0.1 + 0.012 * (own & 3), slack = 0.5 / BOLES - round;
+      var ox = eye.x - (cx + 0.5) / BOLES - slack * ((own >>> 2 & 7) / 3.5 - 1);
+      var oy = eye.y - (cy + 0.5) / BOLES - slack * ((own >>> 5 & 7) / 3.5 - 1);
+      var b = ox * dx + oy * dy, c = b * b - a * (ox * ox + oy * oy - round * round);
+      if (c > 0) {
+        var d = bole.depth = (-b - Math.sqrt(c)) / a;
+        bole.shade = Lens.shadeOf(eye, (ox + dx * d) / round, (oy + dy * d) / round) - 2; // the skin is dark already
+        bole.kind = 3;
+        return;
+      }
+      var tx = dx ? ((cx + (dx > 0)) / BOLES - eye.x) / dx : Infinity, ty = dy ? ((cy + (dy > 0)) / BOLES - eye.y) / dy : Infinity;
+      if (tx < ty) cx += dx < 0 ? -1 : 1; else cy += dy < 0 ? -1 : 1;
+    }
+    bole.depth = to; bole.shade = 16; bole.kind = 1;
+  }
+
   // Every wall of a tile's own size, by columns. What is behind a low one shows above it.
   function blocks(world, eye) {
-    var level = eye.level, high = world.top, cols = world.cols;
+    var level = eye.level, high = world.top, cols = world.cols, wood = skinOf('wood', world.land);
     for (var col = 0; col < WIDE; col++) {
       var clear = HIGH; // the lowest row still open in this column
       Lens.cast(eye, col, FAR, function (x, y, from, to, face, dx, dy) {
@@ -824,9 +850,11 @@
         if (gx < 0 || gy < 0 || gx >= cols || gy >= world.rows) return true;
         var at = gy * cols + gx, tall = world.block[at];
         if (!tall || from < 0.02) return false;
+        var trunks = from < CLOSE && world.skin[at] === wood;
+        if (trunks) { trunk(eye, x, y, from, to, dx, dy); from = bole.depth; }
         var topRow = level + REACH * (EYE - tall) / from, footRow = level + REACH * EYE / from;
         var y0 = Math.max(0, Math.ceil(topRow - 0.5)), y1 = Math.min(clear, Math.ceil(footRow - 0.5));
-        var band = Lens.bandOf(from), grain = from < 3.6 ? 0 : from < 9 ? 1 : 2;
+        var band = Lens.bandOf(from), grain = trunks || from < CLOSE ? 0 : from < 9 ? 1 : 2;
         var paint = world.skin[at][grain], fine = 64 >> 2 * grain, wide = 256 >> 2 * grain;
         var along = face & 1 ? eye.y + dy * from : eye.x + dx * from;
         if (face === 0 || face === 1) along = -along; // so that it reads the same way round every corner
@@ -835,9 +863,9 @@
         var side = (face * 4 + band) * 32, rise = from / REACH * fine, i, v, row;
         for (row = y0, i = y0 * WIDE + col; row < y1; row++, i += WIDE) {
           v = ((footRow - row - 0.5) * rise) | 0;
-          tone[i] = faces[side + paint[v * wide + u]];
+          tone[i] = trunks ? thin[band * 32 + Math.max(0, Math.min(16, Math.round(paint[v * wide + u] + bole.shade)))] : faces[side + paint[v * wide + u]];
           deep[i] = from;
-          kind[i] = 1;
+          kind[i] = trunks ? bole.kind : 1;
         }
         clear = Math.min(clear, y0);
         if (tall < EYE) { // its top can be seen
@@ -963,15 +991,15 @@
   }
 
   // An outline is a break in depth, never a slope, and belongs to the nearer thing. Between two
-  // blacks it is white. Far off there is only the weave.
+  // blacks it is white. Far off there is only the weave. Trunks stand close, and a small break parts them.
   function outline() {
     var most = Lens.BANDS[1];
     for (var y = 0; y < HIGH - 1; y++) for (var i = y * WIDE, end = i + WIDE - 1; i < end; i++) {
       var k = kind[i];
       for (var n = i + 1, way = 0; way < 2; way++, n = i + WIDE) {
-        if (k !== 1 && kind[n] !== 1) continue;
+        if (!((k | kind[n]) & 1)) continue;
         var a = deep[i], b = deep[n], near = a < b ? i : n, far = a < b ? n : i, gap = deep[far] - deep[near];
-        if (kind[near] !== 1 || kind[far] === 2 || deep[near] > most || gap < 0.28 + 0.05 * deep[near]) continue;
+        if (!(kind[near] & 1) || kind[far] === 2 || deep[near] > most || gap < (kind[near] === 3 ? 0.08 : 0.28 + 0.05 * deep[near])) continue;
         if (tone[near] === 16 && tone[far] >= 12 && tone[far] !== PAPER) tone[near] = PAPER;
         else if (tone[near] !== WARM && tone[near] !== PAPER) tone[near] = INK;
       }

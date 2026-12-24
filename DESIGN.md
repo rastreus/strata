@@ -237,6 +237,10 @@ and rests at Crown Basin before Cervus and Mola.
 - **A solid of the country is a few plain shapes.** A tree is three balls on a post. It is
   cut from sixteen sides by `web/strata-country.js` when it is first wanted, each cut kept with
   its depths, and laid down at the size its distance asks. Add a model, not a drawing.
+- **A wood is closed, and still made of trees.** A tree with trees all round it is one dark
+  block, which far off is enough. Near to (3.6 tiles) the line of sight goes on into the block
+  to the first trunk, three to a side, each where the tile's hash puts it: round under the lamp,
+  parted by white where black meets black, and as far off as it is.
 - **Four depths.** Near to 3.2 tiles, middle to 6.5, far to 10.5, then haze, and nothing
   past 14. Each keeps three quarters, a half, and a quarter of its tone and takes the rest
   from the country's air, in whole weaves. Outlines belong to the near and the middle. Growth

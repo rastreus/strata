@@ -117,6 +117,26 @@ test('the sixteen cuts of each solid keep its depth and leave room round its out
   }
 });
 
+test('near to, the wood behind the trees is trunks from every side, and far off it is one weave', () => {
+  // Three trees deep, so the middle row is walled in and drawn as one block
+  const put = {};
+  for (let x = 0; x < 15; x++) for (let y = 3; y < 6; y++) put[[x, y]] = 'T';
+  const map = field(put);
+  for (const [name, seen] of [['ahead', look(map, 7, 6, 'Up')], ['at her left', look(map, 7, 6, 'Right')], ['at her right', look(map, 7, 6, 'Left')]]) {
+    const row = Lens.LEVEL + 6, trunks = [], runs = [0];
+    for (let x = 0; x < WIDE; x++) {
+      const i = at(seen, x, row);
+      if (seen.kind[i] !== 3) { runs.push(0); continue; }
+      trunks.push(seen.deep[i]);
+      if (seen.tone[i] === 16) runs[runs.length - 1]++; else runs.push(0);
+    }
+    assert.ok(trunks.length > 8, name + ': there are trunks');
+    assert.ok(new Set(trunks.map(d => d.toFixed(2))).size > 5, name + ': they are not all as far off');
+    assert.ok(Math.max(...runs) <= 24, name + ': no slab of ink, but ' + Math.max(...runs));
+  }
+  assert.ok(!look(map, 7, 9, 'Up').kind.includes(3), 'past the near it is a weave, as it was');
+});
+
 test('the three thorn tiles grow different canes, and the two blocked paths clear with their gifts', () => {
   const grown = Country.survey(load('grown'), []);
   const canes = [23, 24, 25].flatMap(x => grown.stands[grown.index(x, 25)]);
