@@ -631,14 +631,6 @@ button.dex-plate:active .dex-expand {
 .dex-words .dex-why { color: var(--ink-soft); }
 .dex-why span { color: var(--ink-faint); }
 
-/* Eight across wherever they fit: a row for each layer of the game */
-@media (min-width: 720px) {
-  .dex-main .dex-index { grid-template-columns: repeat(8, minmax(0, 1fr)); column-gap: clamp(4px, 0.8vw, 12px); }
-}
-/* Four across a phone, with a little of the page's margin */
-@media (max-width: 599.98px) {
-  .dex-main .dex-index { margin-inline: -0.5rem; }
-}
 /* ---------- Footer theme switch ---------- */
 .foot-theme {
   grid-column: 1 / -1;
@@ -647,7 +639,6 @@ button.dex-plate:active .dex-expand {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.625rem 1.25rem;
-  margin-top: calc(-1 * var(--foot-gap)); /* closes the grid gap: Licensing sits on this rule */
   padding-top: 0.875rem;
   border-top: 1px solid var(--line);
 }
@@ -1196,7 +1187,7 @@ button.dex-plate:active .dex-expand {
    at the right, Select and Start between them at the foot. */
 @media (orientation: portrait), (max-width: 479px) {
   .game-cabinet.has-deck {
-    --available: calc(100svh - var(--nav-bar) - 1rem - env(safe-area-inset-bottom, 0px)
+    --available: calc(100svh - 1rem - env(safe-area-inset-bottom, 0px)
       - env(safe-area-inset-top, 0px));
     --device: min(100vw - 1rem, 45rem);
     --picture: min(var(--device) - var(--chrome), max(12rem, (var(--available) - var(--chrome) - 13.5rem) * 1.5));
@@ -1234,7 +1225,7 @@ button.dex-plate:active .dex-expand {
     gap: 0.5rem 0.75rem;
   }
   .game-cabinet.has-deck {
-    --tall: min(48rem, 100svh - var(--nav-bar)
+    --tall: min(48rem, 100svh
       - max(0.5rem, env(safe-area-inset-top, 0px))
       - max(0.5rem, env(safe-area-inset-bottom, 0px)));
     --wide: calc(100vw - 2 * max(0.75rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
