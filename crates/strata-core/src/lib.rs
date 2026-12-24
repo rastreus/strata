@@ -130,7 +130,6 @@ mod tests {
         let mut ids = BTreeSet::new();
         let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("..")
-            .join("..")
             .join("..");
         for sp in ALL_SPECIES {
             assert!(slugs.insert(sp.slug), "duplicate slug: {}", sp.slug);
