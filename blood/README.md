@@ -26,8 +26,8 @@ the cost of one predicate to a game step.
 ## paths
 
 Manual port of `first_step` in crates/strata-core/src/pilot.rs, the search behind every
-pilot walk, as `first_steps`: many searches in one call. examples/paths.rs asks the real
-Rust from every open tile of all ten maps to every door, person, cache, seed-42 mark,
+pilot walk, as `first_steps`: many searches in one call. crates/strata-cli/examples/paths.rs asks the real
+Rust from every open tile of all twelve maps to every door, person, cache, seed-42 mark,
 shrine and wild tile, under each set of gifts, keys, opened caches and the threshold that
 changes that map. It packs the same maps, so a packing mistake fails the comparison too.
 Marks on other seeds, and tiles nobody can stand on, are outside the contract.

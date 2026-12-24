@@ -24,7 +24,7 @@ contains the walkability and pathfinding ports and their comparisons with Rust.
 Neither port replaces the engine yet.
 
 - `Cargo.toml` and `Cargo.lock` govern `crates/strata-core`, `crates/strata-cli` and `crates/strata-wasm`.
-- `index.html` loads the shell in `web/`, including `strata.css` and `strata.wasm`.
+- `index.html` loads the shell in `web/`, including `web/strata.css` and `web/strata.wasm`.
   The SVG filenames at the root are also the names the engine returns.
 - `pieces.mjs` reads species and distinctives to generate `pieces.js` and
   the reference lists. Run `node pieces.mjs` after a table change.
@@ -61,9 +61,9 @@ The game's decisions are data: `crates/strata-core/assets/graph/*.graph`, one fi
 3. Look at the result: `cargo run -p strata-cli -- --census` counts the graph, `--graph` prints it for Graphviz, `--matrix 42 7 1234` plays every profile on each seed (add `--heed` for a player who swaps leads, rests, and trains), and `--world --seed N` lists what a seed decided.
 4. Rebuild the browser copy with `sh build-wasm.sh` and commit `web/strata.wasm` with the change.
 
-Outdoor roads live in `crates/strata-core/assets/maps/*.map`. Check the landing tile on the other side of every crossing. When coordinates become incompatible with published saves, increment `MAP_REVISION` in `graph/seed.rs`. Older outdoor saves resume at that map’s spawn and replant marks from the seed. Decisions stay with their hubs.
+Outdoor roads live in `crates/strata-core/assets/maps/*.map`. Check the landing tile on the other side of every crossing. When coordinates become incompatible with published saves, increment `MAP_REVISION` in `crates/strata-core/src/graph/seed.rs`. Older outdoor saves resume at that map’s spawn and replant marks from the seed. Decisions stay with their hubs.
 
-Anything random about a run must come from `mix(seed, name)` in `graph/seed.rs`, never from the game's own dice, or old seeds stop meaning the same world.
+Anything random about a run must come from `mix(seed, name)` in `crates/strata-core/src/graph/seed.rs`, never from the game's own dice, or old seeds stop meaning the same world.
 
 ### Change what a controller does
 
@@ -74,7 +74,7 @@ Anything random about a run must come from `mix(seed, name)` in `graph/seed.rs`,
 
 ### Change the on-screen buttons
 
-- `web/strata-touch.js` turns fingers into a Gamepad-shaped object, and `strata-pad.js` reads that like any other controller. A button's meaning on each screen is therefore decided once, in `commandFor`. Never dispatch a game command from the buttons directly. Run `node --test tests/*.test.js` after any change.
+- `web/strata-touch.js` turns fingers into a Gamepad-shaped object, and `web/strata-pad.js` reads that like any other controller. A button's meaning on each screen is therefore decided once, in `commandFor`. Never dispatch a game command from the buttons directly. Run `node --test tests/*.test.js` after any change.
 - The buttons are drawn inline in `index.html` (`#strata-deck`), three CSS pixels to one drawn pixel. Each has a face, a line, and a mark, and a pressed one swaps ink for paper.
 - They show where the main pointer is a finger. Touch controls, under Controller, turns them on or off anywhere, and is kept in `localStorage["strata-pad-v1"]`.
 - `web/strata.css` puts the screen and its buttons in one body (`.has-deck`), in two layouts: upright, with the buttons right under the picture, and sideways, with the picture between them. Check both, on a real phone if you can.

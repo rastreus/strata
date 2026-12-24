@@ -1,4 +1,4 @@
-//! Live Rust oracle for the batched search in blood/path.blood. For every map, it asks the
+//! Live Rust oracle for the batched search in blood/paths/path.blood. For every map, it asks the
 //! pilot's own `first_step` from every tile a player can stand on to everything the pilot
 //! walks to, for each set of gifts, keys, opened caches and the threshold that changes the
 //! map. Writes the packed searches and answers to a file and prints Rust's own cost.
