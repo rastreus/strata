@@ -825,7 +825,7 @@
   // there the line of sight goes on into the tile, to the first trunk it meets: three to a side,
   // each in a place of its own. Between them it comes out at the back, and that is dark.
   var CLOSE = 3.6, BOLES = 3;
-  var bole = { depth: 0, shade: 0, kind: 0 };
+  var bole = { depth: 0, shade: 0, kind: 0 }, barks = new Uint8Array(5);
   function trunk(eye, x, y, from, to, dx, dy) {
     var cx = Math.floor((eye.x + dx * (from + 1e-6)) * BOLES), cy = Math.floor((eye.y + dy * (from + 1e-6)) * BOLES);
     var a = dx * dx + dy * dy;
@@ -869,12 +869,14 @@
         if (face === 0 || face === 1) along = -along; // so that it reads the same way round every corner
         var u = ((Math.floor(along * fine) % wide) + wide) % wide;
         if (world.barred && world.barred[at]) paint = skinOf('barred', world.land)[grain];
+        var is = trunks ? bole.kind : 1; // and a trunk's own five tones, for the skin is 12 to 16
+        if (trunks) for (var n = 0; n < 5; n++) barks[n] = thin[band * 32 + Math.max(0, Math.min(16, Math.round(12 + n + bole.shade)))];
         var side = (face * 4 + band) * 32, rise = from / REACH * fine, i, v, row;
         for (row = y0, i = y0 * WIDE + col; row < y1; row++, i += WIDE) {
           v = ((footRow - row - 0.5) * rise) | 0;
-          tone[i] = trunks ? thin[band * 32 + Math.max(0, Math.min(16, Math.round(paint[v * wide + u] + bole.shade)))] : faces[side + paint[v * wide + u]];
+          tone[i] = trunks ? barks[paint[v * wide + u] - 12] : faces[side + paint[v * wide + u]];
           deep[i] = from;
-          kind[i] = trunks ? bole.kind : 1;
+          kind[i] = is;
         }
         clear = Math.min(clear, y0);
         if (tall < EYE) { // its top can be seen
