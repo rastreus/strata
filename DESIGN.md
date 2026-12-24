@@ -244,6 +244,67 @@ Strata holds them back from its player, on the same terms, until they are earned
 - **This file says what kinds of question there are.** What any one of them means is written in
   the graph and nowhere else.
 
+### Cause and pattern
+
+The law of why things happen (the owner's direction, 2026-12-24). The world holds together
+more closely than anybody in it can see. This is for whoever writes and builds. Nobody in the
+game says it, and nothing public points to it. It adds to the laws above and loosens none.
+
+**The world is kept up in small things.**
+
+- **Small patterns come round.** Shutters go up, a boat is seen to, a neighbour is where they
+  were at this hour yesterday. The country was not started once and left. It is looked after
+  every day.
+- **A pattern has its own reason to be there.** It comes round because of somebody's work,
+  habit or hunger. It is not a code, and nobody is asked to spot it.
+
+**Every oddity has a cause.**
+
+- **Somebody did it, or something did,** for reasons of their own. The cause is ordinary by
+  the country's measure, which is not ours: a path is there because somebody walks it, whatever
+  they walk on. To be other is not to be arbitrary.
+- **Nobody is a puppet.** People and creatures act on what they want and what they know. The
+  player's answers are the player's. However well a deed turns out to fit, it still belongs
+  to whoever did it, and a wrong that fits is still a wrong.
+- **The cause comes first.** Know it before writing the oddity, and keep it in the graph. The
+  player may never find it. The one thing never explained stays unexplained.
+
+**An anomaly is rare.**
+
+- **It breaks the country's rules, not ours.** A stone that talks is ordinary here. Save the
+  other kind until the player knows the rule well enough to feel it give.
+- **It is never a rescue.** It gets neither the player nor the writer out of a difficulty,
+  and nothing the player needs waits on one.
+
+**There are three layers of knowing.**
+
+- **What happened.** It can be seen, heard or found by going to look, and it is the same for
+  everyone. These are the player's surest clues.
+- **What people make of it.** One neighbour calls it a good sign and the next calls it the
+  damp. Either may be wrong, and may think again. Neither speaks for the game.
+- **What no one sees.** How all of it fits. No character has it, and no narrator lets on. The
+  threads that gather on the stair show what belongs together, and stop there.
+- **Going to look settles the first and not the second.** Where two accounts differ in a
+  particular, one of them is right. Where two people differ over what it means, the player
+  may help both and is never asked to judge between them.
+
+**Hardship says nothing about worth.**
+
+- **It is never a verdict.** Nobody lost a thing because of what they are, and nobody was
+  lucky because of it either.
+- **It is never secretly a favour.** Good may come afterwards, because somebody did some.
+  Nobody says that this was what the loss was for, the narrator least of all. A gate is still
+  a gift. That is a law for roads, not for what befalls people.
+- **The same weather opens one neighbour and closes another.** One comes out to talk and one
+  draws the shutter. Neither has failed at anything.
+
+**Those with little look after each other.** A small place under strain goes on quietly:
+something mended twice, a pot shared, somebody sat up with. Show the care and leave the
+courage unsaid. They have not been singled out, and they are not waiting to be saved.
+
+**The tone.** Curious before ominous. Tender before grandiose. Occasionally absurd. A
+creature may be terrifying and ridiculous in the same meeting.
+
 ### The distance between places
 
 Give each road a destination beyond the first view. Keep the next bend,
