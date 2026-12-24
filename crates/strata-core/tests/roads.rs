@@ -477,3 +477,51 @@ fn the_walking_word_waits_for_fern_if_the_boat_came_straight_across() {
     choose(&mut g, 0);
     assert_eq!(g.state.party[0].bond_xp, 14);
 }
+
+#[test]
+fn the_pines_and_the_loose_tile_are_heard_before_any_prize() {
+    let mut g = fresh();
+    g.state.set_flag("threshold_crossed");
+    start_npc_dialogue(&mut g.state, "strix_npc");
+    let d = g.state.dialogue.as_mut().unwrap();
+    assert!(d.lines.join(" ").contains("pines"));
+    assert!(!d.lines.join(" ").contains("Feather"));
+    *d.lines.last_mut().unwrap() = "I'll trade you a lucky Owl Feather.".into();
+    let old = Game::from_save_json(&g.to_save_json()).unwrap();
+    assert!(!old
+        .state
+        .dialogue
+        .unwrap()
+        .lines
+        .join(" ")
+        .contains("Feather"));
+
+    let mut g = fresh();
+    g.state.player.map_id = "deep".into();
+    start_npc_dialogue(&mut g.state, "sopor_npc");
+    assert!(g
+        .state
+        .dialogue
+        .as_ref()
+        .unwrap()
+        .lines
+        .join(" ")
+        .contains("pines hum"));
+    while g.state.mode == Mode::Dialogue {
+        g.step(Command::Confirm);
+    }
+    assert!(!g.state.has_flag("strix_quest_started"));
+    g.state.player.map_id = "shallows".into();
+    start_npc_dialogue(&mut g.state, "strix_npc");
+    assert_eq!(g.state.dialogue.unwrap().id, "strix_reward");
+
+    let mut g = fresh();
+    g.state.player.map_id = "loom_vault".into();
+    start_npc_dialogue(&mut g.state, "tessera_npc");
+    let d = g.state.dialogue.as_ref().unwrap();
+    assert!(d.lines[0].contains("tile sits up"));
+    assert!(!d.lines.join(" ").contains("Biscuit"));
+    assert!(!d.lines.join(" ").contains("Tidestone"));
+    choose(&mut g, 0);
+    assert!(g.state.has_flag("tessera_done"));
+}

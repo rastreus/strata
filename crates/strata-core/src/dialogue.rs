@@ -8,18 +8,20 @@ use crate::state::{
     Mood, StoryBeat,
 };
 
+const STRIX_WORRY: &str = "\"I used to hear those pines from here. Last night I heard my own wings instead.\"";
 const ROUNDEL_CALL: &str = "\"The four chimes—Growth, Stone, Deep, and Sky—have gone flat,\" it says. \"Will you sound them for me?\"";
 const MENTOR_LEDGER: &str = "\"Four notes gone flat in one morning. I looked back through the ledger. There isn't even a column for that.\"";
 
 // Saves keep the whole conversation, including lines still to come.
 pub(crate) fn refresh_shore_lines(d: &mut DialogueState) {
-    let replacement = match d.id.as_str() {
-        "roundel_call" => ROUNDEL_CALL,
-        "mentor_first" => MENTOR_LEDGER,
+    let (old, replacement) = match d.id.as_str() {
+        "strix_quest" => ("Owl Feather", STRIX_WORRY),
+        "roundel_call" => ("Mola Strata", ROUNDEL_CALL),
+        "mentor_first" => ("Mola Strata", MENTOR_LEDGER),
         _ => return,
     };
     for line in &mut d.lines {
-        if line.contains("Mola Strata") {
+        if line.contains(old) {
             *line = replacement.into();
         }
     }
@@ -431,7 +433,7 @@ fn build_npc_dialogue(
                     "strix_early",
                     "Strix Burl",
                     Some("strix-burl"),
-                    vec!["\"Hoo. You are new. When Limen has let you by, there is somebody I should like listened to.\""],
+                    vec!["\"Hoo. There is a sound missing from the night. I have been up twice to make sure.\""],
                     vec![],
                     None,
                 )
@@ -441,8 +443,8 @@ fn build_npc_dialogue(
                     "Strix Burl",
                     Some("strix-burl"),
                     vec![
-                        "\"Hoo. Down in The Deep sleeps Sopor Granite. Nobody checks if its pine trees are humming nicely.\"",
-                        "\"Go listen to Sopor once, then come tell me how it rests. I'll trade you a lucky Owl Feather.\"",
+                        "\"Hoo. Sopor Granite sleeps in the Deep with a wood of humming pines on its back.\"",
+                        STRIX_WORRY,
                     ],
                     vec![],
                     Some("start_strix_quest"),
@@ -567,7 +569,7 @@ fn build_npc_dialogue(
             Some("vigil-dolerite"),
             vec![
                 "\"Three eyes, three horizons.\"",
-                "\"Keep an eye out for Tessera Slate inside—it's terribly awake.\"",
+                "\"One tile in there keeps sitting up. I can see it from here.\"",
             ],
             vec![],
             None,
@@ -664,8 +666,8 @@ fn build_npc_dialogue(
                     "Tessera Slate",
                     Some("tessera-slate"),
                     vec![
-                        "\"Oh! Someone who walks gently! All my neighbors are fast asleep in the floor, and I popped loose!\"",
-                        "\"Will you tell me a story from the surface—or help me wiggle back down?\"",
+                        "A tile sits up under your foot. \"Oh! A soft step. All my neighbours are asleep in the floor.\"",
+                        "\"Every time it goes quiet I start wondering what the sea sounds like.\"",
                     ],
                     vec![
                         ("Tell a tide story", "tessera_story"),
@@ -749,7 +751,7 @@ fn build_npc_dialogue(
                 Some("sopor-granite"),
                 vec![
                     "A hill of granite rises and falls softly. Pine trees sway along its dreaming back.",
-                    "Even in sleep, it breathes calm.",
+                    "The pines hum on the long breath out. On the breath in, the whole wood listens.",
                 ],
                 vec![],
                 Some("heal_all"),
@@ -1138,7 +1140,7 @@ pub fn resolve_choice(state: &mut GameState, next_id: &str) -> DialogueEffect {
                 "Tessera Slate",
                 Some("tessera-slate"),
                 vec![
-                    "Tessera Slate settles happily, humming at the news of sun-warmed tide pools.",
+                    "Tessera Slate settles into the floor. A little wash of sound comes up between the tiles.",
                     "\"Take a Prism Biscuit and a Tidestone—thanks for noticing one awake tile!\"",
                 ],
                 vec![],
