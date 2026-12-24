@@ -2,9 +2,10 @@
 
 A 1-bit RPG written in Blood
 
-You arrive by boat in a country built around the sleeping Mola Strata.
-Meet its inhabitants, find the four chimes and carry your choices through
-twelve maps to one of five endings.
+You arrive by boat at a low shore with four countries behind it. Meet the
+inhabitants, learn what each is made of, and carry your choices across twelve
+maps. The ferryman will name the place you are bound for, and cannot tell you
+what it is.
 
 ## The site
 
@@ -73,10 +74,10 @@ all 67 rest views.
 
 ### Change what happens in Strata
 
-The game's decisions are data: `crates/strata-core/assets/graph/*.graph`, one file per region plus `creatures.graph` and `endings.graph`. The engine that reads them is `crates/strata-core/src/graph/`.
+The game's decisions are data: `crates/strata-core/assets/graph/*.graph`, one file per region, `creatures.graph`, and one for how a journey closes. The engine that reads them is `crates/strata-core/src/graph/`.
 
 1. Edit a `.graph` file. Each hub is a floor mark, extra answers on an existing conversation, or a creature's Speak conversation.
-2. Run `cargo test`. It proves every node, answer, and ending is reachable, that no state is a dead end, and that the seed-42 walkthrough takes 1126 turns.
+2. Run `cargo test`. It proves everything in the graph can be reached, that no state is a dead end, and that the seed-42 walkthrough takes 1126 turns.
 3. Look at the result: `cargo run -p strata-cli -- --census` counts the graph, `--graph` prints it for Graphviz, `--matrix 42 7 1234` plays every profile on each seed (add `--heed` for a player who swaps leads, rests, and trains), and `--world --seed N` lists what a seed decided.
 4. Rebuild the browser copy with `sh build-wasm.sh` and commit `web/strata.wasm` with the change.
 
@@ -127,7 +128,7 @@ The set is eighty: the game's cast of sixty-four (`ALL_SPECIES`), then sixteen t
 
 ### Change what is heard
 
-- `web/strata-score.js` is the score: the chimes and how flat each begins, the signatures of the five distinctives, the accompaniment's phrases, and the notes for every effect. It takes the game's view and gives back notes, and never touches the page. `tests/audio.test.js` reads it in Node.
+- `web/strata-score.js` is the score: the tones of the accompaniment and how flat each begins, the signatures of the five distinctives, the accompaniment's phrases, and the notes for every effect. It takes the game's view and gives back notes, and never touches the page. `tests/audio.test.js` reads it in Node.
 - `web/strata-audio.js` is the instrument, seven voices and a tide made of sines and noise, and the rules for when it may be heard. `tests/sound.test.js` works it in headless Chrome, and measures some of it from an `OfflineAudioContext`.
 - The effects are read off the view before and after a command (`cues`), so the engine needs no change for a new one. Who strikes whom hard comes from `pieces.js`. Never write a match-up here.
 - The AudioContext is made only inside a real touch, click, or key, and stopped when the page is hidden or the sound is hushed. The hush is `localStorage["strata-muted"]`; it is never part of a save.
