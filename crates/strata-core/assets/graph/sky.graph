@@ -4,29 +4,56 @@
 title The Wind Wants a Word
 :start
 > At the gap in the hills the wind puts a hand on your chest. "One word," it says. "Any word. I haven't had a new one in ages."
+> [lead:sonus & !chimes>=3] Your companion hums into the gap, yet the wind only whistles past half-sharp. Wait until three chimes open the ridge.
+> [!lead:sonus & chimes>=3] Three chimes carry cleanly through the hill gap. Somebody tuned to sound could trade the wind a whole chord instead of one syllable.
 * Give it your name [name_written] -> name {bargain+1}
 * Give it the name you borrowed [name_false] -> borrowed {bargain+1}
 * Give it the blank line [name_blank] -> blank {hush+1}
 * Give it a rude word -> rude {strike+1}
 * Give it "please" -> please {listen+1}
+* Trade three chimes through the gap [lead:sonus & chimes>=3] -> gap_chord
+:gap_chord
+> The wind drops its palm off your coat and listens all down the valley. It only asked for words because the hills had stopped singing back.
+* Leave it humming the low note -> end {omen:chime_sky:trust+15}
+* Smooth your collar in the lull -> end {bond+6}
 :name
 > It says your name all the way down the valley and out over the sea, getting better at it.
+* Pause to hear the sea echo -> name_check
+* Steady your hat against the draft -> name_check
+:name_check
+> By the last syllable the vowels come back round, warm as a voice calling you in to supper.
 * Listen until it stops -> end {listen+1, xp+30}
 * Ask for it back -> end {bargain+1, omen:chime_sky:trust+15}
 :borrowed
 > "THAT'S ME!" cries somebody, from an immense way down, and starts, by the sound of it, to climb.
+* Check the slope below the ledge -> borrowed_check
+* Listen to the hurried boots -> borrowed_check
+:borrowed_check
+> Far down, somebody waves a tiny cap, thrilled to be called for at last.
 * Wait for them -> end {rest+1, bond+12, xp+20}
 * Move along briskly -> end {hush+1, stray:sky:talpa-anthracite}
 :blank
 > The wind takes the blank very carefully in both hands. It has never been given room before.
+* Stand still inside the quiet space -> blank_check
+* Feel the cool air ease off -> blank_check
+:blank_check
+> It folds the silence gently across the gap like someone saving a good bench.
 * Walk through -> end {hush+1, omen:chime_sky:trust+30}
 * Stay in the lull -> end {rest+1, heal}
 :rude
 > There is a shocked pause. Then it goes tearing off to say it to a mountain.
+* Watch the grass flatten ahead -> rude_check
+* Wait for the mountain's answer -> rude_check
+:rude_check
+> A distant cliff clears its throat once, amused rather than offended.
 * Listen for the mountain -> end {strike+1, xp+26}
 * Follow in its wake -> end {xp+18, omen:chime_sky:hp-15}
 :please
 > "Please," says the wind. "Please. Please?" It takes its hand off your chest to look at the word properly.
+* Hold still while it turns the word -> please_check
+* Smile at the sudden quiet -> please_check
+:please_check
+> It tries the syllable once more, softly, pleased to have something polite to carry home.
 * "You're welcome" -> end {listen+1, xp+22}
 * Teach it "thank you" -> end {bargain+1, item:tidestone+1}
 
@@ -34,19 +61,38 @@ title The Wind Wants a Word
 title Something Still Warm
 :start
 > A bit of star has come down in the grass. It is about the size of a loaf, and it is trying not to make a fuss.
+> [lead:gravitas & !hour:morning] Your lead braces the turf beside it, yet afternoon heat keeps the crust too bright to hold. Morning cools it to a loaf.
+> [!lead:gravitas & hour:morning] Morning frost skins the fallen crust neat and holdable. Somebody grounded in weight could lift it clean off the damp grass.
 * Carry it back up -> carry {listen+1}
 * Warm your hands on it -> warm {rest+1}
 * Break off a corner -> corner {strike+1}
+* Lift the frosted loaf clear [lead:gravitas & hour:morning] -> ember_lift
+:ember_lift
+> Underneath, not a single blade of grass is scorched. It pulled its warmth tight inward on the way down so nobody's pasture would catch.
+* Set it on a flat dry stone -> end {omen:chime_sky:trust+15}
+* Brush pale frost from its rim -> end {bond+6}
 :carry
 > The higher you go, the lighter it gets, until you are only holding on to it so as not to fall off.
+* Check your footing on the cloud -> carry_check
+* Steady your grip on the warm crust -> carry_check
+:carry_check
+> It tugs upward gently like a kite relieved to recognize its own sky lane.
 * Let go at the top -> end {hush+1, omen:chime_sky:trust+25}
 * Ask it for a lift -> end {bargain+1, xp+28}
 :warm
 > Neither of you says anything. It has come a very long way and you have cold hands.
+* Turn both palms toward the glow -> warm_check
+* Tuck your knees out of the breeze -> warm_check
+:warm_check
+> The grass ring around you turns dry and cosy, smelling faintly of toasted bread.
 * Stay until it goes out -> end {rest+1, listen+1}
 * Bank it up with turf -> end {hush+1, heal}
 :corner
 > It makes a tiny noise, like someone being brave.
+* Hold the chipped bit carefully -> corner_check
+* Check the neat pale seam -> corner_check
+:corner_check
+> Not a complaint; it simply dims one shade so you won't burn your thumb.
 * Fit the corner back on -> end {listen+1, xp+18}
 * Pocket it -> end {item:prism_biscuit+1, omen:chime_sky:atk+2, shut:star_gap}
 
@@ -54,19 +100,38 @@ title Something Still Warm
 title A Gap in the Chart
 :start
 > The star chart carved here has a gap, with a neat hole drilled ready for a star. Next to it somebody has written: ANY IDEAS?
+> [lead:vigilia & !chimes>=3] Your watcher checks the drilled lip, yet the rock stays cold. Three chimes let the dark sky behind the hole show through.
+> [!lead:vigilia & chimes>=3] Three chimes open a faint glint deep inside the drilled hole. A watchful lead could tell what the carver left space for.
 * Put a pebble in it [pebbles>=1] -> pebble {pebbles-1, bargain+1, flag:gap_pebble}
 * Leave the gap -> let_be {hush+1, flag:gap_left}
 * Draw a line round the gap -> line {listen+1, flag:gap_named}
+* Peer down the sunlit chime hole [lead:vigilia & chimes>=3] -> gap_watch
+:gap_watch
+> The hole wasn't drilled for a missing piece; it lines right up with the village beacon below whenever the wind clears.
+* Wipe dust from the chalk rim -> end {bond+6}
+* Mark the sightline with a scratch -> end {item:tidestone+1}
 :pebble
 > That night there is one star that is slightly brown.
+* Squint upward at the warm dot -> pebble_check
+* Keep a straight face in the dark -> pebble_check
+:pebble_check
+> Nobody else objects; it fits the notch neatly and keeps the rain out.
 * Defend it to everybody -> end {strike+1, xp+22}
 * Wink at it -> end {rest+1}
 :let_be
 > You write: NO. IT IS GOOD LIKE THAT. A week later, in another hand, below yours: OH, YES. I SEE.
-* Look at it a bit longer -> end {hush+1, xp+22}
+* Read the tidy pencilled reply -> let_be_check
+* Notice how round the handwriting is -> let_be_check
+:let_be_check
+> The chalk sits dry beneath the lip, carefully kept out of the drizzle by somebody's thumb.
+* Look it over a bit longer -> end {hush+1, xp+22}
 * Shake hands with the wall -> end {listen+1}
 :line
 > Now it is a constellation: seven stars and a place where one is not. It looks like someone holding a door.
+* Trace the doorway edge twice -> line_check
+* Step back to read the shape whole -> line_check
+:line_check
+> Even the carved stars tilt subtly inward, giving the blank room to breathe.
 * Name it after the door -> end {listen+1, xp+22}
 * Name it after yourself -> end {strike+1, xp+16}
 
@@ -74,33 +139,64 @@ title A Gap in the Chart
 title Iron Weather
 :start
 > The sky up ahead is raining nails. Not hard. It is more of a drizzle of nails.
+> [lead:gravitas & !chimes>=3] Weight keeps your boots planted, yet the drizzle patters loose. Three chimes steady the cloud layer above the ridge.
+> [!lead:gravitas & chimes>=3] Three chimes pull the falling iron straight downward. Somebody steady with weight could gather the drizzle without getting clipped.
 * Run for it -> ?dash/stuck {strike+1}
 * Wait it out -> wait {rest+1}
 * Call on the storm you let go [storm_loose] -> storm {listen+1}
 * Tell it what you told the storm [storm_told] -> told {listen+1}
 * Tell it you know where a storm is kept [storm_shut] -> kept {bargain+1}
+* Catch the steady iron drop [lead:gravitas & chimes>=3] -> nail_weight
+:nail_weight
+> Every nail falls flat side first, bent slightly where someone used them to mend a cloud coop long ago. Nothing here was ever dropped to hurt you.
+* Stack them neatly by a post -> end {pebbles+8}
+* Brush rust off the bent head -> end {bond+6}
 :dash
 > You arrive on the far side with all of your fingers and a really surprising number of nails.
+* Shake your coat collar out -> dash_check
+* Check the neat iron cuffs -> dash_check
+:dash_check
+> Not a single one tore the cloth; they hooked along the seams like polite burrs.
 * Keep the nails -> end {pebbles+14, xp+18}
 * Go back and do it again -> end {strike+1, xp+30, hp-10}
 :stuck
 > Halfway across you discover that you are wearing an iron buckle, and that iron is sociable.
+* Pull one clinking cluster free -> stuck_check
+* Check your boot straps -> stuck_check
+:stuck_check
+> Three small nails cling gently together like gossips sharing a fence.
 * Take the belt off -> end {hp-8, rest+1, xp+20}
 * Drag the whole lot along with you -> end {strike+1, hp-14, xp+34}
 :wait
 > It lasts as long as a pot of tea. Afterwards the grass stands up, glittering, and picks its teeth.
+* Listen to the last few ticks -> wait_check
+* Shake dry grass from your boots -> wait_check
+:wait_check
+> Every bent nail sinks politely into the soil seam so nobody trips after dark.
 * Have the pot of tea -> end {rest+1, heal}
 * Gather a few, for Limen's hinges -> end {listen+1, pebbles+6}
 :storm
 > It comes over the ridge at a gallop, much bigger, sees you, and rains on the rain until it is only water.
+* Feel the cool ordinary drops -> storm_check
+* Listen to the loud happy thunder -> storm_check
+:storm_check
+> Smells clean as laundry hung out after a long winter indoors.
 * Stand in it with your arms out -> end {listen+1, heal, bond+12}
 * Tell it that it has grown -> end {rest+1, xp+28}
 :told
 > "Is that where it got to?" says the weather. The nails stop. "Is it warm enough?"
+* Pause while the sky settles -> told_check
+* Glance down toward the valley -> told_check
+:told_check
+> Every cloud edge loosens a shade, sounding distinctly like an older sibling relieved to hear news.
 * "It's warm enough" -> end {hush+1, xp+22}
 * "It asks about you" -> end {listen+1, xp+28}
 :kept
 > The drizzle stops at once. All of the sky is suddenly paying attention.
+* Wait out the brisk hush -> kept_check
+* Keep your hands plain in view -> kept_check
+:kept_check
+> Two high tufts lean right down over the path, eager for directions.
 * Tell it where -> end {listen+1, omen:chime_sky:trust+20}
 * Tell it for a fee -> end {bargain+2, pebbles+24, omen:chime_sky:atk+2}
 
@@ -108,19 +204,38 @@ title Iron Weather
 title A Cloud Being Things
 :start
 > A cloud is running through its shapes: a hare, a kettle, a hare. It has caught you watching. It looks nervous.
+> [lead:vigilia & !chimes>=3] Your watcher notes the nervous flick of its ears, yet the wind smudges every edge. Three chimes hold the high air calm.
+> [!lead:vigilia & chimes>=3] Three chimes crisp every cloud edge across the ridge. A watchful lead could spot which shape it tries when nobody watches.
 * Shout "Hare!" -> hare {listen+1}
 * Shout "Sunfish!" -> fish {strike+1}
 * Lie back and say nothing -> lie {rest+1}
+* Watch its quiet shape between gusts [lead:vigilia & chimes>=3] -> cloud_watch
+:cloud_watch
+> When it forgets you are looking, it settles cleanly into a teapot with the lid slightly askew. It only ever wanted to be ordinary.
+* Give a quiet nod to the spout -> end {bond+6}
+* Trace the edge in the air -> end {heal}
 :hare
 > It is so pleased that it does the hare eleven more times.
+* Watch the long ears flop past -> hare_check
+* Give a polite whistle on the turn -> hare_check
+:hare_check
+> By the last round even the shadow on the turf looks breathless and proud.
 * Clap every time -> end {rest+1, bond+10}
 * Suggest the kettle -> end {bargain+1, xp+16}
 :fish
 > It tries. The fin is good. When it gets to the eye it stops, and thins, and looks down past you at the sea.
+* Hold still while the mist settles -> fish_check
+* Keep your eyes gently on the tide -> fish_check
+:fish_check
+> The whole outline hesitates, waiting to hear whether it drew the quiet eye right.
 * Tell it she will be back -> end {listen+1, omen:resurrection:trust+15}
 * Tell it to finish the eye -> end {strike+1, omen:resurrection:hp-15}
 :lie
 > With nobody guessing, it stops being things. It goes a colour you have not seen before and stays like that for quite a time.
+* Let your eyes rest on the sheen -> lie_check
+* Keep quiet against the warm grass -> lie_check
+:lie_check
+> Calm as dusk on the inside of an oyster shell, holding no shape it owes anybody.
 * Go a colour yourself -> end {rest+2}
 * Never tell anyone what colour -> end {hush+1, xp+20}
 
@@ -129,24 +244,47 @@ title The Other End of the Bell
 when bell_rung|bell_held|bell_clapper
 :start
 > A bell rope hangs out of the clouds. The end is worn to the shape of a hand. Far below you, very small, is the harbour post.
+> [lead:sonus & !chimes>=3] Your companion taps the braided rope, yet only a dry thud travels up. Three chimes connect both ends of the wire.
+> [!lead:sonus & chimes>=3] Three chimes set the rope buzzing cleanly from cloud to harbour. Somebody tuned to sound could hear who keeps the lower post steady.
 * Pull it, since you rang first [bell_rung] -> pull {strike+1}
 * Hold it still, too [bell_held] -> hold {rest+1}
 * Tie the clapper on [bell_clapper] -> tie {listen+1}
 * Leave it swinging -> let_be {hush+1}
+* Hum into the braided rope [lead:sonus & chimes>=3] -> rope_tone
+:rope_tone
+> Faintly through the hemp comes salt lapping, one cough, and someone counting rope knots to pass the afternoon. The rope was built for both ends.
+* Tug once gently to say hello -> end {omen:chime_sky:trust+15}
+* Wipe damp off the worn handle -> end {bond+8}
 :pull
 > In the harbour, months ago, a silent bell begins to swing, hard, as if in weather.
+* Feel the weight return down the hemp -> pull_check
+* Count the beat against your ribs -> pull_check
+:pull_check
+> The slack snaps tight like somebody catching a coat thrown down from a window.
 * Oh, you think -> end {listen+1, xp+34}
 * Pull it again, for whoever is down there -> end {strike+1, xp+34}
 :hold
 > The rope goes quiet in your hands. You think of two palms on cold bronze. You think that it says "oh, good."
+* Keep both wrists steady a beat -> hold_check
+* Listen to the slow hemp creak -> hold_check
+:hold_check
+> Warm salt smell lifts up the braided cord, calm as a hand resting over a lamp.
 * Say "oh, good" back -> end {rest+1, xp+34}
 * Let go one finger at a time -> end {hush+1, xp+34}
 :tie
 > There is a groove on the rope where it goes. There was always going to have been.
+* Pull the knot square and firm -> tie_check
+* Check the balance of the bronze -> tie_check
+:tie_check
+> The clapper hangs dead plumb at last, waiting on the next careful breeze.
 * Ring it once -> end {strike+1, omen:chime_sky:trust+25}
 * Leave it for somebody else to ring -> end {hush+1, omen:chime_sky:trust+25}
 :let_be
 > It swings. Something swings with it, below, out of sight. They have obviously been doing this for a long time.
+* Stand out of the hemp's arc -> let_be_check
+* Match the pendulum with your breath -> let_be_check
+:let_be_check
+> Steady as tide water ticking under a plank; neither end ever pulls too hard.
 * Good for them -> end {rest+1, xp+20}
 * Count the swings -> end {bargain+1, xp+20}
 
@@ -155,24 +293,47 @@ title Nearly
 when clock_wound|clock_stopped|clock_lunch
 :start
 > The sun is standing on one leg at the edge of the sky, holding a stone hand. It is the other hand off that clock.
+> [lead:somnus & !chimes>=3] Your companion yawns toward the horizon, yet the sun stays stiff on one leg. Three chimes finally ease its knee.
+> [!lead:somnus & chimes>=3] Three chimes rock the ridge cool and calm. Somebody who knows sleep could notice the sun is only staying upright out of habit.
 * Tell it to go ahead [clock_wound] -> ahead {strike+1}
 * Tell it there is no rush [clock_stopped] -> rest {rest+1}
 * Ask if it has eaten [clock_lunch] -> eaten {listen+1}
 * Offer to hold the hand for it -> hold {bargain+1}
+* Hum a lull to the tired horizon [lead:somnus & chimes>=3] -> sun_rest
+:sun_rest
+> The bright foot shifts slightly behind the cloud bank. Even a star gets pins and needles after standing up since Tuesday.
+* Leave it a quiet corner -> end {heal}
+* Tuck a spare pebble under the rim -> end {bond+8}
 :ahead
 > It goes ahead. Several days pass, all at once, with a sort of a riffling noise. Everybody has a birthday.
+* Catch the dry warm breeze -> ahead_check
+* Listen to distant spoons clatter -> ahead_check
+:ahead_check
+> Somewhere down in the village somebody cuts cake slightly too early and doesn't mind a bit.
 * Many happy returns -> end {xp+45}
 * Catch one, going by -> end {strike+1, item:prism_biscuit+1, xp+20}
 :rest
 > The sun sits down. You had not known that it could. It takes off its light and rubs its feet.
+* Shade your eyes out of courtesy -> rest_check
+* Sit near the warm grass edge -> rest_check
+:rest_check
+> Soft amber dusk pools neatly across the rim, comfortable as an old wool quilt.
 * Budge up -> end {rest+2, heal}
 * Keep a lookout for it -> end {listen+1, xp+28}
 :eaten
 > It has not, not since the world began. No one liked to ask.
+* Check your coat pockets quietly -> eaten_check
+* Nod without making a fuss -> eaten_check
+:eaten_check
+> It tries very hard to look unbothered while peeking sideways at your satchel.
 * Give it a biscuit [item:salt_biscuit>=1] -> end {item:salt_biscuit-1, listen+1, xp+36, omen:chime_sky:trust+20}
 * Give it directions to Agaricus's kettle -> end {bargain+1, standing:grown+1, xp+22}
 :hold
 > You hold the hour. It is heavier than you expected, and it ticks. The sun shakes out its arm and says you are very good.
+* Grip the cool stone rim square -> hold_check
+* Watch the shadow stay put -> hold_check
+:hold_check
+> Warm metal settles right into your palm, steady as an old pocket watch.
 * Give it back on the hour -> end {bargain+1, xp+28}
 * Give it back a bit late -> end {rest+1, xp+28}
 
@@ -181,24 +342,47 @@ title A Stall Selling Afternoons
 when memory_sold
 :start
 > A stall in the clouds, with jars. In one of them there is a summer lawn, and someone you nearly recognise laughing.
+> [lead:silentium & !chimes>=3] Quiet stills the awning, yet the glass jars stay clouded. Three chimes clear the high condensation off every label.
+> [!lead:silentium & chimes>=3] Three chimes make every glass lid hum neat and clear. Somebody who keeps silence could read what the stallholder wrote beneath the price.
 * Buy it back [pebbles>=30] -> bought {pebbles-30, bargain+1}
 * Trade it for a newer one -> newer {bargain+2, flag:memory_traded}
 * Smash the jar -> smash {strike+2}
 * Leave it, somebody might need it -> let_be {hush+2}
+* Read the quiet ink under the label [lead:silentium & chimes>=3] -> jar_note
+:jar_note
+> Pencilled small on the base: HELD DRY, NO HURRY. The stall only charges pebbles so people remember to come back and claim their own afternoons.
+* Set the lid gently flush -> end {bond+8}
+* Dust the damp shelf edge -> end {item:tidestone+1}
 :bought
 > Oh. It was only an afternoon. Nothing happened in it. You sit down on the step and go through it twice.
+* Notice the breeze in the grass -> bought_check
+* Keep the jar warm in your coat -> bought_check
+:bought_check
+> A small ordinary laugh sits right inside the glass, unhurried as tea cooling.
 * Go through it a third time -> end {listen+1, heal, bond+14}
 * Screw the lid on and keep it safe -> end {hush+1, item:prism_biscuit+1}
 :newer
 > You hand over the day you crossed the threshold. You know you crossed it. You are on this side.
+* Feel the cool glass weight swap -> newer_check
+* Check the neat cork seal -> newer_check
+:newer_check
+> The stallholder polishes the old jar once with a thumb and sets it right in the sun.
 * Fair enough -> end {bargain+1, xp+30}
 * Ask the stallholder to tell it to you -> end {listen+1, xp+30}
 :smash
 > It gets out. For a moment the whole sky smells of cut grass, and everyone who ever sold one stops, and looks up.
+* Brush stray glass from your cuff -> smash_check
+* Stand still in the sudden breeze -> smash_check
+:smash_check
+> Far down below, somebody pauses mid-step just to remember a garden they hadn't lost after all.
 * Breathe in -> end {listen+1, heal}
 * Go for the other jars -> end {strike+2, spar:satelles-kamacite:6}
 :let_be
 > The stallholder takes the price off it, and turns the jar so that the sun gets in.
+* Wait while the lawn warms up -> let_be_check
+* Thank the stallholder softly -> let_be_check
+:let_be_check
+> Inside the glass a blade of grass lifts slightly toward the pale light.
 * Visit it, sometimes -> end {rest+1, xp+26}
 * Walk on -> end {xp+26}
 
@@ -207,24 +391,47 @@ title The Verdict of the Ring
 when voted_tide|voted_quiet|voted_none & chimes>=3
 :start
 > One spore has drifted all the way up here with a message in very small writing. The ring has counted again.
+> [lead:vigilia & !chimes>=4] Your watcher deciphers the tiny letters, yet the margin trembles in the high wind. Four chimes settle the ink clear.
+> [!lead:vigilia & chimes>=4] All four chimes hold the paper flat in your palm. A watchful lead could spot the postscript tucked along the back edge.
 * "Seven to six, for the tide" [voted_tide] -> tide {listen+1}
 * "Seven to six, for the quiet" [voted_quiet] -> quiet {hush+1}
 * "The sleeper would like a word" [voted_none] -> word {listen+1}
 * Send it back unread -> unread {strike+1}
+* Turn the edge over in the light [lead:vigilia & chimes>=4] -> postscript
+:postscript
+> In tiny round gill-ink on the reverse: BRING A DRY HAT, WHICHEVER WAY IT GOES. Thirteen mushrooms agree on comfort before weather.
+* Fold the note neatly dry -> end {bond+8}
+* Brush stray pollen off the corner -> end {item:salt_biscuit+1}
 :tide
 > "WE HAVE ALL MOVED UPHILL," it says. "IT IS NICE. YOU CAN SEE THE SEA. YOU MIGHT HAVE SAID."
+* Notice the neat grass-stain seal -> tide_check
+* Hold the damp leaf level -> tide_check
+:tide_check
+> Somebody added a tiny arrow pointing at the sunniest slope above the brambles.
 * Send them a biscuit -> end {bargain+1, standing:grown+1, xp+20}
 * Write back: sorry -> end {listen+1, omen:resurrection:trust+15}
 :quiet
 > "NOW WE ARE THE ONES WHO DECIDED," it says. "WE DID NOT THINK ABOUT THAT PART. ARE YOU ALL RIGHT?"
+* Read the careful corner crease -> quiet_check
+* Rest the note out of the wind -> quiet_check
+:quiet_check
+> Written small at the bottom: we saved you the quietest patch under the fern.
 * Write back: not entirely -> end {listen+1, xp+24}
 * Write back: it will keep -> end {hush+1, omen:resurrection:trust+15}
 :word
 > The writing changes. "I dreamed you asked her," it says. "She said to ask you."
+* Turn the warm spore once -> word_check
+* Keep your voice low above it -> word_check
+:word_check
+> It feels light as ash and steady as a clock ticked down to the exact right second.
 * Think about that -> end {hush+1, omen:resurrection:trust+20}
 * Reply that this is not how it works -> end {strike+1, xp+24}
 :unread
 > It goes off down the wind, holding the message over its head, so as not to see it either.
+* Watch the tiny shadow turn -> unread_check
+* Listen to the polite puff fade -> unread_check
+:unread_check
+> Even tucked sideways in a gust, it keeps the fold neat in case you change your mind later.
 * Call it back -> end {rest+1, xp+16}
 * Watch it go -> end {hush+1}
 
@@ -236,17 +443,34 @@ keep Climb on
 * Ask about the smallest key -> small {listen+1}
 * Ask it to lock something for you -> lock {hush+1}
 * Mention a door in a giant's chest [statue_door] -> giant {bargain+1}
+* Hold hush by the smallest key [lead:silentium & chimes>=3] -> key_hush
+:key_hush
+> Under the brass teeth lies a faint scratch from a hinge nobody remembers fitting. Even a wandering key once had a kitchen cupboard.
+* Set the ring gently still -> end {bond+6}
+* Polish one flat edge -> end {item:tidestone+1}
 :small
 > "No lock," says Claviger Hematite. "Never found one. I try it in everything. I tried it in you, just now, while we were talking."
+* Check the button on your coat -> small_check
+* Hold still for the soft clink -> small_check
+:small_check
+> The pupil narrows politely, deciding there is nothing in your pockets it has any business locking.
 * Ask if it fitted -> end {listen+1, join:claviger-hematite}
 * Check your ribs -> end {strike+1, xp+22}
 :lock
 > "One thing. It stays exactly as it is, and you can't have it." The pupil narrows. "People usually pick a day."
+* Think once about the quiet pier -> lock_check
+* Weigh the cold iron in your palm -> lock_check
+:lock_check
+> The ring keeps every tooth straight, ready to drop the latch or hold it open.
 * Lock today -> end {rest+1, xp+26}
 * Lock the worst one -> end {hush+1, heal, xp+16}
 * Lock nothing after all -> end {strike+1, xp+16}
 :giant
 > The smallest key sits straight up on the ring, like a dog that has heard a lead.
+* Let it sniff toward Stone Country -> giant_check
+* Keep a gentle thumb on the loop -> giant_check
+:giant_check
+> It rings once against the hematite, brighter than the rest, clearly ready for a walk.
 * Give it directions -> end {bargain+1, join:claviger-hematite}
 * Let it look for itself -> end {hush+1, xp+26}
 
@@ -260,14 +484,26 @@ keep Follow the wing
 * Race it to the spire -> race {strike+1}
 :other
 > The other wing is quite plain. Grus Iolite keeps it folded, and people never ask, so it never has to say.
+* Admire the tidy flight feathers -> other_check
+* Hold still so it stays unfolded -> other_check
+:other_check
+> Warm and grey as good slate; it does half the lifting without anyone ever clapping for it.
 * Say that it is a good wing -> end {listen+1, bond+12}
 * Fold your own coat the same way -> end {hush+1, xp+20}
 :gap
 > It goes and looks. When it comes back there is one star fewer on the dark wing, and it is holding itself very straight.
+* Notice the neat bright corner -> gap_check
+* Keep quiet about the light -> gap_check
+:gap_check
+> The missing point glows far down the slope, marking the chart square for whoever climbs next.
 * Say nothing about the star -> end {hush+1, omen:chime_sky:trust+20}
 * Go and look too -> end {listen+1, xp+28}
 :race
 > You lose by the length of the sky. It waits for you at the top without panting, which you feel it could have done, to be kind.
+* Catch your breath on the stone -> race_check
+* Laugh at your heavy boots -> race_check
+:race_check
+> It offers one polite hop on the landing, pretending the wind took work for both of you.
 * Best of three -> end {strike+1, hp-6, xp+30}
 * Pant for both of you -> end {rest+1, xp+16}
 
@@ -312,13 +548,25 @@ keep Climb the stair
 * Give the password -> password {bargain+1}
 :against
 > "People going up who are not ready," says Excubitor Porphyry. "Also draughts. Nobody has ever been ready. It has mostly been draughts."
+* Peek past the warm doorway -> against_check
+* Pull your collar snug against the wind -> against_check
+:against_check
+> The stone jambs wear thick woollen felt tacked along the edge, clearly mended more than once.
 * Ask if you are ready -> end {xp+26, heal}
 * Shut the door behind you, for the draught -> end {hush+1, join:excubitor-porphyry}
 :inside
 > It has stood with its back to that warm stair since the stair was made. It turns round. It says, "Oh. It's nice."
+* Hold the door wide for its horns -> inside_check
+* Feel the warm stone step beside it -> inside_check
+:inside_check
+> Pale crystals catch the stair-light one row at a time, relieved to turn toward the warmth.
 * Hold the post while it warms up -> end {rest+1, join:excubitor-porphyry}
 * Go up together -> end {listen+1, join:excubitor-porphyry}
 :password
 > There isn't one. There has never been one. Excubitor Porphyry considers what you said, and writes it down.
+* Spell it out carefully -> password_check
+* Watch it tuck the pencil away -> password_check
+:password_check
+> Underneath it draws a small door ajar so nobody forgets why it mattered.
 * Insist that it was right -> end {bargain+1, xp+26}
 * Tell it yours, for next time -> end {listen+1, item:prism_biscuit+1}
