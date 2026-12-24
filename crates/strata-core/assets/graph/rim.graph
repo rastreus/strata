@@ -5,24 +5,46 @@ title The Desk at the Edge
 when letter_read|letter_sealed|letter_sunk
 :start
 > A desk stands at the edge of everything, with a sheet of paper, a bottle, and a pen that is still wet. The chair is pulled out for you.
+> [lead:silentium] Your companion keeps quiet beside the wet nib. No wind blows here; only the paper waits to hear how the crossing turned out.
 * Write the letter you read [letter_read] -> same {rest+1}
 * Write what you hope the sealed one said [letter_sealed] -> hope {listen+1}
 * Write the one you let sink [letter_sunk] -> sunk {listen+1}
 * Do not write it -> no {strike+1}
+* Check the nib beside your companion [lead:silentium & chimes>=4] -> nib_check
+:nib_check
+> The ink is sea water warmed by a thumb. Nothing on the Rim writes a warning; it only leaves a note for whoever sits down next.
+* Set the pen back square -> end {bond+6}
+* Blot the corner neat -> end {item:salt_biscuit+1}
 :same
 > "Do not trust the last line of this letter," you put. Then you have to think of a last line. You think of someone on a pier, reading.
+* Check how the ink sits on the paper -> same_check
+* Read the first line over once -> same_check
+:same_check
+> The g still curls with your own hook, steadier now than when the tide stood still.
 * "You will do very well" -> end {listen+1, xp+40, bond+14}
 * Leave the last line off -> end {hush+2, xp+40}
 :hope
 > You write it straight out, as if you had always known it, and seal it before you can read it back.
+* Feel the warm wax set -> hope_check
+* Pause before lifting the seal -> hope_check
+:hope_check
+> The scent of pier rope rises faintly from the crease, ordinary and reassuring.
 * Address it, in neat ink -> end {xp+40, omen:resurrection:trust+20}
 * Hurry. The wax is still warm -> end {strike+1, xp+40}
 :sunk
 > You write it knowing that it will not be read. It is much the best of the three.
+* Fold the sheet cleanly in three -> sunk_check
+* Leave the margin generous -> sunk_check
+:sunk_check
+> Even unaddressed, the page sits flatter than any ledger sheet you saw on the shore.
 * Tie it on with a good knot -> end {rest+1, xp+40}
 * Tie the knot round nothing -> end {hush+2, xp+40}
 :no
 > You put the cap on the pen. Somewhere a pier goes on having a coil of rope on it, and nothing in the rope, and a person walks by.
+* Straighten the empty chair back -> no_check
+* Leave the bottle corked tight -> no_check
+:no_check
+> The dry blotter sits square on the edge, ready for whoever arrives empty-handed next.
 * Good -> end {strike+1, xp+40}
 * Write only "Good morning" -> end {bargain+1, listen+1, xp+40}
 
@@ -36,14 +58,26 @@ when kith>=3
 * Ask them to fight -> fight {strike+2}
 :names
 > It takes some time. Nobody minds. When you get one slightly wrong it answers to it, and keeps it.
+* Wait for the smallest one to catch up -> names_check
+* Nod toward every layer in turn -> names_check
+:names_check
+> Nobody stands behind anybody else; they spread cleanly across the ridge so each gets a view of the basin.
 * Go up together -> end {omen:ordeal:trust+35, omen:road_back:trust+45, bond+20}
 * Go on alone, with them watching -> end {omen:ordeal:trust+35, hush+1, xp+40}
 :need
 > "No," they agree. No one goes home.
+* Leave room on the path beside you -> need_check
+* Notice how far the quietest came -> need_check
+:need_check
+> Half of them brought spare pebbles, the other half brought biscuits, and nobody offered a reason.
 * Sit down with them for a bit -> end {rest+1, heal, omen:ordeal:trust+35}
 * Let them walk where they like -> end {omen:ordeal:trust+20, omen:resurrection:trust+25}
 :fight
 > They look at one another. Then the smallest one rolls up a sleeve that it does not have.
+* Check who stepped to the front -> fight_check
+* Steady your breath before moving -> fight_check
+:fight_check
+> Not a single one looks scared, only mildly annoyed to have been asked on an empty stomach.
 * Lead on -> end {strike+1, omen:ordeal:hp-40, omen:road_back:hp-30, shut:last_biscuit}
 * Think better of it -> end {listen+1, omen:ordeal:trust+30}
 
@@ -51,34 +85,64 @@ when kith>=3
 title Someone Going the Other Way
 :start
 > Someone in a scarf is coming down the path as you go up it. They are humming. They look very well rested.
+> [lead:vigilia] Your watcher traces the scarf's weave. Same loose stitch at the fringe you fixed back on the shore.
 * Nod, and step aside -> nod {hush+1}
 * Ask how it turns out -> ask {bargain+1}
 * Stop them [followed] -> stop {strike+1}
 * Put on the mask you swapped for [mask_traded] -> mask {bargain+1}
 * Compare coats [coat_swapped|coat_mended|coat_felled] -> coat {listen+1}
 * Offer them the second cup [cup_shared|cup_kept|cup_washed] -> cup {rest+1}
+* Match the humming tune [lead:vigilia & chimes>=4] -> hum_check
+:hum_check
+> They hum the same flat village interval you heard on the pier, only settled clean on the last note.
+* Carry the last note up the path -> end {bond+8}
+* Wave once toward the shore -> end {heal}
 :nod
 > They step aside too, to the same side. Then to the other side. You both laugh in exactly the same place.
+* Shift your boot clear of the grass -> nod_check
+* Hold out a polite elbow -> nod_check
+:nod_check
+> Neither of you hurries past; the path is plenty wide when nobody insists on first place.
 * After you -> end {rest+1, xp+30}
 * No, after you -> end {listen+1, xp+30}
 :ask
 > "Oh, are you still doing it?" they say. "I shouldn't say. But eat something first. And you were right about the last bit."
+* Notice the crumbs on their cuff -> ask_check
+* Check your own satchel quietly -> ask_check
+:ask_check
+> They smell faintly of warm salt biscuit and good sleep.
 * Ask which last bit -> end {listen+1, item:prism_biscuit+1}
 * Eat something -> end {hp+30, rest+1, xp+20}
 :stop
 > "You've been behind me the whole way," you say. "Behind?" they say, kindly. "I have been holding all the doors."
+* Look back down the winding ridge -> stop_check
+* Catch your breath on the step -> stop_check
+:stop_check
+> Not one gate behind you creaked shut while your hands were full.
 * Say thank you -> end {listen+1, xp+44}
 * Take the next one yourself -> end {strike+1, omen:ordeal:hp-20, xp+20}
 :mask
 > They put one on as well. It is your face, as Persona Mica saw it: rather brave, and with better ears.
+* Study the crease beside the eye -> mask_check
+* Hold both edges level -> mask_check
+:mask_check
+> Even painted flat, the plain face looks relieved to stop pretending.
 * Swap again -> end {bargain+1, bond+16}
 * Take yours off first -> end {listen+1, xp+40}
 :coat
 > Theirs has the same mended elbow, and the same missing button. They have the button. They were keeping it for you.
+* Check the little thread still hanging -> coat_check
+* Turn the sleeve smooth in your hand -> coat_check
+:coat_check
+> Warm from somebody's pocket all the way up from the wood.
 * Sew it on -> end {rest+1, bond+16}
 * Tell them to hang on to it -> end {hush+1, xp+40}
 :cup
 > "That was you?" They sit straight down on the path. "I used to think that the house was just being nice to me."
+* Sit on the opposite pebble -> cup_check
+* Set the saucer down steady -> cup_check
+:cup_check
+> Still warm round the rim, ready for whichever one walks in from the wind first.
 * Pour -> end {listen+1, rest+1, heal}
 * Tell them it was that as well -> end {hush+1, xp+40}
 
@@ -86,19 +150,32 @@ title Someone Going the Other Way
 title Half a Biscuit
 :start
 > Something the size of a thimble has half a biscuit and is looking at the stair, and at the biscuit, and at the stair.
+> [lead:gravitas] Your companion checks the biscuit's weight carefully; even halved, it looks heavy enough to anchor a very small evening.
 * Carry it up -> up {listen+1}
 * Swap it a whole one for the half [item:salt_biscuit>=1] -> swap {item:salt_biscuit-1, bargain+1}
 * Sit with it until it decides -> sit {rest+1}
 :up
 > It eats the whole of the biscuit on the way, out of nerves, and at the top is very sorry not to have anything to offer you.
+* Check your pocket for stray crumbs -> up_check
+* Set it down on a flat warm stone -> up_check
+:up_check
+> It brushes its tiny front neatly, deeply grateful not to have been dropped at the bend.
 * Say that you are full -> end {hush+1, xp+26}
 * Ask it to say something nice instead -> end {bargain+1, bond+12}
 :swap
 > It breaks the whole one in two, and gives you a half. You are now both back where you started, and one biscuit better off.
+* Measure both halves fair -> swap_check
+* Tap your half gently against its own -> swap_check
+:swap_check
+> Crisp salt crust, evenly shared without keeping score of the crumbs.
 * Do it again -> end {bargain+1, hp+30}
 * Shake on it -> end {listen+1, omen:ordeal:trust+15}
 :sit
 > It does not decide. It is not that kind of evening. After a time it leans its whole weight on your thumb.
+* Keep your wrist utterly still -> sit_check
+* Let the cool wind go on past -> sit_check
+:sit_check
+> Warm as a pebble carried in a pocket all afternoon.
 * Keep the thumb where it is -> end {rest+1, heal}
 * Tell it about the pier -> end {listen+1, xp+26}
 
@@ -106,19 +183,32 @@ title Half a Biscuit
 title Where Sounds Go
 :start
 > All the sounds that went quiet have ended up here in a drift, like leaves: gulls, bells, someone calling someone in to supper.
+> [lead:sonus] Your companion ears every drifted note cleanly; nothing here was lost, only swept out of the wind until evening.
 * Kick through them -> kick {strike+1}
 * Find the supper one -> supper {listen+1}
 * Pull some up over you -> under {rest+1}
 :kick
 > Everything goes off at once. For about a minute it is a Saturday in the harbour. Then it settles, in a different order.
+* Catch the last gull call -> kick_check
+* Wait for the bell to come down -> kick_check
+:kick_check
+> Even scrambled, every note lands softly back onto the drift without cracking.
 * Again -> end {strike+1, omen:resurrection:hp-15}
 * Leave them the new order -> end {hush+1, xp+26}
 :supper
 > It is calling your name. You had it down as somebody else's name, all this time, because of how nicely it was being said.
+* Listen until the kitchen door clicks -> supper_check
+* Hold the warm syllable steady -> supper_check
+:supper_check
+> Just supper waiting on a clean table, nobody cross about muddy boots.
 * Answer it -> end {listen+1, heal, xp+26}
 * Put it in your pocket -> end {hush+1, omen:resurrection:trust+15}
 :under
 > They are warm. It is a good deal like being a child on a bench at a party with coats on you.
+* Pull one soft corner to your chin -> under_check
+* Listen to distant tea cups clink -> under_check
+:under_check
+> Safe from drafts, heavy enough to keep your shoulders quiet all night.
 * Stay until the end of the party -> end {rest+2, heal}
 * Get up while you still can -> end {xp+26}
 
@@ -132,14 +222,26 @@ when ring_promised|favour_owed|minnow_owes|letter_sworn|corvus_fooled|memory_tra
 * Ask her to stand surety -> surety {bargain+2}
 :again
 > They get a little taller as you go by. The last is one you made when you were seven. It has waited to be seen to.
+* Notice the scuffed boots on it -> again_check
+* Offer it a quiet hand -> again_check
+:again_check
+> It nods politely, glad not to have been forgotten in the bottom of a coat pocket.
 * See to it -> end {listen+1, xp+44}
 * Tell it: soon -> end {bargain+1, xp+30}
 :off
 > They thank you, and do not leave. "We'd rather be kept," says one of them. "If it's the same to you."
+* Hear out the smallest one in back -> off_check
+* Straighten your collar before answering -> off_check
+:off_check
+> None of them asks for interest; they only liked belonging to someone who tried.
 * Keep them, then -> end {listen+1, bargain+1, xp+30}
 * It is not the same to you -> end {hush+1, xp+30}
 :surety
 > You look up at the Crown Basin. Asleep, she lifts one fin about an inch, which in law is quite enough.
+* Note the ripple settle across the basin -> surety_check
+* Fold your sleeves neat -> surety_check
+:surety_check
+> Every promise in the line puts its hat back on, visibly relieved to be witnessed.
 * Write that down -> end {bargain+2, omen:resurrection:trust+15}
 * Tear up what you wrote -> end {hush+1, omen:resurrection:trust+15}
 
@@ -153,14 +255,26 @@ keep Climb on past the comb
 * Hold one for a minute -> hold {rest+1}
 :old
 > The oldest leans out of its cell. "It's only got the one end," it says, "and you're holding it. Pull gently."
+* Steady the comb edge beside it -> old_check
+* Keep your palm open and flat -> old_check
+:old_check
+> Every cell underneath hums softly so the oldest won't slip back before finishing its thought.
 * Pull gently -> end {join:nidus-lonsdaleite, xp+20}
 * Pull -> end {strike+1, omen:ordeal:hp-20}
 :young
 > The youngest has not hatched. It thinks about it. The egg says, muffled, but with confidence: "Wet."
+* Keep the draft off the cell rim -> young_check
+* Check if the others agree -> young_check
+:young_check
+> Six warm cells murmur back that dry comes later, once you learn how to carry boots.
 * Write that down -> end {bargain+1, xp+26}
 * Tell it that it is quite right -> end {listen+1, join:nidus-lonsdaleite}
 :hold
 > It goes through its entire life in your hands, is a grandmother, is an egg again, and looks up at you, new.
+* Cup both palms steadily beneath -> hold_check
+* Wait out the quiet blink -> hold_check
+:hold_check
+> Warm as bread fresh from the sill, weighing almost nothing at all.
 * Give it back very carefully -> end {hush+1, xp+36}
 * "Again?" -> end {rest+1, join:nidus-lonsdaleite}
 
@@ -234,10 +348,18 @@ keep Go on up quietly
 * Ask it for a light -> light {bargain+1}
 :hurt
 > "Once," says Cervus Fulgurite. "Then I had it, you see. It can only be on its way to you until it gets there."
+* Look at the warm glass fork -> hurt_check
+* Match its slow ridge stride -> hurt_check
+:hurt_check
+> The flame at each tip stays calm, burning without wind or smoke.
 * Walk with it a little -> end {join:cervus-fulgurite, rest+1}
 * Keep that -> end {hush+1, xp+36}
 :light
 > It lowers its head. The tips of the antlers are still going, faintly, from a storm older than the hill.
+* Cup your hands round the tip -> light_check
+* Shield your sleeves from the spark -> light_check
+:light_check
+> Warm enough for a lantern wick, never sharp enough to sting a knuckle.
 * Take the smallest spark -> end {item:strata_tonic+2, bargain+1}
 * Blow on them for it -> end {join:cervus-fulgurite, listen+1}
 
@@ -300,29 +422,57 @@ keep Go home with the tide
 * "Were you ever really asleep?" -> really {hush+1}
 :like
 > "Like being the bottom of something," says Mola Strata. "People kept putting things down on me. It was mostly very kind."
+* Sit on the wet stone beside her -> like_check
+* Notice how flat the tide rests -> like_check
+:like_check
+> The sail crest catches one quiet edge of paper light.
 * "And now?" -> end {listen+1, xp+40}
 * Pick one of the things up -> end {rest+1, bond+16}
 :flowers
 > "Did the beetle put you up to this?" She sounds delighted. "It has asked me every spring since there was one. Nobody ever brought it before."
+* Smile at the thought of the leaf -> flowers_check
+* Check your cuff for stray petals -> flowers_check
+:flowers_check
+> She tilts one horn gently toward the Grown ridge, pleased to remember.
 * "I owed it" -> end {bargain+1, xp+40}
 * "I liked them" -> end {listen+1, xp+40}
 :ring
 > "I think that thirteen is a good number for it," she says, after consideration. "Tell them to keep one asleep."
+* Repeat the count back carefully -> ring_check
+* Look down past the cloud line -> ring_check
+:ring_check
+> "Twelve awake makes an argument," she adds dryly. "One asleep keeps it neighbourly."
 * Promise that you will tell them -> end {bargain+1, xp+40}
 * Wonder which one it will be -> end {rest+1, xp+40}
 :saw
 > "You took up no room at all," she says. "I had been so cold down that one side."
+* Hold still beside the warm keel -> saw_check
+* Listen to the steady tide hum -> saw_check
+:saw_check
+> The stone under your knees stays dry and faintly warm, like a porch step at dusk.
 * Say nothing for a bit -> end {hush+1, bond+16}
 * "Any time" -> end {rest+1, bond+16}
 :sopor
 > "Oh dear," says Mola Strata. "We take it in turns, you see. Somebody has to be under, or it all floats off." She glances down the hill.
+* Check the slope toward the Deep -> sopor_check
+* Keep your footing square -> sopor_check
+:sopor_check
+> Far below, one ridge shifts half an inch, apologizing politely through the rock.
 * Offer to sing Sopor back down -> end {bargain+1, rest+1, xp+40}
 * Hold on to something -> end {strike+1, xp+40}
 :under
 > "Me," says Mola Strata. "He's very good about it. Every hundred years or so he shifts his weight and says pardon."
+* Picture the chimneys tilting together -> under_check
+* Steady one hand against the rim -> under_check
+:under_check
+> She laughs softly, a long slow swell that barely rocks the basin edge.
 * Laugh until it echoes -> end {listen+1, bond+16}
 * Decide not to tell him -> end {hush+1, xp+40}
 :really
 > She looks at you with the one eye, and then, slowly, shuts it, and opens it again. It is as much of an answer as anybody has had.
+* Keep still through the long blink -> really_check
+* Glance down at the waiting pier -> really_check
+:really_check
+> Neither of you hurries; the water has all day to walk back in.
 * Wink back -> end {listen+1, xp+40}
 * Leave it there -> end {hush+1, xp+40}
