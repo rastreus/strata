@@ -55,6 +55,22 @@ test('the country page keeps the game’s secrets', () => {
   for (const line of quoted) assert.ok(boat.includes(line), line);
 });
 
+// The files for readers and for agents keep them too: where the crossing leads, and how it can
+// end. What pieces.mjs writes between its marks is the Bestiary's own text, creatures and places
+// by name, so there only the Stair and the names of the endings are looked for.
+test('the README and both files for agents keep the game’s secrets', () => {
+  const endings = [...read('crates/strata-core/assets/graph/endings.graph').matchAll(/^title (?:The )?(.+)$/gm)].map(m => m[1]);
+  assert.equal(endings.length, 5);
+  const holds = (text, words) => words.filter(word => new RegExp(`\\b${word}\\b`, 'i').test(text));
+  for (const file of ['llms.txt', 'llms-full.txt', 'README.md']) {
+    const text = read(file);
+    const flat = s => s.replace(/[\s*_`]+/g, ' ');
+    assert.deepEqual(holds(flat(text), ['the Stair', ...endings]), [], file);
+    const own = flat(text.replace(/<!-- (\w+): written by pieces\.mjs -->[\s\S]*?<!-- \/\1 -->/g, ''));
+    assert.deepEqual(holds(own, ['stairs?', 'endings?', 'chimes?', 'sleeper', 'sleeping', 'Roundel', 'Rim', 'Vault', 'Excubitor', 'Hematite Key']), [], file);
+  }
+});
+
 describe('the site in a browser, under its directory', { skip: missing, concurrency: 4, timeout: 60000 }, () => {
 let chrome;
 before(async () => { chrome = await launch(); });

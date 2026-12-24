@@ -18,6 +18,8 @@ what it is.
 The three share a masthead and a foot of Strata's own (`web/site.css`). Each is plain
 HTML, so a change to either is made in all three. `tests/site.test.js` holds the copies
 alike, every address relative, and the country page to its silence about the journey.
+This file, `llms.txt` and `llms-full.txt` keep the same silence, and are held to it there too:
+say that the crossing leads somewhere, never where, or how it can turn out.
 
 ## Play
 
