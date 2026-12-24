@@ -89,7 +89,7 @@ test('a changed draft cannot break the page', () => {
 });
 
 test('no page names the tools itself, so no visitor fetches them unasked', () => {
-  for (const file of ['index.html']) {
+  for (const file of ['index.html', 'bestiary/index.html', 'country/index.html']) {
     assert.ok(!read(file).includes('webmcp.js'), file);
     assert.match(read(file), /theme\.js" defer/, file);
   }
@@ -98,9 +98,14 @@ test('no page names the tools itself, so no visitor fetches them unasked', () =>
 /* ---------- What each page offers ---------- */
 
 const names = ['strata_state', 'strata_choose', 'strata_new_game', 'strata_save'];
-const EXPECTED = { '': names, 'index.html': names };
+const piece = ['get_bestiary_piece'];
+const EXPECTED = {
+  '': names, 'index.html': names, '?seed=42': names,
+  'bestiary/': piece, 'bestiary/index.html': piece, 'bestiary/#cetus-marl': piece,
+  'country/': [], 'country/index.html': []
+};
 
-test('both entry URLs register exactly the four game tools', async () => {
+test('each page registers exactly its own tools', async () => {
   for (const [url, names] of Object.entries(EXPECTED)) {
     const { tools } = await open(url);
     assert.deepEqual(Object.keys(tools), names, url || 'home');
@@ -108,10 +113,11 @@ test('both entry URLs register exactly the four game tools', async () => {
 });
 
 test('schemas and hints', async () => {
-  const { tools } = await open('');
+  const tools = { ...(await open('')).tools, ...(await open('bestiary/')).tools };
   const none = { type: 'object', properties: {} };
   // Each tool's inputs with the prose left out, then its hints.
   const shape = {
+    get_bestiary_piece: [{ type: 'object', properties: { number: { type: 'integer', minimum: 1, maximum: 80 } } }, { readOnlyHint: true }],
     strata_state: [none, { readOnlyHint: true }],
     strata_choose: [{
       type: 'object', required: ['id'],
@@ -345,4 +351,37 @@ test('a game that is late, absent, or broken is an answer, never a throw', async
     const broken = new Proxy({}, { get: (_, key) => key === 'then' ? undefined : () => { throw new Error('boom'); } });
     isError(await (await play(broken))(name, input), /boom/);
   }
+});
+
+/* ---------- Bestiary ---------- */
+
+test('get_bestiary_piece reads the data the Bestiary page loads', async () => {
+  // As the page does it: pieces.js first, then the tools.
+  const page = {};
+  page.window = page;
+  vm.runInNewContext(read('pieces.js'), page);
+  const { RastreusPieces } = page;
+  const { call } = await open('bestiary/', { RastreusPieces });
+  assert.deepEqual(await call('get_bestiary_piece', { number: 3 }), {
+    number: 3, name: 'Nautilus Cairn',
+    description: 'a chambered nautilus with one heavy-lidded eye and suckered arms, its striped shell balanced on three stacked river stones',
+    layer: 'Shallows', temperament: 'Ancient', distinctive: 'Gravitas', skill: 'Stone Ledger, reveals what a creature likes and lifts Trust',
+    base: { hp: 40, attack: 7, defence: 5 },
+    url: SITE + 'bestiary/#nautilus-cairn', art: SITE + 'creature-nautilus-cairn.svg'
+  });
+  const list = (await call('get_bestiary_piece', {})).split('; ');
+  assert.equal(list.length, 80);
+  assert.equal(list[63], '64 Nidus Lonsdaleite');
+  assert.equal(list[71], '72 Felis Bitumen');
+  assert.equal(list[79], '80 Bradypus Pumice');
+  for (let number = 1; number <= 80; number++) {
+    const piece = await call('get_bestiary_piece', { number });
+    const { name, description, layer, temperament } = RastreusPieces[number - 1];
+    assert.deepEqual([piece.name, piece.description, piece.layer, piece.temperament], [name, description, layer, temperament]);
+    assert.ok(fs.existsSync(path.join(ROOT, piece.art.slice(SITE.length))), piece.art);
+  }
+  for (const number of [0, 81, 1.5, '1', null, NaN]) {
+    isError(await call('get_bestiary_piece', { number }), /from 1 to 80/);
+  }
+  isError(await (await open('bestiary/')).call('get_bestiary_piece', { number: 1 }), /not ready/);
 });

@@ -1,4 +1,8 @@
-/* WebMCP tools loaded by theme.js in browsers with document.modelContext.
+/* WebMCP tools loaded by theme.js in browsers with document.modelContext:
+
+     the game      strata_state, strata_choose, strata_new_game, strata_save
+     bestiary/     get_bestiary_piece
+     country/      none
 
    The game tools go through window.StrataGame (strata-app.js), whose choices are
    the very ones the buttons draw. A tool never throws: agents would see only
@@ -6,6 +10,13 @@
    Tested by tests/webmcp.test.js; described in llms.txt and llms-full.txt. */
 (function () {
   var context = document.modelContext;
+  var root = new URL('.', document.currentScript.src);
+
+  // The directory of the project this page is in: '' is the game's
+  function section() {
+    return new URL(location.href).pathname.slice(root.pathname.length).replace(/(^|\/)index(\.html)?$/, '$1').replace(/\/$/, '');
+  }
+
   function names(list, key) {
     return list.map(function (item) { return item[key]; }).join(', ');
   }
@@ -19,6 +30,44 @@
   }
 
   var NOTHING = { type: 'object', properties: {} };
+
+  var bestiaryTools = [
+    {
+      name: 'get_bestiary_piece',
+      description: 'Tells what is known of a Bestiary piece by its number: name, description, its part in Strata, address, and artwork file. Without a number, lists all the pieces with theirs. Strata’s creatures are 1 to 64; the rest are only in the Bestiary.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          number: { type: 'integer', minimum: 1, maximum: 80, description: 'The piece’s number, in Bestiary order. Leave out to list them all.' }
+        }
+      },
+      annotations: { readOnlyHint: true },
+      run: function (input) {
+        var pieces = window.RastreusPieces; // pieces.js: what the page itself shows
+        if (!pieces) return fail('the Bestiary is not ready. Call again in a moment.');
+        if (input.number === undefined) {
+          return pieces.map(function (piece, i) { return i + 1 + ' ' + piece.name; }).join('; ');
+        }
+        if (!isWhole(input.number, 1, pieces.length)) {
+          return fail('number must be a whole number from 1 to ' + pieces.length + '.');
+        }
+        var piece = pieces[input.number - 1];
+        return {
+          number: input.number,
+          name: piece.name,
+          description: piece.description,
+          layer: piece.layer,
+          temperament: piece.temperament,
+          distinctive: piece.distinctive,
+          skill: piece.skill + ', ' + piece.effect,
+          base: { hp: piece.hp, attack: piece.attack, defence: piece.defence },
+          url: new URL('bestiary/#' + piece.id, root).href,
+          art: new URL(piece.art, root).href
+        };
+      }
+    }
+  ];
+
   // What each letter of the map is. A step onto wall, water, or a tree is refused;
   // the capitals from bramble to locked need something the player must find first.
   var TILES = {
@@ -252,9 +301,11 @@
 
   // All of a page's tools or none: half a set would mislead an agent.
   async function register() {
+    var here = section();
+    var tools = here === '' ? strata : here === 'bestiary' ? bestiaryTools : [];
     var batch = new AbortController();
     try {
-      await Promise.all(strata.map(function (tool) {
+      await Promise.all(tools.map(function (tool) {
         return context.registerTool(forAgent(tool), { signal: batch.signal });
       }));
     } catch (e) {

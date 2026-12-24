@@ -164,7 +164,7 @@
   }
 
   var arts = Array.prototype.slice.call(
-    document.querySelectorAll('.dex-entry .piece-art')
+    document.querySelectorAll('.dex-entry .piece-art, .country .piece-art')
   ).filter(function (img) { return EYES[pieceOf(img)]; });
   var seen = [];
   if (!arts.length || !('IntersectionObserver' in window)) return;
@@ -178,8 +178,22 @@
   }, { threshold: 0.7 });
   arts.forEach(function (img) { watcher.observe(img); });
 
+  var box = document.getElementById('lightbox');
+  var one = document.getElementById('lightbox-art');
+  var set = document.getElementById('lightbox-set');
+
   function someone(twice) {
     if (document.hidden) return;
+    if (box && box.open) {
+      if (!one.hidden) blink(one, one.getAttribute('data-piece'), null, twice);
+      else if (set.getAttribute('data-view') === 'board') {
+        var all = document.querySelectorAll('.dex-entry .piece-art');
+        var i = Math.floor(Math.random() * all.length);
+        var down = Math.ceil(all.length / 8);
+        blink(set, pieceOf(all[i]), [(i % 8) / 8, Math.floor(i / 8) / down, 1 / 8, 1 / down]);
+      }
+      return;
+    }
     var img = seen[Math.floor(Math.random() * seen.length)];
     if (img) blink(img, pieceOf(img), null, twice);
   }
@@ -205,13 +219,24 @@
     host.addEventListener('blur', function () { clearTimeout(timer); });
   });
 
+  // In the lightbox, and on its card, each piece looks up once it has settled
   var greet = 0;
   document.addEventListener('rastreus:piece', function () {
     clear();
     clearTimeout(greet);
     greet = setTimeout(function () {
+      if (box && box.open) {
+        if (!one.hidden) someone(false);
+        return;
+      }
       var chosen = document.querySelector('.dex-plate .piece-art');
       if (chosen && chosen.offsetParent) blink(chosen, pieceOf(chosen));
     }, 1100);
   });
+  if (box) {
+    box.addEventListener('close', function () {
+      clearTimeout(greet);
+      clear();
+    });
+  }
 })();

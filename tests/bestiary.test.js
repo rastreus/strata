@@ -174,6 +174,28 @@ test('all eighty cards match the species data', async () => {
   assert.deepEqual(page.errors, []);
 });
 
+test('its cards are the Bestiary page’s cards', async () => {
+  const cards = async (url, ready, list) => {
+    const page = await chrome.open(url);
+    await page.until(ready);
+    return page.run(sel => {
+      const root = document.querySelector(sel);
+      if (sel === '#strata-dex') document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true }));
+      const entries = [...document.querySelectorAll(sel === '#strata-dex' ? sel + ' .dex-entry' : '#dex-index .dex-entry')];
+      return entries.map(entry => {
+        entry.click();
+        return [entry.innerText, ...['.dex-name', '.dex-text', '.dex-facts'].map(s => root.querySelector(s).textContent), root.querySelector('.dex-plate img').getAttribute('src').replace('../', '')]
+          .slice(1);
+      });
+    }, list);
+  };
+  const [page, game] = await Promise.all([
+    cards('bestiary/', 'window.RastreusDex', '#dex-panel'), cards('index.html', 'window.StrataGame', '#strata-dex')
+  ]);
+  assert.equal(game.length, 80);
+  assert.deepEqual(game, page);
+});
+
 test('a raised and trained companion shows its Yours row, and unowned creatures do not', async () => {
   const page = await start();
   await page.run(() => {

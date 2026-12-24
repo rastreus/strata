@@ -1,0 +1,484 @@
+/* The Bestiary page: the index, the card beside it (a sheet on a small screen), and the
+   full-screen viewer. The tokens, the pieces and the card itself are in web/strata.css,
+   which the game's own Bestiary shares. */
+
+/* The title's own row: the whole set, one press away */
+.page-head:has(.all-pieces) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.all-pieces {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-inline-end: -0.6875rem; /* the glyph, not its target, meets the edge */
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.all-pieces[hidden] { display: none; }
+.all-pieces:hover, .all-pieces:focus-visible { color: var(--accent); }
+
+.dex-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(22.25rem, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  color: var(--ink);
+  background: var(--bg);
+  border: 0 solid var(--ink);
+  border-inline-start-width: 1px;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.dex-drawer:modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+/* The page stays in sight, softly dimmed so tapping outside reads as dismiss */
+.dex-drawer::backdrop {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.dex-drawer:modal .dex-bar { border-bottom: 1px solid var(--line); }
+
+/* Eight across wherever they fit: a row for each layer of the game */
+@media (min-width: 720px) {
+  .dex-main .dex-index { grid-template-columns: repeat(8, minmax(0, 1fr)); column-gap: clamp(4px, 0.8vw, 12px); }
+}
+/* Four across a phone, with a little of the page's margin */
+@media (max-width: 599.98px) {
+  .dex-main .dex-index { margin-inline: -0.5rem; }
+}
+/* A phone held upright: the drawer comes from its foot */
+@media (max-width: 599.98px) and (orientation: portrait) {
+  .dex-drawer {
+    inset: auto 0 0;
+    width: 100%;
+    height: auto;
+    max-height: calc(100dvh - 3rem);
+    border-inline-start-width: 0;
+    border-block-start-width: 1px;
+  }
+  .dex-bar { padding-top: 0; }
+}
+/* The Bestiary page with room for both */
+@media (min-width: 1000px) {
+  .dex {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+    gap: clamp(1.5rem, 3vw, 3rem);
+    align-items: start;
+  }
+  .dex .dex-drawer[open]:not(:modal) {
+    position: sticky;
+    inset: 0.5rem auto auto;
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    max-height: calc(100dvh - 1rem);
+    border-inline-start-width: 0;
+    overflow-y: auto;
+  }
+  .dex .dex-drawer[open]:not(:modal) .dex-body { padding: 0.125rem 0 0.5rem; overflow: visible; }
+  .dex .dex-drawer[open]:not(:modal) .dex-bar { min-height: 0; margin-block: 0.4375rem 0.5rem; padding-inline: 0; justify-content: flex-end; }
+  .dex .dex-drawer[open]:not(:modal) .dex-close { display: none; }
+}
+/* Closer to the title than a page of prose: the index is what is wanted */
+.page-body:has(> .dex) { padding-top: clamp(1.5rem, 4dvh, 3rem); }
+.page-body:has(> .dex) .page-head { margin-bottom: 0.5rem; }
+
+/* ---------- Bestiary full-screen viewer ----------
+   bestiary.js sizes the canvas; the stage scrolls, so touch, wheel, and
+   assistive tech can all pan a zoomed piece without help. */
+.lightbox {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--bg-soft);
+  color: var(--ink);
+}
+.lightbox:modal { overscroll-behavior: contain; }
+.lightbox[open] {
+  display: flex;
+  flex-direction: column;
+}
+.lightbox::backdrop {
+  background: var(--bg-soft);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.lightbox-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.375rem clamp(0.75rem, 2vw, 1.25rem);
+  padding-top: max(0.375rem, env(safe-area-inset-top, 0px));
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.lightbox-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  min-width: 0;
+}
+.lightbox-num {
+  flex: none;
+  font-family: var(--sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.lightbox-name {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lightbox-close {
+  appearance: none;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.lightbox-close:hover, .lightbox-close:focus-visible {
+  border-color: var(--ink);
+  background: var(--bg-soft);
+}
+.lightbox-close:active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.lightbox-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 0.75rem;
+  touch-action: none; /* bestiary.js reads the swipes and the pinch */
+}
+.lightbox-stage.is-zoomed { touch-action: pan-x pan-y; }
+.lightbox-stage:not(.is-zoomed) { overflow: hidden; }
+.lightbox-stage::-webkit-scrollbar { display: none; }
+/* Draw the keyboard focus indicator cleanly around the framed artwork, not the viewport edges */
+.lightbox-stage:focus-visible { outline: none; }
+.lightbox-stage:focus-visible .lightbox-plate {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+@media (forced-colors: active) {
+  .lightbox-stage:focus-visible .lightbox-plate { outline: 2px solid Highlight; }
+}
+.lightbox-plate {
+  position: relative;
+  transform-origin: 0 0;
+  flex: none;
+  align-self: flex-start; /* bestiary.js centres it on whole device pixels */
+  border-radius: 2px;
+  cursor: zoom-in;
+}
+.is-zoomed .lightbox-plate { cursor: grab; }
+/* Stepped back: the whole set as one plate, the piece you came from marked */
+.is-set .lightbox-plate { cursor: pointer; }
+.lightbox-art[hidden], .lightbox-mark[hidden] { display: none; }
+.lightbox-mark {
+  position: absolute;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+}
+.lightbox-constellation {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+.lightbox-constellation[hidden] { display: none; }
+.lightbox-loupe-btn {
+  position: absolute;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  z-index: 2;
+  appearance: none;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  background: var(--plate-bg);
+  cursor: pointer;
+}
+.lightbox-loupe-btn[hidden] { display: none; }
+.lightbox-loupe-btn:hover, .lightbox-loupe-btn:focus-visible { border-color: var(--ink); }
+.lightbox-loupe {
+  display: block;
+  width: 64px;
+  height: 64px;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  filter: var(--plate-filter);
+}
+@media (max-width: 560px) {
+  .lightbox-loupe-btn { inset-block-start: 0.5rem; inset-inline-start: 0.5rem; }
+  .lightbox-loupe { width: 48px; height: 48px; }
+}
+.is-panning .lightbox-plate { cursor: grabbing; }
+.lightbox-note {
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  padding: 0.625rem clamp(0.75rem, 2vw, 1.25rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+}
+.lightbox-note[hidden] { display: none; }
+.lightbox-meta {
+  font-family: var(--sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.lightbox-desc {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.lightbox-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.375rem clamp(0.5rem, 2vw, 1.25rem);
+  padding-bottom: calc(0.375rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.lightbox-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+.lightbox-bar button {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.lightbox-bar button:hover, .lightbox-bar button:focus-visible {
+  color: var(--ink);
+  background-color: var(--bg-soft);
+}
+.lightbox-bar button:active {
+  color: var(--accent);
+  background-color: var(--accent-soft);
+}
+.lightbox-bar button:focus-visible { outline-offset: -2px; }
+.lightbox-bar button[aria-expanded="true"] {
+  color: var(--accent);
+}
+.lightbox-bar button[aria-disabled="true"] {
+  color: var(--ink-faint);
+  background: transparent;
+  opacity: 0.45;
+  cursor: default;
+}
+.lightbox-bar button.lightbox-zoom {
+  width: auto;
+  min-width: 2.75rem;
+  padding-inline: 0.5rem;
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pixel-glyph { display: block; }
+
+/* The art in the viewer: black on white, turned over and never redrawn in the dark */
+.lightbox-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  filter: var(--plate-filter);
+}
+.lightbox-art[hidden] { display: none; }
+.lightbox-plate {
+  overflow: hidden;
+  background: var(--plate-bg);
+  border: 1px solid var(--line);
+}
+.lightbox-plate .lid { position: absolute; left: 0; top: 0; }
+@media (forced-colors: active) {
+  .lightbox-plate { border-color: CanvasText; background: #fff; }
+  .lightbox-art { filter: none; }
+}
+
+/* ---------- Motion ----------
+   All of it is here, so reduced motion gets none. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Top-layer entry & exit transitions for modal dialogs (allow-discrete + overlay + @starting-style) */
+  .lightbox {
+    opacity: 0;
+    transform: scale(0.985);
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+    transition-behavior: allow-discrete;
+  }
+  .lightbox[open]:where(:not([data-closing])) {
+    opacity: 1;
+    transform: scale(1);
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.985);
+    }
+  }
+  .lightbox::backdrop {
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: 160ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+  .lightbox[open]:where(:not([data-closing]))::backdrop {
+    opacity: 1;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .dex-drawer {
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 200ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+    transition-behavior: allow-discrete;
+  }
+  .dex-drawer:not([open]),
+  .dex-drawer[data-closing] {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  .dex-drawer:modal[open]:where(:not([data-closing])) {
+    opacity: 1;
+    transform: translateX(0);
+    @starting-style {
+      opacity: 0;
+      transform: translateX(100%);
+    }
+  }
+  .dex-drawer::backdrop {
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: 180ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+  .dex-drawer:modal[open]:where(:not([data-closing]))::backdrop {
+    opacity: 1;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  @media (min-width: 1000px) {
+    .dex .dex-drawer {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+  }
+  @media (max-width: 599.98px) and (orientation: portrait) {
+    .dex-drawer:not([open]),
+    .dex-drawer[data-closing] {
+      transform: translateY(100%);
+    }
+    .dex-drawer:modal[open]:where(:not([data-closing])) {
+      transform: translateY(0);
+      @starting-style {
+        opacity: 0;
+        transform: translateY(100%);
+      }
+    }
+  }
+
+  .dex-expand,
+  .lightbox-close,
+  .lightbox-bar button {
+    transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+  }
+}
+
+/* Kept last: these must outrank the equally specific rules above. */
+@media (pointer: coarse) {
+  .lightbox-close { min-height: 2.75rem; }
+  .lightbox-bar button { width: 2.75rem; height: 2.75rem; }
+}

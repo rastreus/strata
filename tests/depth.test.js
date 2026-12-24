@@ -426,6 +426,10 @@ test('left alone it leaves its drawing and turns; a creature met turns to face y
   const first = await card.run(s => document.querySelector(s).toDataURL(), turned);
   await card.until((s, before) => document.querySelector(s).toDataURL() !== before, turned, first);
 
+  const dex = await chrome.open('bestiary/#bradypus-pumice');
+  await dex.until('!!document.querySelector(".dex-plate canvas:not([hidden])")');
+  assert.deepEqual(dex.errors, []);
+
   const met = await field.run(meet);
   assert.ok(met);
   const face = () => field.run(() => {
@@ -559,7 +563,7 @@ test('a narrow room is closed on every side, and what is in it is before its wal
   assert.deepEqual(page.errors, []);
 });
 
-test('Bestiary cards turn all eighty under reduced motion', { skip: missing }, async t => {
+test('the Bestiary page and the game’s cards turn all eighty alike under reduced motion', { skip: missing }, async t => {
   const chrome = await launch();
   t.after(() => chrome.close());
   async function cards(url) {
@@ -590,7 +594,7 @@ test('Bestiary cards turn all eighty under reduced motion', { skip: missing }, a
     assert.deepEqual(page.errors, []);
     return frames;
   }
-  await cards('index.html');
+  assert.deepEqual(await cards('bestiary/'), await cards('index.html'));
 });
 
 test('Umbra and Arum keep their ink when seen from behind', () => {
