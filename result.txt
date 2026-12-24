@@ -1,0 +1,51 @@
+Phase 3 — The Journal asks
+24 December 2026 · main · based on 8d9cb0f
+
+The first line comes from the crossing. Portitor still says the same ten lines.
+The current beat keeps its question until the next beat opens. Victory closes
+the last one. Only closed beats have names and summaries.
+
+Questions stay in discovery order with the place where they arose. The page
+uses a dashed line for a loose question, a double line and a heavier sentence
+for a tied one, and a faint dotted line for one gone by. Each has a screen reader
+label. There are no totals or ticks. The Journal scrolls as one page.
+strata_state carries up to five recent discoveries. The full view keeps them
+all and agrees with a fresh reading after a change of seed, closure or answer.
+The save format, storage keys, route and next-step guidance are unchanged.
+
+Verification
+
+Cargo passed 102 tests, including old saves, the fresh and kept views, and
+playable answers across 10,000 seeds. The browser binary matches a clean
+release build. The performance ledger records a 9,935 byte increase in Wasm
+and 4,181 bytes more compressed.
+
+Seed 42 reached victory in 1,126 turns and 12 beats. Both matrices reached
+all five endings across 18 runs each, with 12 beats in every run.
+The walkthrough and both matrix reports matched 8d9cb0f byte for byte.
+
+The first serial Node run hit the Bestiary phone race in “on a phone,
+pull-down and rapid sheet/viewer transitions never race or lose the place”
+at tests/bestiary-page.test.js:342. The scroll position drifted by 153 pixels.
+It passed alone here and on 8d9cb0f. The complete serial rerun with Chrome
+passed all 227 tests with none skipped.
+
+All 67 rest views matched pixel for pixel. No reference moved or was recorded.
+The Journal is a menu over the picture, outside those references. Its island
+map now frames the first piers more closely so a phone can show the name
+legibly under the question. The mainland chart retains its coordinates.
+
+Reviewed the game, Bestiary and country at desktop and phone widths in light
+and dark under /strata/. Overflow, console, theme persistence and reduced
+motion checks passed. Up and Down reached both ends of the Journal at 390
+and 320 pixels.
+
+Russell, when you play
+
+Open the Journal as soon as you step off the boat. Does the first question
+sound like something you carried ashore? At the far pier, check that you can
+read the map and still know what to do when you close the page.
+
+After a few discoveries, read the questions together. Does any one feel like
+an assignment or give away its answer? Watch what changes when a beat closes.
+When a question fades, does it feel possible to leave it there and walk on?

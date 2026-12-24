@@ -1,6 +1,6 @@
 # The unknown, in phases
 
-How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phase 1 is
+How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 3 are
 built. The rest is design only. Each phase is one job, leaves the game whole, and can ship alone.
 Russell's decisions are at the end, and each phase names the ones it waits for. He took all
 sixteen as recommended on 2026-12-24.
@@ -126,7 +126,7 @@ The Wasm grows, so record it in the performance ledger.
 
 ### 3. The Journal asks
 
-The first phase a player sees. Waits for decisions 2, 3, 4 and 5, and phase 2.
+The first phase a player sees. Follows phase 2 and decisions 2, 3, 4 and 5.
 
 - Threads appear in the Journal, in the order found, each with its place. Loose, tied and
   gone by differ in weave and weight, not colour alone.
@@ -144,6 +144,13 @@ tasks. Read them all aloud, together. The page grows long, so older tied threads
 fold.
 
 **Protects most:** the boat's ten lines, one concept at a time, one screen.
+
+**Built 2026-12-24.** The crossing leaves the opening beat's question. It comes
+above the map, which frames the island closely until the mainland is reached.
+The Journal keeps each question where it was first written. A double line and
+a heavier second sentence mark what was found. A faint dotted line marks what
+went by. The whole page scrolls, with no folds. The state layer gives the five
+most recent discoveries in the order they were made.
 
 **Russell plays here.**
 
