@@ -1,8 +1,9 @@
 # The unknown, in phases
 
-How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Design only:
-nothing here is built. Each phase is one job, leaves the game whole, and can ship alone.
-Russell's decisions are at the end, and each phase names the ones it waits for.
+How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phase 1 is
+built. The rest is design only. Each phase is one job, leaves the game whole, and can ship alone.
+Russell's decisions are at the end, and each phase names the ones it waits for. He took all
+sixteen as recommended on 2026-12-24.
 
 This file follows DESIGN.md's rule. It names hubs and characters where a job needs them
 and never says what a question means.
@@ -85,6 +86,19 @@ ask for equality. Looking is free and turns the head, so the ear must hear all t
 round, as the eye can.
 
 **Protects most:** public secrecy, one screen.
+
+**Built 2026-12-24.** What the job settled, beyond the lines above:
+
+- The picture is the judge of what is in sight, trees and walls and creatures in the way
+  included, and not distance alone.
+- The bar named the place behind any open gate two steps off. It was the picture itself telling, so it now
+  names only a way that has been walked, and the ear with it.
+- With the far gates gone from L, a listener had lost what the eye follows to them. L now tells
+  which way the pale track runs, and a creature's mark that it has more to say.
+- A mark is a stack of stones to the ear always. Its title is the picture's own word, on the step
+  that finds it.
+- Both files for agents gave the number of beats. They no longer do.
+- The walk did not change, nor any of the 67 rest views. The bar and the Journal lie outside them.
 
 ### 2. Threads in the engine, and the measure
 
