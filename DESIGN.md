@@ -319,6 +319,9 @@ at the title.
 - **Test the overlap.** Look at a creature over a wall, in a bed of growth, and
   through a gate. The feet disappear first. Leave its face clear. Look at Mola
   under the Crown Basin arch, and at the gate you are standing in.
+- **Furniture fills its tile.** Whatever shares one with it stands on top: a cache on its shelf,
+  a jar on a case, Mola on the quilt, Nautilus on the open notebook. Nothing is drawn through a
+  desk. What stands that high is clear of the words, so in conversation the horizon stays put.
 - **One stillness.** With reduced motion the drawing rests, the stems and
   water hold, and a step or a turn by hand reaches its final cut at once.
   Returning to the same spot must give the same picture.

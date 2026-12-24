@@ -534,6 +534,8 @@
   /* ---------- The lie of the land, once for each map ---------- */
   var PAD = 16; // past the edge a country goes on as it was there
   var SHELF = 1.05, WALL = 1.25, HOUSE = 1.5, BED = 0.32;
+  var DESK = { map: 'cottage', x: 9, y: 3, back: 0.3, book: 0.34, top: 0.5 }; // clear of the bookcase, with the notebook open on it
+  function isDesk(map, x, y) { return x === DESK.x && y === DESK.y && map.id === DESK.map; }
   function survey(map, abilities) {
     var tiles = map.tiles, inside = map.interior, rows = tiles.length, cols = tiles[0].length;
     var world = { land: LANDS[map.region] ? map.region : 'Shallows', inside: inside, cols: cols + 2 * PAD, rows: rows + 2 * PAD, top: 0 };
@@ -700,8 +702,8 @@
         stand(i, 'gatepost', x + 1, y + 0.5, { shade: 0.12 });
         span(i, x - 0.16, y + 0.5, x + 1.16, y + 0.5, 1.0, 1.14, function (u, v) { return v > 0.7 ? PAPER : v < 0.12 ? INK : 13; });
       }
-      // The desk sits against the bookcase behind its reader, leaving the rug clear.
-      if (map.id === 'cottage' && x === 9 && y === 3) stand(i, 'desk', x + 0.5, y + 0.22, { shade: 0.36 });
+      // The desk stands before the bookcase, leaving the rug clear.
+      if (isDesk(map, x, y)) stand(i, 'desk', x + 0.5, y + DESK.back, { shade: 0.36 });
       world.top = Math.max(world.top, block[i]);
     }
     return world;
@@ -714,6 +716,13 @@
   }
 
   /* ---------- What the game may add to the map ---------- */
+  // Where a creature is in its tile. The floor's middle is its own, but furniture fills what it
+  // stands in, so whatever shares a tile with some is on top of it: a cache on its shelf, a sleeper
+  // on the bed, and whoever keeps the desk on the desk.
+  function perch(map, x, y) {
+    var desk = isDesk(map, x, y);
+    return { x: x + 0.5, y: y + (desk ? DESK.book : 0.5), up: desk ? DESK.top : (map.tiles[y] || '')[x] === 'Z' ? BED : 0 };
+  }
   function standing(name, x, y, more) { return Object.assign({ name: name, x: x, y: y, side: 0, size: 1, shade: 0 }, more); }
   // The end of a pier, from where a boat goes: two posts, and no beam to walk under
   function landing(x, y) { return [standing('gatepost', x + 0.06, y + 0.5, { size: 0.7 }), standing('gatepost', x + 0.94, y + 0.5, { size: 0.7 })]; }
@@ -1099,7 +1108,7 @@
 
   var api = {
     LANDS: LANDS, MODELS: MODELS, PAPER: PAPER, INK: INK, WARM: WARM, NONE: NONE, FIGURE: FIGURE,
-    BED: BED, prepare: prepare, look: look, develop: develop, figure: figure, cutOut: cutOut, landing: landing, shut: shut, rock: rock, survey: survey, cutOf: cutOf, tone: tone, deep: deep, kind: kind
+    perch: perch, prepare: prepare, look: look, develop: develop, figure: figure, cutOut: cutOut, landing: landing, shut: shut, rock: rock, survey: survey, cutOf: cutOf, tone: tone, deep: deep, kind: kind
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.StrataCountry = api;

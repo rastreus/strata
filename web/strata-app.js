@@ -1267,12 +1267,17 @@
   }
   var glideWant = [0, 0, 0, Lens.LEVEL];
   var glideOpts = { reduced: false, backing: false };
+  // What stands at the height of her eyes, as on the desk, is clear of the words already
+  function talking() {
+    var to = Lens.STEPS[heading];
+    return Country.perch(view.map, view.player_x + to[0], view.player_y + to[1]).up > 0.4 ? Lens.LEVEL : TALK;
+  }
   function follow(atTime) {
     var now = atTime !== undefined ? atTime : performance.now();
     glideWant[0] = view.player_x;
     glideWant[1] = view.player_y;
     glideWant[2] = Lens.yawOf(heading);
-    glideWant[3] = view.mode === 'dialogue' ? TALK : Lens.LEVEL;
+    glideWant[3] = view.mode === 'dialogue' ? talking() : Lens.LEVEL;
     glideOpts.reduced = isReduced;
     glideOpts.backing = isBacking;
     glide.moveTo(view.map.id, glideWant, now, glideOpts);
@@ -1316,10 +1321,10 @@
   // Which way each creature looks: along the road it keeps, until you are near, and then at you
   var gazes = {};
   var gazedAt = 0;
-  function gazeOf(e, from, dt) {
+  function gazeOf(e, on, from, dt) {
     var key = view.map.id + ':' + e.id;
     var near = Math.abs(e.x - view.player_x) + Math.abs(e.y - view.player_y) <= 2;
-    var want = near ? Math.atan2(from.x - e.x - 0.5, -(from.y - e.y - 0.5))
+    var want = near ? Math.atan2(from.x - on.x, -(from.y - on.y))
       : Lens.yawOf(Lens.stance(function (dx, dy) { return going(e.x + dx, e.y + dy); }));
     if (isReduced || gazes[key] === undefined) return (gazes[key] = want);
     want = Lens.nearest(gazes[key], want);
@@ -1330,13 +1335,12 @@
   }
 
   function drawCreature(e, from, inks, t, dt) {
-    var x = e.x + 0.5, y = e.y + 0.5, depth = Lens.ahead(from, x, y);
-    if (depth < 0.3 || depth > Lens.FAR || Math.abs(Lens.aside(from, x, y)) > depth + 1) return;
-    var side = Lens.viewOf(from, x, y, gazeOf(e, from, dt), 48);
+    var on = Country.perch(view.map, e.x, e.y), depth = Lens.ahead(from, on.x, on.y);
+    if (depth < 0.3 || depth > Lens.FAR || Math.abs(Lens.aside(from, on.x, on.y)) > depth + 1) return;
+    var side = Lens.viewOf(from, on.x, on.y, gazeOf(e, on, from, dt), 48);
     var drawn = figureOf(e.svg_file, side);
     if (!drawn) return;
-    var at = bearing(e, t), bed = tileAt(e.x, e.y) === 'Z' ? Country.BED : 0;
-    var seen = Country.figure(from, drawn, x, y, bed, at, pen.pixels, VIEW_W, inks);
+    var seen = Country.figure(from, drawn, on.x, on.y, on.up, bearing(e, t), pen.pixels, VIEW_W, inks);
     if (!seen || !e.beckons) return;
     // Breathing terracotta pip: there is more to say here than usual
     var pip = Math.max(2, even(seen.size / 12)), put = even(seen.left + seen.size * 0.86), high = even(seen.top + pip);
@@ -1390,7 +1394,8 @@
         if (tileAt(e.x, e.y) === 'd') barred.push([e.x, e.y]);
         extras.push.apply(extras, Country.shut(map, e.x, e.y, e.asks && window.RastreusDex && window.RastreusDex.SIGILS[e.asks]));
       } else if (e.active) {
-        extras.push({ name: { chest: 'chest', mark: 'cairn', prop: e.id }[e.kind], x: e.x + 0.5, y: e.y + 0.5, side: 0, size: 1, shade: e.kind === 'npc' ? 0.17 : 0.24 });
+        var on = Country.perch(map, e.x, e.y);
+        extras.push({ name: { chest: 'chest', mark: 'cairn', prop: e.id }[e.kind], x: on.x, y: on.y, side: 0, size: 1, shade: e.kind === 'npc' ? 0.17 : 0.24 });
       }
     });
     return extras;

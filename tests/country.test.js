@@ -137,6 +137,27 @@ test('near to, the wood behind the trees is trunks from every side, and far off 
   assert.ok(!look(map, 7, 9, 'Up').kind.includes(3), 'past the near it is a weave, as it was');
 });
 
+test('whatever shares its tile with furniture stands on it, and is not drawn through it', () => {
+  const cottage = load('cottage'), study = load('cairn_study');
+  assert.deepEqual(Country.perch(study, 5, 3), { x: 5.5, y: 3.5, up: 0 }, 'the middle of an open floor');
+  assert.ok(Country.perch(cottage, 1, 2).up > 0, 'on the quilt');
+  const on = Country.perch(cottage, 9, 3);
+  const desk = Country.survey(cottage, []).stands.flat().find(s => s && s.name === 'desk');
+  assert.ok(on.x === desk.x && Math.abs(on.y - desk.y) < 0.1, 'over the middle of the desk');
+  assert.ok(desk.y - 0.26 >= 3, 'which is clear of the bookcase');
+  // A square of ink as wide as the drawing, from each side the desk is reached by: all but an
+  // edge of it is seen, and it has the desk under it
+  const n = 16, drawn = { n, cells: new Uint8Array(n * n).map((_, i) => i % n && i % n < n - 1 ? 2 : 0), bare: 0 }, colours = { paper: 1, ink: 2, warm: 3 };
+  for (const [x, y, way] of [[8, 3, 'Right'], [9, 4, 'Up'], [10, 3, 'Left']]) {
+    const { eye, kind } = look(cottage, x, y, way), px = new Uint32Array(4 * WIDE * HIGH);
+    const box = Country.figure(eye, drawn, on.x, on.y, on.up, [0, 0], px, 2 * WIDE, colours);
+    const shown = count(Array.from(px)) / (box.size ** 2 * (n - 2) / n);
+    assert.ok(shown > 0.97, `${way}: ${shown} of it is seen`);
+    const foot = (box.top + box.size >> 1) + 3, middle = box.left + box.size / 2 >> 1;
+    assert.equal(kind[foot * WIDE + middle], 1, way + ': it stands on something');
+  }
+});
+
 test('the three thorn tiles grow different canes, and the two blocked paths clear with their gifts', () => {
   const grown = Country.survey(load('grown'), []);
   const canes = [23, 24, 25].flatMap(x => grown.stands[grown.index(x, 25)]);
