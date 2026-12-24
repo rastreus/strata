@@ -125,7 +125,7 @@ impl StoryBeat {
     pub fn summary(self) -> &'static str {
         match self {
             StoryBeat::OrdinaryWorld => "Tide Village hums softly in the shallows, though the tide has stopped answering.",
-            StoryBeat::CallToAdventure => "The Strata Roundel Shrine echoes with a flat note: Mola Strata sleeps too deeply.",
+            StoryBeat::CallToAdventure => "The Roundel coughed politely and asked me to sound four flat chimes.",
             StoryBeat::Refusal => "For one quiet moment, you wonder if staying under the quilt is the wiser choice.",
             StoryBeat::MeetingMentor => "Nautilus Cairn hands you the Field Glass and asks you to listen before you strike.",
             StoryBeat::CrossingThreshold => "Limen Travertine opens the stone doorway east. There is no pretending the strata are quiet now.",

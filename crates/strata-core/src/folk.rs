@@ -724,6 +724,7 @@ pub fn finish(s: &mut GameState, action: &str) -> Option<DialogueEffect> {
 /// The speaker's name, for whoever has none of their own.
 pub fn name_of(p: &Person) -> &'static str {
     match p.species_id {
+        Some(_) if p.id == "cottage_bed" => "Your Quilt",
         Some(id) => species_by_id(id).name,
         None if p.id == "stall" => "Stall",
         None => "Table",

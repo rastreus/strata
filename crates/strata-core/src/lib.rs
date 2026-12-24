@@ -83,6 +83,9 @@ impl Game {
             }
         }
         save::validate(&state, world)?;
+        if let Some(d) = &mut state.dialogue {
+            dialogue::refresh_shore_lines(d);
+        }
         // Saves from before the graph existed get this run's marks on load.
         graph::seed::plant(&mut state, world);
         for c in state.party.iter_mut().chain(&mut state.sanctuary) {

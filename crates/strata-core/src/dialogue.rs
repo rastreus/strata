@@ -8,6 +8,23 @@ use crate::state::{
     Mood, StoryBeat,
 };
 
+const ROUNDEL_CALL: &str = "\"The four chimes—Growth, Stone, Deep, and Sky—have gone flat,\" it says. \"Will you sound them for me?\"";
+const MENTOR_LEDGER: &str = "\"Four notes gone flat in one morning. I looked back through the ledger. There isn't even a column for that.\"";
+
+// Saves keep the whole conversation, including lines still to come.
+pub(crate) fn refresh_shore_lines(d: &mut DialogueState) {
+    let replacement = match d.id.as_str() {
+        "roundel_call" => ROUNDEL_CALL,
+        "mentor_first" => MENTOR_LEDGER,
+        _ => return,
+    };
+    for line in &mut d.lines {
+        if line.contains("Mola Strata") {
+            *line = replacement.into();
+        }
+    }
+}
+
 pub struct DialogueEffect {
     pub sound: Option<&'static str>,
     pub start_battle: Option<(u8, u32, bool, &'static str)>,
@@ -156,7 +173,7 @@ fn build_npc_dialogue(
                     vec![
                         "You tap the framed stone emblem in the center of Tide Village.",
                         "Usually it answers with a calm, tide-shaped hum. Today it gives a tiny, polite cough.",
-                        "\"Mola Strata has slept too deeply,\" it says. \"The four chimes—Growth, Stone, Deep, and Sky—have gone flat.\"",
+                        ROUNDEL_CALL,
                         "\"Nautilus Cairn keeps the ledgers—unless the quilt holds you first.\"",
                     ],
                     vec![],
@@ -229,7 +246,7 @@ fn build_npc_dialogue(
                     Some("nautilus-cairn"),
                     vec![
                         "\"Ah. You brought the tide-quiet look on your face,\" says Nautilus Cairn, adjusting three river stones.",
-                        "\"Mola Strata dreams beneath all sixty-four shapes. When she sleeps too hard, the layers drift out of tune.\"",
+                        MENTOR_LEDGER,
                         if fern {
                             "\"Take the Field Glass and some Tidestones. You have made a friend already, I see. That is the hard part done.\""
                         } else {
@@ -561,7 +578,7 @@ fn build_npc_dialogue(
             Some("arcus-karst"),
             vec![
                 "The walking limestone ridge carefully avoids stepping on a daisy.",
-                "\"Chorus Tufa's ten pipes sound flat since Mola fell deep asleep. Lend it a good ear!\"",
+                "\"Chorus Tufa's ten pipes sound flat, right down to the little one. Lend it a good ear!\"",
             ],
             vec![],
             None,
@@ -585,7 +602,7 @@ fn build_npc_dialogue(
                     Some("chorus-tufa"),
                     vec![
                         "Ten stone pipes inhale together.",
-                        "\"Do you even know how to carry a tune?! Listen closely, small traveler!\"",
+                        "\"When the sleeper dreams too deeply, the layers drift out of tune. Listen closely, small traveler!\"",
                     ],
                     vec![],
                     Some("start_chorus_battle"),
@@ -768,7 +785,7 @@ fn build_npc_dialogue(
                     Some("cetus-marl"),
                     vec![
                         "A whale bedded with seafloor fossils opens one vast, heavy-lidded eye.",
-                        "\"Little lantern-walker... do you remember the rhythm beneath the waves?\"",
+                        "\"Mola Strata dreams beneath us, little lantern-walker. Do you remember the rhythm beneath the waves?\"",
                     ],
                     vec![],
                     Some("start_cetus_battle"),
@@ -830,7 +847,7 @@ fn build_npc_dialogue(
                     "Custos Pallasite",
                     Some("custos-pallasite"),
                     vec![
-                        "\"Four chimes ring as one.\"",
+                        "\"The Sky rings clear again.\"",
                     ],
                     vec![],
                     None,

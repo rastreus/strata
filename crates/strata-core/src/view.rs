@@ -295,7 +295,7 @@ fn entity_views(state: &GameState, world: &World, map: &crate::world::MapDef) ->
         entities.push(MapEntityView {
             kind: "npc",
             id: npc.id.to_string(),
-            name: sp.name.to_string(),
+            name: folk::name_of(&npc).to_string(),
             slug: Some(sp.slug),
             svg_file: Some(sp.svg_file),
             x: npc.x,
