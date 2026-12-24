@@ -6,13 +6,13 @@ directory, with warm Cargo registry. Build seconds are single shots. Rows above
 the first correction shared one directory. Gzip level 9. CLI process wall times include startup and output capture.
 Discard one warmup, report medians of seven walkthroughs and three matrices per
 mode (six profiles × seeds 42, 7, 1234). Require victory, twelve beats and five
-distinct ordinary matrix endings. Step time is the median of nine in-process
+distinct endings per matrix. Step time is the median of nine in-process
 replays after warmup (from the final rows on, of nine processes), 4,268 commands each since the split, previously 3,763 (Befriend 42 including NewRun).
 In brackets, from the controls on: play alone, plus the one NewRun.
 Check final save equality outside the timer. Recheck small deltas across runs.
 Use `--native speed` for the optimized CLI and `--slice` for the Blood
 ports (see ../blood/README.md). A shell without Cargo on its PATH is fine. Opening bytes compare the ASCII map
-and `--describe` at seed 42 including the prompt. A dash means unmeasured.
+and `--describe` at seed 42 with `--ashore` including the prompt. A dash means unmeasured.
 `dense` keeps the floods' visited tiles in a flat grid, not a tree set. `flood`
 also marks people and caches as visited up front. The final rows are the same code.
 Round 2 (`walk-plan`, `plant-cache`, `preview-dialogue`, `step-fast`, `prep-scratch`,

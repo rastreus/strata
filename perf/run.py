@@ -86,10 +86,10 @@ def measure(target):
     bundle = target / "wasm" / triple / "release/strata_wasm.wasm"
     rounds = [json.loads(read("node", "perf/view.mjs", bundle, trace)) for _ in range(3)]
     data["browser_us"] = {k: [r[k]["median"] for r in rounds] for k in ("init", "step")}
-    # Compare the same opening, including the prompt, without interactive input.
+    # Compare the same mainland map, including the prompt, without interactive input.
     if "--describe" in read(cli, "--help"):
         data["opening_bytes"] = [
-            len(subprocess.check_output([cli, "--seed", "42", *flags], input=b""))
+            len(subprocess.check_output([cli, "--seed", "42", "--ashore", *flags], input=b""))
             for flags in ([], ["--describe"])
         ]
         assert data["opening_bytes"][1] < data["opening_bytes"][0]

@@ -32,7 +32,7 @@ shrine and wild tile, under each set of gifts, keys, opened caches and the thres
 changes that map. It packs the same maps, so a packing mistake fails the comparison too.
 Marks on other seeds, and tiles nobody can stand on, are outside the contract.
 
-`rust_ns` is the pilot's search. `packed_ns` is path.blood's kernel written in Rust on a
+`rust_ns` is the pilot's search. `packed_ns` is the kernel from `paths/path.blood` written in Rust on a
 copy of the same bytes, which is the fair rival. `ns` is Blood by batch size, with the
 tiles copied in, the call, and the answers copied out. `copy_ns` is the copy and an empty
 call. `pack_ns` is the cost of making the tiles, which every new map or goal needs.
