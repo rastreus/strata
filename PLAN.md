@@ -1,6 +1,6 @@
 # The unknown, in phases
 
-How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 5 are
+How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 6 are
 built. The rest is design only. Each phase is one job, leaves the game whole, and can ship alone.
 Russell's decisions are at the end, and each phase names the ones it waits for. He took all
 sixteen as recommended on 2026-12-24.
@@ -232,6 +232,26 @@ recorded in the job; and the pier's weave is the same from a save alone.
 with the chimes. An hour that comes due at Crown Basin may add turns to the pinned walk.
 
 **Protects most:** the turn count, five endings, old saves.
+
+**Built 2026-12-24,** by two hands. The first job stopped on a fault in its own tools with half
+of this uncommitted. result.txt says what was kept and what was done over.
+
+- A tie makes a quiet hour due once, and only once however it is unpicked. It shares the one
+  spare hour with meetings. Lessons taken and hours already paid may not have passed the number
+  of chimes. In practice the cap is tight. Of 232 ties in the 36 pilot runs, 194 came with an
+  hour already due and one paid. Counting only the hours paid keeps the walk but moves ten
+  matrix rows, two of them to another ending. That waits for Russell's word.
+- Standing is read by the locals and by nothing else. Stop a second time in a country that knows
+  you and there is a further line and a further answer. The word for standing has gone from
+  the language of conditions, so no graph file can ask for it.
+- Each of the 25 ties gives something to say to any of them, with a reply of its own.
+- A pier has four weaves. Everybody met there counts once between them, since the road makes
+  some acquaintance everywhere. Each mark read and each question answered counts for itself.
+  The caps wear the weave too, as the lowest piers are all cap. The map's label says it in words.
+- The seeker ends 3 to 6 lessons and 3 to 4 levels above a pilot who keeps to the road, on seeds
+  42, 7 and 1234. The tests allow 6 and 4. Those lessons came from meetings along the way.
+
+The walkthrough, both matrices and all 36 traces match `bcf306c` byte for byte. No rest view moved.
 
 **Russell plays here.**
 

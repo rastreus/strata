@@ -1,86 +1,107 @@
-Phase 5 — Oddity before errand
-24 December 2026 · main · based on 60d1ffd
+Phase 6 — What seeking earns
+24 December 2026 · main · based on bcf306c
 
-All three oddities could come forward without moving the walk. None
-waits on Russell’s word.
+The phase is whole and the walk has not moved. One thing waits on
+Russell’s word: how tight the cap on quiet hours should be.
 
-The road and the conversation
+What happened to the first job
 
-  stray_name · Shallows · Nautilus
-  seventh · Grown Country · Physarum
-  spare_rib · Quiet Rim · Reticulum
+622 ran on codex from 14:08 to 14:15 and died on a session error,
+“failed to record rollout items: thread not found”. The fault was the
+engine’s. Nothing in its log points at the work. It left two commits
+and ten uncommitted files, none of them verified.
 
-Each stands where the seed put it. From a distance the eye and the ear
-get the same stack of stones as anywhere else. The Rim title is now
-A Hollow in the Bone. The former title gave away the second line.
+  Kept      the payment and its cap (e7a1872); the neighbours and
+            the 25 replies (490090b); the record of what is met,
+            read and tied; the pier patterns; the guarded words
+  Finished  a save from before this phase now recovers its tied
+            questions as well as its marks; the map’s label says the
+            weave; the law is tested along whole journeys
+  Redone    how a pier fills
 
-The first answer at the stones opens the question if it is new. The
-second ties it. Going to the stones first leaves the conversation there
-for later. The Journal keeps the first place and a single tied question.
-Taking the errand first still leaves a loose question until the deed.
+The pier rule was wrong. It counted any three things, people included.
+A pilot who read no mark and tied no question still filled the
+Doorstep, the Shallows, the Sky and the Rim. Its fullest weave was
+solid ink, which is no weave, and Deep and the Far Side stand so low
+that their caps hid it.
 
-The two orders earn the same bond and the same consequences for the
-same answers. Someone who comes straight across without a companion
-can stop for the word alone. Fern gets that bond on joining.
+What seeking earns
 
-Strix misses a sound. The pines can be heard before Strix has spoken.
-Vigil has seen a tile sit up. The tile moves underfoot before Tessera
-speaks of the sea. Gifts are named only after the deed. A save paused
-during the old offer from Strix resumes without the promise.
+A quiet hour. The first tie of each question makes one due, within the
+cap. Unpicking and tying again pays nothing. Nor does a loose question.
 
-Each of the 25 questions has a telling at home and one word changed
-abroad. A teller picks one loose question by seed, teller and day.
-It takes the place of news or fits in the same breath. Tied questions
-and those gone by drop out. No extra press, roll or saved field.
+A country that knows you. A local spoken to twice in the same hour has
+a further line and a further answer where you have standing, and will
+hear what you found out anywhere. All 25 ties have their own words
+and their own reply.
+
+A fuller pier. Thin, then three fuller weaves. Everybody met in a place
+counts once between them. Each mark read and question answered counts
+for itself. The Doorstep and the Far Side have no marks, so they stop at
+the second weave. The shape of the map is as it was.
+
+What it never does
+
+No condition can name standing, hours, ties or weave. The parser
+refuses them. Six whole journeys are walked with everything seeking can
+earn and again with none of it. Every hub, answer, gate, desk fare,
+biscuit price and ending agrees, wherever the story moves. A barred
+gate still words its advice by whether an hour is due, as it did
+before. It opens for the same reasons.
+
+For Russell’s word: the cap
+
+The cap counts lessons already taken, from meetings too, against the
+chimes. Across the 36 pilot runs 232 questions were tied. 194 came with
+an hour already due from a meeting. Of the other 38, one paid.
+
+So a tie seldom earns an hour that would not have been there anyway.
+It helps someone who has trained little. Counting only the hours that
+ties have paid would make it felt. I tried it. The walk held at 1,126,
+but three rows of one matrix and seven of the other moved, and the
+random pilot on seed 7 reached another ending in both. The matrices
+were to match, so the cap stays as it was. The change is one line in
+reward(), in graph/threads.rs.
 
 Checks
 
-Cargo passed 108 tests. The order test checks reachable ground, the
-visible mark, the first words, both orders, the later conversation,
-the Journal and the payment. The thread witnesses cover 10,000 deals.
-Directions still follow the parcel. No storage key or save version changed.
+Cargo passed 115 tests. Node passed all 230 serially with Chrome under
+/strata/. Nothing skipped, no flake, no retry.
 
-The pilots still take these detours when they have accepted the errand.
-They read the decisions in the Journal in place of the old gates on the
-marks. The country itself admits either order.
+Seed 42 won in 1,126 turns and 12 beats. The walkthrough, both matrices,
+all 36 command traces and their reports match bcf306c byte for byte.
+Both matrices still reach all five endings.
 
-Seed 42 won in 1,126 turns and 12 beats. Both matrices reached all five
-endings, 18 runs each, all at 12 beats. The walkthrough, both matrices,
-all 36 command traces and their reports matched 60d1ffd byte for byte.
-Across seeds 0 through 199, all 7,587 marks kept their maps and tiles.
-Only the Rim title changed in the world listings.
+No reference view moved. All 67 are pixel-exact and tests/eye.json is
+untouched. The Journal’s map lies outside them.
 
-Rest pictures
+On seeds 42, 7 and 1234 a pilot who keeps to the road and one who seeks
+both win. The seeker ends 3 to 6 lessons and 3 to 4 levels ahead. The
+tests hold it to 6 and 4. All of that lead came from meetings. None of
+those three seekers was paid an hour for a tie.
 
-  the beginning, looking east along the road
-  Corvus Flint, one tile off
-  the middle road, looking east
-  the wedding, from the road
+Reviewed desktop and phone pictures of play, the Journal, a second
+conversation, Bestiary and country in light and dark. The checks for
+overflow, console errors, theme persistence and reduced motion passed.
+The phase one save opens and catches up. No storage key changed.
 
-Each now sees stray_name at (16, 11) in the Shallows. At the wedding
-the traveller stands on the stones.
-
-  through the Crown Basin arch
-
-This one now sees spare_rib at (15, 1) on the Rim. No reference looks
-onto seventh. Removing only the newly visible stack restored the exact
-old pixels in each of the five views. The other 62 matched unchanged.
-
-Node passed all 229 tests serially with Chrome under /strata/. Nothing
-skipped. No timing race or retry. All 67 rest views passed. Reviewed
-desktop and phone pictures of play, Bestiary and country in light and
-dark. The checks for overflow, console errors, theme persistence and
-reduced motion passed.
-
-The shipped Wasm matches a clean release build. The ledger records
-4,564 bytes more raw and 1,695 more compressed.
+The shipped Wasm matches a clean release build. It is 12,746 bytes more
+raw than phase five and 4,938 more compressed.
 
 Russell, when you play
 
-Stop for something odd before speaking to anyone about it. When you
-meet the person later, does the conversation still make sense? Read
-the question back. Does it sound like yours, in the place you saw it?
+Tie a question, then rest. Did the hour feel earned, or was one waiting
+already? That is the cap, and it is yours to loosen.
 
-Leave another question loose. Listen near home and a country away.
-What changed in the telling? Can you still tell what to do next about
-the parcel without mistaking either story for directions?
+Stop twice with the same neighbour, in a country that knows you and in
+one that does not. Tell them something you found. Does the reply make
+you want to tell somebody else? Every local in a country opens with the
+same line once you are known there. Does that wear thin?
+
+Open the Journal after a while in one country. Can you tell a place you
+know from one you passed through, on a phone, without being told that
+the weave means anything? Does the Doorstep’s light pier look like
+something left undone?
+
+Then cross once without stopping for anything. Did the road ask for
+something you did not have?
