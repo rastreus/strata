@@ -269,3 +269,63 @@ fn no_passage_or_desk_fare_depends_on_seeking() {
         }
     }
 }
+
+/// Two whole journeys on every matrix seed. Wherever the story moves, a traveller who has
+/// earned everything seeking can earn meets the same doors, answers, prices and ending as
+/// one who has earned none of it.
+#[test]
+fn nothing_along_a_whole_journey_reads_what_seeking_earned() {
+    use crate::graph::{self, graph};
+    use crate::pilot::{Pilot, Profile};
+    let world = World::shared();
+    let mut looked = 0;
+    for seed in [42, 7, 1234] {
+        for profile in [Profile::Befriend, Profile::Idler] {
+            let mut pilot = Pilot::new(seed, profile);
+            pilot.run().unwrap();
+            assert!(!pilot.game.state.run.rewarded.is_empty());
+            let mut game = crate::Game::new(seed);
+            let mut last = None;
+            for cmd in pilot.trace {
+                game.step(cmd);
+                let s = &game.state;
+                let now = (s.player.map_id.clone(), s.run.decisions.len(), s.flags.len(), s.player.pebbles);
+                if last.as_ref() == Some(&now) { continue; }
+                last = Some(now);
+                looked += 1;
+                let (mut none, mut all) = (s.clone(), s.clone());
+                none.lesson_due = false;
+                none.run.seeking_hours = 0;
+                none.run.rewarded.clear();
+                none.run.standing.clear();
+                none.run.familiar.clear();
+                all.lesson_due = true;
+                all.run.seeking_hours = 6;
+                all.run.rewarded.extend(graph().threads.iter().map(|t| t.id.clone()));
+                for map in world.maps.keys() {
+                    all.run.standing.insert(map.clone(), 9);
+                    all.run.familiar.entry(map.clone()).or_default()
+                        .extend(["met:a", "read:b", "tied:c"].map(String::from));
+                }
+                for h in &graph().hubs {
+                    assert_eq!(graph::is_open(&none, h), graph::is_open(&all, h), "{}", h.id);
+                    for c in h.nodes.iter().flat_map(|n| &n.choices) {
+                        assert_eq!(graph::holds(&none, &c.cond), graph::holds(&all, &c.cond), "{}: {}", h.id, c.label);
+                    }
+                }
+                assert_eq!(graph::resolve_ending(&none).id, graph::resolve_ending(&all).id);
+                let offers = |s: &GameState| desk(s).into_iter().map(|c| (c.label, c.next_id)).collect::<Vec<_>>();
+                assert_eq!(offers(&none), offers(&all));
+                for p in &world.maps[&s.player.map_id].portals {
+                    assert_eq!(ready(&none, p), ready(&all, p), "{}", p.target_map);
+                    assert_eq!(asks(&none, p), asks(&all, p), "{}", p.target_map);
+                }
+                for s in [&mut none, &mut all] {
+                    crate::folk::answer(s, "buy:biscuit").unwrap();
+                }
+                assert_eq!(none.player.pebbles, all.player.pebbles);
+            }
+        }
+    }
+    assert!(looked > 1000, "{looked}");
+}
