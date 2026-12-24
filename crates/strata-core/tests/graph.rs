@@ -705,9 +705,8 @@ impl Tour<'_> {
                     self.talk_person(&id);
                 }
             }
-        }
-        for _ in 0..3 {
             if let Some(&id) = self.dice.pick(&self.world.map(map).wild_pool) {
+                self.rotate_lead();
                 let region = self.world.map(map).region.clone();
                 battle::begin_battle(&mut self.s, id, 1, false, None, region);
                 self.settle();

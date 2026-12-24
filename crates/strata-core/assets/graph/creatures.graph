@@ -89,9 +89,12 @@ press Try to keep up
 
 @creature filix-malachite
 > Filix Malachite uncurls one frond toward you, stops halfway, and looks at it as if it were somebody else's.
+> [lead:vigilia & !chimes>=1] Your watcher keeps steady eye on the coiled tip. Nothing stirs yet; the air below still waits on its first note.
+> [!lead:vigilia & chimes>=1] The malachite bands tick faintly with the Growth breeze. A watchful lead could hold still long enough to see inside.
 give Drip a little water on the tip
 ask Ask what it's curled around
 wait Stand in its shade a while
+* Hold a steady watch on the spiral [lead:vigilia & chimes>=1] -> probe
 near It unrolls to the last inch. In the very middle there is another fern, tiny, tightly furled, and furious to be looked at.
 walk Invite them both
 free Roll it gently back up
@@ -99,12 +102,19 @@ deal Ask for one spore, for luck {item:tidestone+1}
 turn All of it rolls up at once, with a noise like a blind going up.
 amend Sit down where the shade was
 press Pull the cord
+:probe
+> Under your watcher's gaze the coil eases a notch. The smaller fern inside was only waiting for nobody to blink.
+* Give it room to stretch -> end {trust+35}
+* Step back quietly -> leave
 
 @creature drosera-amber
 > Drosera Amber holds out a hundred sweet drops and says, unconvincingly, that they are not for anything.
+> [lead:gravitas & !hour:morning] Your heavy lead taps the peat; the lashes barely sway. In the cool of morning those amber beads run slower.
+> [!lead:gravitas & hour:morning] The morning dew weighs down every lash. Somebody steady with weight could test one drop without tearing loose.
 give Offer it a crumb, on a long stick
 ask Ask who they'd be for, if they were
 wait Do not go one step closer
+* Brace a heavy foot against the stem [lead:gravitas & hour:morning] -> probe
 near "A friend," it says. "If one came by. I'd have to be careful, though, wouldn't I. I'd have to be so careful."
 walk Wear your thick coat
 free Blow it a kiss from here
@@ -112,12 +122,19 @@ deal Swap a jar for a jar of the drops {item:strata_tonic+1}
 turn A drop lands on your sleeve. It apologises. Another lands. It goes on apologising.
 amend Give it the sleeve
 press Tear loose
+:probe
+> Anchored by your companion's weight, the sticky arms relax. It had been tugging against its own roots all morning.
+* Hold steady a beat longer -> end {trust+35}
+* Step clear -> leave
 
 @creature physarum-ochre
 > Physarum Ochre has arranged itself into an arrow. The arrow points at you.
+> [lead:vigilia & !chimes>=1] One lobe shuts an eye and refuses to spread. The whole maze waits until something down in the soil answers back.
+> [!lead:vigilia & chimes>=1] The fruiting stalks nod toward your satchel with the Growth breeze. A watchful lead could trace all six lobes at once.
 give Put an oat down, off to one side
 ask Ask where it's trying to get to
 wait Wait for it to change its mind
+* Trace all six lobes without blinking [lead:vigilia & chimes>=1] -> probe
 near The arrow becomes a circle, and then, with a great deal of concentration, a rather lumpy heart.
 walk Draw one back, in the dirt
 free Point it at the sunny side
@@ -125,12 +142,19 @@ deal Set it a maze, and bet on it {pebbles+12}
 turn It becomes a wall. It is only an inch high, but it means it.
 amend Knock on the wall
 press Step over the wall
+:probe
+> The sleepy sixth lobe opens just long enough to nod. It has been checking whether the stalks behind it stayed upright.
+* Point out the stalks are fine -> end {trust+35}
+* Leave it to its sums -> leave
 
 @creature lycoperdon-chalk
 > Lycoperdon Chalk is holding its breath. It has been holding it for some weeks.
+> [lead:somnus & !hour:evening] Your companion hums low, yet the puffball stays taut in the bright air. By evening it usually dares to let go.
+> [!lead:somnus & hour:evening] Evening settles damp over the chalk skin. Somebody who knows sleep could match the breath it keeps hiding.
 give Slide a cushion of moss under it
 ask Ask what would happen if it let go
 wait Hold yours as well
+* Breathe out slow with the evening mist [lead:somnus & hour:evening] -> probe
 near It lets go. For a moment there is a second sky, low and brown and glittering, and it turns out that that was all it was afraid of.
 walk Tell it to do it again
 free Stand back, and applaud
@@ -138,53 +162,81 @@ deal Catch a pinch of it in a twist of paper {item:tidestone+1, pebbles+4}
 turn It wobbles. Everyone who knows about puffballs would now be a long way off.
 amend Stroke it, extremely lightly
 press Poke it
+:probe
+> It exhales a soft chalk ring. Three spores open their eyes, check the dusk, and drift back to tuck themselves in.
+* Keep breathing slow -> end {trust+35}
+* Back away softly -> leave
 
 @creature clathrus-cinnabar
-> Clathrus Cinnabar is a cage. There is nothing in it. It has the look of having just tidied up.
-give Put something small inside
-ask Ask who used to live there
-wait Sit down and lean on the bars
-near "It isn't for keeping things in," says the cage. "It's so there's somewhere that's in." It opens a little on your side.
-walk Get in, and see
-free Close it for it, from outside
-deal Rent it for an afternoon {pebbles-4, item:prism_biscuit+1}
-turn The bars draw in. From somewhere comes a smell, on purpose.
-amend Breathe through it, and smile
+> Clathrus Cinnabar rises from its torn egg like a lattice cage. Something small and dark grips the bars inside, peeking out.
+> [lead:silentium & !chimes>=1] Your companion keeps quiet, yet the small fingers stay tight on the arch. It listens for a note from deeper in the wood.
+> [!lead:silentium & chimes>=1] Through the lattice the small one leans toward the Growth hum. Somebody who keeps silence could sit beside it unhurried.
+give Set a crumb on the lower lattice bar
+ask Ask the small one inside if it wants out
+wait Sit down beside the torn egg and wait
+* Keep silence by the lattice edge [lead:silentium & chimes>=1] -> probe
+near "It isn't for locking me in," says the small one, shifting its fingers. "It keeps the draft off my knees." The bars ease wide for you.
+walk Offer to carry the whole cage
+free Tidy the torn egg from outside
+deal Rent the sunny side for an afternoon {pebbles-4, item:prism_biscuit+1}
+turn The dark fingers yank the bars tight. From somewhere inside comes a sharp, defensive smell.
+amend Breathe through it, and nod politely
 press Rattle the bars
+:probe
+> In the kept quiet the small one taps two ribs together like wooden bells. It only wanted someone to hear it practise without staring.
+* Listen out the measure -> end {trust+35}
+* Step back from the bars -> leave
 
 @creature arum-onyx
-> Arum Onyx stands in its one black sleeve, warm to the hand, like a coat that someone has just taken off.
-give Warm a pebble and give it that
-ask Ask it who the sleeve is for
-wait Wait for it to look up
-near It turns back the edge of the sleeve. It is lined, all down the inside, with something the colour of early morning.
+> Arum Onyx stands in its one striped onyx hood, two level eyes and a long pale nose framed in the dark inside.
+> [lead:silentium & !hour:noon] Quiet holds the hood level, though the morning chill keeps the pale nose tucked back. Noon warms it out.
+> [!lead:silentium & hour:noon] Noon light drops straight down into the striped hood. Somebody who keeps silence could meet those level eyes properly.
+give Warm a pebble and set it at the corm
+ask Ask who keeps the hood so neatly striped
+wait Wait for those level eyes to blink first
+* Hold level silence in the noon sun [lead:silentium & hour:noon] -> probe
+near The hood tilts back a fraction. It is lined, all down the inside, with cool pale hush the colour of early cloud.
 walk Offer it your arm
-free Turn the edge down again and button it
-deal Trade it the lining of your own coat {item:prism_biscuit+1}
-turn It gets warmer. It gets a good deal warmer. Several flies apologise and leave.
+free Brush the dust off its striped edge
+deal Trade a coat lining for its spare shade {item:prism_biscuit+1}
+turn It grows abruptly warm under the onyx hood. Several flies apologise and leave.
 amend Take your coat off as well
-press Fan it
+press Fan the hood
+:probe
+> Neither of you speaks or fidgets. The long pale nose lowers with dry respect; warmth was never the point, only manners.
+* Bow once and keep still -> end {trust+35}
+* Leave it to the shade -> leave
 
 @creature agaricus-jasper
-> A young Agaricus Jasper has put its cap on crooked, and it dares you to say so.
+> A young Agaricus Jasper wears a banded jasper cap and crisp ruff, its little kin peering out from beneath the gills.
+> [lead:gravitas & !chimes>=1] Your heavy lead steadies the ground, though the young ones still duck beneath the cap. They wait on a hum in the dirt.
+> [!lead:gravitas & chimes>=1] The little mushrooms lean toward the Growth hum. Somebody grounded in weight could bear a tilt of that broad cap.
 give Offer it tea from your flask
-ask Ask where it got the cap
-wait Tilt your own head to match
-near "My gran's," it says. Under the cap, in the gills, somebody has written a name, crossed it out, and written another.
-walk Ask what name it goes by now
-free Tell it that it suits it like that
+ask Ask how it minds all the little ones
+wait Tilt your own head to match the ruff
+* Take the cap's heft for a moment [lead:gravitas & chimes>=1] -> probe
+near "My gran's," it says. Under the gills, the young ones keep a neat list of names, crossing off yesterday's puddles.
+walk Ask which puddle came first
+free Tell it the ruff looks spotless
 deal Swap hats until the next rain {item:salt_biscuit+2}
-turn It pulls the cap down as far as it goes, so that there is only cap.
-amend Talk to the cap
+turn It pulls the cap down tight over its eyes and the young ones shut up like clam shells.
+amend Speak politely to the cap
 press Lift the brim
+:probe
+> Freed from balancing the brim for a heartbeat, the elder straightens its ruff while the young ones hop once in relief.
+* Set the cap back square -> end {trust+35}
+* Step out of the shade -> leave
 
 // ---------- Stone Country ----------
 
 @creature nodus-gneiss
-> Nodus Gneiss is a knot. It cannot, at the moment, remember what it was for.
+> Nodus Gneiss is a banded stone knot with no head and no tail, one heavy-lidded eye open inside the grain.
+> [lead:silentium & !chimes>=2] Your companion keeps quiet, yet the knot pulls no slacker. Stone Country has not yet answered the second note.
+> [!lead:silentium & chimes>=2] Both notes travel smoothly through the gneiss grain. Somebody who keeps silence could wait out the knot's panic.
 give Hand it a loose end
 ask Ask what it's trying not to forget
-wait Follow the string with your eyes
+wait Follow the stone bands with your eyes
+* Keep still till the grain loosens [lead:silentium & chimes>=2] -> probe
 near "It was you!" it says. "I was tied so that I'd remember to tell you something." It stops. It goes on being a knot.
 walk Say there's no hurry
 free Tell it that it has told you now
@@ -192,414 +244,635 @@ deal Tie one of your own, so you'll both know {xp+20}
 turn It pulls itself tighter, which is the only thing it knows how to do when it is upset.
 amend Slacken your bootlaces, to show it how
 press Look for the end
+:probe
+> With no one tugging the loop, the heavy-lidded eye blinks once. It had only feared being untied while half-awake.
+* Promise not to pull -> end {trust+35}
+* Let it rest coiled -> leave
 
 @creature lacuna-chert
-> There is a gap in the air, the shape of an animal. That is Lacuna Chert. It isn't there.
-give Offer it nothing at all
-ask Ask where it is, if not here
-wait Leave a space beside you
-near The space beside you becomes, very slightly, more of a space. You would know it anywhere now.
+> Rock bands curve cleanly around Lacuna Chert, a long-headed hollow on three legs. One arm reaches out through the edge.
+> [lead:silentium & !market] Silence sits easy here, yet the hollow watches the empty road. On market days the stalls fill its echo.
+> [!lead:silentium & market] Market chatter drifts across the shelf. Somebody who keeps silence could lend the hollow a pocket of quiet.
+give Offer nothing at all for its shelf
+ask Ask what the reaching arm is feeling for
+wait Leave a clean space beside your boot
+* Hold a quiet pocket amid the market [lead:silentium & market] -> probe
+near The arm pulls back an inch and waves politely. "Everybody walks right through," it says. "Nobody thinks to knock on the edge."
 walk Go on, leaving room for it
-free Let it not be there, in peace
+free Let it stay a hollow in peace
 deal Lend it your shadow for a week {item:strata_tonic+2}
-turn You have lost it. That is to say, it was never here, but now it is not here somewhere else.
-amend Say "take your time," in general
-press Throw flour
+turn A cool draught slips out through the edge and nudges your satchel shut.
+amend Say "take your time," to the air
+press Throw flour at the bands
+:probe
+> In the hush you held beside the stalls, the curved bands slacken. It only wanted a spot where its echo came back unstepped-on.
+* Keep the spot open -> end {trust+35}
+* Walk back to the road -> leave
 
 @creature rota-pyrite
-> Rota Pyrite is all wheels, and at least one of them is going the other way.
-give Oil the one that squeaks
-ask Ask the odd one where it's off to
-wait Wait for them all to agree
-near The odd wheel slows. "They'd go round and round, if I let them," it says. "Somebody has to be the brake."
+> Two eye-rimmed wheels turn around Rota Pyrite's striated central cube. One wheel ticks the wrong way on purpose.
+> [lead:sonus & !market] Your companion rings a steady pitch, though the cube eyes the bare ground. Market day brings clinking coins to keep time to.
+> [!lead:sonus & market] Clinking market bells carry across the rock. Somebody tuned to sound could catch the odd wheel's beat.
+give Oil the rim that squeaks
+ask Ask the watching cube where it's bound
+wait Match the odd wheel's slower count
+* Catch the odd wheel on the market beat [lead:sonus & market] -> probe
+near The cube blinks in relief. "They'd spin off the shelf, if I let them," it says. "Somebody has to be the brake."
 walk Ask it to be yours
-free Give it one good push, downhill
-deal Fit it a bell, for a pebble or two {pebbles+9}
-turn They all stop dead at once, except for you.
-amend Get up and brush it off
+free Give it one gentle push, downhill
+deal Fit it a brass bell for the stalls {pebbles+9}
+turn Both eye-rimmed wheels lock dead at once, except for the cube's single blink.
+amend Get up and brush the rims off
 press Kick a spoke
+:probe
+> On the off-beat the cube hums a flat note and settles. It had been keeping market time so the stallholders would not shut early.
+* Keep the slow count -> end {trust+35}
+* Step clear of the rims -> leave
 
 @creature arcus-karst
-> A small Arcus Karst is standing on its own feet, and it is a bridge, so this takes some working out.
-give Put a pebble on the keystone
-ask Ask what it's a bridge to
-wait Walk under it, and not over
-near "I haven't decided," it says. Nobody had ever walked under it before. It had thought that it was only a top.
-walk Suggest finding a river together
-free Leave it to choose its own two sides
-deal Pay the toll it hadn't thought to ask for {pebbles-3, item:tidestone+2}
-turn One leg folds. It says that it meant that one to do that.
-amend Be the other leg for a minute
-press Jump up and down on it
+> Arcus Karst walks on eight thin legs, a limestone table with stone towers on its back and an eye peering between stalactites below.
+> [lead:gravitas & !chimes>=2] Your heavy lead matches its slow tread, yet the towers stay stiff. The table waits on the second note in the stone.
+> [!lead:gravitas & chimes>=2] The stalactites drip in time with both chimes. Somebody steady with weight could ease a corner of that roof.
+give Wedge a flat pebble under one thin leg
+ask Ask what the towers on its back are for
+wait Duck low and look between the stalactites
+* Steady the underside against the drip [lead:gravitas & chimes>=2] -> probe
+near "Nobody looks underneath," says the eye among the stalactites. "They just count the towers and assume I'm scenery."
+walk Walk along under the cool shelf
+free Leave it to choose its own shade
+deal Pay a pebble for shelter from the glare {pebbles-3, item:tidestone+2}
+turn One thin leg folds slightly. "I meant to check that rock," it insists, wobbling a little tower.
+amend Hold a corner level for a minute
+press Jump on the table top
+:probe
+> Sharing the load lets all eight legs unflex in turn. A tiny drip lands clear of the eye, which shuts gratefully for a breath.
+* Wait while the legs rest -> end {trust+35}
+* Duck back out -> leave
 
 @creature medusa-obsidian
-> Medusa Obsidian hangs there like a piece of the night that has come loose, trailing its threads.
+> Medusa Obsidian hangs like a bell of black glass holding a night sky, trailing ruffled arms and beaded threads.
+> [lead:somnus & !hour:evening] Your companion hums drowsily, though the glass glares under daylight. Wait for evening when its sky matches the air.
+> [!lead:somnus & hour:evening] Evening turns the black glass soft as dusk. Somebody who knows sleep could follow the slow crescent inside.
 give Let it have a little of your lamplight
 ask Ask what it's like when it's day
-wait Lie back, and look up through it
-near There are stars in it. They are not in any order that you know. One of them, low down, is a window with someone at it.
+wait Lie back, and look up through the bell
+* Drift with the crescent in the dusk [lead:somnus & hour:evening] -> probe
+near There are stars in it, not in any order you know. Low down, the crescent eye blinks once like a shuttered window.
 walk Tell it you could do with some night
 free Hold still until it has drifted by
 deal Ask to have one star marked down {xp+24}
-turn A thread goes across the back of your hand, and your hand goes to sleep, and dreams.
+turn A glass thread brushes the back of your hand, and your hand goes briefly to sleep.
 amend Let the hand sleep
 press Shake it awake
+:probe
+> The ruffled arms fold beneath the bell. Without bright sun bouncing inside its glass, it finally stops squinting at its own stars.
+* Hold still in the dark -> end {trust+35}
+* Move gently off -> leave
 
 @creature persona-mica
-> Persona Mica is trying on faces for you, quickly, and watching to see which one you like.
+> Persona Mica tries on thin split sheets of face, one eye open and one shut, watching to see which alignment pleases you.
+> [lead:vigilia & !chimes>=2] Your watcher tracks every sliding sheet, yet one stays skewed. A second chime hasn't yet settled the shelf.
+> [!lead:vigilia & chimes>=2] Both notes make the mica sheets hum in alignment. A watchful lead could spot which face stays still.
 give Give it one of your expressions
-ask Ask which one it wears at home
-wait Look somewhere else until it has finished
-near It has none on. It is quite plain, and slightly creased from all the others. It says, "Well?"
+ask Ask which sheet it wears at home
+wait Look away until every sheet stops sliding
+* Pick out the eye that never shifts [lead:vigilia & chimes>=2] -> probe
+near It rests plain, slightly creased from the others. "Well?" it asks, relieved not to be squinting in two directions.
 walk "Well, hello," you say
 free Look away, so it can choose again
-deal Buy the one with the good eyebrows {pebbles-5, item:prism_biscuit+1}
-turn It puts on yours. It does you rather well. It does the thing you do with your chin.
+deal Buy the sheet with the good eyebrows {pebbles-5, item:prism_biscuit+1}
+turn It puts on your face instead, doing the exact stubborn set of your chin.
 amend Laugh, both of you
-press Do its chin
+press Adjust its chin
+:probe
+> Caught mid-shuffle, the shut eye peeks open. It only kept switching sheets so nobody would get bored looking at a flat face.
+* Tell it the plain face works -> end {trust+35}
+* Look mildly away -> leave
 
 @creature hydra-halite
-> Hydra Halite has several heads, and each of them is about to say something, after you, no, after you.
-give Put down one lick of salt for each
-ask Start with the one at the back
-wait Let them sort it out among themselves
-near The one at the back clears its throat. All of the others turn round. It says, in a tiny voice, that it likes your boots.
+> Hydra Halite lifts five necks of small salt cubes from a stepped base, each cube eyeing you with one anxious eye.
+> [lead:sonus & !chimes>=2] Your companion tries a chord, yet the five cubes talk over it. Wait for the second note to give them a pitch.
+> [!lead:sonus & chimes>=2] Both notes bounce off the crystal steps in tune. Somebody tuned to sound could cue all five necks at once.
+give Put down one lick of salt for each cube
+ask Start with the smallest neck at the back
+wait Let the five cubes sort out their turn
+* Hum the pitch off the stepped crystal [lead:sonus & chimes>=2] -> probe
+near The back cube clears its throat while the other four turn. In a tiny voice, it admits it likes the scrape of your boots.
 walk Say it can walk right beside them
-free Thank it, and let the rest have their turn
-deal Settle an argument for them, for a fee {pebbles+11}
-turn They all speak at once, and it's all the same word, and the word is "Actually."
-amend Agree with each of them, separately
-press Pick a side
+free Thank it, and let the rest take a turn
+deal Settle a turn order for a small fee {pebbles+11}
+turn All five cubes speak at once, and the word is "Actually," raising a puff of salt dust.
+amend Agree with each cube separately
+press Pick the tallest neck
+:probe
+> On the chord all five blink together instead of interrupting. Nobody had ever given them a starting note before.
+* Let the back cube begin -> end {trust+35}
+* Step back from the dust -> leave
 
 // ---------- The Folded Loom Vault ----------
 
 @creature trigon-beryl
-> Trigon Beryl has three corners, and it is standing on the wrong one, to see how long it can.
-give Steady it with one finger
-ask Ask how long that is so far
-wait Count for it, under your breath
-near "Four thousand and eleven," you both say. It drops on to its flat side with a sigh. It has never had a witness.
-walk Offer to count for the next go
+> Trigon Beryl is three straight beams closed into an impossible corner, one eye on each beam watching the next.
+> [lead:vigilia & !chimes>=2] Your watcher follows the corner round, yet the beams stay rigid. It needs a second note humming along the warp.
+> [!lead:vigilia & chimes>=2] Both notes run smoothly along the beryl beams. A watchful lead could count all three eyes before they shift.
+give Steady the lower beam with one finger
+ask Ask how long it has held the corner straight
+wait Count the eyes out under your breath
+* Watch all three beams across the chord [lead:vigilia & chimes>=2] -> probe
+near "Four thousand and eleven," you both say. It drops gently off its point with a sigh. It had never had a witness.
+walk Offer to count the next turn
 free Sign its record, and date it
-deal Bet that it can't do it on the other one {pebbles+10}
-turn It tips. It makes it look as though the room did that.
+deal Bet it can't balance the next edge {pebbles+10}
+turn It tips sharply, insisting the floor was the part that moved.
 amend Tilt your head until it's straight
 press Nudge the table
+:probe
+> Seen whole at once, the impossible turn softens. It only kept checking itself because each eye could see just the one beam ahead.
+* Tell it the corner holds -> end {trust+35}
+* Look down at the floor -> leave
 
 @creature furca-rutile
-> Furca Rutile is a fork in a road, without the road. It asks you to pick.
-give Leave a crumb on both sides
-ask Ask which way it would go
-wait Stand right where it divides
-near "No one ever stops in the middle," says Furca Rutile. "It's nice here, isn't it. You can see both."
-walk Take it along, and take both
-free Thank it, and go back the way you came
-deal Flip a pebble, and split the winnings {pebbles+7, item:salt_biscuit+1}
-turn It gives you a choice between left and also left.
-amend Go left, and then left
-press Go through
+> Furca Rutile is a sturdy block with a calm face and two shoulders, standing on three legs with a neat boot on every one.
+> [lead:sonus & !chimes>=2] Your companion taps a rhythm, though the middle boot waits. Wait until the second chime rings in the stone.
+> [!lead:sonus & chimes>=2] Both notes keep neat three-step time on the vault floor. Somebody tuned to sound could call a march for all three boots.
+give Offer a rag for the middle boot's buckle
+ask Ask which boot sets off first
+wait Stand squarely and tap out threes
+* Call a three-boot step on the chord [lead:sonus & chimes>=2] -> probe
+near It lifts the middle boot to show off the polish. "Two shoulders, three boots," it says proudly. "Harder to tip in a draft."
+walk Match its three-step pace
+free Admire all three buckles equally
+deal Polish the spare buckle for a biscuit {pebbles+7, item:salt_biscuit+1}
+turn Clump, clump, clump. It marches tight around you, refusing to favour the left or right leg.
+amend Salute with two shoulders
+press Step on the middle boot
+:probe
+> Given a clean beat, all three boots stop arguing over who lands first. It only wore the extra buckle so nobody called it odd.
+* Keep the steady three-step -> end {trust+35}
+* Step back off the tile -> leave
 
 @creature plica-talc
-> Plica Talc is folded so small that only the crease is showing. The crease says, "Occupied."
-give Slip a note in under the edge
-ask Knock, and ask who is in
-wait Fold your arms, and then your legs
-near It opens a fold, and then a fold, and then a fold. There is a whole soft room in there. There is a chair, turned to the wall.
-walk Ask if there's another chair
-free Pull the door to behind you
-deal Leave something to be kept safe in a fold {item:tidestone-1, item:prism_biscuit+2}
-turn It folds once more. You had thought that it was down to nothing. So had it.
-amend Say that you'll wait out here
-press Iron it
+> Plica Talc is one long strip folded back and forth until it stood up, its last fold a beaked head looking down at its own creases.
+> [lead:silentium & !chimes>=2] Quiet keeps the creases flat, yet the beak stays tucked. Wait for a second chime to ease the tension in the strip.
+> [!lead:silentium & chimes>=2] Both notes travel gently through the talc folds. Somebody who keeps silence could sit near without creasing a corner.
+give Slip a flat note beneath the bottom fold
+ask Ask why the beak keeps counting the creases
+wait Fold your arms and look down too
+* Hold soft quiet beside the standing strip [lead:silentium & chimes>=2] -> probe
+near The beaked head relaxes a fraction. "I count them so none slip crooked," it admits. "One tilted fold and my knees meet my chin."
+walk Offer to walk carefully behind
+free Straighten your own collar in sympathy
+deal Keep a spare secret folded safe {item:tidestone-1, item:prism_biscuit+2}
+turn It accordions down a whole crease lower, hiding its beak behind the third fold.
+amend Promise not to breathe hard
+press Try to iron a crease
+:probe
+> Without wind or hurried footsteps, every fold breathes easy. It lets the lowest crease sag half an inch just to try it.
+* Praise the neat stack -> end {trust+35}
+* Tiptoe off the tile -> leave
 
 @creature stella-galena
-> Stella Galena is a star that has come indoors. It keeps turning, so that every point gets a look at you.
-give Hold out something that will shine
-ask Ask it which way is up
-wait Let it finish going round
-near It stops with one point aimed at your chest. "That way," it says. "Up's that way. It moves about, but it's generally in someone."
-walk Follow the point
-free Open a window for it
-deal Ask to have your compass set {xp+22}
-turn It goes round faster. Its points catch the light, and then your sleeve.
-amend Turn round, the other way
-press Catch hold of a point
+> Stella Galena stands on its two longest points, rotating slowly so the slit eye in its flat face inspects the room.
+> [lead:gravitas & !chimes>=2] Weight steadies your stance, though the points keep turning. It waits on a second chime to hold the pivot calm.
+> [!lead:gravitas & chimes>=2] Both notes anchor the floor beneath those two sharp points. Somebody grounded in weight could match its balance.
+give Hold out a polished pebble for the eye
+ask Ask which point is its favourite for standing
+wait Let the flat face swing all the way round
+* Hold balance opposite its two points [lead:gravitas & chimes>=2] -> probe
+near The slit eye halts level with your chest. "Not up or down," it says. "Just balanced. Mostly against someone else who won't wobble."
+walk Follow its slow pivot
+free Give it extra room to turn
+deal Check your footing by its flat face {xp+22}
+turn It spins briskly on both long points, nearly catching your sleeve on a sharp flank.
+amend Steady yourself without touching it
+press Grab a spare point
+:probe
+> Sensing a counterweight across from it, the solid stops correcting every degree. Even a star gets tired of standing on tiptoe.
+* Hold steady a beat longer -> end {trust+35}
+* Let it pivot away -> leave
 
 @creature vortex-bismuth
-> Vortex Bismuth is going down its own plughole in square steps. It has been at it all week.
-give Drop it something to go down with
-ask Shout down, and ask what's there
-wait Walk round it, the way it is going
-near At the bottom, says a voice, is the top. It would like you to know that it was as surprised as you are.
-walk Hold on tight, and go round with it
-free Wave, each time it comes past
-deal Send a parcel to the other side {item:salt_biscuit-1, item:strata_tonic+2}
-turn It takes your hat. You see the hat go by twice more, lower each time.
-amend Wish the hat well
-press Put your foot in
+> Vortex Bismuth is a square stair turning down inside itself, two small eyes blinking patiently at the very bottom.
+> [lead:sonus & !chimes>=2] Your companion hums into the top step, yet the echo dies short. Wait until the second note opens the shaft.
+> [!lead:sonus & chimes>=2] Both chimes bounce four floors down inside the stair. Somebody tuned to sound could listen back for those two eyes.
+give Drop a light crumb down the first turn
+ask Call softly down to the two small eyes
+wait Count the square turns going down
+* Hum both chimes down the turning stair [lead:sonus & chimes>=2] -> probe
+near Two tiny voices bounce right back up. "At the bottom," they say, "is where we put things nobody finished thinking about."
+walk Sit beside the top step and listen
+free Wave each time a step catches light
+deal Store a stray worry down below {item:salt_biscuit-1, item:strata_tonic+2}
+turn Your own footsteps come back four floors deeper, sounding twice as loud as intended.
+amend Wish the echo good evening
+press Put a boot on the first step
+:probe
+> On the clear echo both eyes rise a step closer. They only kept blinking down there because nobody ever called hello properly.
+* Call down gently once more -> end {trust+35}
+* Step clear of the shaft -> leave
 
 @creature umbra-graphite
-> Umbra Graphite is a shadow. You check. It isn't yours. It checks. You aren't its.
-give Move the lamp, so it has more room
-ask Ask whose it was
-wait Stand where someone would have to stand
-near It fits its feet to your feet, and tries a wave. It is a beat behind. It has not had anyone to be behind for ages.
-walk Wave more slowly
-free Leave the lamp on for it
-deal Have it stand in for yours on Thursdays {hush+1, item:strata_tonic+1}
-turn It goes tall up the wall behind you and does a thing with its fingers.
-amend Do a rabbit
-press Blow out the lamp
+> A small plain cube sits on the tile while its own shadow, a cube-headed figure, bends carefully down to inspect it.
+> [lead:silentium & !hour:evening] Silence keeps the cube still, yet the midday light shrinks the shadow figure. Evening lets it bend close.
+> [!lead:silentium & hour:evening] Evening stretches the cube-headed shadow across the floor. Somebody who keeps silence could watch them without startling either.
+give Slide the lamp back to lengthen the shade
+ask Ask the shadow what it sees in the cube
+wait Crouch low beside the bending figure
+* Wait quietly in the stretched dusk light [lead:silentium & hour:evening] -> probe
+near The plain cube turns half an inch to show its best corner. The shadow nods thoughtfully, as if checking a friend's shoes.
+walk Move slowly so the shade stays close
+free Leave the lamp angled low for them
+deal Trade places for a quiet afternoon {hush+1, item:strata_tonic+1}
+turn The cube-headed shadow shoots tall up the wall, shielding its small plain self from you.
+amend Pull your own shadow back a step
+press Wave a bright lamp at the cube
+:probe
+> Left unbothered in the long light, both agree the cube has a fine new scratch on its lid. The shadow only wanted a good look.
+* Admire the scratch softly -> end {trust+35}
+* Back away from the lamp -> leave
 
 // ---------- The Deep ----------
 
 @creature talpa-anthracite
-> This Talpa Anthracite is walking in its sleep. It has got its mittens out in front of it.
-give Put something soft in its path
-ask Murmur a question, in its own voice
-wait Walk backwards ahead of it
-near Its mittens find your face, and learn it, forehead, nose, chin. It nods. In its sleep it says, "Oh, good, it's you."
-walk Be whoever it is
-free Turn it round, toward home
-deal Ask it where it buried the good coal {item:prism_biscuit+1}
-turn It has begun to dig. You are standing on the place where it has begun to dig.
-amend Hold the lamp for it
+> Talpa Anthracite sleeps in warm coal rubble, eyes shut, star nose twitching, two great pale hands raised out of the dust.
+> [lead:somnus & !hour:evening] Your companion hums softly, though the daytime trickle wakes one whisker. Evening stills the coal bed.
+> [!lead:somnus & hour:evening] Evening cools the top rubble while the core stays warm. Somebody who knows sleep could match those slow pale hands.
+give Put a soft rag beneath one pale hand
+ask Murmur gently while the star nose twitches
+wait Stand still in the dusk warmth
+* Hum a low lull in the evening dark [lead:somnus & hour:evening] -> probe
+near The star nose turns toward you and both pale hands relax. In its sleep it mumbles, "Oh, good, the coals held."
+walk Sit quietly beside the warm mound
+free Brush a stray pebble off its nose
+deal Borrow a chunk of sleeper's coal {item:prism_biscuit+1}
+turn The pale hands begin digging briskly, right beneath the edge of your boot.
+amend Set a lantern by the warm hollow
 press Clap, once
+:probe
+> Its breath drops straight and even. It only kept both hands up so nobody would kick warm coals over its star nose in the dark.
+* Keep the rubble still -> end {trust+35}
+* Step quietly aside -> leave
 
 @creature stilla-calcite
-> Stilla Calcite is a drop, about to fall. It has been about to for nine thousand years. It asks if you are in a hurry.
-give Cup your hands under it
-ask Ask what it's waiting for
-wait Say that you're not
-near It falls. It takes no time at all, and it lands in your palm, and looks up at where it was. "It's so high," it says.
-walk Lift it up, to see
-free Set it down where the next one will land
-deal Ask to have the next one, too {item:strata_tonic+2}
-turn It trembles. All down the length of the cave, everything that hangs begins to tremble as well.
-amend Tremble, to be sociable
-press Tap the ceiling
+> Two cave beings share Stilla Calcite: one hangs asleep above, one rises watching below, four hands cradling a single falling drop.
+> [lead:silentium & !chimes>=2] Your companion keeps hush, yet the upper sleeper twitches. The cave waits on the second note to steady the drop.
+> [!lead:silentium & chimes>=2] Both notes hang balanced between ceiling and floor. Somebody who keeps silence could hold breath while they trade turns.
+give Cup your hands underneath as backup
+ask Ask the watching one how long they've held on
+wait Match the stillness of all four hands
+* Keep breath in the hush between them [lead:silentium & chimes>=2] -> probe
+near The lower one whispers, "My arms went pins and needles ages ago. Only if I let go, the upper one wakes up cross."
+walk Offer to take a turn beneath
+free Step lightly so the floor stays still
+deal Catch the next spare drop safely {item:strata_tonic+2}
+turn The drop wobbles half a breath, and both beings gasp together across the cave.
+amend Hold utterly still until it calms
+press Tap the wet ceiling
+:probe
+> In the kept silence the sleeper shifts a knuckle without waking. The drop settles dead centre, clear and pleased.
+* Leave the hush unbroken -> end {trust+35}
+* Ease away softly -> leave
 
 @creature oniscus-basalt
-> Oniscus Basalt has a great many legs, and has just lost count, because of you.
-give Hold its place with a pebble
-ask Ask what number it had got to
-wait Keep your two quite still
-near "Two," it says, pointing at yours. "That's restful." It sits down, a bit at a time, from the front to the back.
-walk Help it up, from the back to the front
-free Tell it that it was fourteen
-deal Sell it a pair of socks. Seven pairs {pebbles+14}
-turn It rolls up. It is now a ball, and it is on a slope.
-amend Jog along beside it
-press Give it a kick
+> Oniscus Basalt stands flat on the silt, its giant sea-louse back paved cleanly in six-sided basalt columns.
+> [lead:gravitas & !chimes>=2] Your heavy lead feels familiar to its shell, yet the legs stay tucked. Wait for the second chime in the stone.
+> [!lead:gravitas & chimes>=2] Both chimes settle evenly across the hex-tiled back. Somebody grounded in weight could match its unhurried step.
+give Hold its place in the silt with a pebble
+ask Ask which hexagon takes the most rain
+wait Keep both boots still beside the pavement
+* Settle weight beside the hex-tiled shell [lead:gravitas & chimes>=2] -> probe
+near "Six sides fit neat," it says, lowering one front plate. "Still, walking down silt on fourteen knees takes pacing."
+walk Offer to pace slow from front to back
+free Praise the straightness of the seams
+deal Sell it seven pairs of soft socks {pebbles+14}
+turn It tucks cleanly into a basalt ball and begins rolling down the slope toward you.
+amend Jog along politely beside it
+press Give the shell a nudge
+:probe
+> Hearing no hurry in your step, it uncurls two edges. It only rolls up when strangers start counting its knees aloud.
+* Stop counting knees -> end {trust+35}
+* Step off the slope -> leave
 
 @creature catena-opal
-> Catena Opal is a chain of small clear people, all holding hands, and they are one short.
-give Offer something for the gap to hold
-ask Ask who it is that's missing
-wait Stand near the end, with a hand free
-near A cool hand takes hold of yours. A very old draught that has been going round and round in there stops.
-walk Go on, and bring them all
-free Join the two ends to each other
-deal Ask the way, and have it passed along {xp+24}
-turn They close ranks. It's astonishing how short a chain can look when it is cross.
-amend Hold your own hand, and look sad
-press Pull on the end
+> Catena Opal drifts in a long spiral: one eye in its leading bell, towing a glowing chain of opal beads and trailing threads.
+> [lead:sonus & !chimes>=2] Your companion hums, yet the trailing beads rattle flat. Wait for the second note to carry across the silt.
+> [!lead:sonus & chimes>=2] Both chimes ripple cleanly down the bead spiral. Somebody tuned to sound could keep the last link in time.
+give Offer a small stone for the trailing end
+ask Ask the leading bell who keeps the count
+wait Keep quiet space for the spiral to coil
+* Hum the steady beat down the opal chain [lead:sonus & chimes>=2] -> probe
+near The bell blinks its single eye warmly. "Nobody waits for the tail bead," it says. "It's always a half-step behind in the dark."
+walk Pace slowly so the tail catches up
+free Knot two trailing threads clear of silt
+deal Pass a question down to the last bead {xp+24}
+turn Three opal beads clink sourly against each other and coil sharply behind the bell.
+amend Hold still till the threads settle
+press Tug at the trailing end
+:probe
+> The last bead swings up smoothly into pitch. The bell only led so fast because it could not see its own tail drifting.
+* Hum one beat slower -> end {trust+35}
+* Let the spiral glide -> leave
 
 @creature polypus-agate
-> Polypus Agate is doing eight things. One of them is taking your watch.
-give Hand it your other watch
-ask Ask what the other seven are
-wait Hold still, and see what it does next
-near It gives back the watch, wound, and set to a time that it says you will like better. One arm goes on holding your sleeve.
-walk Lend it the sleeve
-free Shake each hand, and say goodnight to it
-deal Take it on as a pickpocket {pebbles+16, strike+1}
-turn There's ink everywhere. In the ink somebody has drawn, very fast, a rude but accurate likeness of you.
-amend Ask if you may keep it
-press Draw one back
+> Eight banded agate arms curl out from Polypus Agate's single heavy-lidded eye, ringed cleanly like a cut stone.
+> [lead:somnus & !hour:noon] Your companion yawns comfortably, yet six arms stay fidgeting. At noon it finally slows down between errands.
+> [!lead:somnus & hour:noon] Noon settles heavy across the silt. Somebody who knows sleep could get all eight arms resting at once.
+give Hand it your other watch to mind
+ask Ask what the other seven arms are doing
+wait Hold still and let the eye blink slowly
+* Share a slow noon breath with all eight [lead:somnus & hour:noon] -> probe
+near It hands back your watch, wound and polished. "Only ever three arms get a nap," it admits. "Somebody has to mind the ink."
+walk Lend a cuff for the tiredest arm
+free Bid all eight arms a calm good afternoon
+deal Trade a puzzle for a stray trinket {pebbles+16, strike+1}
+turn Ink blooms across the silt; inside it sits a quick, accurate doodle of your boots.
+amend Ask nicely to keep the doodle
+press Splash the ink back
+:probe
+> Even the smallest arm uncurls on the sand. It had been tying knots just to stop itself from nodding off mid-letter.
+* Leave it to the quiet noon -> end {trust+35}
+* Step back off the silt -> leave
 
 @creature fumus-barite
-> Fumus Barite comes up from the seabed in a column, thinks better of it, and goes on coming up.
-give Feed it a twig
-ask Ask what it is that's burning
-wait Sit down on the side the smoke isn't
-near It changes sides, so as to be next to you. "It's nothing," it says. "It's only what's left, when it has all been said."
-walk Say that you've time for the rest of it
-free Fan it upward, toward the light
-deal Ask it to carry a message to the surface {listen+1, xp+16}
-turn It gets into your eyes. You are not crying. It would be the first to tell anyone that you are not.
-amend Cry, a bit
-press Stamp on the vent
+> Fumus Barite leans out of a seafloor vent in a curl of half-lidded black smoke, pale tube worms swaying beside it.
+> [lead:silentium & !chimes>=2] Quiet keeps the tube worms tall, yet the vent runs cold. Wait until the second chime warms the floor below.
+> [!lead:silentium & chimes>=2] Both notes travel gently up the vent pipe. Somebody who keeps silence could let the draft rise straight without fanning it.
+give Set a warm twig across the rim
+ask Ask the half-lidded smoke how the worms are
+wait Sit down on the lee side of the vent
+* Keep stillness along the warm vent rim [lead:silentium & chimes>=2] -> probe
+near It shifts slightly to stay out of your face. "The worms hate sudden draughts," it murmurs. "They only just poked out."
+walk Sit quietly beside the swaying worms
+free Fan the stray soot clear of the rim
+deal Send a warm note straight up the vent {listen+1, xp+16}
+turn A brisk puff catches your eyes while the tube worms duck straight down into their pipes.
+amend Blink slowly and blame the salt
+press Stamp on the vent rim
+:probe
+> With no wind cutting across the opening, the tube worms ease back up an inch. The smoke was only grumbling to keep them tucked warm.
+* Sit out the calm rising -> end {trust+35}
+* Move clear of the soot -> leave
 
 // ---------- The Sky ----------
 
 @creature ala-selenite
-> Ala Selenite is one wing. It is doing its best, in a circle.
-give Hold up an arm, for the other side
-ask Ask what became of the other
-wait Turn with it
-near With your arm out, on the left, it goes in a straight line for the first time. It goes about four feet. It is all four feet long, that shout.
-walk Keep the arm out
-free Throw it, high, on a day with some wind
-deal Teach it the figure eight, at a rate {pebbles+10}
-turn It comes round again, faster, and at the height of your ear.
-amend Duck, and say "good one"
-press Stick out a foot
+> Ala Selenite spreads six clear crystal wings around a calm narrow face in a ring, its slender body a hanging blade.
+> [lead:sonus & !chimes>=3] Your companion rings a note, yet two lower wings stay flat. The wind waits on a third chime to clear the draft.
+> [!lead:sonus & chimes>=3] Three chimes catch all six crystal wings like glass panes. Somebody tuned to sound could level the blade's hum.
+give Hold a bright pebble to clear its ring
+ask Ask which pair of wings minds the crosswind
+wait Stand steady so the hanging blade hangs plumb
+* Catch all six crystal wings on the note [lead:sonus & chimes>=3] -> probe
+near The six wings tilt in clean glass order. "Four for lifting," it says calmly. "Two just to stop the crosswind humming my ears flat."
+walk Walk downwind so it flies easy
+free Give the wings a clear sky lane
+deal Measure the draft by its hanging blade {pebbles+10}
+turn All six panes ring sharp and cool, turning the blade sideways into the wind.
+amend Step out of the draft politely
+press Reach for a crystal wing
+:probe
+> Tuned together, the lower pair stops shivering. It had been fighting a high seam of air nobody down below ever feels.
+* Hold the level tone -> end {trust+35}
+* Back clear of the blade -> leave
 
 @creature cometes-rime
-> Cometes Rime is not stopping. It says so as it goes by. It says so again, as it goes by.
-give Hold something out for it to snatch
-ask Run alongside, and ask where to
-wait Stand where it will come round next
-near It slows to a walk. It's all ice and nerves. "Seventy-six years," it says, "and I always think that I'll stop for a minute, and I never do."
-walk Say that a minute is quite long enough
-free Tell it you will be here next time
-deal Post a letter by it {bargain+1, xp+14}
-turn You get the tail of it, full in the face, like a drawer of cold spoons.
-amend Say thank you for the spoons
-press Throw a snowball
+> Cometes Rime falls nose-first as a hound of faceted ice, one long ear laid back and its pale mane streaming like a tail.
+> [lead:gravitas & !hour:morning] Weight holds you fast, yet the ice hound streaks past in the warmer wind. Morning keeps its rime crisp.
+> [!lead:gravitas & hour:morning] Morning frost crisps the long laid-back ear. Somebody grounded in weight could offer a steady mark to brake on.
+give Hold a cold pebble out as a fetch toy
+ask Run alongside and ask what it chases
+wait Plant both feet where it will swing back
+* Stand as a steady post in the morning air [lead:gravitas & hour:morning] -> probe
+near It skids to a walk, ice mane settling. "Seventy-six years," it pants. "I always mean to stop a minute, only my heels are slick."
+walk Say a minute is plenty
+free Promise to wave next morning round
+deal Post a note along its frosty arc {bargain+1, xp+14}
+turn Its mane sweeps past like a drawer of cold spoons, clipping your shoulder.
+amend Thank it for the spoons
+press Toss a snowball at its nose
+:probe
+> Circling your planted weight, the hound finally gets all four ice paws onto one cloud. Braking was the only trick it never learned.
+* Scratch behind the long ear -> end {trust+35}
+* Step out of the skid line -> leave
 
 @creature ovum-regolith
-> Ovum Regolith is an egg. It would like to know who wants to know.
-give Tuck your scarf round it
-ask Tell it who, and ask who it is
-wait Sit near, but not on
-near There's a tap from the inside. You tap back. It goes on like that until the light changes, and neither of you has told the other anything.
-walk Carry it in your hood
-free Turn the warm side to the sun
-deal Agree to be its first thing seen, by appointment {bargain+1, item:tidestone+1}
-turn It rolls up to your foot, and then on to your foot. For an egg it is remarkably heavy.
-amend Leave the foot there
-press Tap it with a spoon
+> Ovum Regolith is a cratered moon cracked open like an egg; two eyes peer from the dark inside, three clawed fingers gripping the rim.
+> [lead:somnus & !chimes>=3] Your companion hums softly, yet the claws stay tight on the shell. Wait until three chimes ease the cold night air.
+> [!lead:somnus & chimes>=3] Three chimes rock the cratered shell gently. Somebody who knows sleep could let those tired claws unhook.
+give Tuck your scarf along the cracked rim
+ask Whisper hello into the dark inside
+wait Sit near the craters, never leaning on them
+* Rock a quiet lull across the crater rim [lead:somnus & chimes>=3] -> probe
+near A tap answers from the dark. Two eyes blink up, a crater wider. "Still chilly out," they admit, "only less quiet."
+walk Offer the warm fold of your hood
+free Turn the pale side toward the morning light
+deal Agree to knock again once it's ready {bargain+1, item:tidestone+1}
+turn Three clawed fingers pull the cracked rim shut and roll the whole moon straight onto your toe.
+amend Leave your toe patiently still
+press Tap the rim with a spoon
+:probe
+> One finger lets go of the jagged edge at last. It wasn't hiding from predators; it simply didn't want to drop its shell in the wind.
+* Hold the shell steady -> end {trust+35}
+* Ease away gently -> leave
 
 @creature eclipsis-tektite
-> Eclipsis Tektite has got between you and something. It won't say what. There's just an edge of light all the way round.
-give Offer it your dark glasses
-ask Ask what it's covering up for
-wait Wait for it to go across
-near It moves over, by the width of a hair. One bead of light. "I'm not hiding it," it says. "I am making it so that you can look."
-walk Look, and then look at it
-free Shut your eyes, so it can rest
-deal Buy a ticket for the next one {pebbles-6, item:prism_biscuit+1}
-turn It gets dark, and cold, and the birds stop. It is aware that this is a lot.
-amend Do the birds, until they come back
-press Light a lantern at it
+> Eclipsis Tektite holds a disc of black glass right in front of its own fire, two eyes half shut behind the bright rim.
+> [lead:silentium & !hour:noon] Quiet calms the rim, though slanted light makes the glass glare. At noon it sits squarely between flame and eye.
+> [!lead:silentium & hour:noon] Noon drops straight behind the black glass disc. Somebody who keeps silence could look past the flare without blinking.
+give Offer dark glass to share the glare
+ask Ask why it stands before its own fire
+wait Wait for the noon edge to steady
+* Hold quiet gaze at the noon rim [lead:silentium & hour:noon] -> probe
+near It shifts a hair's breadth. One crisp bead shows. "Not hiding," it murmurs. "Only keeping it dim enough for soft eyes."
+walk Look calmly, then blink once
+free Shut your eyes so it can rest its own
+deal Trade a moment in its cool shade {pebbles-6, item:prism_biscuit+1}
+turn The bright corona snaps outward, cold and startled, hushing the wind around you.
+amend Keep still until the birds return
+press Shine a lantern at the disc
+:probe
+> Both half-shut eyes ease open a fraction. It only kept the fire tucked back so nobody burned their lashes on arrival.
+* Thank it for the shade -> end {trust+35}
+* Step back from the rim -> leave
 
 @creature anulus-chondrite
-> Anulus Chondrite is a ring, looking for whatever it goes round.
-give Hold up a finger, for size
-ask Ask what the last thing was like
-wait Stand in the middle of it
-near It goes round you, slowly, once, and hums. "Oh, you're quite small," it says, "but there is a good deal of you."
-walk Say that it can stay on
-free Roll it along to the horizon
-deal Give it an apple to be going on with {item:salt_biscuit-1, item:tidestone+2}
-turn It closes in to about the width of your elbows.
-amend Breathe in
-press Push outward
+> Anulus Chondrite is a small round world of packed stone grains, peering sideways over its own tilted ring of rubble.
+> [lead:gravitas & !chimes>=3] Your heavy lead matches the stone grains, yet the rubble ring jitters. Wait for three chimes to even the sky's pull.
+> [!lead:gravitas & chimes>=3] Three chimes smooth the drift around that tilted ring. Somebody steady with weight could keep one stray pebble in line.
+give Offer a tidy stone for the tilted ring
+ask Ask what keeps the rubble flying sideways
+wait Stand squarely on the level side
+* Match the tilted ring's pull with weight [lead:gravitas & chimes>=3] -> probe
+near The round world peers warmly over the gravel. "Always leans right when the breeze turns," it sighs. "Gets my neck stiff."
+walk Say you'll keep pace beside the tilt
+free Let a stray grain orbit your shoulder
+deal Swap a pebble to trim the crooked side {item:salt_biscuit-1, item:tidestone+2}
+turn The ring tilts abruptly sharp, whirling packed gravel straight across your hat brim.
+amend Duck calmly and wait it out
+press Push the ring flat
+:probe
+> Your counterweight gives the wobbling gravel a clean beat. For once the small world can look straight ahead instead of sideways.
+* Hold the level stance -> end {trust+35}
+* Step clear of the gravel -> leave
 
 @creature grus-iolite
-> This Grus Iolite is asleep on one leg. The other leg is awake, and it is keeping an eye on you.
-give Offer the leg a stocking
-ask Whisper to the leg
-wait Stand on one leg too
-near The leg comes down, one toe at a time. That isn't done. Up at the top, the rest of the crane smiles in its sleep.
-walk Offer to take the next watch
-free Tiptoe, all three of you, apart
-deal Show it how to fold a paper one {item:strata_tonic+1, pebbles+3}
-turn The leg stamps. All the rest of it wakes, eleven feet up, and in a temper.
-amend Blame the wind
-press Blame the leg
+> Grus Iolite hangs in flight on long trailing legs, holding a whole patch of constellation dark inside its raised wing.
+> [lead:sonus & !chimes>=3] Your companion calls up, though the stars scatter in the raised wing. Wait for three chimes to hold the draft smooth.
+> [!lead:sonus & chimes>=3] Three chimes lift steady beneath those trailing legs. Somebody tuned to sound could sing the wing-beat flat and calm.
+give Toss a crumb high onto the updraft
+ask Ask which star in its wing guides south
+wait Pace beneath its shadow without shouting
+* Hum steady under the raised wing [lead:sonus & chimes>=3] -> probe
+near The trailing legs settle level. "Folks clap when they see the stars," it says. "Only clapping breaks my bank angle."
+walk Offer to glide a stretch in silence
+free Keep the sky below it clear
+deal Trade a weather note for a feather {item:strata_tonic+1, pebbles+3}
+turn One wing dips sharp and spills a cold flicker of starlight down across your boots.
+amend Blame the crosswind, kindly
+press Wave both arms at the wing
+:probe
+> Carrying the chord smoothly beneath, it glides three lengths without flapping. The dark wing was never proud, only heavy.
+* Hold the quiet hum -> end {trust+35}
+* Step out of the wing-shade -> leave
 
 @creature satelles-kamacite
-> Satelles Kamacite comes over every ninety minutes to see how you are getting on. It is not sure that it's supposed to say hello.
-give Hold up a plate, on the next pass
-ask Say hello
-wait Be there again in ninety minutes
-near "Oh!" it says. "Hello. Hello! I've a great deal of information about clouds." It has been saving it up since before you were born.
-walk Ask about the clouds
-free Wave it on, and be there next time
-deal Trade the clouds for some news of the ground {bargain+1, item:tidestone+1}
-turn It takes your picture. It makes a note. It takes one from the other side.
-amend Hold still for it
-press Hold up a hand to the lens
+> Satelles Kamacite drifts on four thin folded legs, etched panels spread like wings and one eye blinking inside its dish head.
+> [lead:sonus & !chimes>=3] Your companion pings back, though the dish stays static-filled. Three chimes clear the high air between passes.
+> [!lead:sonus & chimes>=3] Three chimes ring crisp across the etched wing panels. Somebody tuned to sound could catch its exact passing note.
+give Hold a bright tin plate toward the dish
+ask Call a clear hello between etched panels
+wait Stand still until the next slow pass
+* Answer the dish with the three-note ping [lead:sonus & chimes>=3] -> probe
+near "Oh!" clicks the eye in the dish. "Clear signal! I've saved notes on every cloud since before your boots were cobbled."
+walk Ask to hear the cloud notes
+free Wave it on along its clean loop
+deal Swap ground news for a sky report {bargain+1, item:tidestone+1}
+turn Both etched panels snap sharply aside; the dish logs two stern clicks from either angle.
+amend Hold still for the second note
+press Cover the dish with your sleeve
+:probe
+> On the right note all four folded legs relax slightly. Nobody had answered back on the same pitch in decades.
+* Echo one clean ping -> end {trust+35}
+* Let it drift on -> leave
 
 // ---------- The Quiet Rim ----------
 
 @creature tripus-taenite
-> Tripus Taenite has three legs, and it can't see how you manage.
-give Lend it your stick, so that you're even
-ask Ask how it does stairs
-wait Stop, and lean on something
-near It moves up close, and lifts one leg off the ground. Between you there are now four, and it is very steady, and you both stand there.
-walk Try it, walking
-free Show it a stool, and see its face
-deal Enter the pair of you in a race {pebbles+15}
-turn It walks all round you, and you hear three feet, and then you hear a fourth.
-amend Do not look down
-press Look down
+> Three etched iron legs form Tripus Taenite with no body above, an eye at every knee and a round mouth where they meet, a young one underneath.
+> [lead:vigilia & !chimes>=4] Your watcher counts the three knees, though the young one ducks back. Four chimes have not yet steadied the high air.
+> [!lead:vigilia & chimes>=4] All four chimes hum evenly under the iron arch. A watchful lead could track every knee without startling the little one.
+give Set a small biscuit beneath the arch
+ask Ask the round mouth how the young one keeps up
+wait Crouch low and watch without looming
+* Keep steady watch on all three knees [lead:vigilia & chimes>=4] -> probe
+near The knees blink together in relief. "It steps on my ankles if I rush," says the round mouth. "Only it hates being left behind."
+walk Match a slow three-step pace for both
+free Offer the little one a quiet wave
+deal Trade a walking joke with the knees {pebbles+15}
+turn Three etched legs stamp a tight ring around the young one, knees glaring at your boots.
+amend Step back and admire the guard
+press Peer straight under the arch
+:probe
+> Seeing nobody crowd the little one, the middle knee unblinks. It had only kept checking your stride in case it tripped.
+* Slow your pace to match -> end {trust+35}
+* Step quietly back -> leave
 
 @creature instar-olivine
-> Instar Olivine is four ages at once, and they've stopped to let the littlest one do up a shoe.
-give Help with the shoe
-ask Ask the eldest how far it is
-wait Wait, with the rest of them
-near "This is the bit that I remember," says the eldest, and looks at you, and is so glad that the others all turn round to see what it is.
-walk Go on with them, at the littlest's pace
-free Tell the littlest that it gets good
-deal Ask the eldest for one hint {xp+34}
-turn The middle two are at a difficult age. It is the same age. They're both being difficult about it.
-amend Let them be
-press Tell them to act the eldest
+> Instar Olivine carries four nested ages inside one frame: four eyes on the eldest, then three, then two, down to an egg with one.
+> [lead:gravitas & !chimes>=4] Your grounded lead steadies the eldest, yet the egg rolls restless. Wait until all four chimes rest across the Rim.
+> [!lead:gravitas & chimes>=4] Four chimes hush the stone under every age. Somebody steady with weight could bear the eldest while the egg catches up.
+give Tuck soft dust beneath the innermost egg
+ask Ask the four-eyed eldest how far they walked
+wait Wait quietly until all ten eyes agree
+* Steady the frame while all ages breathe [lead:gravitas & chimes>=4] -> probe
+near "This is the turn I remember," says the eldest, glad enough that the middle two stop bickering to look.
+walk Go on at the egg's own pace
+free Tell the youngest the view turns good
+deal Ask the eldest for one quiet hint {xp+34}
+turn The middle two ages argue loudly over whose turn it is to watch the ground.
+amend Let both middles finish their point
+press Tell them to copy the eldest
+:probe
+> Supported from below, all ten eyes settle in one blink. Nobody had ever stopped so all four ages could rest at the same pace.
+* Keep standing steady -> end {trust+35}
+* Ease off gently -> leave
 
 @creature scissio-breccia
-> Scissio Breccia has come in two, and each of the halves is telling you about the other.
-give Give each of them half of a biscuit
-ask Ask them what they agree about
-wait Stand in between, and say nothing
-near There's a pause. "You," they say. It is the first thing they have said together since it happened. They look at each other, over you.
-walk Walk down the middle
-free Slip out, and leave them standing closer
-deal Carry one message, each way, paid both ends {bargain+1, pebbles+12}
-turn Now there are three of them, and two have ganged up.
-amend Side with the odd one
-press Split them again
+> Scissio Breccia splits into two stone halves walking apart, yet one long eye still stretches taut between them.
+> [lead:vigilia & !chimes>=4] Your watcher keeps sight on both halves, yet the long eye pulls tight. Four chimes calm the ground under their feet.
+> [!lead:vigilia & chimes>=4] All four chimes hold the split evenly lit. A watchful lead could show both halves where their shared eye points.
+give Set half a biscuit on each side
+ask Ask the long eye what both halves agree on
+wait Stand straight between them without pulling
+* Keep steady gaze down the stretched eye [lead:vigilia & chimes>=4] -> probe
+near A pause runs down the length of it. "Left wants the cliff, right wants the flat," they sigh. "Neither likes blinking alone."
+walk Walk softly right down the middle
+free Step clear so they drift closer
+deal Carry one note each way, politely {bargain+1, pebbles+12}
+turn Both halves stomp another inch apart, pulling the long eye thinner across the gap.
+amend Admire both halves fairly
+press Pull them closer together
+:probe
+> Watching straight along their shared line eases the tug. They stopped arguing once they realized both were staring at your boots.
+* Hold still until the eye rests -> end {trust+35}
+* Step quietly back -> leave
 
 @creature vesica-borax
-> Vesica Borax is mostly a held note, inside a skin. It drifts up against you, and it bounces.
-give Give it a small breath of yours
-ask Hum, and see if it changes
-wait Let it bounce
-near It takes your breath in, and holds it up to the light, and gives you back one of its own. It tastes the way snow sounds.
-walk Tie a string to your wrist, loosely
-free Let go of the string you hadn't tied
-deal Trade a yawn for a yawn {rest+1, heal}
-turn It swells. It swells some more. Everything near it leans quietly away.
-amend Say "shh," and mean it nicely
-press Take out a pin
+> Vesica Borax floats as a striped gasbag with no face, five senses dangling down on neat strings: eye, ear, nose, hand, and mouth.
+> [lead:somnus & !chimes>=4] Your companion hums softly, though the hanging ear twitches at the draft. Wait for all four chimes to still the breeze.
+> [!lead:somnus & chimes>=4] Four chimes slow the high breeze to a drift. Somebody who knows sleep could let all five strings hang straight.
+give Touch a crumb gently to the dangling hand
+ask Hum close to the hanging ear string
+wait Stand quiet so all five strings stop swinging
+* Lull all five strings still in the breeze [lead:somnus & chimes>=4] -> probe
+near The gasbag dips half an inch. The dangling hand pats your wrist while the mouth yawns a breath tasting of snow.
+walk Hold one loose string lightly on your wrist
+free Let the five senses drift clear
+deal Trade a calm yawn with the dangling mouth {rest+1, heal}
+turn It swells tighter, tangling the nose and eye strings above your hat brim.
+amend Speak very low to the ear string
+press Poke the striped skin
+:probe
+> In the settled breeze none of the five bump together. It only kept drifting sideways because its ear and eye disagreed on the wind.
+* Let the strings hang plumb -> end {trust+35}
+* Duck under gently -> leave
 
 @creature auris-troilite
-> Auris Troilite is an ear. It had heard that you were coming.
-give Give it a good sound: a crust, breaking
-ask Ask it what it's heard
-wait Give it some quiet
-near "Your left boot squeaks when you're worried," it says. "I've listened to you all the way up. I was so hoping that you'd get here."
-walk Let the boot squeak
-free Take the boots off, and go past softly
-deal Ask what they say of you down below {xp+30, bargain+1}
-turn It folds over. You had not known how much you minded being listened to, until now, when you're not.
-amend Say something true, very low
-press Shout
+> Auris Troilite balances on seven toes, a black stem carrying five hearing horns and no face, a tiny one-eyed thing whispering into the largest.
+> [lead:silentium & !chimes>=4] Your companion keeps quiet, yet the seven toes shuffle. Wait for all four chimes to hush the air behind the horns.
+> [!lead:silentium & chimes>=4] Four chimes rest quiet over the stone. Somebody who keeps silence could hear the tiny whisperer finish a sentence.
+give Set a soft crust down beside the seven toes
+ask Listen politely toward the biggest horn
+wait Keep complete quiet for the tiny whisperer
+* Hold deep silence beside the largest horn [lead:silentium & chimes>=4] -> probe
+near The tiny one-eyed thing pauses and grins. "Your left boot squeaks on damp rock," it whispers. "I was worried you'd miss the turn."
+walk Let the squeaky boot be company
+free Slip off the boots and pad softly by
+deal Hear what the winds whispered from below {xp+30, bargain+1}
+turn All five horns curl shut over the tiny speaker, shutting out every word from your side.
+amend Whisper something true and brief
+press Shout into the horn
+:probe
+> Without noise crowding the five bells, the whisperer finishes its sentence unhurried. It only ever needed one quiet listener.
+* Nod gently at the horn -> end {trust+35}
+* Back off on tiptoe -> leave
 
 @creature lingua-suevite
-> Lingua Suevite is a tongue. It tells you your own name, slowly, to see how it goes down.
-give Give it a better word to try
-ask Ask it how that tasted
-wait Let it finish the name
-near "Salt," it decides. "Rope. Some biscuit. Something underneath that you haven't told anybody." It doesn't ask. It has manners.
-walk Tell it what that is
-free Let it keep the taste
-deal Sell it the middle letter {bargain+1, item:prism_biscuit+2}
-turn It tries all the names you were nearly called. One of them turns round and looks at you.
-amend Say hello to that one
-press Bite it
+> Lingua Suevite is a round dark sphere with five open mouths and two shut, one long tongue out of the topmost with an eye at its tip looking back.
+> [lead:sonus & !chimes>=4] Your companion hums, yet the two shut mouths stay tight. Wait until all four chimes settle the pitch.
+> [!lead:sonus & chimes>=4] Four chimes ring round all five open mouths. Somebody tuned to sound could answer the tip-eye's favourite key.
+give Offer a biscuit crumb to the tip-eye
+ask Ask which of the two shut mouths knows the word
+wait Let the five open mouths finish their chord
+* Match the key of the five open mouths [lead:sonus & chimes>=4] -> probe
+near The tip-eye curls back, delighted. "Salt," it decides. "Rope. Biscuit. Something quiet you haven't said out loud."
+walk Hum the walking tune alongside
+free Let the two shut mouths keep their secret
+deal Trade a funny word for its spare crust {bargain+1, item:prism_biscuit+2}
+turn All five open mouths blow a sudden chord while the tip-eye narrows sharply back at you.
+amend Say hello politely to the tip-eye
+press Poke the curled tongue
+:probe
+> When the chord steadies, both shut mouths crack a hair to hum along. They had only stayed closed so they wouldn't lose the tune.
+* Hold the gentle harmony -> end {trust+35}
+* Step quietly back -> leave
