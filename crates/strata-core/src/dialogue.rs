@@ -1173,6 +1173,11 @@ pub fn apply_after_action(state: &mut GameState, action: &str) -> DialogueEffect
                 if let Some(fern) = species_by_slug("hippocampus-fern") {
                     if !state.party.iter().any(|c| c.species_id == fern.id) {
                         let mut c = Companion::new(fern.id, 1, 0, "Cairn Study");
+                        // Travellers who skipped the crossing can meet the
+                        // walking word before they have anyone to share it with.
+                        if state.party.is_empty() && state.run.closed.contains("stray_name") {
+                            c.gain_bond(14);
+                        }
                         c.mood = Mood::Eager;
                         joins = true;
                         state.party.push(c);

@@ -11,7 +11,7 @@ pub struct Answer {
 }
 
 impl Answer {
-    fn matches(&self, d: &Decision) -> bool {
+    pub(super) fn matches(&self, d: &Decision) -> bool {
         self.choice == d.choice && self.node == d.node && self.hub == d.hub
     }
 }

@@ -365,6 +365,16 @@ impl Pilot {
             }
         }
         for (hub, x, y) in graph::open_marks(s) {
+            // These profiles follow up errands they accepted. A traveller
+            // exploring independently can stop at the same stones sooner.
+            let unsolicited = graph::graph().threads.iter().any(|t| {
+                t.tie.iter().any(|a| a.hub == hub.id)
+                    && t.open.iter().any(|a| a.hub == hub.id)
+                    && t.read(s).is_none()
+            });
+            if unsolicited {
+                continue;
+            }
             if !self.skipped.contains(&hub.id) {
                 if self.profile == Profile::Random && self.dice.chance(25) {
                     self.skipped.insert(hub.id.clone());

@@ -128,7 +128,7 @@ fn reach_opening(s: &mut GameState, a: &Answer) {
         "stone" => 1,
         "deep" => 2,
         "sky" => 3,
-        "mend_frame" => 4,
+        "mend_frame" | "quiet_rim" => 4,
         _ => panic!("place {place} on the route"),
     };
     for road in &ROADS[..heard] {
@@ -149,12 +149,11 @@ fn tie(s: &mut GameState, ties: &[Answer]) -> bool {
 
 fn try_answer(s: &mut GameState, a: &Answer) -> bool {
     let h = graph().hub(&a.hub).unwrap();
-    assert_eq!(a.node, "start");
-    if !graph::is_open(s, h) || !graph::holds(s, &h.node("start").unwrap().choices[a.choice].cond) {
+
+    if !graph::is_open(s, h) || !graph::holds(s, &h.node(&a.node).unwrap().choices[a.choice].cond) {
         return false;
     }
-    start(s, &a.hub);
-    answer(s, a.choice);
+    open(s, a);
     true
 }
 
@@ -173,6 +172,10 @@ fn every_opening_has_a_playable_answer_over_ten_thousand_deals() {
                 let mut s = GameState::new(seed);
                 reach_opening(&mut s, a);
                 open(&mut s, a);
+                if t.tie.iter().any(|end| end.hub == a.hub) {
+                    assert_eq!(t.read(&s).unwrap().status, ThreadStatus::Tied);
+                    continue;
+                }
                 assert_eq!(t.read(&s).unwrap().status, ThreadStatus::Loose);
                 assert!(tie(&mut s, &t.tie), "{} {a:?} seed {seed}", t.id);
                 assert_eq!(t.read(&s).unwrap().status, ThreadStatus::Tied);

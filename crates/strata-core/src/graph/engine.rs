@@ -597,7 +597,9 @@ pub fn journal(state: &GameState) -> Vec<(&'static str, &'static str, bool)> {
         .filter_map(|d| {
             let hub = g.hub(&d.hub)?;
             let c = hub.node(&d.node)?.choices.get(d.choice)?;
-            let weighty = !c.effects.is_empty() || matches!(hub.anchor, Anchor::Mark { .. });
+            let weighty = !c.effects.is_empty()
+                || matches!(hub.anchor, Anchor::Mark { .. })
+                || g.threads.iter().any(|t| t.open.iter().any(|a| a.matches(d)));
             weighty.then_some((hub.title.as_str(), c.label.as_str(), d.unpicked))
         })
         .collect()

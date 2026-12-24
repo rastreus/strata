@@ -146,57 +146,95 @@ fn an_older_trained_party_keeps_its_decisions_and_position() {
 }
 
 #[test]
-fn each_errand_opens_a_local_mark_and_pays_bond_without_moving_the_spine() {
-    for (beat, map, npc, mark) in [
+fn each_oddity_can_be_seen_and_settled_before_the_ask_or_after_it() {
+    use strata_core::graph::{self, seed::mark_ground, ThreadStatus};
+    for (beat, room, npc, mark, sight) in [
         (
             StoryBeat::Refusal,
             "cairn_study",
             "nautilus_mentor",
             "stray_name",
+            "wet word",
         ),
         (
             StoryBeat::TestsAlliesEnemies,
             "conservatory",
             "spore_pickup",
             "seventh",
+            "tree steps",
         ),
         (
             StoryBeat::Reward,
             "quiet_rim",
             "reticulum_boss",
             "spare_rib",
+            "breathing",
         ),
     ] {
-        let mut g = fresh();
-        g.state.advance_beat(beat);
-        g.state.player.map_id = map.into();
-        match beat {
-            StoryBeat::Refusal => {
-                g.state.set_flag("called_to_adventure");
-                g.state.set_flag("refusal_seen");
+        let ask = |g: &mut Game| {
+            g.state.advance_beat(beat);
+            g.state.player.map_id = room.into();
+            match beat {
+                StoryBeat::Refusal => {
+                    g.state.set_flag("called_to_adventure");
+                    g.state.set_flag("refusal_seen");
+                }
+                StoryBeat::TestsAlliesEnemies => g.state.set_flag("spore_taken"),
+                _ => g.state.set_flag("ordeal_won"),
             }
-            StoryBeat::TestsAlliesEnemies => g.state.set_flag("spore_taken"),
-            _ => g.state.set_flag("ordeal_won"),
+            start_npc_dialogue(&mut g.state, npc);
+            choose(g, 1);
+            assert_eq!(g.state.run.active.as_ref().unwrap().1, "errand");
+            choose(g, 0);
+        };
+        for last in 0..2 {
+            let play = |sent: bool| {
+                let mut g = fresh();
+                if sent {
+                    ask(&mut g);
+                    assert_eq!(graph::threads(&g.state)[0].status, ThreadStatus::Loose);
+                }
+                let m = g
+                    .state
+                    .run
+                    .marks
+                    .iter()
+                    .find(|m| m.hub == mark)
+                    .unwrap()
+                    .clone();
+                assert!(mark_ground(g.world.map(&m.map)).contains(&(m.x, m.y)));
+                let p = &mut g.state.player;
+                (p.map_id, p.x, p.y) = (m.map.clone(), m.x, m.y);
+                assert!(g
+                    .view()
+                    .map
+                    .entities
+                    .iter()
+                    .any(|e| e.kind == "mark" && e.id == mark && (e.x, e.y) == (m.x, m.y)));
+                let before = g.state.visited_beats.clone();
+                let bond = g.state.party[0].bond_xp;
+                g.step(Command::Confirm);
+                assert!(g.view().dialogue.unwrap().text.contains(sight));
+                choose(&mut g, last);
+                assert_eq!(graph::threads(&g.state)[0].status, ThreadStatus::Loose);
+                choose(&mut g, last);
+                assert_eq!(g.state.visited_beats, before);
+                assert!(g.state.run.closed.contains(mark));
+                assert_eq!(graph::threads(&g.state)[0].status, ThreadStatus::Tied);
+                if !sent {
+                    assert_eq!(g.view().threads[0].place, g.world.map(&m.map).name);
+                    ask(&mut g);
+                }
+                let found = graph::threads(&g.state);
+                assert_eq!(found.len(), 1);
+                assert_eq!(found[0].status, ThreadStatus::Tied);
+                assert!(!graph::is_open(&g.state, graph::graph().hub(mark).unwrap()));
+                assert_eq!(g.state.party[0].bond_xp, bond + 14);
+                assert_eq!(g.state.current_beat.act(), beat.act());
+                (g.state.run.standing, g.state.run.tallies)
+            };
+            assert_eq!(play(false), play(true), "{mark}");
         }
-        let h = strata_core::graph::graph().hub(mark).unwrap();
-        assert!(!strata_core::graph::is_open(&g.state, h));
-        start_npc_dialogue(&mut g.state, npc);
-        choose(&mut g, 1);
-        choose(&mut g, 0);
-        assert!(strata_core::graph::is_open(&g.state, h));
-        let m = g.state.run.marks.iter().find(|m| m.hub == mark).unwrap();
-        g.state.player.map_id = m.map.clone();
-        g.state.player.x = m.x;
-        g.state.player.y = m.y;
-        let before = g.state.visited_beats.clone();
-        let bond = g.state.party[0].bond_xp;
-        g.step(Command::Confirm);
-        choose(&mut g, 0);
-        choose(&mut g, 0);
-        assert!(g.state.run.closed.contains(mark));
-        assert_eq!(g.state.party[0].bond_xp, bond + 14);
-        assert_eq!(g.state.visited_beats, before);
-        assert_eq!(g.state.current_beat.act(), beat.act());
     }
 }
 
@@ -328,7 +366,9 @@ fn nautilus_asks_again_after_a_plain_goodbye() {
     assert_eq!(hub(&g).as_deref(), Some("lost_line"));
     choose(&mut g, 1);
     choose(&mut g, 0);
-    assert!(g.state.has_flag("g:ink_sent"));
+    let ink = strata_core::graph::threads(&g.state).pop().unwrap();
+    assert_eq!(ink.thread.id, "ink");
+    assert_eq!(ink.status, strata_core::graph::ThreadStatus::Loose);
 }
 
 /// Whoever is asked, at whatever point, sends the parcel to where it is wanted.
@@ -412,4 +452,28 @@ fn an_act_is_named_once_when_its_scene_closes() {
     let mut old = Game::from_save_json(&raw.to_string()).unwrap();
     old.step(Command::Move(Dir::Down));
     assert_eq!(old.state.toast, None);
+}
+
+#[test]
+fn the_walking_word_waits_for_fern_if_the_boat_came_straight_across() {
+    let mut g = Game::ashore(42);
+    let m = g
+        .state
+        .run
+        .marks
+        .iter()
+        .find(|m| m.hub == "stray_name")
+        .unwrap();
+    (g.state.player.x, g.state.player.y) = (m.x, m.y);
+    g.step(Command::Confirm);
+    choose(&mut g, 0);
+    choose(&mut g, 0);
+    assert!(g.state.party.is_empty());
+    let mut g = Game::from_save_json(&g.to_save_json()).unwrap();
+    g.state.set_flag("called_to_adventure");
+    g.state.set_flag("refusal_seen");
+    g.state.player.map_id = "cairn_study".into();
+    start_npc_dialogue(&mut g.state, "nautilus_mentor");
+    choose(&mut g, 0);
+    assert_eq!(g.state.party[0].bond_xp, 14);
 }

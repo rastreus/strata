@@ -58,9 +58,9 @@ tie wind_toll/start/0,1,2
 kept Even a blank will serve the wind for a word.
 
 @thread ink
-question Where would a name go on its first night out?
-open lost_line/errand/0
-tie stray_name/start/0,1
+question How far can a wet word walk?
+open lost_line/errand/0 stray_name/start/0,1
+tie stray_name/found/0,1
 kept Raft was here before the houses.
 
 @thread roots
@@ -110,10 +110,10 @@ tie iron_rain/start/2,3,4 cervus_glass/start/1
 kept Weather can outlast its first flash by years.
 
 @thread seventh
-question How far has the missing lobe gone?
-open find_seventh/errand/0
-tie seventh/start/0,1
-kept The trees began walking before the count was done.
+question Why does the count keep starting over?
+open find_seventh/errand/0 seventh/start/0,1
+tie seventh/home/0,1
+kept Both ends of the line led home.
 
 @thread giant
 question Who has been working on the giant?
@@ -154,6 +154,6 @@ kept A light in the sky can be carried by hand or wing.
 
 @thread cradle
 question What could fit inside a single rib?
-open mend_frame/errand/0
-tie spare_rib/start/0,1
-kept Once she fitted in it, all of her.
+open mend_frame/errand/0 spare_rib/start/0,1
+tie spare_rib/rock/0,1
+kept The hollow was worn smooth like a cradle.
