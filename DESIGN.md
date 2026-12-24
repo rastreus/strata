@@ -123,7 +123,7 @@ can tip the Roundel toward an ending. No crossing ever counts them.
 
 The law of what the game holds back (the owner's direction, 2026-12-24). The player
 is meant to wander, wonder, and work it out. Strata asks before it answers, and what it
-means takes shape late. Most of this is still to be built.
+means takes shape late. Most of this is still to be built. [PLAN.md](PLAN.md) has the order.
 
 **The fog.** Visited means the traveller has been there. A name overheard, a sign read
 from the road and a gate seen from the near side are not visits. Each surface keeps to
@@ -164,7 +164,8 @@ that in its own way:
   pay. What the player notices alone counts the same as what was asked.
 - **Every question kept has an answer in this journey.** The seed deals the oddities, so
   a thread is held only where the seed has also dealt a way to tie it. Something odd
-  with no answer may still stand in the country. The Journal does not take it up.
+  with no answer may still stand in the country. The Journal does not take it up. An
+  answer is something found, and it need not be an explanation.
 - **The spine can be asked about. The ribs are noticed.** Directions still follow the
   parcel in hand, and the player always has one next thing to do. Nobody gives
   directions to a wonder.
@@ -209,7 +210,8 @@ the countries, so the four roads stay free.
 
 - **One, then two, then all.** The shore asks one thing at a time. On the four
   roads the thing asked takes two you know, held together. The stair asks for everything
-  and teaches nothing new.
+  and teaches nothing new. Meetings, marks and side roads do this asking. The gates on the
+  spine keep what they ask now.
 - **Questions open, then cross, then meet.** On the shore they are separate and small. On
   the roads one turns out to touch another. On the stair hardly any are new, and the old
   ones answer each other.
@@ -237,10 +239,10 @@ Strata holds them back from its player, on the same terms, until they are earned
 - **Held back, never hidden badly.** What to do next, how to play, and what a choice costs in
   health or goods are always plain. A shut door still promises both its halves at the
   first meeting. Only what it all means is withheld.
-- **One thing is never explained.** The longest thread is met, more than once, and left with
-  the player.
+- **One thing is never explained.** The longest thread can be followed to its end. What is
+  found there is left with the player.
 - **This file says what kinds of question there are.** What any one of them means is written in
-  the graph and nowhere else, so a reader who comes here first loses nothing.
+  the graph and nowhere else.
 
 ### The distance between places
 

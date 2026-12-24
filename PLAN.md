@@ -1,0 +1,274 @@
+# The unknown, in phases
+
+How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Design only:
+nothing here is built. Each phase is one job, leaves the game whole, and can ship alone.
+Russell's decisions are at the end, and each phase names the ones it waits for.
+
+This file follows DESIGN.md's rule. It names hubs and characters where a job needs them
+and never says what a question means.
+
+## Where the game stands
+
+Read from the code and measured on 2026-12-24, at `f568180`.
+
+- **The pieces are there. The Journal does not hold them.** The graph has 139 hubs and 77
+  flags. Every flag is set somewhere and read somewhere else, so nearly every oddity
+  already pays off. Nothing tells the player that a question is open.
+- **A run leaves 4 to 12 flags unread,** and carries 9 to 14 at once at its fullest.
+- **Mystery and activity fall as the game goes on.** This is the reverse of the direction. Averages over
+  the five pilot profiles on seeds 42, 7 and 1234:
+
+  | | Act I | Act II | Act III |
+  |---|---|---|---|
+  | Turns | 596 | 2877 | 756 |
+  | Flags opened | 7.6 | 8.5 | 0.4 |
+  | Flags first read | 0.6 | 5.9 | 2.7 |
+  | Opened or read, per 100 turns | 1.37 | 0.50 | 0.41 |
+  | Decisions, per 100 turns | 4.17 | 3.33 | 3.33 |
+
+  A flag stands in for a thread here. Phase 2 replaces it with the real thing.
+- **Answers come early.** The Roundel names the sleeper and the four notes at beat 2.
+  Nautilus says why at beat 4. A beat's summary shows as soon as the beat opens.
+- **Standing is earned at 14 answers and read by none.**
+- **Some oddities cannot be resolved in some seeds.** `glass_weather` can appear without
+  `iron_rain`, and `star_gap` without `grus_wing`, in about a quarter and a fifth of all seeds.
+- **The ear outruns the eye.** L reads out everything on the map at any distance, with the
+  name of every place behind a gate and the title of every mark. The picture shows a sigil and
+  a stack of stones.
+- **The map is already right.** Places and roads appear only when walked. It needs no fix.
+
+## What every phase protects
+
+A phase is not done until all of these hold.
+
+- **The route is determined.** The same seed and the same inputs give the same journey.
+  Anything new that varies comes from `mix(seed, name)`, never from `state.rng`.
+- **The seed is received, never an input.** It is shown with the ending. No thread, hint or
+  Journal line mentions it, and no page asks for one.
+- **The boat says its ten lines and no more.** On the Doorstep, one concept at a time, by
+  doing. The question the Journal keeps from the crossing is one Portitor already leaves.
+- **The public pages keep quiet.** `country/`, `README.md`, `llms.txt` and `llms-full.txt`
+  say nothing of threads or fog, not even that they exist. The word list in
+  `tests/site.test.js` grows with each phase that adds a word worth guarding.
+- **The spine holds.** Seed 42 wins in 1,126 turns and 12 beats. Both matrices reach all
+  five endings. No gate counts a thread.
+- **Old saves open.** New fields have serde defaults, threads are worked out from what a save
+  already holds, and storage keys stay as they are.
+- **The world stays where it was planted.** A new mark is always present and goes in a
+  graph file read after `roads.graph`. A new `sometimes` mark re-deals its map for
+  every seed, so there are none.
+- **The endings keep their balance.** `supply()` weighs every tallied answer in the graph. A
+  new answer carries no tally unless the job means it to and shows the matrices.
+- **The picture is untouched.** All 67 rest views stay pixel-exact unless a phase says otherwise.
+  Text fits the box: 215 characters a line, 56 an answer, 44 a title.
+- **The usual finish.** AGENTS.md's, whole. A new pin is recorded with its reason and
+  Russell's word. It is never quietly changed to match.
+
+## The phases
+
+### 1. The fog, closed at its edges
+
+The shell stops saying what the picture does not. Web only. Waits for decisions 1 and 2.
+
+- L and the live words tell what the eye could see from here, using the lens's own reach.
+  A gate not yet walked is a gate with its sigil. A mark not yet stood on is a stack of stones.
+- The rail, its label, the live words and `strata_state` stop saying "of 12" before Act III.
+- The Paths section is absent until there is a path.
+
+**Done when** nothing in the page or the live words names a place, a mark or a number the
+picture does not; a new test holds eye and ear to one list, from the same tiles in the same
+countries; and a run can still be played to victory by ear alone.
+
+**Risks.** This narrows an accessibility aid. "The map can be walked by ear" in
+`tests/strata-hud.test.js` asks for completeness today and has to be rewritten on purpose, to
+ask for equality. Looking is free and turns the head, so the ear must hear all the way
+round, as the eye can.
+
+**Protects most:** public secrecy, one screen.
+
+### 2. Threads in the engine, and the measure
+
+The bookkeeping, with nothing to see. Waits for nothing.
+
+- A `thread` entry in the graph files: an id, the question, the answers that open it, turn it and tie it,
+  and the line kept when it is tied. Parsed and checked like the rest.
+- A thread's state is worked out from `run.decisions` and `run.closed`. Nothing new is saved.
+- A thread opens only if its seed can tie it. Where the closer may be absent, give a second
+  one to somebody always present. `glass_weather` and `star_gap` come first.
+- `strata-cli --threads` prints the table above for real: opened, turned and tied by act and by
+  chimes heard, decisions per 100 turns, and the kinds of thing each crossing asks for.
+
+**Done when** the existing oddities worth a question have one; a test proves every thread can
+be tied in every seed that opens it, over 10,000 seeds, and in some order of the four roads;
+the table is checked in as the baseline; and saves made before the job load with their
+threads.
+
+**Risks.** Not all 77 flags deserve a question; aim for the couple of dozen that make someone wonder.
+Some closers can be passed too soon, before their keeper is met (`radix_parley`,
+`chorus_parley`, `baiulus_strap`, `libra_scale`, `mentor_lesson`). List these and open them again.
+The Wasm grows, so record it in the performance ledger.
+
+**Protects most:** route determinism, old saves, planting.
+
+### 3. The Journal asks
+
+The first phase a player sees. Waits for decisions 2, 3, 4 and 5, and phase 2.
+
+- Threads appear in the Journal, in the order found, each with its place. Loose, tied and
+  gone by differ in weave and weight, not colour alone.
+- A beat opens as a question. Its name and its line arrive when it closes.
+- The crossing leaves the first question. It is there when the Journal is first opened on the
+  pier, in place of an empty page.
+- The view gains a `threads` section under its own key, and `strata_state` a short list.
+
+**Done when** a new player on a phone opens the Journal on the Doorstep and reads one place and
+one question; no thread line says what to do or where to go; the whole page scrolls on Up and
+Down at 390 and 320; and the kept view still equals the fresh one.
+
+**Risks.** A list of questions turns into a list of chores if the lines are written as
+tasks. Read them all aloud, together. The page grows long, so older tied threads may need to
+fold.
+
+**Protects most:** the boat's ten lines, one concept at a time, one screen.
+
+**Russell plays here.**
+
+### 4. The answers held back
+
+Existing words, moved or cut. Waits for decisions 6 and 7, and phase 3.
+
+- The Roundel, Nautilus, Excubitor, the beat lines, the key items and the inspect hints are read
+  for answers that arrive before their question. The wrong stays on the shore. Who and why
+  move to the roads, split between at least two people.
+- The directions still follow the parcel. Both halves of a shut door are still promised at once.
+
+**Done when** a written audit lists every line that explains the sleeper, the chimes or the
+Stair, with the act it is now heard in; a test holds the names withheld from Act I out of
+every Act I line; and `directions_follow_the_parcel_in_hand` passes unchanged.
+
+**Risks.** Hold back too much and beat 2 stops being a call to anything. The player must
+leave the Roundel knowing something is wrong, that it is theirs to put right, and where to go
+next. Keep the number of lines in each conversation, because every line is a turn in the 1,126.
+
+**Protects most:** the spine, the turn count.
+
+### 5. Oddity before errand
+
+The side roads are noticed before they are given. Waits for phase 3.
+
+- Each errand's mark (`stray_name`, `seventh`, `spare_rib`) stands in the country before anyone asks,
+  and is odd by itself. Coming to it first is as good as being sent.
+- Strix and Tessera say what is wrong and stop naming the prize.
+- Gossip carries one loose thread at a time, wrong in one particular when far from home.
+
+**Done when** each errand can be done in either order and pays the same; no line offers a
+reward before the deed; and the marks of seeds 0 to 199 stand where they stood.
+
+**Risks.** `each_errand_opens_a_local_mark_and_pays_bond_without_moving_the_spine` checks that the
+mark is shut until asked. It changes on purpose. A mark that opens early must not close
+its errand's conversation behind it.
+
+**Protects most:** planting, the spine that counts nothing.
+
+### 6. What seeking earns
+
+Curiosity pays. Waits for decisions 8, 9 and 10, and phase 3.
+
+- A tied thread makes a quiet hour due, spent at the next rest as any other is.
+- Standing is read at last: a country you are known in gives its people a further line, and
+  sometimes a further answer.
+- Piers fill as a place is known.
+- Every tied thread gives at least one new thing to say to somebody else.
+
+**Done when** standing is read wherever it is earned; a pilot that seeks and one that does not
+both win on every matrix seed; the seeker ends better raised by no more than a set margin,
+recorded in the job; and the pier's weave is the same from a save alone.
+
+**Risks.** Extra hours make fights easier. Cap them, or let creatures wake with the player as they do
+with the chimes. An hour that comes due at Crown Basin may add turns to the pinned walk.
+
+**Protects most:** the turn count, five endings, old saves.
+
+**Russell plays here.**
+
+### 7. Accounts that disagree
+
+People and companions each know a part. Waits for phases 3 and 4.
+
+- The Journal keeps two accounts of a thing side by side, each with who said it. A new
+  `run.heard` field with a default holds them.
+- Conditions learn to read who leads and what they have been taught, so a mark or a stranger
+  gives a different half to a different companion.
+- Late in the journey, those who hold a part have heard from the others.
+
+**Done when** at least six threads have two accounts that differ in one particular; each can be settled
+by going to look; no thread needs one certain companion, since every distinctive can be met and
+raised in time; and what is told at home is always the true one.
+
+**Risks.** This is the most writing of any phase, and the easiest to make muddy. One disagreement, one
+particular. The softlock and reach tests have to learn about the lead.
+
+**Protects most:** reachability, route determinism.
+
+### 8. The crescendo
+
+The later acts rise to meet the first. Waits for decisions 10, 11 and 12, and phases 5, 6 and 7.
+
+- On the four roads, meetings and marks begin to ask for two known things together, by the
+  number of chimes heard.
+- On the stair they ask for whatever has been learned, and nothing is new.
+- Threads cross: one tied on the roads turns another.
+- The measure is run after each country and the thin stretches are filled.
+
+**Done when** threads touched and decisions made, per 100 turns, do not fall from Act I to II
+or II to III, on the average of both matrices; the third act teaches no new rule; and nothing the spine
+requires has become harder to have by the time it is asked for.
+
+**Risks.** The figures can be met by padding. Count what is asked, then play it. Act II is five times
+the length of Act I, so most of the work is there. New tallied answers can move the endings.
+
+**Protects most:** five endings, no dead ends, the four roads in any order.
+
+**Russell plays here.**
+
+### 9. The shape settles
+
+The pieces become one thing. Waits for decisions 13 and 14, and everything before it.
+
+- In Act III, threads that were always one draw together in the Journal under a line of
+  their own. The length of the journey is shown from here.
+- Each ending takes up what was tied and leaves out, kindly, what was not.
+- A last audit reads the whole game in order for anything told too soon, and the public pages
+  for anything told at all.
+
+**Done when** no save before Act III shows which threads belong together, in the page, the view or
+`strata_state`; every gathered line reads well with any of its threads missing; and the
+longest thread is still unexplained.
+
+**Risks.** The gathering line is where the game is most tempted to explain itself. It
+says that things belong together and not what they mean.
+
+**Protects most:** the spoiler law, public secrecy, old saves.
+
+## Decisions for Russell
+
+Each has a recommendation. Phase 2 can start without any of them.
+
+| # | Decision | Recommendation | For phase |
+|---|---|---|---|
+| 1 | Should L and the live words tell only what the eye could see from the same spot? It narrows an accessibility aid. | Yes, heard all the way round. The fog should be equal, and nobody should hear less than is seen. | 1 |
+| 2 | Hide the number of beats until Act III? | Yes. "2 of 12" tells a new player the size of the whole thing. | 1, 3 |
+| 3 | Should a beat show a question while it is open, and its name and line only after? | Yes. | 3 |
+| 4 | Is the question the boat leaves the Journal's first line? | Yes. Portitor's ten lines do not change. | 3 |
+| 5 | What becomes of a missed thread: settle faint, or stay open for ever? | Settle faint, with no blame and no count. | 3 |
+| 6 | Does the Roundel still name the sleeper at beat 2? | No. Keep the wrong and the four notes. Hold her name and the reason until the roads. | 4 |
+| 7 | Do all eighty Bestiary cards stay open from the start? | Yes, as you ruled. Reword only lines that give away the story, starting with the sleeper's own inspect hint. | 4 |
+| 8 | Does a tied thread earn a quiet hour? | Yes, capped, so that seeking helps and is never needed. | 6 |
+| 9 | Do the map's piers fill in as a place is known? | Yes, by weave alone. The layout stays put. | 6 |
+| 10 | May the 1,126 turns change if a phase needs it? | Only by your word, one phase at a time, with the reason recorded. The plan is to hold it. | 6, 8 |
+| 11 | Fill the later acts with new writing, or by reworking what is there? | Rework first. Write new only where the measure is still short. | 8 |
+| 12 | May a gate on the spine ask for two things at once? | No. Ask that of meetings, marks and side roads. Spine gates stay as they are. | 8 |
+| 13 | Do threads gather only on the stair, or as soon as a player has earned it? | Only on the stair, so the shape arrives late for everyone. | 9 |
+| 14 | Is the longest thread ever explained? | No. | 9 |
+| 15 | Should there be a map of a country you are standing in? | No. The bends are remembered by walking. | none |
+| 16 | Does this file fall outside the public secrecy rule, as DESIGN.md does? | Yes, since it holds no answers. Nothing public should link to it. | none |
