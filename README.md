@@ -87,6 +87,11 @@ Outdoor roads live in `crates/strata-core/assets/maps/*.map`. Check the landing 
 
 Anything random about a run must come from `mix(seed, name)` in `crates/strata-core/src/graph/seed.rs`, never from the game's own dice, or old seeds stop meaning the same world.
 
+### Change what is said aloud
+
+- The live words (`#strata-live`) and L stand in for the picture, and are held to it: no more, and no less. `StrataCountry.around` takes the picture all four ways and says what shows. Give anything new on the map a name in `nearby` in `web/strata-app.js`, by what is drawn of it.
+- `tests/fog.test.js` takes each thing out of the picture to see whether it was there, plays one whole journey, and walks every road by the words alone. When the walk changes on purpose, write the journey again: `cargo run --release -p strata-cli -- --run befriend --seed 42 --trace tests/journey.json`.
+
 ### Change what a controller does
 
 - `web/strata-pad.js` holds all of it: button names and default buttons for each family, how an `id` is recognised, the stick's deadzone, and what each action means on each screen. It never touches the page. Run `node --test tests/*.test.js` after any change (Node only, nothing to install).

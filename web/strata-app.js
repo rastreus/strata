@@ -939,18 +939,30 @@
     syncUI();
   }
 
-  // The map in words, for whoever cannot see it: what can be found here, nearest first.
+  // Whether she has gone through a gate, from either side. Until then it is a gate: where it
+  // leads is said by a sign or by somebody, and never by the gate, on the picture or in words.
+  function isWalked(e) { return way(view.map.id, e.id) in trail.seen; }
+  function gateName(e) {
+    if (isWalked(e)) return e.name;
+    if (view.map.interior) return 'Doorway';
+    if (tileAt(e.x, e.y) === '=') return 'Landing'; // the end of a pier
+    return tileAt(e.x - 1, e.y) === '#' || tileAt(e.x + 1, e.y) === '#' ? 'Door' : 'Gate';
+  }
+
+  // What stands on the map in words, nearest first, each by what the picture shows of it.
   // An opened cache or a creature that has gone is nothing, as in strata-cli's look.
   function nearby() {
     var found = [];
-    function add(x, y, name) {
+    function add(x, y, name, e) {
       var dx = x - view.player_x;
       var dy = y - view.player_y;
-      found.push({ name: name, dx: dx, dy: dy, far: Math.abs(dx) + Math.abs(dy) });
+      found.push({ name: name, x: x, y: y, dx: dx, dy: dy, far: Math.abs(dx) + Math.abs(dy), of: e });
     }
     view.map.entities.forEach(function (e) {
-      if (e.active) add(e.x, e.y, e.name);
-      else if (e.kind === 'portal') add(e.x, e.y, e.name + (e.asks ? ' (asks for ' + e.asks + ')' : ' (locked)'));
+      if (e.kind === 'portal') add(e.x, e.y, gateName(e) + (e.active ? '' : e.asks ? ' (asks for ' + e.asks + ')' : ' (locked)'), e);
+      else if (!e.active) return;
+      else if (e.kind === 'mark') add(e.x, e.y, 'Stack of stones', e);
+      else add(e.x, e.y, e.name + (e.kind === 'npc' && e.beckons ? ' (more to say)' : ''), e);
     });
     view.map.tiles.forEach(function (row, y) {
       for (var x = row.indexOf('H'); x >= 0; x = row.indexOf('H', x + 1)) add(x, y, 'Shrine');
@@ -958,14 +970,59 @@
     return found.sort(function (a, b) { return a.far - b.far; });
   }
 
+  // Of all that, what the eye could see from here by looking all the way round
+  var UNDRAWN = { n: 1, cells: new Uint8Array([2]), bare: 0 }; // a creature whose drawing has not come yet
+  function inSight() {
+    var map = view.map, staged = stage(map);
+    var found = nearby().filter(function (f) { return Math.abs(f.dx) <= Lens.FAR && Math.abs(f.dy) <= Lens.FAR; });
+    var sight = Country.around({
+      map: map, abilities: view.abilities, at: [view.player_x, view.player_y],
+      extras: staged.extras, busy: staged.busy, barred: staged.barred
+    }, found.map(function (f) {
+      if (f.of && f.of.kind === 'npc') return { figure: function (from) {
+        var on = Country.perch(map, f.x, f.y);
+        return { x: on.x, y: on.y, up: on.up, drawn: figureOf(f.of.svg_file, Lens.viewOf(from, on.x, on.y, gazeWanted(f.of, on, from), 48)) || UNDRAWN };
+      } };
+      // The two halves of a shrine share the arch that stands over the first
+      var tile = !f.of ? [tileAt(f.x - 1, f.y) === 'H' ? f.x - 1 : f.x, f.y] : f.of.kind === 'portal' ? [f.x, f.y] : null;
+      return { tile: tile, parts: f.of ? extrasOf(map, [f.of], []) : [] };
+    }));
+    return { found: found.filter(function (f, i) { return f.far <= 1 || sight.seen[i]; }), ground: sight.ground };
+  }
+
+  function wayThere(dx, dy) {
+    return [[-dy, 'north'], [dy, 'south'], [dx, 'east'], [-dx, 'west']]
+      .filter(function (w) { return w[0] > 0; })
+      .map(function (w) { return w[0] + ' ' + w[1]; }).join(', ') || 'here';
+  }
+
+  // The pale track is what the eye follows from one place to the next, so it is told too: how far
+  // it can be seen to run each way from here, or where the nearest of it lies.
+  function road(ground) {
+    function isRoad(x, y) { return ',=dH'.indexOf(tileAt(x, y)) >= 0; }
+    var x = view.player_x, y = view.player_y;
+    if (view.map.interior) return '';
+    if (isRoad(x, y)) {
+      var runs = Lens.COMPASS.map(function (to) {
+        var step = Lens.STEPS[to], seen = 0;
+        for (var n = 1; n <= Lens.FAR && isRoad(x + step[0] * n, y + step[1] * n); n++) if (ground(x + step[0] * n, y + step[1] * n)) seen = n;
+        return seen && seen + ' ' + Lens.NAMES[to];
+      }).filter(Boolean);
+      return runs.length ? 'The road runs ' + runs.join(', ') + '. ' : '';
+    }
+    var best = null;
+    for (var dy = -Lens.FAR; dy <= Lens.FAR; dy++) for (var dx = -Lens.FAR; dx <= Lens.FAR; dx++) {
+      var far = Math.abs(dx) + Math.abs(dy);
+      if (isRoad(x + dx, y + dy) && ground(x + dx, y + dy) && (!best || far < best.far)) best = { dx: dx, dy: dy, far: far };
+    }
+    return best ? 'Road: ' + wayThere(best.dx, best.dy) + '. ' : '';
+  }
+
   function look() {
-    var found = nearby();
-    var text = view.map.name + ', ' + found.length + ' to find. ' + found.map(function (f) {
-      var way = [[-f.dy, 'north'], [f.dy, 'south'], [f.dx, 'east'], [-f.dx, 'west']]
-        .filter(function (w) { return w[0] > 0; })
-        .map(function (w) { return w[0] + ' ' + w[1]; });
-      return f.name + ': ' + (way.join(', ') || 'here') + '.';
-    }).join(' ');
+    var sight = inSight();
+    var text = (view.map.name + ', ' + (sight.found.length || 'nothing') + ' in sight. ' + road(sight.ground) + sight.found.map(function (f) {
+      return f.name + ': ' + wayThere(f.dx, f.dy) + '.';
+    }).join(' ')).trim();
     // Asked twice from one spot it must be said twice, and only a change is spoken.
     liveEl.textContent = liveEl.textContent === text ? text + '\u00a0' : text;
   }
@@ -1323,11 +1380,14 @@
   // Which way each creature looks: along the road it keeps, until you are near, and then at you
   var gazes = {};
   var gazedAt = 0;
+  function gazeWanted(e, on, from) {
+    var near = Math.abs(e.x - view.player_x) + Math.abs(e.y - view.player_y) <= 2;
+    return near ? Math.atan2(from.x - on.x, -(from.y - on.y))
+      : Lens.yawOf(Lens.stance(function (dx, dy) { return going(e.x + dx, e.y + dy); }));
+  }
   function gazeOf(e, on, from, dt) {
     var key = view.map.id + ':' + e.id;
-    var near = Math.abs(e.x - view.player_x) + Math.abs(e.y - view.player_y) <= 2;
-    var want = near ? Math.atan2(from.x - on.x, -(from.y - on.y))
-      : Lens.yawOf(Lens.stance(function (dx, dy) { return going(e.x + dx, e.y + dy); }));
+    var want = gazeWanted(e, on, from);
     if (isReduced || gazes[key] === undefined) return (gazes[key] = want);
     want = Lens.nearest(gazes[key], want);
     var most = Math.PI * dt / 700; // half a turn in seven tenths of a second
@@ -1385,9 +1445,9 @@
 
   // What is on the map but not always there, as the country takes it: caches, stacked stones,
   // a shut way with what it asks on a board, and the shade each creature stands in.
-  function extrasOf(map, barred) {
+  function extrasOf(map, entities, barred) {
     var extras = [];
-    map.entities.forEach(function (e) {
+    entities.forEach(function (e) {
       if (Math.abs(e.x - view.player_x) > Lens.FAR || Math.abs(e.y - view.player_y) > Lens.FAR) return;
       if (e.kind === 'portal') {
         var way = map.interior || tileAt(e.x, e.y) === 'd';
@@ -1403,30 +1463,33 @@
     return extras;
   }
 
+  // Who is about, which tiles have somebody in them, and all the country is to be given besides
+  function stage(map) {
+    var barred = [], met = [], busy = new Set([view.player_x + ',' + view.player_y]);
+    map.entities.forEach(function (e) {
+      if (!e.active || e.kind === 'portal') return;
+      busy.add(e.x + ',' + e.y);
+      // Wherever there is a table the growth round it has been trodden down by the company
+      if (e.kind === 'prop') for (var n = 0; n < 25; n++) busy.add(e.x - 2 + n % 5 + ',' + (e.y - 2 + Math.floor(n / 5)));
+      if (e.kind === 'npc' && e.svg_file) met.push(e);
+    });
+    return { met: met, busy: busy, barred: barred, extras: extrasOf(map, map.entities, barred) };
+  }
+
   function renderOverworld(progress, atTime) {
     var map = view.map;
     var from = follow(atTime);
     var t = breathTime();
     var now = performance.now(), dt = Math.min(60, now - gazedAt);
     gazedAt = now;
-    var barred = [];
-    var busy = new Set([view.player_x + ',' + view.player_y]);
-    var nearPortal = null;
-    var met = [];
+    var staged = stage(map), met = staged.met;
+    var nearPortal = null; // a way she knows, and where it goes: a gate not yet walked keeps that to itself
     map.entities.forEach(function (e) {
-      if (!e.active) return;
-      if (e.kind === 'portal') {
-        var dist = Math.abs(e.x - view.player_x) + Math.abs(e.y - view.player_y);
-        if (dist <= 2 && (!nearPortal || dist < nearPortal.dist)) nearPortal = { name: e.name, dist: dist };
-        return;
-      }
-      busy.add(e.x + ',' + e.y);
-      // Wherever there is a table the growth round it has been trodden down by the company
-      if (e.kind === 'prop') for (var n = 0; n < 25; n++) busy.add(e.x - 2 + n % 5 + ',' + (e.y - 2 + Math.floor(n / 5)));
-      if (e.kind === 'npc' && e.svg_file) met.push(e);
+      if (!e.active || e.kind !== 'portal' || !isWalked(e)) return;
+      var dist = Math.abs(e.x - view.player_x) + Math.abs(e.y - view.player_y);
+      if (dist <= 2 && (!nearPortal || dist < nearPortal.dist)) nearPortal = { name: e.name, dist: dist };
     });
-    var extras = extrasOf(map, barred);
-    Country.look({ map: map, abilities: view.abilities, eye: from, time: t, extras: extras, busy: busy, barred: barred });
+    Country.look({ map: map, abilities: view.abilities, eye: from, time: t, extras: staged.extras, busy: staged.busy, barred: staged.barred });
 
     ctx = pen;
     var inks = { paper: pen.mix(colors.bg), ink: pen.mix(colors.ink), warm: pen.mix(colors.accent) };

@@ -504,9 +504,10 @@ test('the map can be walked by ear: what stops you, who is near, and L for the r
   await page.press('ArrowUp');
   assert.equal(await live(), '', 'open ground is silent, and the place is not said again');
   await at(spots.npc.x, spots.npc.y + 1);
-  assert.ok((await live()).includes(spots.npc.name + ' to the north.'));
+  assert.ok((await live()).includes(spots.npc.name + (spots.npc.beckons ? ' (more to say)' : '') + ' to the north.'));
 
-  // L says all of it, each at the way it really lies, and spends nothing.
+  // L says what can be seen from here, each at the way it really lies, and spends nothing. That it
+  // is neither more nor less than the picture shows is held in fog.test.js.
   const before = await page.run('StrataGame.save()');
   await page.press('l');
   const said = await live();
@@ -514,16 +515,16 @@ test('the map can be walked by ear: what stops you, who is near, and L for the r
   assert.notEqual(await live(), said, 'asked twice, said twice');
   assert.equal((await live()).trim(), said.trim());
   assert.equal(await page.run('StrataGame.save()'), before);
-  const missed = await page.run(text => {
+  const lies = await page.run(text => {
     const v = StrataGame.view();
-    return v.map.entities.filter(e => e.active).filter(e => {
-      const dx = e.x - v.player_x, dy = e.y - v.player_y;
-      const way = [[-dy, 'north'], [dy, 'south'], [dx, 'east'], [-dx, 'west']].filter(w => w[0] > 0).map(w => w.join(' ')).join(', ');
-      return !text.includes(`${e.name}: ${way || 'here'}.`);
-    }).map(e => e.name);
+    const there = [...v.map.entities.map(e => [e.x, e.y]), ...v.map.tiles.flatMap((row, y) => [...row].flatMap((ch, x) => ch === 'H' ? [[x, y]] : []))].map(([x, y]) => {
+      const dx = x - v.player_x, dy = y - v.player_y;
+      return [[-dy, 'north'], [dy, 'south'], [dx, 'east'], [-dx, 'west']].filter(w => w[0] > 0).map(w => w.join(' ')).join(', ') || 'here';
+    });
+    return [...text.matchAll(/([^.:]+): ([^.]+)\./g)].filter(m => m[1].trim() !== 'Road' && !there.includes(m[2])).map(m => m[0]);
   }, said);
-  assert.deepEqual(missed, []);
-  assert.ok(said.includes('Shrine: ') || !(await page.run('StrataGame.view().map.tiles.join("").includes("H")')));
+  assert.deepEqual(lies, []);
+  assert.match(said, /^Tide Village, \d+ in sight\. (?:The road runs|Road:) /);
   assert.deepEqual(page.errors, []);
 });
 

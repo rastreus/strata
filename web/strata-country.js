@@ -993,12 +993,12 @@
     }
     extras.forEach(function (thing) {
       if (thing.shade) shade(eye, thing.x, thing.y, thing.shade);
-      if (thing.name === 'chest' && world.inside) {
-        var shelf = world.block[world.index(Math.floor(thing.x), Math.floor(thing.y))];
-        if (shelf) thing = Object.assign({}, thing, { lift: shelf });
-      }
-      if (thing.name || thing.span) place(eye, thing, time);
+      if (thing.name || thing.span) place(eye, shelved(world, thing), time);
     });
+  }
+  function shelved(world, thing) {
+    var shelf = thing.name === 'chest' && world.inside && world.block[world.index(Math.floor(thing.x), Math.floor(thing.y))];
+    return shelf ? Object.assign({}, thing, { lift: shelf }) : thing;
   }
 
   // An outline is a break in depth, never a slope, and belongs to the nearer thing. Between two
@@ -1108,7 +1108,101 @@
       open: function (u, v) { return u >= 0 && v >= 0 && u < wide && v < high && deep[(v >> 1) * WIDE + (u >> 1)] >= depth; } };
   }
 
+  /* ---------- What there is to see from one place ----------
+     For the words that stand in for the picture. It is taken all four ways, as she would see it
+     by turning round, and whatever shows in none of them is not told. The picture itself decides:
+     a thing is seen if any cell of it is, over what the country has there without it.
+     `scene` is as for `look`, but with the tile she is on, `at`, for an eye. Each of `things` has
+       parts   what stands for it among the extras, if anything does
+       tile    the tile it is, if the country has it already: a gate, a door, a shrine
+       figure  given an eye, a creature as { drawn, x, y, up }
+     A door is seen by its own face, and a gate by its posts. It gives back which of them are
+     seen, and `ground(x, y)`, whether any of that tile's floor is. */
+  var DOTS = { paper: 1, ink: 2, warm: 3 };
+  var FEW = 4; // fewer cells than this of a door are a speck, and nobody would know it
+  function cornerOf(i) { return (i - i % WIDE) * 4 + i % WIDE * 2; } // a cell's first pixel
+  function around(scene, things) {
+    var found = things.map(function () { return false; });
+    var floor = null, world = null, i;
+    var ids = new Uint32Array(4 * CELLS), bare = new Uint32Array(4 * CELLS), under = new Uint32Array(4 * CELLS), over = new Uint32Array(4 * CELLS);
+    Lens.COMPASS.forEach(function (way) {
+      var eye = Lens.eyeAt(scene.at[0], scene.at[1], Lens.yawOf(way));
+      var from = { map: scene.map, abilities: scene.abilities, eye: eye, time: 0, busy: scene.busy, barred: scene.barred };
+      look(from);
+      develop(eye, bare, 2 * WIDE, DOTS);
+      from.extras = scene.extras;
+      world = look(from);
+      var whole = deep.slice(), what = kind.slice();
+      floor = floor || new Uint8Array(world.cols * world.rows);
+      for (var y = Math.max(0, Math.ceil(eye.level)); y < HIGH; y++) for (var x = 0; x < WIDE; x++) {
+        i = y * WIDE + x;
+        if (what[i] || whole[i] > FAR) continue;
+        var side = (x + 0.5 - WIDE / 2) * whole[i] / REACH;
+        var gx = Math.floor(eye.x + eye.fx * whole[i] + eye.rx * side) + PAD, gy = Math.floor(eye.y + eye.fy * whole[i] + eye.ry * side) + PAD;
+        if (gx >= 0 && gy >= 0 && gx < world.cols && gy < world.rows) floor[gy * world.cols + gx] = 1;
+      }
+
+      // Creatures hide one another and whatever is behind them, so they are laid first, the
+      // furthest before the nearest, each in a colour of its own
+      ids.fill(0);
+      develop(eye, under, 2 * WIDE, DOTS);
+      over.set(under);
+      things.map(function (thing, n) { return thing.figure && { of: thing.figure(eye), n: n }; }).filter(Boolean)
+        .sort(function (a, b) { return Lens.ahead(eye, b.of.x, b.of.y) - Lens.ahead(eye, a.of.x, a.of.y); })
+        .forEach(function (f) {
+          figure(eye, f.of.drawn, f.of.x, f.of.y, f.of.up, [0, 0], ids, 2 * WIDE, { paper: f.n + 1, ink: f.n + 1 });
+          figure(eye, f.of.drawn, f.of.x, f.of.y, f.of.up, [0, 0], over, 2 * WIDE, DOTS);
+        });
+      for (i = 0; i < ids.length; i++) if (ids[i] && over[i] !== under[i]) found[ids[i] - 1] = true;
+
+      function hidden(i) { // all four pixels of the cell
+        var p = cornerOf(i);
+        return ids[p] && ids[p + 1] && ids[p + 2 * WIDE] && ids[p + 2 * WIDE + 1];
+      }
+      things.forEach(function (thing, n) {
+        if (found[n] || thing.figure) return;
+        // An extra laid again on a picture a hair deeper takes only the cells where it was in front
+        function laid(parts) {
+          for (i = 0; i < CELLS; i++) deep[i] = whole[i] + 1e-5;
+          kind.fill(9);
+          parts.forEach(function (part) { if (part.name || part.span) place(eye, shelved(world, part), 0); });
+          for (i = 0; i < CELLS; i++) if (kind[i] !== 9 && under[cornerOf(i)] !== bare[cornerOf(i)] && !hidden(i)) return true;
+          return false;
+        }
+        // What stands on a tile of the country's own is taken away, and the picture taken again
+        function missed(tile) {
+          var at = world.index(tile[0], tile[1]), kept = world.stands[at];
+          if (!kept || Lens.ahead(eye, tile[0] + 0.5, tile[1] + 0.5) < -0.8) return false;
+          world.stands[at] = undefined;
+          look(from);
+          world.stands[at] = kept;
+          develop(eye, over, 2 * WIDE, DOTS);
+          for (i = 0; i < over.length; i++) if (over[i] !== under[i] && !ids[i]) return true;
+          return false;
+        }
+        found[n] = laid(thing.parts || []) || Boolean(thing.tile) &&
+          (world.block[world.index(thing.tile[0], thing.tile[1])] ? faced(world, eye, thing.tile, whole, what, hidden) : missed(thing.tile));
+      });
+    });
+    return { seen: found, ground: function (x, y) { return Boolean(floor[world.index(x, y)]); } };
+  }
+  // Whether any of a house or vault door is in the picture, and not only the wall or eaves over it
+  function faced(world, eye, at, whole, what, hidden) {
+    var cells = 0, i;
+    for (var col = 0; cells < FEW && col < WIDE; col++) Lens.cast(eye, col, FAR, function (x, y, from) {
+      if (x !== at[0] || y !== at[1]) return false;
+      var y0 = Math.max(0, Math.ceil(Lens.row(eye, 1, from) - 0.5)), y1 = Math.min(HIGH, Math.ceil(Lens.row(eye, 0, from) - 0.5));
+      for (var row = y0; row < y1; row++) {
+        i = row * WIDE + col;
+        if (what[i] === 1 && Math.abs(whole[i] - from) < 1e-3 && !hidden(i)) cells++;
+      }
+      return true;
+    });
+    return cells >= FEW;
+  }
+
   var api = {
+    around: around,
     LANDS: LANDS, MODELS: MODELS, PAPER: PAPER, INK: INK, WARM: WARM, NONE: NONE, FIGURE: FIGURE,
     perch: perch, prepare: prepare, look: look, develop: develop, figure: figure, cutOut: cutOut, landing: landing, shut: shut, rock: rock, survey: survey, cutOf: cutOf, tone: tone, deep: deep, kind: kind
   };
