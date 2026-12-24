@@ -7,7 +7,7 @@ the first correction shared one directory. Gzip level 9. CLI process wall times 
 Discard one warmup, report medians of seven walkthroughs and three matrices per
 mode (six profiles × seeds 42, 7, 1234). Require victory, twelve beats and five
 distinct endings per matrix. Step time is the median of nine in-process
-replays after warmup (from the final rows on, of nine processes), 4,268 commands each since the split, previously 3,763 (Befriend 42 including NewRun).
+replays after warmup (from the final rows on, of nine processes), 4,315 commands each since phase 8, previously 4,268 and 3,763 (Befriend 42 including NewRun).
 In brackets, from the controls on: play alone, plus the one NewRun.
 Check final save equality outside the timer. Recheck small deltas across runs.
 Use `--native speed` for the optimized CLI and `--slice` for the Blood
@@ -114,3 +114,4 @@ unseen paint per step with motion on), reject it, and close the climb at the con
 | [fog-phase6](fog-phase6.json) | release | 682394 | 244598 | 8.129 | 9.372 | 8.635 | 1126 | 0.165 | 0.167 | 574.3 (561.4 + 56 µs) | browser step 18.8 µs, opening 38 | 1455 → 156 |
 | [fog-phase7](fog-phase7.json) | release | 725900 | 259096 | 13.055 | 9.692 | 8.381 | 1126 | 0.194 | 0.202 | 699.7 (682.5 + 74 µs) | browser step 20.0 µs, opening 48 | 1455 → 156 |
 | [fog-phase7](fog-phase7.json) | release | 725900 | 259096 | 13.055 | 9.692 | 8.381 | 1126 | 0.194 | 0.202 | 699.7 (682.5 + 74 µs) | browser step 20.0 µs, opening 48 | 1455 → 156 |
+| [fog-phase8](fog-phase8.json) | release | 834125 | 294134 | 8.445 | 9.594 | 9.416 | 1126 | 0.288 | 0.302 | 902.2 (884.9 + 75 µs) | browser step 29.8 µs, opening 47 | 1455 → 156 |

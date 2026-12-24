@@ -41,7 +41,7 @@ const [file, first, reference, ...others] = process.argv.slice(2);
 const candidate = host(file);
 const read = path => JSON.parse(readFileSync(path, "utf8"));
 const commands = candidate.prepare(read(first));
-assert.equal(commands.length, 4268);
+assert.equal(commands.length, 4315);
 const init = measure(() => {
   for (let i = 0; i < 100; i++) candidate.wasm.game_init(42, 0);
 }, 100);

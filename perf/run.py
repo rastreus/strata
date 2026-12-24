@@ -53,8 +53,8 @@ def measure(target):
     read(*native, "--example", "steps")
     # One process replays for some 10 ms, and a single slow one once moved this by 40%.
     replays = [json.loads(read(cli.parent / "examples/steps")) for _ in range(9)]
-    assert all(r["commands"] == 4268 for r in replays)
-    step = dict(commands=4268, **{k: [median(r[k]) for r in replays] for k in ("ns", "new_run_ns")})
+    assert all(r["commands"] == 4315 for r in replays)
+    step = dict(commands=4315, **{k: [median(r[k]) for r in replays] for k in ("ns", "new_run_ns")})
     data = dict(wasm=len(wasm), gzip=len(gzip.compress(wasm, 9, mtime=0)),
                 shipped_match=wasm == Path("web/strata.wasm").read_bytes(),
                 wasm_s=wasm_s, cli_s=cli_s, steps=step)
@@ -115,7 +115,7 @@ browser = f'browser step {median(d["browser_us"]["step"]):.1f} µs, opening {med
 slice_result = browser if slice_result == "—" else f"{browser}; {slice_result}"
 opening = " → ".join(map(str, d.get("opening_bytes", []))) or "—"
 new_run = median(d["steps"]["new_run_ns"])
-play = (median(d["steps"]["ns"]) * 4268 - new_run) / 4267
+play = (median(d["steps"]["ns"]) * 4315 - new_run) / 4314
 row = (f'| [{args.label}]({dest.name}) | {args.native} | {d["wasm"]} | {d["gzip"]} | '
        f'{d["wasm_s"]:.3f} | {d["cli_s"]:.3f} | {median(d["walk"])*1000:.3f} | '
        f'{d["victory"]["turns"]} | {median(d["matrix"]):.3f} | {median(d["heed"]):.3f} | '
