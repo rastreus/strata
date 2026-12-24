@@ -212,7 +212,7 @@ The pilots still follow up the errands they took. The walkthrough and
 both matrices match `60d1ffd` byte for byte. No planting moved in seeds
 0 through 199. Four views in the Shallows and one on the Rim now show
 the stones sooner. The five views and the check against the old pictures
-are in result.txt.
+are in result.txt at `bcf306c`.
 
 ### 6. What seeking earns
 
@@ -234,7 +234,7 @@ with the chimes. An hour that comes due at Crown Basin may add turns to the pinn
 **Protects most:** the turn count, five endings, old saves.
 
 **Built 2026-12-24,** by two hands. The first job stopped on a fault in its own tools with half
-of this uncommitted. result.txt says what was kept and what was done over.
+of this uncommitted. result.txt at `df93812` says what was kept and what was done over.
 
 - A tie makes a quiet hour due once, and only once however it is unpicked. It shares the one
   spare hour with meetings. Lessons taken and hours already paid may not have passed the number
