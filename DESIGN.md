@@ -54,7 +54,8 @@ phone). Strata is a one-screen game, as if it were built for a Game Boy or a Pla
 - **Text appears once.** What is drawn is not printed again. A second copy is for
   whoever cannot see the first, and is never seen.
 - **The map shows only where you have been.** A place or a road comes onto it when you
-  walk there. Before that it is absent, not outlined.
+  walk there. Before that it is absent, not outlined. What counts as having been, surface
+  by surface, is under The unknown.
 - **The screen and its buttons are one device**, held in two hands, with no gap to
   reach across.
 
@@ -117,6 +118,129 @@ first meeting, and let anyone who gives directions follow the parcel in hand.
 Give each act a branch close to the spine. Let a small errand leave a
 mark, a piece of local knowledge and a more loyal companion. Its answers
 can tip the Roundel toward an ending. No crossing ever counts them.
+
+### The unknown
+
+The law of what the game holds back (the owner's direction, 2026-12-24). The player
+is meant to wander, wonder, and work it out. Strata asks before it answers, and what it
+means takes shape late. Most of this is still to be built.
+
+**The fog.** Visited means the traveller has been there. A name overheard, a sign read
+from the road and a gate seen from the near side are not visits. Each surface keeps to
+that in its own way:
+
+- **The Journal's map.** A place you have stood in is a pier. A way you have walked is a
+  span. There is no outline, no gap left waiting, and no count of what remains. The map
+  never marks where a question leads.
+- **Been is not known.** A new pier stands in thin weave, and fills as you come to know
+  the place: its people met, its marks read, its questions answered. No number says how
+  far along it is.
+- **The country.** What the eye can see from here, now. No map of a country is kept
+  or offered. The bends are remembered by walking them.
+- **Names.** A place is named on the picture when you step into it. Someone may speak
+  of it sooner, and that is hearsay. A gate you have not been through wears its sigil and
+  not its destination. A mark you have not stood on is a stack of stones.
+- **The ear.** Whoever plays by the live words is told what the eye could see from the
+  same spot, by the same names, and no less. The fog is the same depth for both.
+- **The desk** offers roads you have walked. **The Bestiary** counts creatures you have
+  met, and all eighty stay open to read.
+- **The state layer** is complete about what is here and what can be done with it. About
+  what is ahead it says what the picture says.
+- **The public pages** show none of it, and do not mention that there is fog.
+
+**The Journal asks before it answers.** It keeps questions as well as places.
+
+- **A beat opens as a question and closes as a line.** While you are in it the Journal
+  holds what is being asked of you. What it was called, and what it came to, are
+  written when it closes.
+- **An oddity noticed is a thread.** Something is out of place, and nobody explains it.
+  Once you have stopped for it, the Journal keeps the question in a line, as you would put
+  it to yourself, with the place you met it. It never says what to do.
+- **A thread is loose, tied, or gone by.** Tied, it keeps the question and gains what
+  you found. Gone by, it settles faint on the page, with no blame. There is no total, no
+  percentage and no tick.
+- **Oddity before errand.** A side road starts as something seen or heard that is wrong,
+  before anyone asks for help with it. Whoever asks says what is wrong, not what they will
+  pay. What the player notices alone counts the same as what was asked.
+- **Every question kept has an answer in this journey.** The seed deals the oddities, so
+  a thread is held only where the seed has also dealt a way to tie it. Something odd
+  with no answer may still stand in the country. The Journal does not take it up.
+- **The spine can be asked about. The ribs are noticed.** Directions still follow the
+  parcel in hand, and the player always has one next thing to do. Nobody gives
+  directions to a wonder.
+- **An empty page is empty.** A section arrives with the first thing in it.
+
+**Curiosity is paid in kind.** What seeking earns, and where:
+
+- **Something to say, wherever it matters.** What you found out becomes an answer you could
+  not have given, to somebody who did not expect it. This comes first and is the most
+  common.
+- **A quiet hour, at rest.** A thread tied is an hour earned, as a meeting is, and is spent
+  on a stat or a road in the same way.
+- **A more forthcoming country, where the thread was tied.** Its people say more to someone
+  they know, and tell you sooner what is odd there.
+- **A mark on the place itself,** and a companion who was there and is closer for it.
+  Sometimes a shorter way, never the only one.
+- **Never a toll.** No gate asks for a thread and no crossing counts them. What seeking
+  earned is never priced beforehand, and a player who seeks nothing can still finish.
+
+**Nobody has all of it.** People and creatures each know a part, and some of them
+are wrong.
+
+- **Truth is local.** Told where it happened, a thing is right. Carried abroad, it is
+  wrong in one particular. A player who notices the rule can use it, and nobody
+  states it.
+- **Two accounts stand side by side.** When they disagree the Journal keeps both, with who
+  said each, and does not choose. Going to look is what settles it.
+- **A creature knows by its nature.** Sonus has what was said aloud. Somnus has what goes on
+  underneath. Gravitas has what was carried, and who by. Silentium has what was
+  left unsaid. Vigilia has what was seen.
+- **Who leads changes what you notice.** The same mark, or the same stranger, gives one
+  half to one companion and the other half to another. A mark may wear a sigil as a gate
+  does, for something more and never for passage.
+- **Growth is a second look.** A road learned opens what was passed before it was
+  learned. Raising a companion is also a way of finding out, and what you have found
+  out is a reason to raise one.
+- **It coalesces.** Late in the journey people have heard each other. What was a scrap in
+  one mouth is a sentence in the next.
+
+**Mystery and difficulty rise together.** Both follow the chimes heard, never the order of
+the countries, so the four roads stay free.
+
+- **One, then two, then all.** The shore asks one thing at a time. On the four
+  roads the thing asked takes two you know, held together. The stair asks for everything
+  and teaches nothing new.
+- **Questions open, then cross, then meet.** On the shore they are separate and small. On
+  the roads one turns out to touch another. On the stair hardly any are new, and the old
+  ones answer each other.
+- **It is measured.** What a journey asks, and how often a thread is touched, is counted by
+  act over the same routes each time. Neither falls from one act to the next. Raise the
+  later acts before thinning the first.
+- **The score already does this.** Few, uneven notes at first, five even ones by four chimes. The
+  country thickens on the same clock as the music.
+
+**The shape comes late.** Until the third act the player has pieces, in the order they were
+found, and nothing says which belong together.
+
+- **On the stair the threads gather.** Those that were one thing all along draw together
+  under one line, and only then. The piers stand in full weave where they have earned it.
+- **The length of the journey is not given.** How many beats there are, and how many are
+  left, is not shown or spoken before the third act.
+
+**The game keeps its own secrets.** The public pages hold the answers back from a reader.
+Strata holds them back from its player, on the same terms, until they are earned.
+
+- **Ask, then hint, then show.** The wrong is felt on the shore. Who it concerns, and why,
+  comes together on the roads, from more than one mouth. What it costs is seen on the stair.
+- **Nothing is told that has not been wondered about.** An answer arriving before its question
+  is moved later or cut.
+- **Held back, never hidden badly.** What to do next, how to play, and what a choice costs in
+  health or goods are always plain. A shut door still promises both its halves at the
+  first meeting. Only what it all means is withheld.
+- **One thing is never explained.** The longest thread is met, more than once, and left with
+  the player.
+- **This file says what kinds of question there are.** What any one of them means is written in
+  the graph and nowhere else, so a reader who comes here first loses nothing.
 
 ### The distance between places
 
@@ -353,7 +477,9 @@ at the title.
   through that same height lens, joined by bridged spans. It begins as one pier on
   empty paper. A place rises when you first set foot in it, and a span is laid
   when you walk it. The Rim's own way home is one of these: open once Mola wakes,
-  drawn once it is walked. The page keeps this beside the save, never in it.
+  drawn once it is walked. The page keeps this beside the save, never in it. A pier's
+  weave starts thin and fills as the place is known. That is worked out from the save each
+  time it is drawn, and is not kept anywhere.
 - **Seated reading surfaces, legibility first.** Opaque reading surfaces — the
   overworld top bar (with a slightly deeper, gently breathing seat beneath the
   lead sigil), toasts, dialogue boxes, the battle log, and the menu panel and
@@ -520,6 +646,7 @@ Three pages, and no fourth without a reason:
   quoted as he says them, and nothing is told that he would not tell: not where the
   journey goes, how it ends, who is asleep, or that there is anything to find out. It adds the names of the shore and the four countries, no other place, and
   one inhabitant of each who gives nothing away. `tests/site.test.js` reads it for slips.
+  The game keeps the same counsel with its own player, under The unknown.
 
 What they share:
 
