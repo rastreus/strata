@@ -1,114 +1,87 @@
-Phase 26 — Shared console budgets and cross-platform save interchange
-25 December 2026 · main · from 4df394a · not pushed
+Phase 27 — Three budget misses
+25 December 2026 · main · from eb31104 · not pushed
 
-One budget table from PLAYDATE.md governs both shipping Blood builds,
-and saves round-trip byte-identically between browser localStorage
-(strata-save-v1) and Playdate /Data/com.rastreus.strata/journey.json
-across Act I, Act II, Act III, and all five endings. No budget number
-in PLAYDATE.md changed. This closes the Blood arc.
+Twenty of the twenty-two checks pass. Pictures fit on both platforms.
+Two misses remain for Decision 18. Neither PLAYDATE.md nor the numbers
+in perf/budgets.json changed. The record is in perf/p27-budgets.json,
+perf/p27-picture.json and perf/LEDGER.md.
 
 
 WHAT LANDED
 
-9733f7c  perf/budgets.json holding PLAYDATE.md’s 11 budgets, wired into
-         blood/turns/budgets.py, blood/frames.mjs, blood/playdate/art.mjs,
-         blood/playdate/verify.py, and perf/playdate.py.
-462989d  blood/browser/probe.c (wrapped malloc/calloc/realloc/free/
-         posix_memalign probe, excluding host scratch) and
-         blood/browser/budgets.mjs (padded LEB128 frame scan, shadow-
-         stack painting, journey heap, grown caches, Chrome turn frames).
-6f5423a  perf/budgets.py enforcing perf/budgets.json against PLAYDATE.md
-         verbatim across Blood Playdate and Blood WASM, keeping Phase 22
-         hardware measurements separate.
-259c2ff  blood/play/interchange.c, blood/play/arm_interchange.py,
-         blood/play/interchange.sh, and tests/interchange.test.js
-         proving live browser <-> Playdate save interchange.
-3689e42  True continuation in both directions across all Act I–III
-         overworld checkpoints and full-body Wasm stack-store scanning.
-(head)   perf/p26-budgets.json, perf/LEDGER.md, blood/README.md,
-         PLAN.md, and result.txt.
+Playdate frame  MISS   20 ms
+                Unicorn, Cortex-M7 at 168 MHz, two cycles an instruction
+                44.80 median / 99.25 worst -> 39.65 / 78.73 ms.
+                An axial ray has one moving coordinate. A rigid cut
+                samples columns once. Lines that share depth, dither
+                and source row share a coverage check. Read a single
+                byte or word when it holds the whole sample.
+                Ground, stands and outline still cost too much.
 
+Console         OWED   PDU1-Y011515
+                Phase 22 measured 55.978 median / 97.662 worst ms over
+                213 journey frames. The Mac saw the console in disk
+                mode. Both runs of blood/playdate/profile.py stalled
+                in mkdir before copying the profiler. No new hardware
+                time or speedup claimed. A paired run is still owed.
 
-SHARED BUDGETS (perf/p26-budgets.json; PLAYDATE.md unchanged)
+Wasm journey    MISS   65,536 B
+                248,952 -> 166,224 B maximum live. Keep the ten parts
+                in the view and edit them there. Release oversized
+                scratch after each turn. Rewriting every part on every
+                turn exceeded both road limits. The retained version
+                asks at most 17 times for 13,720 B on a road.
+                Blood 0.0.22's handle table alone requests 65,608 B.
+                The longest contiguous view was 56,685 B. The journey
+                loop measures after commands. Saving is a separate
+                check and the last save stays readable.
+                Fixed overlapping forward copies in the Arm instrument
+                and a detached save buffer in the Wasm budget probe.
 
-Blood Playdate  10/11 MET, 1 MISS (Unicorn Cortex-M7 @ 168 MHz, 2 cy/instr;
-                STM1 manifest; clang .su call graph).
-                MISS  frame_ms: 44.80 med / 99.25 worst ms (budget 20 ms).
-                      Separate hardware note (perf/console-phase22.tsv,
-                      PDU1-Y011515 OS 3.1.2): 32.188 min / 55.978 med /
-                      97.662 worst ms over 213 journey frames.
-                MET   turn_ms 0.306 / 3.966 ms; stack 4,608 rt / 5,984
-                      static B; one_stack 1,808 B; journey 55,320 B;
-                      core 313,792 B peak; pictures 6,486,348 B (grown.bin);
-                      step_asks 12; step_bytes 13,400 B; save_ms 8.533 ms;
-                      start_ms 2.417 ms.
-
-Blood WASM      9/11 MET, 2 MISS (Node 24 + wrapped malloc probe +
-                uncompressed web/strata-country.js + headless Chrome).
-                MISS  journey: 248,952 B max live (budget 65,536 B).
-                      Host retains ViewWriter’s 10 cached JSON sections
-                      plus view, events and save buffers for JavaScript.
-                MISS  pictures: 30,767,729 B (budget 8,388,608 B).
-                      web/strata-country.js keeps uncompressed Float32Array
-                      cuts and Uint16Array summed-area views on grown.
-                MET   frame_ms 1.10 / 11.30 ms (142 frames); turn_ms 0.0042 /
-                      0.0875 ms; stack 4,152 B (load; step 3,952 B);
-                      one_stack 1,440 B (fn 177); core 1,376,256 B linear
-                      (258,528 B heap peak); step_asks 7 / 17; step_bytes
-                      1,136 / 13,720 B; save_ms 0.0353 ms (cold 0.530);
-                      start_ms 0.0282 ms (cold 3.455).
+Wasm pictures   MET    8,388,608 B
+                30,767,729 -> 6,144,593 B on grown. Keep the exact
+                float depths within each row's occupied span. Four
+                figure cells share a byte. Count coverage and ink on
+                demand. Limit old cuts and sides across crossings.
+                The probe charges all 16 angles of 15 models and all
+                48 views of five people. Browser-managed image memory
+                and temporary decoding are outside that measure.
+                The shared gate now fails a picture regression.
 
 
 THE GATE
 
-Interchange     Live Chrome localStorage['strata-save-v1'] <-> Playdate
-                /Data/com.rastreus.strata/journey.json (tests/interchange.test.js,
-                4/4 passed): 12 checkpoints across Act I (11, 35, 246),
-                Act II (711, 1306, 1799, 2354, 2905, dialogue, battle), and
-                Act III (4062, 4311), alternating OS 3.1.2 non-overwriting
-                and POSIX rename, with true continuation forward on both
-                platforms; Playdate-originated journey -> browser -> back;
-                all 5 endings across Victory and ContinueAfterVictory;
-                legacy map_revision/heard migration and old.tmp recovery.
-                No leftover new.tmp or old.tmp.
-Arm Unicorn     sh blood/play/interchange.sh: all 5 checkpoints byte-
-                identical on Cortex-M7 (disk.over = false): act1_doorstep
-                3,512 B, act2_grown 6,545 B, act3_quiet_rim 22,334 B,
-                ending_chord 25,645 B, ending_continue 25,647 B; max
-                stack 5,412 B (<= 10,000 B).
-Node and Chrome 247 passed, 0 failed, 0 skipped. Files run serially.
-                All 67 rest views pixel-exact. No reference rewritten.
-                Fog by eye and ear, parity, WebMCP, wasm, interchange.
-Site            Served under /strata/. Viewed desktop (1440) and phone
-                (390, 320) screenshots of play, bestiary and country in
-                light and dark themes. Zero overflow or console errors.
-Wasm            sh build-wasm.sh rebuilt web/strata.wasm byte-identically
-                (rebuilt_matches: true).
+Node and Chrome 248 passed, 0 failed, 0 skipped, serially. The parent
+                passed 247. Two Bestiary timeouts under concurrent load
+                and one short motion sample passed on isolated retries
+                and in the clean final run. All 67 rest views exact.
+                No reference rewritten.
+Playdate        213 poses from scenes and 213 from streamed maps,
+                2,658,240 B each, zero differences. Live staging through
+                the seam checked on 213 poses and 98 sweep frames.
+                Scene bytes, map art, sweep and Rust frames unchanged.
+Browser         All 12,330 canvas comparisons in perf/pixels.mjs matched
+                eb31104 across five still and moving cases.
+                All 832 cuts compared twice across eviction and 1,440
+                figure projections compared with eb31104. No difference.
+Wasm            Rebuild byte-identical. Init and 4,315 commands with
+                identical view, events and save bytes against eb31104.
+Interchange     All four browser tests and five Arm checkpoints passed.
+                Older saves, storage keys and ABI preserved.
+Site            Served under /strata/. Reviewed all three pages at
+                1440, 390 and 320 in both themes. No overflow or console
+                errors. Theme persistence and reduced motion passed.
 Walkthrough     Seed 42, 1,126 turns, 12 beats, victory.
 Matrices        18 plain, 18 heed, all five endings in each.
-Cargo           153 passed, 0 failed.
-Blood           0.0.22, check, lint and 51/51 tests (pinned library’s
-                Collision copy advice remains). Core (blood/gate.sh),
-                picture (blood/playdate/gate.sh) and play (blood/play/gate.sh)
-                gates open. 544 tiles and 258,404 paths matched.
-Mistakes        18 seeded in scratch copies, 18 caught (plus comment-only
-                control passed). 10 budget mutations: budgets.json drift,
-                Wasm single-fn stack, Wasm runtime stack, step_asks,
-                step_bytes, core memory, turn_ms, Chrome frame_ms, Playdate
-                pictures, Playdate turn_ms. 8 interchange mutations: 1-byte
-                flip, dropped localStorage.setItem, broken old.tmp recovery,
-                broken non-overwriting rename fallback, crank sending Move,
-                broken ContinueAfterVictory, broken map_revision migration,
-                and corrupted byte in Arm Cortex-M7 save.
+Cargo           153 passed.
+Blood           0.0.22, check, lint, 51 tests. The pinned library's
+                Collision advice remains. Core, picture and play gates
+                open. 544 tiles and 258,404 paths matched.
+Mistakes        13 seeded in scratch copies, 13 caught. Budget drift,
+                Wasm step bytes, asks, single frame of stack, linear
+                memory, frame time and pictures, Playdate pictures,
+                one flipped frame bit, omitted threads, wrong menu
+                cursor, a dropped cell bit and altered depth. Clean
+                controls passed.
 
-
-LEFT OPEN (closing the Blood arc)
-
-No console attached here. Still open outside Phase 26:
-- Phase 23’s hardware rehearsal and hardware save checks on physical
-  Playdate PDU1-Y011515.
-- One solo run of StrataRehearsal.pdx in the Playdate Simulator.
-- Russell’s hands-on sign-off on crank feel and LCD dither crawl.
-- Russell’s Decisions 18 (Playdate frame_ms miss, plus WASM journey and
-  pictures misses recorded above) and 19 (crank uses).
-No push.
+No console rehearsal or hands-on LCD judgement. No push.
