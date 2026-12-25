@@ -262,26 +262,37 @@ tables for that are 66 KB a view.
 
 ### Rust or Blood
 
-**Rust, for `thumbv7em-none-eabihf`.** The core is some twelve thousand lines of Rust with
-no system under it. It builds for the console as it stands and plays the same game there. A shell is
-a static library, a short C shim for the entry, and hand-written bindings to the few
-dozen functions it calls. The known binding, `crankstart`, calls itself experimental and
-has been quiet since 2024, so it is something to read and not to stand on. What Rust costs here is the
-stack: `serde` and `alloc` were not written for 10 KB, and it has to be watched in every build.
+**Decision 17 — settled by Russell, 2026-12-24:**
 
-**A port to Blood is not a route.** It means writing the game again: the core, its graph and parser,
-and every proof that they play the same. The Blood in `blood/` is two small kernels, checked against
-the Rust and not shipped.
+> "I want it all in Blood. Use playdate-blood. And then I also want the Playdate
+> design considerations to be folded back into the WASM web implementation. It
+> should be the same game experience across the different deployment platforms
+> in that regard."
 
-**A Blood shell over the Rust core** can be made, since both compile to the same kind of object. It buys
-a good library, 559 of the 568 functions, and flat state that suits this machine. It costs a
-second toolchain, a build pinned to Blood 0.0.22 by a script that rewrites its output, and a seam of C
-across which every part of the view has to be flattened by hand. For a shell with little in it that
-could be worth it. This shell is mostly a renderer that wants the core's types and tables, so it is not.
+- **Target architecture:** Strata moves completely to Blood — on Playdate via
+  Jakub Kozłowski's `kubukoz/playdate-blood` (pinned at
+  `f46b99d8e744077fa4fadec8e605097d991db24d`, Apache License 2.0), and on the web
+  via Blood's `wasm32-unknown-unknown` target behind the existing plain
+  HTML/CSS/JS shell.
+- **New standing of the Rust implementation:** `crates/` and Phase 15's Rust
+  Playdate shell (`playdate/src/`) are now the **reference oracle and hardware
+  baseline** — the byte-identical battery, the seed-42 journey (1,126 turns,
+  12 beats, victory), the matrices (all 5 endings), and the browser save format
+  are the specification every Blood slice must match. No further Rust-shell
+  effort is spent.
+- **The route forward:** Phases 17–26 in [PLAN.md](PLAN.md) — Blood core I–V
+  against the Rust oracle, Playdate Blood shell I–II over `playdate-blood`,
+  Blood to WASM behind the web shell (retiring `crates/strata-wasm` only once
+  the full battery passes whole), design-parity folding Playdate's one-frame
+  and page-turned rules back into the web shell (fixing Phase 15's dialogue
+  defect and the web shell's scrolling DOM overlays), and shared console
+  budgets with cross-platform save interchange.
 
-What is worth taking from `playdate-blood` is its habits: the 2,000-byte mark, a state of known
-size, and an `update` that says when nothing was drawn. Its Bone Marrow is turn-based, and the
-closest thing to a model.
+Earlier audit note (kept for context): `playdate-blood`'s habits — the
+2,000-byte stack mark, a flat `@repr(C)` state of known size, and an `update`
+that returns `false` when nothing was drawn — now govern the Blood shell
+directly. Decisions 18 (moving frame rate / picture cost) and 19 (crank uses)
+remain Russell's.
 
 ## Phase 14 · From source to a cartridge
 
@@ -765,3 +776,11 @@ sprites, or the game core.
 | `MOVW`/`MOVT` relocs / `.f64` VFP | 0 / 0 (P15) | 0 / 0 | 0 / 0 |
 | Hardware `mem alloced` / `reserved` | 921,324 / 5,260,480 B (boot) | 114,072 / 141,344 B | 80,160 / 143,392 B |
 | Hardware `develop` + `present` (ms, med / max) | 3.608 / 4.064 ms (`draw_develop` 3.002 + `present` 0.606, P15) | n/a | 4.621 / 4.855 ms (naive Bayer + `write_frame` + `draw_bar`) |
+
+### Route forward (Slice 3)
+
+See [PLAN.md](PLAN.md) Phases 17–26 for the full Blood arc, oracle gates, and
+the Phase 16 web-shell mode-by-mode audit. One non-negotiable UI rule from
+Russell's console play (2026-12-24 22:15): **talking must stay seated beneath
+the picture on the same screen, never becoming a separate navigation page**, and
+all long prose/lists/menus page-turn in frame instead of scrolling or shrinking.

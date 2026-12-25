@@ -1,122 +1,124 @@
-Phase 15 — Strata on the real console
-24 December 2026 · main · from 39a16eb · not pushed
+Phase 16 — Blood, all of it: the card, the playdate-blood spike, and the port plan
+24 December 2026 · main · from 470902b · not pushed
 
-Strata boots, renders the Doorstep, plays the shore opening, overwrites its
-JSON save on the data disk, and resumes via Continue on a physical Playdate
-(PDU1-Y011515, Playdate OS 3.1.2). Zero changes were made to the game. Three
-Playdate-OS-only bugs were found on real hardware and fixed inside playdate/.
-Decisions 17–19 remain marked as Russell’s.
+Russell settled decision 17 on 2026-12-24: all of Strata moves to Blood — on
+Playdate through kubukoz/playdate-blood, and on the web through Blood's WASM
+target — with the Playdate design considerations folded back into the web shell
+for one unified experience across platforms. The Rust implementation and phase
+15's Rust Playdate shell now stand as the reference oracle and hardware
+baseline. Zero changes were made to the game. Decisions 18–19 remain marked as
+Russell’s.
 
 
 WHAT LANDED
 
-737f4c3  Install Strata.pdx on Playdate PDU1-Y011515 and record device state
-         (playdate/device.py, PLAYDATE.md).
-5802aba  Record Playdate crashlog: OS 3.1.2 does not relocate MOVW/MOVT pairs
-         (PLAYDATE.md).
-09fbd4e  Rebuild core/alloc with +no-movt (-Zbuild-std=core,alloc) and post-link
-         MOVW/MOVT guard; boot Strata cleanly to the title screen
-         (playdate/build.sh, PLAYDATE.md).
-2c12d78  Measure real Playdate hardware frame times and heap via
-         StrataMeasure.pdx; fix fpv5-sp-d16 UNDEFINSTR crash (-fp64,-d32 +
-         post-link VFP guard) and Playdate rename() overwrite bug (old.tmp
-         backup-and-rename fallback in store()) (playdate/Cargo.toml, build.sh,
-         link.sh, shim.c, src/sys.rs, src/lib.rs, src/land.rs, src/game.rs,
-         device.py, PLAYDATE.md, perf/LEDGER.md).
-c00f664  Play the full opening on unmodified Strata.pdx over serial btn,
-         inspect 12 hardware screenshots, verify 3,512-byte save overwrite
-         against web/strata.wasm, and verify Continue reload round-trip
-         (playdate/device.py, PLAYDATE.md).
-         Then this report and the phase record in PLAN.md.
+73c94d4  Slice 1 — The launcher card (playdate/card.mjs, playdate/pdxinfo,
+         playdate/build.sh, PLAYDATE.md, perf/LEDGER.md). Pure Node, zero
+         packages, deterministic 1-bit adaptation of ../rastreus.github.io/
+         og-image.mjs: "Strata", italic "rastreus.com" at the same width, Mola
+         Strata asleep (avatar.svg, shut eye) in a circular medallion, four
+         Bayer chime layers [2, 5, 8, 13], solid ink right-edge chime bars in a
+         1-block paper halo, no other words. Wired via imagePath=launcher.
+a4e25b1  Slice 2 — The playdate-blood spike (blood/playdate-spike/,
+         PLAYDATE.md, perf/LEDGER.md). Pinned kubukoz/playdate-blood at
+         f46b99d8e744077fa4fadec8e605097d991db24d (Apache License 2.0) via
+         fetch.sh and blood pkg lock / package.lock. Verified examples/
+         bloodstream (sim, device, hardware boot on PDU1-Y011515) and built +
+         measured StrataSpike (flat @repr(C) Blood shape proof drawing the
+         Doorstep 200x120 tone fixture through playdate.Graphics on hardware).
+(below)  Slice 3 — The port plan (PLAN.md, PLAYDATE.md, result.txt). Recorded
+         decision 17 (Russell, 2026-12-24), kept decisions 18–19 as Russell’s,
+         updated the Rust shell’s standing as oracle and hardware baseline,
+         added the Blood arc (Phases 17–26) with named Rust-oracle gates, and
+         documented the mode-by-mode web shell audit (including Russell’s
+         2026-12-24 22:15 catch that dialogue must stay beneath the picture on
+         the same screen).
 
 
 WHAT WAS CHECKED
 
-Zero changes       git diff --stat 39a16eb is empty across crates/, web/,
-                   index.html, bestiary/, country/, pieces.js, dex.js, blood/,
-                   tests/, README.md, llms.txt, llms-full.txt, views/,
-                   blink.js, theme.js, webmcp.js and perf/playdate/.
-Device as found    /dev/cu.usbmodemPDU1_Y0115151, serial PDU1-Y011515, target
-                   dvt1, pcbver 0x01, OS 3.1.2 (build 213590), SDK 3.1.2,
-                   pdxversion 30101, battery 46.67%, data partition 3.4 Gi
-                   total / 1.1 Gi used / 2.3 Gi free (32%). Pre-existing
-                   crashlog.txt (Jan 2024) and errorlog.txt (Mar 2023) noted.
-Hardware bugs      1. OS 3.1.2 loader does not relocate R_ARM_THM_MOVW_ABS_NC /
-                      R_ARM_THM_MOVT_ABS (cfsr=0x00000082, mmfar=0x0007f8b8 in
-                      alloc::fmt -> core::fmt::write). Fixed with
-                      -Zbuild-std=core,alloc + guard (0 MOVW/MOVT).
-                   2. STM32F746 fpv5-sp-d16 lacks hardware f64; cortex-m7
-                      emitted 234 .f64 instructions, crashing with UNDEFINSTR
-                      (cfsr=0x00010000) at vcvt.f64.f32 in compiler_builtins
-                      sinf on Doorstep arrival (5, 17). Fixed with -fp64,-d32
-                      + guard (0 .f64 / d16..d31).
-                   3. pd->file->rename() does not overwrite an existing file on
-                      Playdate OS hardware (unlike Simulator). Fixed in
-                      playdate/shim.c store() with an old.tmp backup-and-rename
-                      fallback.
-Final device build target/playdate/device/Strata.pdx: pdex.elf .text 913,936 B,
-                   .data 2,989,816 B, .bss 157,176 B (4,060,928 B total);
-                   pdex.bin 881,485 B; 0 MOVW/MOVT; 0 .f64/d16..d31; max
-                   .stack_sizes frame 1,704 B (600 entries; 2,000 B budget).
-                   measure (StrataMeasure.pdx, pdex.bin 934,285 B, max stack
-                   1,720 B), sim and smoke all build cleanly.
-Opening on console Unmodified /Games/Strata.pdx played the first 35 commands of
-                   tests/journey.json plus Journal, Company and Bestiary via
-                   serial btn. All 12 captured 400x240 PNGs inspected visually
-                   (title, crossing, Doorstep, walk/turn, dialogue, battle,
-                   post-battle, Journal, Company, Bestiary, Continue title,
-                   resumed Doorstep). Post-play OS stats: frame count 1134,
-                   GC 0.0%, mem alloced 925,656 B, mem reserved 5,047,104 B.
-Save & Continue    /Data/com.rastreus.strata/ contained only journey.json (no
-                   leftover new.tmp or old.tmp). All 3,512 bytes match
-                   web/strata.wasm byte for byte. Relaunching showed
-                   "> Continue" and resumed pixel-exact to the post-battle
-                   Doorstep (sha256 ff2ae0f921ac1824).
+Zero changes       git diff --stat 470902b is empty across crates/, web/,
+                   index.html, bestiary/, country/, pieces.js, dex.js, tests/,
+                   README.md, llms.txt, llms-full.txt, views/, blink.js,
+                   theme.js, webmcp.js, perf/playdate/, and blood/{walkable,
+                   paths,workspace.blood,diff.sh,diff.mjs,paths.mjs}.
+Launcher card      Source PNGs: card.png 1,741 B (350x155), launchImage.png
+                   2,467 B (400x240), icon.png 228 B (32x32) = 4,436 B.
+                   Packed .pdx assets (pdc): launcher/card.pdi 1,341 B,
+                   launcher/launchImage.pdi 1,839 B, launcher/icon.pdi 175 B =
+                   3,355 B. Device Strata.pdx: pdex.bin 881,485 B (unchanged),
+                   Roobert-10-Bold.pft 9,990 B, pdxinfo 145 B, launcher/*.pdi
+                   3,355 B = 894,975 B total. Verified live on PDU1-Y011515
+                   (SIDELOADED launcher screen launcher-0.png, 46,799 ink px,
+                   sha256 3f00daac1a90e9f7; clean boot to Continue title screen
+                   booted.png, 5,445 ink px, sha256 c62cc20541888192, 0 crash,
+                   mem alloced 921,244 B, mem reserved 5,040,512 B).
+Bloodstream        kubukoz/playdate-blood @ f46b99d8 (Apache-2.0), Blood 0.0.22,
+                   SDK 3.1.2, Apple Clang 21.0.0, arm-gcc.sh (newlib
+                   9-2019-q4-major). Built sim (launched cleanly, empty log)
+                   and device, booted on PDU1-Y011515 (0 crash, screen.png
+                   72,536 ink px visually inspected). Removed cleanly from
+                   console afterward.
+StrataSpike        Flat @repr(C) Blood Game (36,816 B) loading shore.bin
+                   (24,064 B Doorstep 200x120 tones at (5, 17, 0 deg)), naive
+                   4x4 Bayer develop into 52x240 frame, playdate.Graphics.
+                   write_frame, Roobert-10-Bold top bar, mark_updated_rows, and
+                   idle return false. Booted cleanly on PDU1-Y011515, screen
+                   visually inspected (18,163 ink px, sha256 de1920b169867a5e).
+                   frame.bin matched spike-ref.bin with 0 diffs across all
+                   12,000 visible bytes (400x240); 480 diffs are the 2 trailing
+                   row-stride padding bytes (cols 50–51). Removed cleanly from
+                   console afterward; /Games/Strata.pdx remains installed.
+Cargo              153 passed across 21 suites (--locked).
+Node / Chrome      234 tests total, all passing (231 in the initial parallel
+                   run; tests/eye.test.js 12/12 and tests/sound.test.js 13/13
+                   passed serially on retry). All 67 rest views pixel-exact.
 Seed 42            1,126 turns, 12 beats, victory.
 Matrices           --matrix 42 7 1234 and --heed both reach all five endings.
-Cargo              153 passed across 21 suites (--locked).
-Node / Chrome      234 tests total, all passing (233 in the initial parallel
-                   run; tests/eye.test.js passed all 12 tests serially on
-                   retry). All 67 rest views pixel-exact.
+Blood 0.0.22       blood check ok, 0 lint findings, 544 tile matches, 258,404
+                   path matches.
 
 
-WHAT THE HARDWARE MEASURED
+SPIKE NUMBERS (evidence kinds kept separate)
 
-Playdate OS 3.1.2, PDU1-Y011515, Cortex-M7 at 168 MHz (StrataMeasure.pdx,
-getElapsedTime() + atomic allocator counters). Real console hardware numbers,
-separate from Unicorn modelled counts and Simulator host wall times:
+Static device builds (no runtime timing):
+  Phase 14/15 Rust oracle   pdex.bin 885,838 B (P14) / 881,485 B (P15)
+  (full core + opening.bin) pdex.elf 4,068,616 B (P14) / 4,060,928 B (P15)
+                            max reachable stack 1,704 B, 0 MOVW/MOVT, 0 .f64
+  Bloodstream               pdex.bin 15,784 B, pdex.elf 26,992 B
+  (example game)            (.text 25,320, .data 512, .bss 1,160)
+                            max stack 1,816 B (std.rt.print_f64; update 368 B)
+                            0 MOVW/MOVT, 0 .f64/d16..d31
+  StrataSpike               pdex.bin 16,153 B, pdex.elf 23,524 B
+  (shape proof, no core     (.text 21,820, .data 528, .bss 1,176)
+   or raycaster)            device-only .pdx 53,719 B (incl. 24,064 B shore.bin)
+                            max reachable stack 1,816 B (update 768 B;
+                            main 36,832 B never runs on device)
+                            0 MOVW/MOVT, 0 .f64/d16..d31
 
-  Opening country (19 frames)    render   36.916 min   49.026 med   62.362 max ms  (19/19 > 20 ms)
-                                 draw     37.488 min   49.372 med   62.765 max ms
-                                 update   39.949 min   52.374 med   67.857 max ms
-  Moving Doorstep sweep (95)     render   24.912 min   44.795 med   62.016 max ms  (95/95 > 20 ms)
-                                 draw     25.942 min   45.153 med   62.563 max ms
-                                 update   25.967 min   45.187 med   62.586 max ms
-  Doorstep bench poses (render)  rest 36.103   step 39.070   turn 38.589 ms
-  Opening turns (63)             0.051 min   2.263 med   60.842 max ms  (3 > 20 ms: NewGame, 2 saves)
+Real hardware (PDU1-Y011515, Playdate OS 3.1.2, Cortex-M7 at 168 MHz):
+  Bloodstream               frame count 367, frame time 10.318 ms (50 fps)
+                            mem alloced 114,072 B, mem reserved 141,344 B
+                            game 42.0%, audio 6.2%, 0 crash
+  StrataSpike (64 frames)   min 4.528 ms · median 4.621 ms · max 4.855 ms
+  (naive Bayer develop +    mem alloced 80,160 B, mem reserved 143,392 B
+   write_frame + draw_bar)  game 0.2% idle after burst, 0 crash
+  Phase 15 Rust baseline    3.608 ms median / 4.064 ms max
+  (draw_develop + present)  (table-driven; no draw_bar text calls)
 
-  Per-pass (98 sweep frames, median / worst ms):
-    ground   15.288 / 28.415     stands    14.627 / 29.355     outline  4.985 /  8.149
-    blocks    3.457 /  5.708     develop    3.002 /  3.245     figures  1.316 / 17.478
-    prep      1.008 /  1.560     present    0.606 /  0.819     mix      0.243 /  0.817
-
-  Boot (Game::new())             1,688.4 ms (over 1 s start budget)
-  Post-boot Rust heap            777,495 live / 783,172 peak B (+8-hdr 899,664 / 904,112 B, 13,673 allocs)
-  Post-opening Rust heap         780,751 live / 789,107 peak B (+8-hdr 903,504 / 911,896 B, 16,013 allocs)
-  Post-sweep Rust heap           780,751 live / 789,107 peak B (0 leak across 98 frames)
-  OS stats (post-opening)        mem alloced 925,736 B, mem reserved 5,267,168 B, total 16,416,308 B
-                                 (11,149,140 B unreserved free)
-
-Decision 18 (still Russell's): every measured Doorstep hardware frame exceeds
-the 20 ms budget (36–62 ms while playing, ~16–27 fps moving, ~20 fps median on
-the lightest outdoor map). Unicorn's 24.7 / 47.4 ms model at two cycles per
-instruction was optimistic for the Doorstep.
+Scope note: StrataSpike times ONLY develop + write_frame + top bar +
+mark_updated_rows. It does NOT include the raycaster, ground/stand/outline
+passes, creature sprites, or game core.
 
 
 NOT DONE
 
-Left for Russell's hands (no tool can judge these): crank feel (physical
-resistance, free turning, 4-frame settle) and dither crawl on the real
-reflective LCD during turns and glides. Maps beyond the Doorstep, the four
-missing glyphs in Roobert 10 Bold, sound cues, and listing playdate/src/ in
-crates/strata-core/tests/seam.rs remain open. Nothing was pushed.
+- Headless Simulator screenshots/report: macOS Screen Recording permission
+  blocked screencapture and osascript System Events timed out for the Simulator
+  launcher PNG, and launching StrataSpike.pdx in Simulator did not emit
+  spike-report.txt under Disk/Data/com.rastreus.strata.spike (no crash log).
+  Both the launcher card and StrataSpike were verified directly on the real
+  Playdate console instead; all Simulator processes were closed afterward.
+- Decisions 18 (moving frame rate / picture cost) and 19 (crank uses) remain
+  Russell’s.
+- Nothing was pushed; tree is clean on main.

@@ -621,9 +621,9 @@ marks of seeds 0 to 199, and 76,550 views and events against `076eddd`. The Wasm
 
 | # | Decision | Recommendation |
 |---|---|---|
-| 17 | Rust or Blood for the shell? | Rust. A port to Blood would write the game again, and is not a route. |
-| 18 | Is a picture at less than 30 frames a second good enough while moving? | Try it first. Make the picture alone on a console, before anything else of the shell. |
-| 19 | Does the crank turn the head? | Yes, and pages. Nothing else, and nothing needs it. |
+| 17 | Rust or Blood for the shell? | **Settled by Russell, 2026-12-24:** *"I want it all in Blood. Use playdate-blood. And then I also want the Playdate design considerations to be folded back into the WASM web implementation. It should be the same game experience across the different deployment platforms in that regard."* Game moves to Blood (`playdate-blood` on Playdate, Blood WASM on web). Rust becomes the **reference oracle and hardware baseline**; no further Rust-shell work is spent. Phase 16 is its first step. |
+| 18 | Is a picture at less than 30 frames a second good enough while moving? | *Still Russell's.* Try it first. Phase 15 measured real Doorstep hardware at 36–62 ms (~16–27 fps moving). |
+| 19 | Does the crank turn the head? | *Still Russell's.* Yes, and pages. Nothing else, and nothing needs it. |
 | 20 | May the core be tuned next, at no change to the game? | Yes: work the threads out once a turn, and drop the sort's scratch. The web gains too. |
 
 ### 13. Within ten budgets (24 December 2026)
@@ -845,3 +845,175 @@ both matrices (all five endings) pass.
 screen. Beyond the Doorstep preview, later maps, the four missing glyphs in
 Roobert 10 Bold, sound cues, and adding `playdate/src/` to
 `crates/strata-core/tests/seam.rs` remain. Nothing was pushed.
+
+### 16. Blood, all of it: the card, the `playdate-blood` spike, and the port plan (24 December 2026)
+
+Decision 17 is settled by Russell (2026-12-24): all of Strata moves to Blood —
+on Playdate through `kubukoz/playdate-blood`, and on the web through Blood's
+WASM target — with the Playdate design considerations folded back into the web
+implementation so the game experience is the same across platforms. The Rust
+implementation (and Phase 15's Rust Playdate shell) now stands as the
+**reference oracle and hardware baseline**. Decisions 18–19 remain marked as
+Russell's. Zero changes to the game.
+
+1. **The launcher card (`73c94d4`).** Runtime-independent 1-bit adaptation of
+   the `rastreus.com` share card (`../rastreus.github.io/og-image.mjs`),
+   generated deterministically by `playdate/card.mjs` (pure Node, zero
+   packages, Cormorant Garamond Medium/Italic SIL OFL paths, Mola Strata read
+   from `avatar.svg` with shut eye, four Bayer dither layers `[2, 5, 8, 13]`,
+   solid ink right-edge chime bars inside a 1-block paper halo; no other
+   words). Wired via `imagePath=launcher` in `playdate/pdxinfo` and
+   `playdate/build.sh`. Packed `.pdx` assets: `launcher/card.pdi` (1,341 B),
+   `launcher/launchImage.pdi` (1,839 B), `launcher/icon.pdi` (175 B) = 3,355 B
+   total (device `Strata.pdx` 894,975 B, `pdex.bin` unchanged at 881,485 B).
+   Verified live on physical Playdate `PDU1-Y011515` (`SIDELOADED` launcher
+   screen `launcher-0.png`, 46,799 ink px; clean boot to `Continue` title
+   screen `booted.png`, 5,445 ink px, 0 crash).
+2. **The `playdate-blood` spike (`a4e25b1`).** Pinned `kubukoz/playdate-blood`
+   at `f46b99d8e744077fa4fadec8e605097d991db24d` (Apache License 2.0) via
+   `blood/playdate-spike/fetch.sh` and `blood pkg lock` / `package.lock`.
+   With Blood `0.0.22`, SDK `3.1.2`, Apple Clang `21.0.0`, and
+   `blood/playdate-spike/arm-gcc.sh` (newlib 9-2019-q4-major):
+   - **`examples/bloodstream`** built for Simulator and device (`pdex.bin`
+     15,784 B, `pdex.elf` 26,992 B, 0 `MOVW`/`MOVT`, 0 `.f64`/`d16..d31`, max
+     stack 1,816 B / `update` 368 B), ran cleanly in Simulator, and booted on
+     `PDU1-Y011515` (0 crash, 10.318 ms frame time at 50 fps, 114,072 B
+     alloced, 141,344 B reserved, `audio: 6.2%`).
+   - **`blood/playdate-spike/` (`StrataSpike`)** proved a flat `@repr(C)` Blood
+     `Game` (36,816 B) can load a Doorstep `200×120` tone fixture (`shore.bin`,
+     24,064 B), run Strata's 4×4 Bayer develop pass, write through
+     `playdate.Graphics.write_frame`, draw the seated `Roobert-10-Bold` top bar,
+     and idle when still. Device `pdex.bin` 16,153 B (53,719 B device `.pdx`
+     total), 0 `MOVW`/`MOVT`, 0 `.f64`/`d16..d31`, max reachable stack 1,816 B
+     (`update` 768 B). Hardware run on `PDU1-Y011515`: **4.528 min · 4.621
+     median · 4.855 max ms** across 64 frames (no core/raycaster/creatures),
+     80,160 B alloced, **0 byte diffs across all 12,000 visible bytes**
+     (400×240) vs `spike-ref.bin`.
+3. **The port plan.** Phases 17–26 below, plus `PLAYDATE.md` updated with the
+   Rust shell's new standing as oracle and hardware baseline.
+
+## The Blood arc (Decision 17, 2026-12-24)
+
+The game does not change. Every phase below is sized as a single spool leg and
+carries a named Rust-oracle gate. The Rust workspace (`crates/`) and Phase 15's
+Rust Playdate shell remain frozen as the reference oracle until the Blood core,
+Playdate shell, and WebAssembly build pass the whole battery byte-for-byte.
+
+### 17. Blood core I: Data tables, RNG, state, and save format
+
+Port `distinctive`, `species` (all 64 cast + 16 gallery), `rng`, `state`, and
+`save` (JSON encode/decode matching browser format + old-save migrations and
+`MAP_REVISION` handling).
+
+**Oracle gate.** Byte-identical save round-trip against Rust across all 18
+matrix final saves, `tests/journey.json` checkpoints, and legacy pre-graph /
+pre-`heard` saves; flat/non-recursive stack frames ≤ 2,000 B per function.
+
+### 18. Blood core II: World maps, graph parser, seeding, and threads
+
+Port `world` (all 12 maps), `graph/{model,parse,seed,threads}`, `roads`, and
+`folk` (including world clock, local/abroad hearsay, and standing).
+
+**Oracle gate.** All 12 maps and portals match Rust; planted marks match
+byte-for-byte across seeds 0–199 (8,787 marks); 10,000-seed thread-tie
+reachability matches; core heap ≤ 2 MB, core stack ≤ 6 KB, per-fn ≤ 2,000 B.
+
+### 19. Blood core III: Step, movement, dialogue, and raising
+
+Port `step`, `dialogue`, `doorstep`, `graph/engine`, `raising`, and `told`
+(`Cue`, `Event`, `StepResult`).
+
+**Oracle gate.** Differential replay of the Doorstep opening, crossings,
+dialogue trees (including Act I spoiler guard and paired-condition asides), and
+companion raising matches Rust `StepResult` (`Cue`/`Event`) and post-step saves
+byte-for-byte; turn ≤ 5 ms, step ≤ 64 allocs / 16 KB.
+
+### 20. Blood core IV: Battles
+
+Port `battle` (Fight, Act: Inspect/Listen/Offer/Mirror/Soothe, Trust, Befriend,
+Skill, Item, SwapCompanion, Speak, Flee, outcomes, and logs).
+
+**Oracle gate.** Every battle across `tests/journey.json` and all 36 matrix
+runs matches Rust turn-by-turn HP, SP, trust, outcomes, logs, `Cue`s, and saves.
+
+### 21. Blood core V: Seam, views, `Kept`, and whole-journey proof
+
+Port `view`, `kept`, `json`, and `seam` (plus a Blood pilot/CLI test
+instrument). Hold the eleven laws in `PLAYDATE.md`.
+
+**Oracle gate.** All 76,550 view/event pairs across the 18 matrix runs,
+`tests/journey.json` (4,315 commands), seed-42 walkthrough (1,126 turns, 12
+beats, victory), and both matrices (all 5 endings) match the Rust oracle
+byte-for-byte; all 10 non-picture Playdate budgets met.
+
+### 22. Playdate Blood shell I: Country renderer and all-map art tables
+
+Port `perf/playdate/src/picture.rs` and `playdate/src/land.rs` to Blood over
+`playdate-blood`; extend `scenes.mjs`/`art.mjs` from Doorstep-only to all 12
+maps streamed one map at a time from flash (≤ 8 MB resident). Profile on real
+console `PDU1-Y011515` against the 20 ms picture budget (informing Decision 18).
+
+**Oracle gate.** Pixel-exact match vs Rust Arm frame dump on all 213 poses (or
+a Russell-approved moving-frame tradeoff under Decision 18), 0 `MOVW`/`MOVT`,
+0 `.f64`/`d16..d31`, every reachable function ≤ 2,000 B stack.
+
+### 23. Playdate Blood shell II: Full play, one-frame UI, crank, saves, and sound
+
+Full Blood shell over `playdate-blood` replacing the Rust shell:
+`PLAYDATE.md` button/crank mapping; **one-frame UI** keeping the picture visible
+with dialogue seated beneath it (fixing Phase 15's console defect — Russell,
+2026-12-24 22:15: talking must not become a separate navigation screen);
+spatial battle frame with page-turned log; page-turned Journal/Company/Bestiary
+with crank page turns; the 4 missing font glyphs (`—`, `×`, `·`, `→`) added to
+the bitmap font; overwrite-safe browser-format JSON saves via `playdate.Files`
+(preserving the Phase 15 `old.tmp` backup-and-rename fallback); 3-item system
+menu (`Save`, `Sound`, `Still`); Phase 16 launcher card; and the 11 sound cues
+(then the score).
+
+**Oracle gate.** Hardware + Simulator full opening and multi-map save
+round-trip byte-identical to the Rust oracle, 0 heap leaks across sweeps,
+Russell hands-on sign-off on crank feel and LCD dither crawl.
+
+### 24. Blood to WASM behind the web shell
+
+Compile the Blood core to `wasm32-unknown-unknown` exporting the exact
+`web/strata-wasm.js` ABI. Swap it in behind the existing plain HTML/CSS/JS web
+shell. **Retire `crates/strata-wasm` only once the entire battery passes whole.**
+
+**Oracle gate.** Full `node --test tests/*.test.js` (234+ tests, all 67 rest
+views pixel-exact), `tests/journey.json`, legacy saves, and `perf/LEDGER.md`
+size/speed comparison against Rust Wasm.
+
+### 25. Design parity: Playdate considerations folded back into web
+
+Unify presentation and navigation across Playdate and web so both platforms
+deliver one game experience. **Phase 16 audit of the web shell**
+(`web/strata-app.js`, `web/strata-dex.js`, `web/strata-pad-panel.js`):
+
+| Mode | Current web shell | Current Playdate Rust shell (oracle) | Unified target (Blood Playdate + web) |
+| --- | --- | --- | --- |
+| **Overworld** | Single-frame: canvas picture + top bar + seated toast (`renderOverworld`, `renderBar`, `renderToast`). | Doorstep picture only (`land::show`); no top bar in country view. | One frame on both: country picture + slim top bar + seated toast. |
+| **Dialogue** (overworld, crossing, battle `Speak`) | Keeps picture behind (`renderDialogue`), **but** long prose/choices grow `bh` up to `178/320` px and shrink font (`r` down to `1.05`) instead of page-turning. | **Defect (Russell, 2026-12-24 22:15):** wipes to a separate full-screen text page (`page(&d.speaker)`); loses the country/battle picture. | Picture always visible above; fixed-height seated box beneath with **page-turned prose** and max-4 paged choices. Never a separate navigation screen. |
+| **Battle** | Spatial stage above, **but** battle log grows up to `140/320` px over the plinth instead of page-turning; submenus (`act`/`item`/`swap`) stay in the foot strip. | Wipes to a text menu with portrait (`page(...)`) and 2-column action list. | Unobstructed spatial stage above; fixed-height page-turned log + foot action strip beneath (sub-actions stay in-strip). |
+| **Menu** (Party, Bag, Journal, Bestiary) | **Major defect:** blanks canvas and mounts a vertically scrolling HTML DOM overlay (`#strata-menu-panel`). `menu_tab === 2` (Bestiary) is a dead count-only stub (`seen_count/64`). | Full-screen 1-bit `book()` with Left/Right + crank switching 3 pages (Journal, Company, Bestiary), Up/Down cycling entries. No Bag page. | In-frame, **page-turned** 1-bit book pages (no vertical scrollbars inside the frame); Left/Right turns pages (crank on Playdate); unified A/B/D-pad grammar across Party, Bag, Journal, and Bestiary. |
+| **Bestiary** | Separate `<dialog id="strata-dex">` with its own scrollable DOM, search input, card view, chart view, and Escape stack (`strata-dex.js`). | Read-only entry inside `book()` (`page === 2`), portrait + field note. | Integrated page-turned Bestiary inside the shared book grammar (web may keep instant filter/zoom outside the play cursor as a progressive enhancement while remaining strictly read-only). |
+| **Settings / Controller** | Third separate scrollable `<section id="strata-pad-panel">` with HTML radio forms (`strata-pad-panel.js`). | 3-item system menu (`Save`, `Sound`, `Still`). | Compact in-frame settings matching Playdate's 3 items plus web-only `Controller` and `Full Screen`, page-turned with no scrollbars. |
+| **Title & Ending** | Single-frame canvas + floating plate + seated foot strip (`renderTitle`, `renderVictory`). Ending text shrinks slightly at phone reading scale instead of paging. | Title works; no ending screen yet. | Identical single-frame composition; page-turned ending prose when needed at small reading sizes. |
+
+Preserve keyboard, touch deck, gamepad, `#strata-live` and `L` (eye = ear fog
+parity), reduced motion, light/dark/auto theme tokens, and the WebMCP state
+layer (`webmcp.js`).
+
+**Oracle gate.** Desktop + phone (390/320) screenshots in light and dark themes,
+zero overflow, all 67 rest views pixel-exact, `tests/fog.test.js` eye=ear
+parity, Bestiary strictly read-only, zero save drift.
+
+### 26. Shared console budgets and cross-platform save interchange
+
+Enforce `PLAYDATE.md`'s budgets as shared law across both Blood Playdate and
+Blood WASM, and prove live save interchange between browser `localStorage`
+(`strata-save-v1`) and Playdate `/Data/com.rastreus.strata/journey.json`.
+
+**Oracle gate.** Cross-platform save round-trip byte-identical across Act I,
+Act II, Act III, and endings; all budgets green; full verification battery
+clean.
