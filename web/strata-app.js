@@ -1617,7 +1617,7 @@
 
   function pageWords() {
     return (leaf + 1) + ' / ' + pages.length + '. ' + pages[leaf].map(row =>
-      (row.index === answer ? '› ' : '') + row.text).join(' ');
+      (row.first && row.index === answer ? '› ' : '') + row.text).join(' ');
   }
 
   function readKey(key) {
@@ -1628,7 +1628,7 @@
     if (!pages.length) return false;
     var back = key === 'Left' || key === 'Up';
     if (view.mode === 'dialogue') {
-      if (key === 'Cancel') return false;
+      if (key === 'Cancel' || typeof key !== 'string') return false;
       var asking = pages[leaf].some(row => row.index !== undefined);
       if (asking && key === 'Confirm') dispatch({ Select: answer });
       else if (asking && (key === 'Up' || key === 'Down') && !(back && !answer && leaf)) {
@@ -2214,7 +2214,7 @@
   function renderScene(progress, atTime) {
     if (!view) return;
     beginTextFrame(progress);
-    if (view.mode === 'menu' || dex.isOpen()) return renderBook();
+    if (view.mode === 'menu' || dex.isOpen() || padPanel.isOpen()) return renderBook();
     if (view.mode === 'title') renderTitle();
     else if (view.mode === 'overworld') renderOverworld(undefined, atTime);
     else if (view.mode === 'dialogue') renderDialogue();
@@ -3087,7 +3087,14 @@
     }
     if (!engine || !view) return;
     if (padPanel && padPanel.isOpen()) {
-      if (e.key === 'Escape') padPanel.escape();
+      var padKey = { ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down',
+        a: 'Left', d: 'Right', w: 'Up', s: 'Down', z: 'Confirm', Escape: 'Cancel', x: 'Cancel' }[e.key];
+      if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') padKey = 'Confirm';
+      if (padKey) {
+        e.preventDefault();
+        if (padKey === 'Cancel') padPanel.escape();
+        else padPanel.key(padKey);
+      }
       return;
     }
     var tag = (e.target && e.target.tagName) || '';
@@ -3256,53 +3263,6 @@
     return view ? view.mode : null;
   }
 
-  // DOM focus is only a controller's business inside the two pages
-  // made of real controls: the Bestiary and the Controller
-  // settings. The game itself is worked by the command strip's cursor.
-  function padScope() {
-    var parts = dex && dex.isOpen() ? [dex.el] : padPanel.isOpen() ? [padPanel.el] : [];
-    var found = [];
-    parts.forEach(function (part) {
-      part.querySelectorAll('button:enabled, .pad-family').forEach(function (el) {
-        if (el.offsetParent) found.push(el);
-      });
-    });
-    return found;
-  }
-
-  function padFocused(scope) {
-    var at = document.activeElement;
-    return scope.indexOf((at && at.closest('.pad-family')) || at);
-  }
-
-  function scrollPane(pane, dir) {
-    pane.scrollBy(0, dir === 'Up' ? -120 : 120);
-  }
-
-  function focusControl(el) {
-    if (!el) return;
-    (el.querySelector('input') || el).focus();
-  }
-
-  // Where the screen puts a controller's focus: on the choice it already favours.
-  function focusFavoured() {
-    if (dex && dex.isOpen()) focusControl(dex.favourite());
-    else if (padPanel.isOpen()) focusControl(padPanel.el.querySelector('.pad-family:has(:checked)'));
-  }
-
-  function moveFocus(dir) {
-    var scope = padScope();
-    var at = padFocused(scope);
-    if (at < 0) return focusFavoured();
-    var next = window.StrataPad.nextBox(scope.map(function (el) { return el.getBoundingClientRect(); }), at, dir);
-    if (next >= 0) {
-      focusControl(scope[next]);
-      if (audio) audio.cue('move', { degree: next % 8 });
-    } else if (dir === 'Up' || dir === 'Down') {
-      scrollPane(dex && dex.isOpen() ? dex.body : padPanel.el, dir);
-    }
-  }
-
   function runPadCommand(cmd) {
     if (dex.isOpen() && (cmd.ui === 'Focus' || cmd.ui === 'Press')) return dex.key(cmd.dir || 'Confirm');
     var key = cmd.game ? cmd.game.Move || cmd.game : cmd.ui === 'Choose' ? cmd.dir :
@@ -3317,11 +3277,8 @@
     else if (cmd.ui === 'Walk') walk(cmd.dir);
     else if (cmd.ui === 'Choose') stripMove(cmd.dir);
     else if (cmd.ui === 'Activate') stripActivate();
-    else if (cmd.ui === 'Focus') moveFocus(cmd.dir);
-    else if (cmd.ui === 'Press') {
-      if (padFocused(padScope()) >= 0) document.activeElement.click();
-      else focusFavoured();
-    } else if (cmd.ui === 'Bestiary') {
+    else if (cmd.ui === 'Focus' || cmd.ui === 'Press') padPanel.key(cmd.dir || 'Confirm');
+    else if (cmd.ui === 'Bestiary') {
       if (dex && dex.isOpen()) dex.close();
       else openDex();
     } else if (cmd.ui === 'Back') {
@@ -3343,12 +3300,6 @@
     Object.keys(padReaders).forEach(function (k) { padReaders[k].settle(); });
     if (deckReader) deckReader.settle();
     keySettled = true;
-  }
-
-  // Everywhere but the open country, a controller works by the focused control.
-  function showPadFocus() {
-    var screen = screenName();
-    if (screen === 'settings' && padFocused(padScope()) < 0) focusFavoured();
   }
 
   function readPad(pad, now) {
@@ -3384,7 +3335,6 @@
         break;
       }
     }
-    showPadFocus();
   }
 
   function pollPads(now) {
@@ -3399,7 +3349,6 @@
       say(padShown ? 'Controller connected.' : 'Controller disconnected.');
       if (padShown && view && document.hasFocus() && document.activeElement === document.body) {
         cabinetEl.classList.add('is-pad');
-        showPadFocus();
       }
     }
     if (pads.length) padFrame = window.requestAnimationFrame(pollPads);
@@ -3460,7 +3409,6 @@
     // speaks to the game, not to it.
     if (isAstray && document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     isAstray = false;
-    if (actions.indexOf('confirm') >= 0) showPadFocus();
     runPadActions(actions, screen);
   }
 
@@ -3535,6 +3483,8 @@
     document.addEventListener('visibilitychange', dropDeck);
     document.addEventListener('strata:touchchange', syncDeck);
     document.addEventListener('strata:padchange', function () {
+      stopDissolve();
+      settlePads();
       dropDeck();
       if (view) render(); // the strip comes and goes with it
     });

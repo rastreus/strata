@@ -65,6 +65,9 @@
               <section class="game-pad-panel" id="strata-pad-panel" aria-labelledby="strata-pad-title" hidden>
                 <div class="pad-head">
                   <h2 id="strata-pad-title">Controller</h2>
+                  <button type="button" class="game-btn-sm" id="strata-pad-prev" aria-label="Previous page">‹</button>
+                  <span id="strata-pad-page"></span>
+                  <button type="button" class="game-btn-sm" id="strata-pad-next" aria-label="Next page">›</button>
                   <button type="button" class="game-btn-sm" id="strata-pad-close">Close</button>
                 </div>
                 <p class="pad-status" id="strata-pad-status" role="status"></p>
@@ -91,13 +94,13 @@
                       <figcaption id="strata-pad-name"></figcaption>
                     </figure>
                     <p class="game-muted">Pick an action, then press.</p>
-                    <p class="pad-note" id="strata-pad-note" role="status"></p>
                   </div>
                   <div class="pad-keys">
                     <ol class="pad-list" id="strata-pad-list" role="list" aria-label="Button for each action"></ol>
                     <button type="button" class="game-btn" id="strata-pad-reset">Reset</button>
                   </div>
                 </div>
+                <p class="pad-note" id="strata-pad-note" role="status"></p>
               </section>
 
               <p class="game-status" id="strata-status" role="status"></p>

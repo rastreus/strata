@@ -243,15 +243,48 @@
     sync();
   }
 
+  // Layout, touch, then four bindings at a time beside the drawing.
+  var page = 0;
+  var count = 2 + Math.ceil(Pad.ACTIONS.length / 4);
+  var controls = [];
+  function turn(to) {
+    page = (to + count) % count;
+    listening = null;
+    noteEl.textContent = '';
+    statusEl.hidden = page > 1;
+    radios[0].closest('fieldset').hidden = page !== 0;
+    touchRadios[0].closest('fieldset').hidden = page !== 1;
+    listEl.closest('.pad-map').hidden = page < 2;
+    controls = page === 0 ? radios : page === 1 ? touchRadios : [];
+    Pad.ACTIONS.forEach(function (a, i) {
+      var button = rows[a.id].button;
+      button.parentNode.hidden = 2 + Math.floor(i / 4) !== page;
+      if (!button.parentNode.hidden) controls.push(button);
+    });
+    if (page >= 2) controls.push(resetBtn);
+    setText(document.getElementById('strata-pad-page'), (page + 1) + '/' + count);
+    sync();
+    (controls.find(r => r.checked) || controls[0]).focus({ preventScroll: true });
+  }
+
+  function key(name) {
+    if (name === 'Left' || name === 'Right') return turn(page + (name === 'Left' ? -1 : 1));
+    var at = controls.indexOf(document.activeElement);
+    if (name === 'Confirm') {
+      if (at >= 0) controls[at].click();
+      return;
+    }
+    controls[(at + (name === 'Up' ? -1 : 1) + controls.length) % controls.length].focus({ preventScroll: true });
+  }
+  document.getElementById('strata-pad-prev').addEventListener('click', () => turn(page - 1));
+  document.getElementById('strata-pad-next').addEventListener('click', () => turn(page + 1));
+
   function open() {
     if (!panel.hidden) return;
     returnTo = document.activeElement;
     panel.hidden = false;
-    panel.scrollTop = 0;
     document.dispatchEvent(new Event('strata:padchange'));
-    noteEl.textContent = '';
-    sync();
-    radios.find(function (r) { return r.checked; }).focus();
+    turn(0);
   }
 
   function close() {
@@ -331,6 +364,7 @@
       if (listening) listen(listening);
       else close();
     },
+    key: key,
     bind: bind,
     mapFor: mapFor,
     // Whether to show the on-screen buttons: 'auto', 'on', or 'off'.

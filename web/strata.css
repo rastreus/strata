@@ -1347,21 +1347,20 @@ html:has(.is-theatre) {
   .game-card-body { flex-basis: 7rem; }
   .game-bag-row { flex-wrap: wrap; }
 }
-/* Controller settings: a page over the whole picture until they are closed. */
+/* Controller pages share the book paper. */
 :root { --pad-step: 160px; }
 @media (min-resolution: 1.5dppx) { :root { --pad-step: 106.6667px; } }
 @media (min-resolution: 2dppx) { :root { --pad-step: 80px; } }
 @media (min-resolution: 3dppx) { :root { --pad-step: 53.3333px; } }
 .game-pad-panel {
   position: absolute;
-  inset: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ink-faint) transparent;
-  padding: 0.75rem 1rem 1rem;
-  background: var(--bg);
+  inset: 0 4%;
+  font-size: min(3.6cqw, 18px);
+  line-height: 1.25;
+}
+#strata-pad-panel [hidden] { display: none; }
+#strata-pad-panel :is(.game-btn,.game-btn-sm,.pad-row) {
+  min-height: 0; min-width: 0; padding: .25em .6em; font-size: inherit;
 }
 .game-pad-panel[hidden] { display: none; }
 /* What the page says for the game, for a moment. Always there, or a screen reader
@@ -1516,18 +1515,22 @@ html:has(.is-theatre) {
 }
 .pad-row.is-listening { background: var(--accent-soft); }
 .pad-row.is-listening .pad-row-key { color: var(--accent); }
-@container glass (min-width: 38rem) {
-  .pad-map { grid-template-columns: 322px 1fr; }
-  /* The drawing stays beside the list for as long as the list lasts. */
-  .pad-side {
-    position: sticky;
-    top: 0;
-    align-self: start;
-  }
+#strata-pad-panel .pad-head { height: 13%; gap: 2cqw; }
+#strata-pad-panel h2 { margin-right: auto; font-size: 1.35em; }
+#strata-pad-panel .pad-status { margin: 1.5cqw 0; font-size: 1em; }
+#strata-pad-panel .pad-families { margin: 0; gap: 1cqw; }
+#strata-pad-panel .game-subhead { font-size: .9em; }
+#strata-pad-panel .pad-map {
+  grid-template-columns: 39% 1fr; gap: 2cqw; margin-top: 2cqw;
 }
-@container glass (max-width: 30rem) {
-  .game-pad-panel { padding: 0.5rem; }
-  .pad-head h2 { font-size: 1.375rem; }
+#strata-pad-panel .pad-row { grid-template-columns: 1.6em 1fr auto; padding: .1em; font-size: .92em; }
+#strata-pad-panel .pad-figure, #strata-pad-panel .pad-list { margin: 0 0 1cqw; }
+#strata-pad-panel .pad-plate { width: 100%; max-width: 320px; }
+#strata-pad-panel figcaption { margin: 0; font-size: 1em; }
+#strata-pad-panel .game-muted { font-size: .9em; }
+#strata-pad-panel .pad-note {
+  position: absolute; inset: auto 0 0; margin: 0; padding: 0;
+  font-size: .9em; min-height: 0; line-height: 1.2;
 }
 
 @media (prefers-reduced-motion: no-preference) {
