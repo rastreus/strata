@@ -909,6 +909,75 @@ Port `distinctive`, `species` (all 64 cast + 16 gallery), `rng`, `state`, and
 matrix final saves, `tests/journey.json` checkpoints, and legacy pre-graph /
 pre-`heard` saves; flat/non-recursive stack frames ≤ 2,000 B per function.
 
+**Done, 24 December 2026.** The gate is `sh blood/gate.sh`. It takes about 16 seconds, and
+every later phase runs it again. The game, the Rust and its shells are unchanged.
+
+*What moved.* `blood/core/`: `distinctive`, `species` (64 and 16), `rng`, `state` and `save`,
+with every migration `Game::from_save_json` makes. Opening an old save also asks for things
+that belong to phase 18, so those came early: `mix` and `present`, the laying of marks, the
+ground as it is today and who can stand on it, how many answers a node has, and which decision
+ties a thread. They run on tables cut from the Rust (`core/country.blood`: 12 maps as bits of
+open ground, 149 hubs, 864 nodes, 45 threads). Phase 18 replaces that file and
+`core/land.blood` with the real maps and graph.
+
+*The evidence.* 73,808 cases, with no answer that differs:
+
+| Cases | Count |
+|---|---|
+| Matrix finals: the 18 named here, and the 18 of `--heed` | 36 |
+| `tests/journey.json`, the save after every command and the one before the first | 4,316 |
+| Every fortieth save of the 36 matrix runs | 3,941 |
+| Saves made old: before the graph, `heard`, `familiar`, `roads`, `folk`, map revisions, lessons, save versions, or without marks, or all of these. 520 of each | 5,200 |
+| `phase1.json`, which an older game really wrote, as it is and with a `heard` | 2 |
+| New runs, seeds 0 to 199 and four large ones, marks laid | 204 |
+| The walker stood on tiles of every map | 10,638 |
+| Every field of a scene spoiled in turn, some two at once, and saves cut short | 48,767 |
+| Other spellings of the same JSON, and the three rewritten shore lines | 570 |
+| Dice, moves on the state, every species row, every word of the enums | 134 |
+
+Each save is asked for twice, copied and opened. Where Rust refuses, Blood gives the same
+refusal. The Wasm heap stops growing at 3.4 MB, which includes the gate's own two 1 MB buffers. On the Arm build
+487 functions can be reached. The largest frame is 1,808 B (`std.validate_utf8_nonascii`), the
+largest of ours 1,416 B (`read_run`), the deepest chain 4,672 B, and nothing recurses. The gate
+was tried against nine small mistakes put into the port, one at a time, and against a wide
+frame and a pair of functions that call each other. It caught all eleven.
+
+*What did not fit Blood's shape.* These hold for every later phase:
+
+1. **A function cannot lend a view of a `const` table.** Lookups return a row number and the
+   caller indexes the table: `ALL_SPECIES[by_id(id)]`.
+2. **An `Option`'s payload can be copied out but not written in place.** The scenes that change
+   while they stand open (`dialogue`, `battle`) are lists of none or one. Phases 19 and 20
+   write through `s.battle[0]`.
+3. **There is no shared copy-on-write.** Rust's `Kept` leans on `Arc` to know what has not
+   changed. Phase 21 needs a revision count on each part of the state instead, so phases 19
+   and 20 should change state through few doors.
+4. **A whole `GameState` by value breaks the frame budget** (2,176 B in one function). It lives
+   in a `Box`, is made blank there, and is only ever read into and passed as `mut`. Records are
+   filled where they lie, not returned. That is also why a failed `open` leaves the blank
+   spoiled: a shell keeps its old game until `open` returns.
+5. **A write needs a named place.** `mut kept.view_of_mut()[0]` is refused; bind the view first.
+6. **The library's UTF-8 check has the largest frame there is**, 1,808 B. The core takes `str`,
+   so a shell checks its bytes once, near the top of its stack, and nothing deeper does.
+7. **Enums have no numbers.** Each has a `const` list of its members beside a list of their
+   names, and `place` finds one in the other. Sets of them are bits.
+8. **There are no ordered maps to write a save from.** `strata.sorted` keeps short lists in
+   order, which also gives the save its order.
+9. **Arithmetic that overflows traps.** Rust's release build wraps. Functions that a strange save
+   can push over the edge say `@overflow(wrap)`.
+10. **Names are unique across a namespace, tests included,** and a slice of a borrowed `str` has
+    to be cloned to be kept.
+11. **A device build keeps only what its `main` reaches,** so a gate has to call what it judges.
+12. **`const` tables cost nothing at boot.** Rust parses its country when it starts, 1,688 ms on
+    the console. Phase 18 names the parser as a thing to port. Tables cut from the Rust, as
+    here, would spare the console that work; which it does is for that phase to settle.
+
+*Where it is not the same.* serde would also take a record spelled as a list, or an enum as an
+object; Blood refuses both. Fields that are `usize` in Rust hold 32 bits, as in the browser. A
+save that is not JSON is refused with the same opening words and then Blood's own. No game ever
+wrote a save that shows any of these. Ten spoiled saves, with creatures of a level near two
+thousand million, make Rust panic. They trap in Blood as well, and the gate counts them and passes over them.
+
 ### 18. Blood core II: World maps, graph parser, seeding, and threads
 
 Port `world` (all 12 maps), `graph/{model,parse,seed,threads}`, `roads`, and

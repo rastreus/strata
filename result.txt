@@ -1,51 +1,75 @@
-Card fix — the wordmark comes off the Playdate launcher card
-24 December 2026 · main · from 98a8edf · not pushed
+Phase 17 — Blood core I: tables, dice, state and save
+24 December 2026 · main · from 5899859 · not pushed
 
-Russell, 22:58, from a photo of the card on his console: "This looks good.
-Let's please remove the 'rastreus.com' on the Playdate title card though."
+The gate passes. Blood writes and opens saves byte for byte as Rust does, in
+73,808 cases with none that differ. The game has not changed.
 
 
 WHAT LANDED
 
-0b58e1b  playdate/card.mjs, PLAYDATE.md, perf/LEDGER.md. The italic
-         "rastreus.com" line is gone from the launcher card and from the
-         launch image, which shares its stack. "Strata" and Mola Strata's
-         medallion keep their sizes and close up as one centred stack:
-           card         title down 9 px, medallion up 9 px, 10 px between
-           launchImage  title down 14 px, medallion up 14 px, 16 px between
-         The four Bayer layers and the ink chime bars are as they were; the
-         clear paper around the medallion moves with it. icon.png is
-         byte-identical: it never carried words.
+fc8974b  blood/core/. The distinctives, the species (64 and 16), the dice,
+         the state, and the save with all its migrations and MAP_REVISION.
+         cast.blood and country.blood are cut from the Rust, not typed.
+         Six unit tests.
+f2f1fbe  blood/gate.sh, the gate, for later phases to run again. It cuts the
+         tables afresh and compares them, puts Rust's saves through the Blood
+         core in Wasm (blood/oracle, blood/gate, gate.mjs), and judges the
+         Cortex-M7 build's stack (frames.mjs). blood/README.md says how to
+         add to it.
+(this)   PLAN.md's record of phase 17, with twelve findings on Blood's shape;
+         a row in perf/LEDGER.md; this file.
+
+Opening an old save lays its marks, asks what ground can be stood on, and
+looks up decisions and threads. That much of phase 18 came early, on tables
+cut from the Rust. Phase 18 replaces it with the real maps and graph.
 
 
-WHAT WAS CHECKED
+THE GATE
 
-Assets             card.png 1,440 B, launchImage.png 2,090 B, icon.png 228 B
-                   (3,758 B); two runs byte-identical. Packed: card.pdi
-                   1,109 B, launchImage.pdi 1,500 B, icon.pdi 175 B (2,784 B).
-                   Strata.pdx 894,404 B; pdex.bin 881,485 B, byte-identical
-                   to phase 16's.
-Hardware           PDU1-Y011515, OS 3.1.2. Reinstalled to /Games/Strata.pdx;
-                   the bundle on the console matches the build. The live
-                   launcher card matches card.png in all 54,250 pixels
-                   (target/playdate/hw-card2/launcher-0.png, 46,622 ink px,
-                   sha256 a7dd72c63fb90a2a). The game boots to the same
-                   title screen as phase 16 (sha256 c62cc20541888192), no
-                   crash flag. The save is untouched. The console is back on
-                   its launcher.
-Zero changes       Outside playdate/card.mjs and the record files, nothing.
+Required saves     All 18 matrix finals, and the 18 of --heed. The journey's
+                   4,316 saves, one per command. 520 saves made old in each
+                   of ten ways, among them before the graph and before
+                   `heard`. phase1.json.
+Beyond those       3,941 saves along the matrix runs; 204 new runs; the walker
+                   put on tiles of every map; 48,767 spoiled or cut-short
+                   saves, refused in the same words; dice; every species row.
+Stack              487 functions reached. Largest frame 1,808 B, of 2,000 (the
+                   library's UTF-8 check); largest of ours 1,416 B. Deepest
+                   chain 4,672 B. No recursion, no frame of unfixed size.
+Does it catch?     Nine small mistakes put into scratch copies, a wide frame
+                   and a recursive pair: all eleven caught.
+Time               16 seconds.
+
+
+WHAT ELSE WAS CHECKED
+
+Blood              check and lint clean, 12 tests pass. Tile differential
+                   544 matched, path differential 258,404 matched.
 Cargo              153 passed across 21 suites (--locked).
 Node / Chrome      234 passed: 209 in one run, then eye 12 and sound 13 in
                    runs of their own. No failures, no retries.
+Browser build      build-wasm.sh gives a byte-identical web/strata.wasm.
 Seed 42            1,126 turns, 12 beats, victory.
 Matrices           Plain and --heed both reach all five endings.
+Untouched          crates/, playdate/ and web/ have no changes.
+
+
+WHERE BLOOD DIFFERS
+
+None of these shows in a save any game wrote. The gate leaves them out.
+- serde also takes a record spelled as a list and an enum spelled as an
+  object. Blood refuses them.
+- Fields that are usize in Rust hold 32 bits, as in the browser.
+- For text that is not JSON, the words after "invalid save json: " are
+  Blood's own, so only that opening is compared.
+- Ten spoiled saves, with creatures of a level near two thousand million,
+  make Rust panic. Blood traps on them too. That was seen once by hand; the
+  gate only counts them.
 
 
 NOT DONE
 
-- The new launch image was not caught on the console. The title screen was
-  already up at the first capture after launch. It was checked as a PNG only.
-- No Simulator build, no build-wasm.sh, and no web page screenshots: nothing
-  they show has changed.
-- PLAN.md's phase 16 entry still describes the first card.
-- Nothing was pushed; the tree is clean on main.
+- Nothing ran on the console or in the Simulator, and no speed was measured.
+  The stack figures come from the compiler.
+- No page screenshots: no page has changed.
+- Nothing was pushed.

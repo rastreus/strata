@@ -279,3 +279,14 @@ Real hardware (`PDU1-Y011515`, Playdate OS `3.1.2`, Cortex-M7 at 168 MHz):
   `target/playdate/spike-ref.bin`. (Phase 15 Rust shell baseline for
   table-driven `draw_develop` + `present` alone: 3.002 + 0.606 = 3.608 ms
   median / 3.245 + 0.819 = 4.064 ms worst.)
+
+### Phase 17 · Blood core I (24 December 2026)
+
+`sh blood/gate.sh`, Blood `0.0.22`, on the host. Stack is `clang -O2 -fstack-usage` for the
+Cortex-M7 through playdate-blood's `retarget.awk`. No console was used, and nothing was timed.
+
+| Blood core | Cases | Differ | Functions reached | Largest frame | Largest of ours | Deepest chain | Recursion | Gate Wasm | Wasm heap, settled |
+|---|---|---|---|---|---|---|---|---|---|
+| tables, dice, state, save | 73,808 | 0 | 487 | 1,808 B (`std.validate_utf8_nonascii`) | 1,416 B (`strata.save.read_run`) | 4,672 B | 0 | 372,304 B | 3,407,872 B, with 2 MiB of the gate's own buffers |
+
+The whole gate takes 16 s, warm.
