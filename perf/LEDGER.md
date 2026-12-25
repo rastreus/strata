@@ -249,6 +249,10 @@ Added runtime-independent 1-bit launcher assets (`playdate/card.mjs`,
 at 881,485 B; `pdxinfo` 145 B; `Roobert-10-Bold.pft` 9,990 B; device
 `Strata.pdx` total 894,975 B.
 
+Card fix, same day: without the `rastreus.com` line, `card.pdi` 1,109 B,
+`launchImage.pdi` 1,500 B, `icon.pdi` 175 B; 2,784 B packed (3,758 B source PNGs),
+`Strata.pdx` 894,404 B, `pdex.bin` byte-identical at 881,485 B.
+
 ### Phase 16 · Slice 2 — `playdate-blood` spike (24 December 2026)
 
 Pinned `kubukoz/playdate-blood` at `f46b99d8e744077fa4fadec8e605097d991db24d`

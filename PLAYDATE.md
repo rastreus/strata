@@ -687,6 +687,13 @@ Device `Strata.pdx` contents: `pdex.bin` 881,485 B (unchanged from phase 15),
   removed cleanly afterward and Simulator closed so it does not hold the USB
   serial port).
 
+- **Card fix (Russell, 24 December 2026):** the `rastreus.com` line is gone and the stack
+  re-centred; `card.pdi` 1,109 B, `launchImage.pdi` 1,500 B, `icon.pdi` 175 B (2,784 B;
+  PNGs 1,440 + 2,090 + 228 = 3,758 B), `Strata.pdx` 894,404 B, `pdex.bin` byte-identical.
+  On `PDU1-Y011515` the captured launcher card matches `card.png` in all 54,250 pixels
+  (`target/playdate/hw-card2/launcher-0.png`, 46,622 ink px, sha256 `a7dd72c63fb90a2a`).
+  The table and captures above are the first card's.
+
 ## Phase 16 · Slice 2 — The `playdate-blood` spike
 
 Pinned Jakub Kozłowski's
