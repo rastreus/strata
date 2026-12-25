@@ -583,3 +583,45 @@ accounts differ in exactly one word. Nine repaired creatures match their drawing
 **Before the playtest:** tie each phase 8 thread where its finding is shown, or cut it; count answers
 and real choices, and let Russell judge the honest figure; make both callbacks noticeable to eye and
 ear without moving the pinned walk; and mend the lines above. The rest can wait.
+
+## A new direction: one country, two shells
+
+This is not a phase of the fog. The arc above ends with the three fresh players. This begins
+taking Strata to a second machine, Panic's Playdate, with the web shell kept as it is. Its
+document is `PLAYDATE.md`.
+
+### 12. The seam
+
+**Goal.** One core for the web, the CLI and a Playdate, with nothing in the game changed. This
+phase draws the line and measures the distance. It builds no shell.
+
+**What landed.**
+
+- **The core stands alone.** It is `no_std` with `alloc`, and builds for the console's processor.
+- **The seam.** `seam.rs` has one type, `Session`. The shell asks and the game answers, and
+  never the other way. Sounds and happenings are types, spelled as they were. What is new
+  since last time is worked out apart from the JSON.
+- **Both shells behind it.** The Wasm names nothing of the core but the seam. In the CLI the typed
+  game is `play.rs`, which draws its own map. The walkthrough and the pilots stay as
+  instruments. `tests/seam.rs` holds all of it.
+- **Eleven laws and eight debts,** in `PLAYDATE.md`. Each debt would have changed what the web is given.
+- **The profile.** `perf/playdate.py` plays the seed-42 journey on a build for the console's
+  processor and draws the country at 400×240, against budgets committed before it was run.
+
+**Measured** (`perf/console-phase12.json`, on an emulated processor and no console). Four budgets
+of eleven are met: starting, saving, the core's heap and the pictures kept. Missed are the
+picture in a moving frame, 32.1 ms at the median and 68.9 at worst against 20; the worst turn,
+30.8 ms against 5, with a median of 0.8; the stack, 7.7 KB against 6, and one function in it; a
+journey's heap, 83 KB against 64; and the worst step's allocations. Nothing was tuned to them.
+
+**What stayed.** Seed 42 at 1,126 turns, 12 beats and victory, both matrices, `tests/journey.json`, the
+marks of seeds 0 to 199, and 76,550 views and events against `076eddd`. The Wasm grew by 2,146 bytes.
+
+**Decisions for Russell.**
+
+| # | Decision | Recommendation |
+|---|---|---|
+| 17 | Rust or Blood for the shell? | Rust. A port to Blood would write the game again, and is not a route. |
+| 18 | Is a picture at less than 30 frames a second good enough while moving? | Try it first. Make the picture alone on a console, before anything else of the shell. |
+| 19 | Does the crank turn the head? | Yes, and pages. Nothing else, and nothing needs it. |
+| 20 | May the core be tuned next, at no change to the game? | Yes: work the threads out once a turn, and drop the sort's scratch. The web gains too. |

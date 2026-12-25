@@ -1,140 +1,89 @@
-Phase 11 — What the phase 10 review found, mended
-24 December 2026 · main · from d777fe0 · not pushed
+Phase 12 — One country, two shells
+24 December 2026 · main · from 076eddd · not pushed
 
-B1, B2 and B3 are fixed, W1 to W5 are done, and T6's records are corrected.
-Counted honestly, the later acts are thinner than the first. That figure now waits
-on you: see DENSITIES, at the end.
+The seam is in, and the web and the CLI go through it. Nothing in the game changed.
+The core plays the whole seed-42 journey on a build for the Playdate's processor and ends
+on the browser's own save, byte for byte. Of eleven budgets, four are met and seven missed.
+No console was used: instructions are counted in an emulator, and time is worked out.
 
-Graph files below are in crates/strata-core/assets/graph/.
-
-
-BLOCKING
-
-B1. Findings are found.
-      Every thread is tied by an answer whose scene shows what the Journal keeps.
-      Phase 8's twenty-eight:
-        14 tied anew   spore_rain echo_first cairn_height loose_stitch shy_lights
-                       warm_loaf crow_hoard kettle_stone bare_loom hill_turn
-                       small_key wind_word parcel_trail owl_quiet
-        14 cut         maze_string map_crease three_shells cloud_shape daisy_pace
-                       awake_tile two_mittens plain_wing sticky_gloves three_spores
-                       vigil_sister seabed_steps boat_fare stair_draft
-      The cut ones had no scene that showed their finding. There were 59 threads and
-      there are 45. For five of the kept ones the finding is now written into the
-      scene the question belongs to. Older threads with the same fault were mended
-      too, among them the weather, the quarry and the fourth stone.
-      No answer now ties more than one thread. The test allows two, and only rarely.
-      Tests, in crates/strata-core/tests/threads.rs:
-        every tie is read against its scene, by tests/fixtures/findings.txt
-        ten of the old ties are kept, and must be refused
-        a cap on ties per answer, with a case that breaks it
-        a save that tied a thread since cut still opens
-      The match between finding and scene is a check on shared words. It catches an
-      unrelated scene. It cannot tell you that a line is good.
-
-B2. Honest counting.
-      strata-cli --threads counts an answer once, however many threads it touches, and
-      leaves out forks whose ways do not differ. It prints the old count beside the
-      new. On phase 9's graph it gives the review's own figures exactly. Nothing was
-      padded, tied or added to raise a number. The old test that the crescendo rises
-      is gone, because it does not. The old tables stay in perf/THREADS.md, marked.
-
-B3. The callbacks can be noticed.
-      By the landing lies a stone with a line round it. By the way home lies a row of
-      small letters. Each is drawn, is told by L, is given to agents, and reads its
-      board when faced or stood on. The live words tell each a step before it is
-      beside you, because the way home passes the letters at a slant. Neither says
-      what is written there. The boards have not moved and still read as they did.
-      No channel had to be stopped, and no fence was touched.
-      Test, in tests/fog.test.js: it comes in through the last gate, notices the
-      stone by eye and ear, turns and reads it, then walks the journey's own way home
-      and does the same for the letters. It fails with the drawings blank, and it
-      fails with the live words silent.
+Everything is in PLAYDATE.md: the audit, the laws, the buttons, the budgets, the measures.
 
 
-WORTH FIXING
+WHAT LANDED
 
-W1. 73 half-met asides rewritten as field notes, the 45 among them. A test refuses one
-    that says to wait, or that ends on what is missing. At most three may use the
-    ", yet" shape.
-W2. The three contradictions are corrected, in sky.graph, stone.graph and rim.graph.
-    The stitch on the scarf is now one that somebody else caught up.
-W3. The three leaning lines are rewritten. They show moss, a burr and a high knot, and
-    nothing about who is ahead.
-W4. The front page's description says "a low shore, four countries behind it, and 64 of
-    the Bestiary's 80 creatures". A test reads every page's title and description.
-W5. The decision 12 check counts what a gate asks for. The last crossing asks for two
-    things, as it did before the arc, and is named as the only exception.
-    The cause check follows every way through the four scenes, plays all sixteen pairs
-    of ways and reads both boards after each, and reads everything said elsewhere. It
-    found one real fault: "Keep watch till the ink dries" would have ended the word's
-    walk. It is now "Keep watch till it walks on".
-
-T6. perf/THREADS.md has its phase 9 entry, the second fog-phase7 row is gone from
-    perf/LEDGER.md, and PLAN.md says fifty-nine where it said fifty-three.
+958547f  The core is no_std. It needs memory and nothing else.
+ad5aa40  Sounds and happenings are types, 11 and 11, spelled as they were.
+d01bbe8  The seam, crates/strata-core/src/seam.rs, with both shells behind it.
+eed16cb  PLAYDATE.md with its budgets, committed before anything was measured.
+e044d45  The Playdate profile, perf/playdate.py, and its row in the ledger.
+4054e7a  What was measured, and the route.
+         Then this report and the PLAN.md section.
 
 
-PROOF
+WHAT WAS CHECKED
 
-Cargo suite        146 passed, 0 failed, --locked.
-Node suite         234 passed, 0 failed, 0 skipped, run serially with Chrome, 158 s.
-                   An earlier serial run had two failures, both real faults of mine and
-                   not flakes: the letters were wider than their frame, and three kept
-                   lines used words the Journal does not. Both were fixed before the
-                   run above. No known flake appeared.
-Seed 42            1,126 turns, 12 beats, victory.
-Both matrices      All five endings, 12 beats, ordinary and --heed.
-Rest views         All 67 pixel-exact. No reference was recorded again.
-Pages              Three pages, desktop and phone, light and dark: no overflow and no
-                   console errors. The theme carries across pages. Nothing moves under
-                   reduced motion.
-Speed              perf/fog-phase11.json. Browser step 27.6 µs, against 30.0 in phase 9.
-
-
-WHAT MOVED
-
-Walk               Nothing. Byte-identical to d777fe0.
-Matrices           Nothing. Byte-identical.
-Planted marks      Nothing, in seeds 0 to 199.
-Rest views         Nothing.
-Journey trace      The commands are byte-identical, so tests/journey.json is unchanged.
-                   What they tie has changed, because of B1. That journey used to end
-                   with 26 threads tied, 5 gone by and 2 loose. It now ends with 10
-                   tied, 10 gone by and 3 loose. It still wins The Chord Held.
-Old saves          Open as before. Storage keys are unchanged.
+Against 076eddd    76,550 views and events from the Wasm are the same bytes, over 18
+                   journeys. So are 61 files of CLI output: the walk, both matrices, the
+                   threads, the marks of seeds 0 to 199, and typed play.
+Seed 42            1,126 turns, 12 beats, victory. Both matrices reach all five endings.
+                   tests/journey.json is unchanged.
+Cargo              151 passed, 5 of them new.
+Node, serial       234 passed, none skipped, with the 67 rest views pixel-exact.
+                   In an earlier run with three browsers at once, two picture tests in
+                   tests/eye.test.js failed. Alone, that file passed whole, twice.
+Blood              Both comparisons with Rust still match.
+Pages              Seen at desktop and phone size in both themes. No overflow, no console
+                   errors. The theme is kept, and reduced motion holds still.
+Wasm               842,556 bytes, 2,146 more. A step in the browser is no slower.
 
 
-DENSITIES
+NOT DONE
 
-Per 100 turns, Act I / II / III, 15 runs on each route:
-
-                                          ordinary            --heed
-  Hooks
-    old way, as phase 9 shipped       1.25 1.26 1.79      1.16 1.20 1.76
-    old way, now                      1.25 0.86 0.51      1.16 0.82 0.50
-    new way, as phase 9 shipped       1.25 0.97 0.70      1.16 0.93 0.69
-    NEW WAY, NOW                      1.25 0.79 0.46      1.16 0.75 0.45
-  Decisions
-    old way, then and now             4.18 4.22 4.34      3.92 4.07 4.32
-    NEW WAY, THEN AND NOW             4.18 3.30 3.28      3.92 3.18 3.29
-
-Hooks fall from act to act. Decisions fall once, into Act II, and then hold. DESIGN.md
-says that neither should fall, and I left that law as it stands: it is not met.
-Phase 2 measured hooks at 1.25, 0.42 and 0.30 the old way. The new way can only be equal
-or lower, so the later acts are still fuller than they were before phase 8.
+No .pdx has been made. The core links with the SDK's link map and set-up code, but pdc 2.6.2
+crashes on what Rust's linker writes, even for ten lines of C. It needs arm-none-eabi-gcc,
+and the one in /usr/local/playdate is an Intel program that will not run on this Mac.
+Eight pieces of coupling stay where they are, because moving them would change what the web
+is given. They are listed as debt, with reasons.
 
 
-WHAT TO LOOK AT WHEN YOU PLAY
+WHAT TO LOOK AT
 
-1. Act II, from the second chime on. Does it feel thin, or only quieter? This is the
-   decision the three players wait on. If it is thin, it needs new scenes. More ties to
-   the scenes that are there would bring B1 back.
-2. A thread as it ties. Read the scene, then the Journal. Does the kept line feel like
-   something you found out there?
-3. Threads that go by. Ten did on the seed 42 journey, where five did before. Is that a
-   country with more in it than one walk, or a page of things you missed?
-4. The landing on the Rim, and the way home. Did you notice the stone and the letters
-   before you thought to look for them? You know they are there, so a fresh player's
-   answer is worth more than yours or mine.
-5. A meeting with half of what it wants. The new asides should make you want to come
-   back, without telling you when.
+1. The seam as drawn. seam.rs is 122 lines and one type, Session. A shell opens it, tells it
+   a command, and asks for the view whole or by the part. The game calls nobody, so there
+   are no traits to fill in. Read the eleven laws in PLAYDATE.md and see if any is wrong.
+   tests/seam.rs fails if a shell names anything else of the core.
+
+2. The budgets as measured, at 168 MHz and two cycles an instruction:
+
+                                      budget     median      worst
+     the picture, while moving         20 ms       32.1       68.9    MISSED
+     a turn                             5 ms        0.8       30.8    MISSED
+     stack, the core                 6,144 B                 7,680    MISSED
+     stack, one function             2,000 B                 4,144    MISSED
+     heap, a journey                65,536 B                84,560    MISSED
+     a step's allocations                 64         12        443    MISSED
+     a step's bytes                 16,384 B        336     31,696    MISSED
+     heap, the whole core               2 MB               1.05 MB    met
+     pictures kept                      8 MB                6.1 MB    met
+     saving                           100 ms                   5.6    met
+     starting                           1 s                 164 ms    met
+
+   The picture is the real one. Drawn the web's way, none of 213 pictures fits its budget.
+   At one cycle an instruction, the best to hope for, 182 would. The worst turn is one frame
+   late in a game that waits, and over half of all turn work is one question: who on this map has
+   something to say. The stack is the one that crashes instead of slowing, so it comes
+   before the turn. Nothing was tuned.
+
+3. The route for the shell. Rust, for thumbv7em, with a short C shim and our own few
+   bindings. The core already builds and plays there. Porting to Blood is not a route: it
+   means writing the game again. A Blood shell over the Rust core could be made, and would
+   buy a good library at the price of a second toolchain and a flattened view.
+
+   I would start with the picture alone on a real console, before any menu or page. It
+   needs a native arm-none-eabi-gcc, SDK 3.1.2, and a Playdate. If it moves well at
+   the rate you see there, the rest is ordinary work.
+
+4. The crank. I gave it one use: turning the head, which is already free and never told to
+   the game. It turns pages too. Nothing needs it. That is yours to overrule.
+
+Decisions 17 to 20, at the end of PLAN.md, wait on you.
