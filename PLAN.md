@@ -1723,6 +1723,56 @@ layer (`webmcp.js`).
 zero overflow, all 67 rest views pixel-exact, `tests/fog.test.js` eye=ear
 parity, Bestiary strictly read-only, zero save drift.
 
+**25 December 2026 · main, from `4b9534a`.** The browser took the book and
+the measure of a page from `blood/play`. The audit above describes the two
+earlier shells. Phase 23 had already brought the country and the stage to
+the Blood cartridge. No change here to either core, the Wasm or the cartridge.
+
+| Surface | Where it came to rest |
+| --- | --- |
+| Country | The picture, its narrow bar and a toast at the foot. The web kept its eye, its free turns and L. |
+| Talk | On the road, in the crossing and in Speak the picture stays up. Four rows below it. An answer stays together, at most four to a page. The type keeps its size. |
+| Battle | Three rows of log below the stage. Read on before acting. Act, Item and Swap change the strip at the foot. Speak keeps both creatures in place. |
+| Book | Journal, Party (Company on the console), Bag, Bestiary. Left and Right turn sections as the crank does. Up and Down turn entries, A reads on or opens the actions, B backs out. The canvas draws the paper, tabs and foot. The entries and map sit on it without a scrolling panel. |
+| Bestiary | The book’s own page, also at hand with B on the keyboard. Eight to a leaf, then the portrait and note, facts and chart. The filter stays. The journey hears nothing. |
+| Settings | Save, Sound and Still. On the web, Controller and Full Screen as well. Layout, touch and four bindings at a time beside the drawing. The system’s reduced motion takes precedence. |
+| Title and last words | One frame each. The name above the portrait and a row of journeys below. The last words turn beneath the picture. The web keeps the plinth, tide, statistics and seed. |
+
+*What counts as a turn.* Every command costs one, even `MenuTab`. As on the
+cartridge, opening the book and turning its pages are the shell’s own business.
+A change of lead sends just Lead. The seam still takes the old commands, and
+a journey put away in the old menu still opens there. WebMCP sees the open
+page. Still lives in `strata-still`, beside the other preferences.
+
+*How it was held.*
+- `tests/parity.test.js` takes a six-answer conversation, a long log and an
+  ending out of the journey. It reads the actual lines at three widths and
+  checks their size, seat, order, the answer chosen and the save. The stage
+  holds through Speak and the three submenus. Late in the journey the deck
+  turned **98** Journal entries, **39** in company and Sanctuary and **10**
+  in the bag. No turn spent. The change of lead matched Blood byte for byte.
+- **12** mistakes in scratch copies, **12** caught. A raised seat, five rows,
+  smaller type, the log across the stage, too many lines at the end, Speak
+  losing the battle, a turn spent reading, another turning the book, a command
+  on opening the Bestiary, sixteen to a leaf, a skipped controller page and
+  Still left off.
+- **243/243** Node tests, files run serially with Chrome. **67/67** rest
+  pictures pixel-exact, fog by eye and ear, all eighty cards and the chart.
+  Under `/strata/`, all three pages on desktop and at **390** and **320**
+  in light and dark. No overflow or console errors. Checked theme persistence
+  and reduced motion.
+- **4,315** commands, every view, event reply and save alike in Rust and
+  Blood Wasm, **45** reopens. The direct Chrome replay and the replay by
+  registered WebMCP tools both reached The Chord Held at **4,314** turns.
+  The latter used a test host for `document.modelContext`.
+- **153** Cargo tests. Seed 42 won in **1,126** turns at **12** beats.
+  **18** runs each way, all five endings in each matrix. Blood 0.0.22,
+  **51** tests, core, picture and play gates open. Both sets of **213**
+  poses exact. **142** saves read back in each of the Mac and Arm rehearsals.
+
+Phase 23’s hardware rehearsal, hardware saves and Russell’s crank and LCD
+dither sign-off stay open. The shared budgets and live interchange are phase 26.
+
 ### 26. Shared console budgets and cross-platform save interchange
 
 Enforce `PLAYDATE.md`'s budgets as shared law across both Blood Playdate and
