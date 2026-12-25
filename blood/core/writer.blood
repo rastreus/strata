@@ -65,146 +65,149 @@ priv fn put_open(mut out: std.bytes.Bytes, i: u64, first: str) {
 
 // ---------- The parts ----------
 
-priv fn write_entities(mut out: std.bytes.Bytes, list: [MapEntityView]) {
+/// One record of a list, at `i` of it.
+priv trait Row {
+    fn put(one: Self, mut out: std.bytes.Bytes, i: u64)
+}
+
+priv fn put_rows<T: Row>(mut out: std.bytes.Bytes, name: str, list: [T]) {
+    put_name(mut out, name)
     out.push_byte('[')
-    for i in 0..list.len() {
+    for i in 0..list.len() { list[i].put(mut out, i) }
+    out.push_byte(']')
+}
+
+impl Row for MapEntityView {
+    fn put(one: MapEntityView, mut out: std.bytes.Bytes, i: u64) {
         put_open(mut out, i, "kind")
-        strata.json.put_text(mut out, list[i].kind)
-        put_text(mut out, "id", list[i].id)
-        put_text(mut out, "name", list[i].name)
-        put_maybe(mut out, "slug", list[i].slug)
-        put_maybe(mut out, "svg_file", list[i].svg_file)
-        put_number(mut out, "x", list[i].x)
-        put_number(mut out, "y", list[i].y)
-        put_yes(mut out, "active", list[i].active)
-        put_yes(mut out, "beckons", list[i].beckons)
-        put_if(mut out, "asks", list[i].asks)
+        strata.json.put_text(mut out, one.kind)
+        put_text(mut out, "id", one.id)
+        put_text(mut out, "name", one.name)
+        put_maybe(mut out, "slug", one.slug)
+        put_maybe(mut out, "svg_file", one.svg_file)
+        put_number(mut out, "x", one.x)
+        put_number(mut out, "y", one.y)
+        put_yes(mut out, "active", one.active)
+        put_yes(mut out, "beckons", one.beckons)
+        put_if(mut out, "asks", one.asks)
         out.push_byte('}')
     }
-    out.push_byte(']')
 }
 
-priv fn write_companions(mut out: std.bytes.Bytes, list: [CompanionView]) {
-    out.push_byte('[')
-    for i in 0..list.len() {
+impl Row for CompanionView {
+    fn put(one: CompanionView, mut out: std.bytes.Bytes, i: u64) {
         put_open(mut out, i, "species_id")
-        out.push_u64(list[i].species_id.to_u64())
-        put_text(mut out, "slug", list[i].slug())
-        put_text(mut out, "name", list[i].name())
-        put_text(mut out, "svg_file", list[i].svg_file())
-        put_text(mut out, "distinctive", list[i].distinctive())
-        put_count(mut out, "level", list[i].level.to_u64())
-        put_count(mut out, "bond_xp", list[i].bond_xp.to_u64())
-        put_count(mut out, "bond_next", list[i].bond_next.to_u64())
-        put_number(mut out, "hp", list[i].hp)
-        put_number(mut out, "max_hp", list[i].max_hp)
-        put_number(mut out, "attack", list[i].attack)
-        put_number(mut out, "defence", list[i].defence)
-        put_count(mut out, "lessons", list[i].lessons.to_u64())
-        put_list(mut out, "roads", list[i].roads())
-        put_count(mut out, "lessons_max", list[i].lessons_max.to_u64())
-        put_text(mut out, "mood", list[i].mood())
-        put_text(mut out, "skill_name", list[i].skill_name())
-        put_text(mut out, "met_in", list[i].met_in)
+        out.push_u64(one.species_id.to_u64())
+        put_text(mut out, "slug", one.slug())
+        put_text(mut out, "name", one.name())
+        put_text(mut out, "svg_file", one.svg_file())
+        put_text(mut out, "distinctive", one.distinctive())
+        put_count(mut out, "level", one.level.to_u64())
+        put_count(mut out, "bond_xp", one.bond_xp.to_u64())
+        put_count(mut out, "bond_next", one.bond_next.to_u64())
+        put_number(mut out, "hp", one.hp)
+        put_number(mut out, "max_hp", one.max_hp)
+        put_number(mut out, "attack", one.attack)
+        put_number(mut out, "defence", one.defence)
+        put_count(mut out, "lessons", one.lessons.to_u64())
+        put_list(mut out, "roads", one.roads())
+        put_count(mut out, "lessons_max", one.lessons_max.to_u64())
+        put_text(mut out, "mood", one.mood())
+        put_text(mut out, "skill_name", one.skill_name())
+        put_text(mut out, "met_in", one.met_in)
         out.push_byte('}')
     }
-    out.push_byte(']')
 }
 
-priv fn write_items(mut out: std.bytes.Bytes, list: [ItemView]) {
-    out.push_byte('[')
-    for i in 0..list.len() {
+impl Row for ItemView {
+    fn put(one: ItemView, mut out: std.bytes.Bytes, i: u64) {
         put_open(mut out, i, "id")
-        strata.json.put_text(mut out, list[i].id())
-        put_text(mut out, "name", list[i].name())
-        put_text(mut out, "desc", list[i].desc())
-        put_count(mut out, "qty", list[i].qty.to_u64())
+        strata.json.put_text(mut out, one.id())
+        put_text(mut out, "name", one.name())
+        put_text(mut out, "desc", one.desc())
+        put_count(mut out, "qty", one.qty.to_u64())
         out.push_byte('}')
     }
-    out.push_byte(']')
 }
 
-priv fn write_beats(mut out: std.bytes.Bytes, list: [BeatView]) {
-    out.push_byte('[')
-    for i in 0..list.len() {
+impl Row for BeatView {
+    fn put(one: BeatView, mut out: std.bytes.Bytes, i: u64) {
         strata.json.put_comma(mut out, i)
         // The question comes first, and only one beat has one.
         out.push_byte('{')
-        if list[i].question() is .Some(q) {
+        if one.question() is .Some(q) {
             out.push_str("\"question\":")
             strata.json.put_text(mut out, q)
             out.push_byte(',')
         }
         out.push_str("\"index\":")
-        out.push_u64(list[i].index.to_u64())
-        put_text(mut out, "label", list[i].label())
-        put_text(mut out, "summary", list[i].summary())
-        put_yes(mut out, "visited", list[i].visited)
-        put_yes(mut out, "current", list[i].current)
+        out.push_u64(one.index.to_u64())
+        put_text(mut out, "label", one.label())
+        put_text(mut out, "summary", one.summary())
+        put_yes(mut out, "visited", one.visited)
+        put_yes(mut out, "current", one.current)
         out.push_byte('}')
     }
-    out.push_byte(']')
 }
 
-priv fn write_bestiary(mut out: std.bytes.Bytes, list: [BestiaryItemView]) {
-    out.push_byte('[')
-    for i in 0..list.len() {
+impl Row for BestiaryItemView {
+    fn put(one: BestiaryItemView, mut out: std.bytes.Bytes, i: u64) {
         put_open(mut out, i, "id")
-        out.push_u64(list[i].id.to_u64())
-        put_text(mut out, "slug", list[i].slug())
-        put_text(mut out, "name", list[i].name())
-        put_text(mut out, "svg_file", list[i].svg_file())
-        put_count(mut out, "stratum", list[i].stratum().to_u64())
-        put_text(mut out, "temperament", list[i].temperament())
-        put_text(mut out, "distinctive", list[i].distinctive())
-        put_text(mut out, "field_note", list[i].field_note())
-        put_yes(mut out, "seen", list[i].seen)
-        put_yes(mut out, "befriended", list[i].befriended)
-        put_yes(mut out, "defeated", list[i].defeated)
+        out.push_u64(one.id.to_u64())
+        put_text(mut out, "slug", one.slug())
+        put_text(mut out, "name", one.name())
+        put_text(mut out, "svg_file", one.svg_file())
+        put_count(mut out, "stratum", one.stratum().to_u64())
+        put_text(mut out, "temperament", one.temperament())
+        put_text(mut out, "distinctive", one.distinctive())
+        put_text(mut out, "field_note", one.field_note())
+        put_yes(mut out, "seen", one.seen)
+        put_yes(mut out, "befriended", one.befriended)
+        put_yes(mut out, "defeated", one.defeated)
         out.push_byte('}')
     }
-    out.push_byte(']')
 }
 
-priv fn write_decisions(mut out: std.bytes.Bytes, list: [DecisionView]) {
-    out.push_byte('[')
-    for i in 0..list.len() {
+impl Row for DecisionView {
+    fn put(one: DecisionView, mut out: std.bytes.Bytes, i: u64) {
         put_open(mut out, i, "place")
-        strata.json.put_text(mut out, list[i].place())
-        put_text(mut out, "choice", list[i].choice())
-        put_yes(mut out, "unpicked", list[i].unpicked)
+        strata.json.put_text(mut out, one.place())
+        put_text(mut out, "choice", one.choice())
+        put_yes(mut out, "unpicked", one.unpicked)
         out.push_byte('}')
     }
-    out.push_byte(']')
 }
 
-priv fn write_accounts(mut out: std.bytes.Bytes, list: [AccountView]) {
-    if list.is_empty() { return }
-    put_name(mut out, "accounts")
-    out.push_byte('[')
-    for i in 0..list.len() {
+impl Row for AccountView {
+    fn put(one: AccountView, mut out: std.bytes.Bytes, i: u64) {
         put_open(mut out, i, "who")
-        strata.json.put_text(mut out, list[i].who)
-        put_text(mut out, "place", list[i].place)
-        put_text(mut out, "line", list[i].line)
+        strata.json.put_text(mut out, one.who)
+        put_text(mut out, "place", one.place)
+        put_text(mut out, "line", one.line)
         out.push_byte('}')
     }
-    out.push_byte(']')
 }
 
-priv fn write_threads(mut out: std.bytes.Bytes, list: [ThreadView]) {
-    out.push_byte('[')
-    for i in 0..list.len() {
+impl Row for ThreadView {
+    fn put(one: ThreadView, mut out: std.bytes.Bytes, i: u64) {
         put_open(mut out, i, "place")
-        strata.json.put_text(mut out, list[i].place)
-        put_text(mut out, "question", list[i].question())
-        put_text(mut out, "status", list[i].status())
-        put_if(mut out, "kept", list[i].kept())
-        write_accounts(mut out, list[i].accounts)
-        put_if(mut out, "gather", list[i].gather())
+        strata.json.put_text(mut out, one.place)
+        put_text(mut out, "question", one.question())
+        put_text(mut out, "status", one.status())
+        put_if(mut out, "kept", one.kept())
+        if !one.accounts.is_empty() { put_rows(mut out, "accounts", one.accounts) }
+        put_if(mut out, "gather", one.gather())
         out.push_byte('}')
     }
-    out.push_byte(']')
+}
+
+impl Row for KeyItemView {
+    fn put(one: KeyItemView, mut out: std.bytes.Bytes, i: u64) {
+        put_open(mut out, i, "name")
+        strata.json.put_text(mut out, one.name)
+        put_text(mut out, "desc", one.desc)
+        out.push_byte('}')
+    }
 }
 
 // ---------- The rest of it ----------
@@ -262,18 +265,6 @@ priv fn write_ending(mut out: std.bytes.Bytes, list: [EndingView]) {
     out.push_byte('}')
 }
 
-priv fn write_key_items(mut out: std.bytes.Bytes, list: [KeyItemView]) {
-    put_name(mut out, "key_items")
-    out.push_byte('[')
-    for i in 0..list.len() {
-        put_open(mut out, i, "name")
-        strata.json.put_text(mut out, list[i].name)
-        put_text(mut out, "desc", list[i].desc)
-        out.push_byte('}')
-    }
-    out.push_byte(']')
-}
-
 priv fn write_map(mut out: std.bytes.Bytes, m: MapView) {
     put_name(mut out, "map")
     put_open(mut out, 0, "id")
@@ -315,7 +306,7 @@ priv fn view_traveller(mut out: std.bytes.Bytes, g: Glance) {
 }
 
 priv fn view_progress(mut out: std.bytes.Bytes, g: Glance) {
-    write_key_items(mut out, g.key_items)
+    put_rows(mut out, "key_items", g.key_items)
     put_text(mut out, "act", g.act)
     put_count(mut out, "current_beat_index", g.current_beat_index.to_u64())
     put_text(mut out, "current_beat_label", g.current_beat_label)
@@ -352,107 +343,138 @@ priv fn view_close(mut out: std.bytes.Bytes, g: Glance) {
     out.push_byte('}')
 }
 
-/// Cache the ten sections in their places in the last reply. The writer
-/// owns that reply so another caller cannot change the bytes between turns.
+/// The last reply, kept as the shell has it. Seventeen sections stand end to end in it, and one that
+/// has not changed is stepped over. What is new is written small and laid over what was there, so
+/// that the bytes held go by the longest reply and never by the longest section.
+///
+/// It owns the reply, so that nobody else can change a byte of it between turns.
 pub struct ViewWriter {
-    // A whole late-game view fits in 56 KiB, an ordinary map edit in
-    // 6 KiB. Both buffers can grow for a longer reply.
     priv kept: Kept = Kept {}
-    priv text: std.bytes.Bytes = std.bytes.Bytes.with_capacity(57344)
-    priv scratch: std.bytes.Bytes = std.bytes.Bytes.with_capacity(6144)
+    priv text: std.bytes.Bytes = std.bytes.Bytes.with_capacity(REPLY)
+    priv scratch: std.bytes.Bytes = std.bytes.Bytes.with_capacity(SCRATCH)
     priv lengths: [u64; 17] = [0; 17]
+    /// The section being laid, where its next byte goes, how much of it is down, and how much of
+    /// the last one is still ahead. Everything from `at + old` on is the last reply's.
+    priv index: u64 = 0
+    priv at: u64 = 0
+    priv laid: u64 = 0
+    priv old: u64 = 0
 }
+
+/// The longest reply of the 36 runs of the matrices is 57,833 B. A road step may ask for 16 KB, so
+/// the reply must never have to grow on one of those.
+priv const REPLY: u64 = 61440
+/// A longer reply than that gets this much more at a time, and not double.
+priv const MORE: u64 = 4096
+/// A list goes down in pieces of about half of this. No row is as long as the other half.
+priv const SCRATCH: u64 = 4096
 
 pub fn ViewWriter.new() -> ViewWriter { ViewWriter {} }
 
-pub fn ViewWriter.bytes(r: ViewWriter) -> [u8] from { r } { r.text.view_of() }
+pub fn ViewWriter.bytes(r: ViewWriter) -> [u8] from r { r.text.view_of() }
 
-/// At each boundary the prefix is new and the suffix is still the old
-/// reply. Move the suffix only when the replacement changed length.
-priv fn replace(mut r: ViewWriter, at: u64, index: u64) -> u64 {
-    let was = r.lengths[index]
-    let now = r.scratch.len()
-    let tail = r.text.len() - (at + was)
-    if now > was { r.text.resize(at + now + tail, 0) }
-    if now != was { r.text.copy_within(at + now, at + was, tail) }
-    if now < was { r.text.truncate(at + now + tail) }
-    r.text.copy_from_slice(at, r.scratch, 0, now)
-    r.scratch.clear()
-    r.lengths[index] = now
-    at + now
+/// `Bytes` would double itself, and hold twice the reply from then on.
+priv fn make_room(mut r: ViewWriter, len: u64) {
+    if len <= r.text.cap() { return }
+    let more = std.bytes.Bytes.with_capacity((len + MORE - 1) / MORE * MORE)
+    more.push_bytes(r.text)
+    r.text = move more
 }
 
+/// Lays what is written so far over the old section, and moves what follows if that is not enough.
+priv fn spill(mut r: ViewWriter) {
+    let now = r.scratch.len()
+    if now > r.old {
+        let more = now - r.old
+        let from = r.at + r.old
+        let tail = r.text.len() - from
+        make_room(mut r, r.text.len() + more)
+        r.text.resize(r.text.len() + more, 0)
+        r.text.copy_within(from + more, from, tail)
+        r.old = now
+    }
+    r.text.copy_from_slice(r.at, r.scratch, 0, now)
+    r.scratch.clear()
+    r.at += now
+    r.laid += now
+    r.old -= now
+}
+
+/// On to the next section, with the reply whole behind it.
+priv fn next(mut r: ViewWriter) {
+    r.index += 1
+    r.laid = 0
+    r.old = if r.index < r.lengths.len() { r.lengths[r.index] } else { 0 }
+}
+
+/// The section is written. What is left of the old one goes.
+priv fn end(mut r: ViewWriter) {
+    spill(mut r)
+    if r.old > 0 {
+        let tail = r.text.len() - r.at - r.old
+        r.text.copy_within(r.at, r.at + r.old, tail)
+        r.text.truncate(r.at + tail)
+    }
+    r.lengths[r.index] = r.laid
+    next(mut r)
+}
+
+/// The section is as it was.
+priv fn pass(mut r: ViewWriter) {
+    r.at += r.old
+    next(mut r)
+}
+
+priv fn lay_rows<T: Row>(mut r: ViewWriter, name: str, list: [T]) {
+    put_name(mut r.scratch, name)
+    r.scratch.push_byte('[')
+    for i in 0..list.len() {
+        list[i].put(mut r.scratch, i)
+        if r.scratch.len() > SCRATCH / 2 { spill(mut r) }
+    }
+    r.scratch.push_byte(']')
+    end(mut r)
+}
+
+/// Brings the reply up to date with a game, and says which parts of it were new.
 pub fn ViewWriter.refresh(mut r: ViewWriter, one: Session) -> Changed {
     let new = one.changed(mut r.kept)
     let g = Glance {}
     one.glance(mut g)
-    let at = 0u64
+    r.index = 0
+    r.at = 0
+    r.laid = 0
+    r.old = r.lengths[0]
     view_header(mut r.scratch, g)
-    at = replace(mut r, at, 0)
+    end(mut r)
     if new.tiles {
-        put_name(mut r.scratch, "tiles")
-        put_texts(mut r.scratch, one.tiles())
-        at = replace(mut r, at, 1)
-    } else { at += r.lengths[1] }
-    if new.entities {
-        put_name(mut r.scratch, "entities")
-        write_entities(mut r.scratch, one.entities())
-        at = replace(mut r, at, 2)
-    } else { at += r.lengths[2] }
+        put_list(mut r.scratch, "tiles", one.tiles())
+        end(mut r)
+    } else { pass(mut r) }
+    if new.entities { lay_rows(mut r, "entities", one.entities()) } else { pass(mut r) }
     view_traveller(mut r.scratch, g)
-    at = replace(mut r, at, 3)
-    if new.party {
-        put_name(mut r.scratch, "party")
-        write_companions(mut r.scratch, one.party())
-        at = replace(mut r, at, 4)
-    } else { at += r.lengths[4] }
-    if new.sanctuary {
-        put_name(mut r.scratch, "sanctuary")
-        write_companions(mut r.scratch, one.sanctuary())
-        at = replace(mut r, at, 5)
-    } else { at += r.lengths[5] }
-    if new.items {
-        put_name(mut r.scratch, "items")
-        write_items(mut r.scratch, one.items())
-        at = replace(mut r, at, 6)
-    } else { at += r.lengths[6] }
+    end(mut r)
+    if new.party { lay_rows(mut r, "party", one.party()) } else { pass(mut r) }
+    if new.sanctuary { lay_rows(mut r, "sanctuary", one.sanctuary()) } else { pass(mut r) }
+    if new.items { lay_rows(mut r, "items", one.items()) } else { pass(mut r) }
     view_progress(mut r.scratch, g)
-    at = replace(mut r, at, 7)
-    if new.beats {
-        put_name(mut r.scratch, "beats")
-        write_beats(mut r.scratch, one.beats())
-        at = replace(mut r, at, 8)
-    } else { at += r.lengths[8] }
+    end(mut r)
+    if new.beats { lay_rows(mut r, "beats", one.beats()) } else { pass(mut r) }
     view_counts(mut r.scratch, g)
-    at = replace(mut r, at, 9)
-    if new.bestiary {
-        put_name(mut r.scratch, "bestiary")
-        write_bestiary(mut r.scratch, one.bestiary())
-        at = replace(mut r, at, 10)
-    } else { at += r.lengths[10] }
+    end(mut r)
+    if new.bestiary { lay_rows(mut r, "bestiary", one.bestiary()) } else { pass(mut r) }
     view_scene(mut r.scratch, g)
-    at = replace(mut r, at, 11)
+    end(mut r)
     if new.flags {
-        put_name(mut r.scratch, "flags")
-        put_texts(mut r.scratch, one.flags())
-        at = replace(mut r, at, 12)
-    } else { at += r.lengths[12] }
+        put_list(mut r.scratch, "flags", one.flags())
+        end(mut r)
+    } else { pass(mut r) }
     view_actions(mut r.scratch, g)
-    at = replace(mut r, at, 13)
-    if new.decisions {
-        put_name(mut r.scratch, "decisions")
-        write_decisions(mut r.scratch, one.decisions())
-        at = replace(mut r, at, 14)
-    } else { at += r.lengths[14] }
-    if new.threads {
-        put_name(mut r.scratch, "threads")
-        write_threads(mut r.scratch, one.threads())
-        at = replace(mut r, at, 15)
-    } else { at += r.lengths[15] }
+    end(mut r)
+    if new.decisions { lay_rows(mut r, "decisions", one.decisions()) } else { pass(mut r) }
+    if new.threads { lay_rows(mut r, "threads", one.threads()) } else { pass(mut r) }
     view_close(mut r.scratch, g)
-    let _ = replace(mut r, at, 16)
-    // Keep room for everyday edits, release a large journal or bestiary.
-    if r.scratch.cap() > 6144 { r.scratch = std.bytes.Bytes.with_capacity(6144) }
+    end(mut r)
     new
 }
 
@@ -467,30 +489,20 @@ pub fn ViewWriter.write(mut w: ViewWriter, one: Session, mut out: std.bytes.Byte
 /// A view that is already made, added to `out`. It reads as `ViewWriter.write` would have it.
 pub fn GameView.write(v: GameView, mut out: std.bytes.Bytes) {
     view_header(mut out, v.glance)
-    put_name(mut out, "tiles")
-    put_texts(mut out, v.tiles)
-    put_name(mut out, "entities")
-    write_entities(mut out, v.entities)
+    put_list(mut out, "tiles", v.tiles)
+    put_rows(mut out, "entities", v.entities)
     view_traveller(mut out, v.glance)
-    put_name(mut out, "party")
-    write_companions(mut out, v.party)
-    put_name(mut out, "sanctuary")
-    write_companions(mut out, v.sanctuary)
-    put_name(mut out, "items")
-    write_items(mut out, v.items)
+    put_rows(mut out, "party", v.party)
+    put_rows(mut out, "sanctuary", v.sanctuary)
+    put_rows(mut out, "items", v.items)
     view_progress(mut out, v.glance)
-    put_name(mut out, "beats")
-    write_beats(mut out, v.beats)
+    put_rows(mut out, "beats", v.beats)
     view_counts(mut out, v.glance)
-    put_name(mut out, "bestiary")
-    write_bestiary(mut out, v.bestiary)
+    put_rows(mut out, "bestiary", v.bestiary)
     view_scene(mut out, v.glance)
-    put_name(mut out, "flags")
-    put_texts(mut out, v.flags)
+    put_list(mut out, "flags", v.flags)
     view_actions(mut out, v.glance)
-    put_name(mut out, "decisions")
-    write_decisions(mut out, v.decisions)
-    put_name(mut out, "threads")
-    write_threads(mut out, v.threads)
+    put_rows(mut out, "decisions", v.decisions)
+    put_rows(mut out, "threads", v.threads)
     view_close(mut out, v.glance)
 }

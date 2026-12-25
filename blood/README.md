@@ -25,8 +25,9 @@ are needed. Set `BLOOD_WASM_LD` to select a linker.
 the command with the save reader’s JSON primitives. `abi.c` keeps the handle and
 the addresses of the buffers and pairs the loader’s allocations with Blood’s frees.
 The module imports nothing.
-The view itself holds the ten cached sections. The writer moves the tail only
-when an edit changes length. The loader reads the view and events before the next
+The writer keeps the last reply and lays only what is new over it, a small piece at a
+time, and moves the rest when a section changes length. So the bytes held go by the
+longest reply and not by its longest section. The loader reads the view and events before the next
 step, init or successful load, and a save before the next save.
 
 To compare a build with the last shipped Rust Wasm, from the root:
