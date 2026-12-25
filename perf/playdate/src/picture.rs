@@ -238,8 +238,9 @@ pub unsafe extern "C" fn draw_ground() {
                     was = tile;
                     cells = at::<u8>(*plots.add(*floors.add(tile) as usize)).add(skip);
                 }
-                let u = ((wx - tx as f32) * fine) as i32 & last;
-                let v = ((wy - ty as f32) * fine) as i32 & last;
+                // Scaling by a power of two is exact. The mask drops the tile bits.
+                let u = (wx * fine) as i32 & last;
+                let v = (wy * fine) as i32 & last;
                 let mut c = *cells.add(((v << shift) | u) as usize);
                 if c == WATER {
                     let mut t = world.tide[0];
@@ -514,22 +515,52 @@ pub unsafe extern "C" fn draw_stands() {
 pub unsafe extern "C" fn draw_outline() {
     let (tone, deep, kind) = (addr_of_mut!(TONE) as *mut u8, addr_of_mut!(DEEP) as *const f32, addr_of_mut!(KIND) as *const u8);
     for y in 0..HIGH - 1 {
-        for i in y * WIDE..(y + 1) * WIDE - 1 {
-            let k = *kind.add(i);
-            for n in [i + 1, i + WIDE] {
-                if (k | *kind.add(n)) & 1 == 0 { continue; }
-                let (a, b) = (*deep.add(i), *deep.add(n));
-                let (near, far, close, gap) = if a < b { (i, n, a, b - a) } else { (n, i, b, a - b) };
-                let own = *kind.add(near);
-                if own & 1 == 0 || *kind.add(far) == 2 || close > BANDS[1] { continue; }
-                if gap < if own == 3 { 0.08 } else { 0.28 + 0.05 * close } { continue; }
-                let (t, past) = (*tone.add(near), *tone.add(far));
-                if t == 16 && past >= 12 && past != PAPER { *tone.add(near) = PAPER; }
-                else if t != WARM && t != PAPER { *tone.add(near) = INK; }
+        // Four adjacent pairs at once. Skip a group only if neither direction
+        // can have an outline. Keep the last three cells and painting order.
+        let end = (y + 1) * WIDE - 1;
+        let mut start = y * WIDE;
+        while start < end {
+            let next = (start + 4).min(end);
+            if next < end {
+                let kinds = |i| kind.add(i).cast::<u32>().read_unaligned();
+                if (kinds(start) | kinds(start + 1) | kinds(start + WIDE)) & 0x01010101 == 0 {
+                    start = next;
+                    continue;
+                }
             }
+            for i in start..next {
+                let k = *kind.add(i);
+                for n in [i + 1, i + WIDE] {
+                    if (k | *kind.add(n)) & 1 == 0 { continue; }
+                    let (a, b) = (*deep.add(i), *deep.add(n));
+                    if abs(a - b) < 0.08 { continue; }
+                    let (near, far, close, gap) = if a < b { (i, n, a, b - a) } else { (n, i, b, a - b) };
+                    let own = *kind.add(near);
+                    if own & 1 == 0 || *kind.add(far) == 2 || close > BANDS[1] { continue; }
+                    if gap < if own == 3 { 0.08 } else { 0.28 + 0.05 * close } { continue; }
+                    let (t, past) = (*tone.add(near), *tone.add(far));
+                    if t == 16 && past >= 12 && past != PAPER { *tone.add(near) = PAPER; }
+                    else if t != WARM && t != PAPER { *tone.add(near) = INK; }
+                }
+            }
+            start = next;
         }
     }
 }
+
+// Four Bayer rows, with three repeated columns to allow for yaw.
+static PAPER_BITS: [[[u8; 32]; 7]; 4] = {
+    let mut table = [[[0; 32]; 7]; 4];
+    let mut i = 0;
+    while i < 4 * 7 * 32 {
+        let (y, x, t) = (i / 224, i / 32 % 7, (i % 32) as u8);
+        let least = BAYER[y * 4 + (x & 3)];
+        let dark = if t <= 16 { least < t } else { t == INK || t == WARM };
+        table[y][x][t as usize] = if dark { 0 } else { 3 };
+        i += 1;
+    }
+    table
+};
 
 /// The tones through the screen. The web's third colour is ink here.
 #[no_mangle]
@@ -539,14 +570,7 @@ pub unsafe extern "C" fn draw_develop() {
     let frame = addr_of_mut!(FRAME) as *mut u8;
     let slip = round(eye.yaw * core::f32::consts::FRAC_2_PI * WIDE as f32) & 3;
     for y in 0..HIGH {
-        // For each of four columns, what every tone comes to
-        let mut paper = [[0u8; 32]; 4];
-        for (x, of) in paper.iter_mut().enumerate() {
-            let least = BAYER[(y & 3) * 4 + ((x + slip as usize) & 3)];
-            for t in 0..32u8 {
-                of[t as usize] = !(if t <= 16 { least < t } else { t == INK || t == WARM }) as u8 * 3;
-            }
-        }
+        let paper = &PAPER_BITS[y & 3][slip as usize..];
         let row = tone.add(y * WIDE);
         let out = frame.add(y * 2 * STRIDE);
         for b in 0..WIDE / 4 {
@@ -560,6 +584,11 @@ pub unsafe extern "C" fn draw_develop() {
 
 /// How many bits are set in a box of a drawing
 unsafe fn weight(bits: *const u32, n: usize, x0: usize, x1: usize, y0: usize, y1: usize) -> u32 {
+    // The common small box fits in one word per row. In particular a
+    // single sample needs neither a population count nor a loop.
+    if x1 == x0 + 1 && y1 == y0 + 1 {
+        return (*bits.add(y0 * (n / 32) + (x0 >> 5)) >> (31 - (x0 & 31))) & 1;
+    }
     let mut sum = 0;
     for y in y0..y1 {
         let row = bits.add(y * n / 32);
@@ -590,15 +619,47 @@ pub unsafe extern "C" fn draw_figures() {
         let top = round(2.0 * eye.row(of.up, depth) + of.foot * size as f32) - size;
         let faint = band_of(depth) > 1;
         let (ink, all) = (at::<u32>(of.ink), at::<u32>(of.all));
+        let columns = (-left).max(0)..size.min(400 - left);
+        if columns.is_empty() { continue; }
+        // In an enlargement the sampling box is exactly one source bit.
+        // Map each visible column once, then test the silhouette before depth.
+        if size as usize >= n {
+            let mut source = [0u16; 400];
+            for u in columns.clone() {
+                source[(left + u) as usize] = (u as usize * n / size as usize) as u16;
+            }
+            for v in (-top).max(0)..size.min(240 - top) {
+                let row = v as usize * n / size as usize * (n / 32);
+                let line = (top + v) as usize;
+                for px in (left + columns.start) as usize..(left + columns.end) as usize {
+                    let x = source[px] as usize;
+                    let word = row + (x >> 5);
+                    let mask = 0x80000000 >> (x & 31);
+                    if *all.add(word) & mask == 0 { continue; }
+                    if *deep.add((line >> 1) * WIDE + (px >> 1)) < depth - 0.05 { continue; }
+                    let byte = frame.add(line * STRIDE + (px >> 3));
+                    let bit = 0x80u8 >> (px & 7);
+                    let dark = *ink.add(word) & mask != 0
+                        && (!faint || BAYER[(line >> 1 & 3) * 4 + (px >> 1 & 3)] < 10);
+                    if dark { *byte &= !bit } else { *byte |= bit }
+                }
+            }
+            continue;
+        }
+        // Boundaries are shared by all rows of a reduced strip (128 square).
+        let mut edges = [0u8; 129];
+        for u in 0..=size as usize {
+            edges[u] = (u * n / size as usize) as u8;
+        }
         for v in (-top).max(0)..size.min(240 - top) {
             let y0 = v as usize * n / size as usize;
             let y1 = (y0 + 1).max((v + 1) as usize * n / size as usize);
             let line = (top + v) as usize;
-            for u in (-left).max(0)..size.min(400 - left) {
+            for u in columns.clone() {
                 let px = (left + u) as usize;
                 if *deep.add((line >> 1) * WIDE + (px >> 1)) < depth - 0.05 { continue; }
-                let x0 = u as usize * n / size as usize;
-                let x1 = (x0 + 1).max((u + 1) as usize * n / size as usize);
+                let x0 = edges[u as usize] as usize;
+                let x1 = edges[u as usize + 1] as usize;
                 let area = ((y1 - y0) * (x1 - x0)) as u32;
                 if weight(all, n, x0, x1, y0, y1) * 2 < area { continue; }
                 let mut dark = weight(ink, n, x0, x1, y0, y1) * 2 >= area;
