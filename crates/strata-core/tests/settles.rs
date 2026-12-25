@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use strata_core::graph::{self, graph, ThreadStatus};
+use strata_core::graph::{self, graph, Hub, Target, ThreadStatus};
 use strata_core::state::{Dir, StoryBeat};
 use strata_core::{Command, Game, Mode};
 
@@ -267,36 +267,146 @@ fn nobody_remarks_on_the_scenes_that_come_round() {
     }
 }
 
-/// The cause of each still holds: whatever the player answered at the first
-/// scene, the ledger line stays empty and the lobe keeps measuring.
-#[test]
-fn the_causes_still_hold_after_every_answer() {
-    // The word's cause: the name is out of the ledger, and nothing puts it back.
-    let mentor = graph().hub("lost_line").unwrap();
-    let stray = graph().hub("stray_name").unwrap();
-    for h in [mentor, stray] {
-        for n in &h.nodes {
-            for c in &n.choices {
-                assert!(
-                    !c.effects.iter().any(|e| matches!(e, graph::Effect::Flag(_))),
-                    "{}: {} would end the cause",
-                    h.id,
-                    c.label
-                );
+/// Every way through a scene: the answers given, and all that was read on the way.
+fn ways(h: &Hub) -> Vec<(Vec<usize>, String)> {
+    fn on(h: &Hub, id: &str, taken: Vec<usize>, read: String, out: &mut Vec<(Vec<usize>, String)>) {
+        let n = h.node(id).unwrap();
+        let read = n.lines.iter().chain(n.asides.iter().map(|(_, l)| l)).fold(read, |r, l| r + "\n" + l);
+        for (i, c) in n.choices.iter().enumerate() {
+            let (mut taken, read) = (taken.clone(), read.clone() + "\n" + &c.label);
+            taken.push(i);
+            match &c.target {
+                Target::Node(to) => on(h, to, taken, read, out),
+                _ => out.push((taken, read)),
             }
         }
     }
-    // The line's cause: no answer in the wood keeps the lobe from measuring.
-    let seventh = graph().hub("seventh").unwrap();
-    for n in &seventh.nodes {
-        for c in &n.choices {
-            assert!(
-                !c.effects.iter().any(|e| matches!(e, graph::Effect::Shut(_))),
-                "seventh: {} shuts something",
-                c.label
-            );
+    let mut out = Vec::new();
+    on(h, "start", Vec::new(), String::new(), &mut out);
+    out
+}
+
+/// Words that would put an end to a thing that walks or a thing that measures.
+const ENDS: [&str; 16] = [
+    "dries", "dried", "dry now", "back in the ledger", "back on the page", "back where it", "stops",
+    "stopped", "stood still", "goes still", "comes to rest", "gives up", "finish", "is done", "last lap", "asleep",
+];
+
+fn ended_by(read: &str) -> Option<&'static str> {
+    let low = read.to_lowercase();
+    ENDS.into_iter().find(|w| low.contains(w))
+}
+
+/// The scene shows its cause on every way through it, and nothing read from there on ends it.
+fn cause_holds(h: &Hub, cause: &str) -> Result<(), String> {
+    for (taken, read) in ways(h) {
+        let Some(at) = read.find(cause) else {
+            return Err(format!("{} {taken:?} never shows '{cause}'", h.id));
+        };
+        if let Some(word) = ended_by(&read[at..]) {
+            return Err(format!("{} {taken:?} ends the cause: '{word}'", h.id));
         }
     }
+    Ok(())
+}
+
+/// Where each cause is shown. The word walked off the page and is out with a smaller print
+/// beside it; the lobe went out to measure and begins its count again.
+const CAUSES: [(&str, &str); 4] = [
+    ("lost_line", "A name walked off the page"),
+    ("stray_name", "leaves a smaller print beside it"),
+    ("find_seventh", "It keeps going round"),
+    ("seventh", "begins counting again"),
+];
+
+/// The cause of each still holds: whatever the player answered at the first scene, the word is
+/// still out walking and the line still measuring, and the boards on the Rim say so.
+#[test]
+fn the_causes_still_hold_after_every_answer() {
+    for (id, cause) in CAUSES {
+        cause_holds(graph().hub(id).unwrap(), cause).unwrap();
+    }
+    // Played, every way through both scenes in one journey, and then read from the Rim.
+    let hub = |id: &str| graph().hub(id).unwrap();
+    let mut played = 0;
+    for (word, _) in ways(hub("stray_name")) {
+        for (line, _) in ways(hub("seventh")) {
+            let mut g = Game::ashore(42);
+            for (id, taken) in [("stray_name", &word), ("seventh", &line)] {
+                start(&mut g.state, id);
+                for i in taken {
+                    answer(&mut g.state, *i);
+                }
+                assert!(g.state.run.closed.contains(id), "{id} {taken:?} is not over");
+            }
+            for ((x, y), going) in [
+                ((16, 27), "starting its count again"),
+                ((13, 3), "A word is walking the path here"),
+            ] {
+                let read = read_at(&mut g, x, y);
+                assert!(read.contains(going), "after {word:?} and {line:?} the board says: {read}");
+            }
+            played += 1;
+        }
+    }
+    assert_eq!(played, 16);
+}
+
+/// Nor does anything said anywhere else in the game put an end to either.
+#[test]
+fn nothing_said_elsewhere_ends_a_cause() {
+    let mut said: Vec<(String, &str)> = Vec::new();
+    for h in &graph().hubs {
+        for n in &h.nodes {
+            let at = format!("{}/{}", h.id, n.id);
+            said.extend(n.lines.iter().map(|l| (at.clone(), l.as_str())));
+            said.extend(n.asides.iter().map(|(_, l)| (at.clone(), l.as_str())));
+            said.extend(n.choices.iter().map(|c| (at.clone(), c.label.as_str())));
+        }
+    }
+    for t in &graph().threads {
+        for l in [&t.local, &t.away, &t.question, &t.kept, &t.say, &t.reply] {
+            said.push((format!("thread {}", t.id), l));
+        }
+    }
+    for e in &graph().endings {
+        for l in e.homecoming.iter().chain(&e.close).chain([&e.hum, &e.takes, &e.echo]) {
+            said.push((format!("ending {}", e.id), l));
+        }
+    }
+    let about = |l: &str| {
+        let low = l.to_lowercase();
+        ["ochre line", "ochre strand", "oldest lobe", "wet word", "wet tracks", "walked off the page", "raft", "smaller print", "still wet"]
+            .iter()
+            .any(|w| low.contains(w))
+    };
+    let mut found = 0;
+    for (at, l) in &said {
+        if about(l) {
+            found += 1;
+            assert_eq!(ended_by(l), None, "{at}: {l}");
+        }
+    }
+    assert!(found >= 8, "only {found} lines speak of either, so this reads the wrong words");
+}
+
+/// Answers that would end a cause are caught, the first of them one the game used to offer.
+#[test]
+fn an_answer_that_ends_a_cause_is_caught() {
+    let changed = |id: &str, change: &dyn Fn(&mut Hub)| {
+        let mut h = graph().hub(id).unwrap().clone();
+        change(&mut h);
+        let cause = CAUSES.iter().find(|c| c.0 == id).unwrap().1;
+        cause_holds(&h, cause)
+    };
+    let label = |node: usize, choice: usize, to: &'static str| {
+        move |h: &mut Hub| h.nodes[node].choices[choice].label = to.into()
+    };
+    assert!(changed("stray_name", &label(1, 1, "Keep watch till the ink dries")).is_err());
+    assert!(changed("lost_line", &label(1, 0, "Put it back in the ledger")).is_err());
+    assert!(changed("seventh", &|h| h.nodes[1].lines[0] = "The small voice stops. A tiny knot slips aboard.".into()).is_err());
+    assert!(changed("seventh", &|h| h.nodes[0].lines[0] = "An ochre line goes round a tree.".into()).is_err());
+    assert!(changed("seventh", &|_| ()).is_ok());
 }
 
 /// The Journal's questions are all accounted for, over every whole run the

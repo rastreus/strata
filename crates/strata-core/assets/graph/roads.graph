@@ -69,7 +69,7 @@ title Ink in the Salt
 :found
 > Raft. The name of the village before the first house. It curls up in your footprint and leaves a smaller print beside it.
 * Sign with both prints -> end {bond+14, standing:shallows+1}
-* Keep watch till the ink dries -> end {bond+14, rest+1}
+* Keep watch till it walks on -> end {bond+14, rest+1}
 
 @graft find_seventh on=spore_after always
 title One Maze Left
