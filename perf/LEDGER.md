@@ -34,6 +34,24 @@ country in a typed array laid on the canvas once. The frame path now has harness
 Round 6: audit Round 5 with `frame.mjs` and `pixels.mjs`, test the last named candidate (the
 unseen paint per step with motion on), reject it, and close the climb at the confirmed plateau.
 
+## The Playdate profile
+
+`python3 perf/playdate.py new-label` judges the budgets in [PLAYDATE.md](../PLAYDATE.md). It
+builds the core and the country's picture for the console's own processor (thumbv7em, a
+Cortex-M7) and runs them in an emulator that counts instructions. The core plays the 4,315
+commands of `tests/journey.json` through the seam and has to end on the browser's own save.
+The picture is taken at 400×240 from 71 places on that journey, three ways each, and
+compared with the web's renderer at the same size. No console was used. Milliseconds are at 168 MHz
+and two cycles an instruction, and halve at one. Medians, then the 99th in a hundred, then the
+worst. Bytes are the 32-bit build's. What it needs is at the head of the file.
+
+| Run | Picture ms, median / worst | Over 20 ms | Turn ms, median / p99 / worst | Over 5 ms | A step's allocations | A step's bytes | Journey, game + shown | Core heap B | Pictures B | Core stack B | Budgets met |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| [console-phase12](console-phase12.json) | 32.1 / 68.9 | 213 of 213 | 0.8 / 24.1 / 30.8 | 449 of 4315 | 12 / 323 / 443 | 336 / 19,936 / 31,696 | 39,168 + 45,912 | 1,050,568 | 6,137,186 | 7,680 | 4 of 11 |
+<!-- playdate.py puts its next row here -->
+
+## The web and the CLI
+
 | Run | Native | Wasm B | gzip B | Wasm build s | CLI build s | Walk ms | Turns | Matrix s | Heed s | ns/step | Isolated Blood | Opening B |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
 | [baseline](baseline.json) | release | 606571 | 212590 | 6.524 | 6.938 | 70.964 | 1138 | 2.800 | 2.753 | 562.5 | — | — |
@@ -116,3 +134,4 @@ unseen paint per step with motion on), reject it, and close the climb at the con
 | [fog-phase8](fog-phase8.json) | release | 834125 | 294134 | 8.445 | 9.594 | 9.416 | 1126 | 0.288 | 0.302 | 902.2 (884.9 + 75 µs) | browser step 29.8 µs, opening 47 | 1455 → 156 |
 | [fog-phase9](fog-phase9.json) | release | 838235 | 295489 | 8.460 | 9.714 | 10.317 | 1126 | 0.289 | 0.300 | 906.7 (889.3 + 76 µs) | browser step 30.0 µs, opening 48 | 1455 → 156 |
 | [fog-phase11](fog-phase11.json) | release | 840410 | 296924 | 7.748 | 9.858 | 9.261 | 1126 | 0.245 | 0.256 | 811.7 (794.8 + 74 µs) | browser step 27.6 µs, opening 47 | 1455 → 156 |
+| [playdate-phase12](playdate-phase12.json) | release | 842556 | 298099 | 8.302 | 10.072 | 9.882 | 1126 | 0.235 | 0.251 | 764.8 (747.7 + 75 µs) | browser step 24.7 µs, opening 48 | 1455 → 156 |

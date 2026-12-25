@@ -17,7 +17,7 @@ fn text(part: &impl serde::Serialize) -> String {
 /// shell that opens the `Game` instead.
 #[test]
 fn a_shell_names_nothing_of_the_core_but_the_seam() {
-    for shell in ["../strata-wasm/src/lib.rs", "../strata-cli/src/play.rs"] {
+    for shell in ["../strata-wasm/src/lib.rs", "../strata-cli/src/play.rs", "../../perf/playdate/src/main.rs"] {
         let text = read(shell);
         assert!(text.contains("strata_core::seam::"), "{shell} goes by the seam");
         for at in text.match_indices("strata_core::").map(|(at, _)| &text[at..]) {
