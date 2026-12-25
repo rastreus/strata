@@ -813,3 +813,30 @@ The review changed this shell in two places: figures are drawn where the game ha
 now, and not where the opening first put them, and `restore()` as above. The console still
 has phase 15's build. The new one is 881,595 B (`pdex.bin`), with 0 `MOVW`/`MOVT` and 0
 double precision.
+
+## Phase 23 · The whole game in Blood
+
+`StrataPlay.pdx`, "Strata Blood" in the launcher, is the whole of the game over the Blood core. It
+has its own bundle, `com.rastreus.strata.blood`, so it neither replaces phase 15's
+`Strata.pdx` nor shares its save.
+
+**One frame.** The country stays up while anyone talks. The box is seated under it at row 152, four
+lines to a page, and the picture stands 46 rows higher for as long as the box is there, or
+who is speaking would be behind it. A battle has its stage above, three lines of the log and
+a strip of actions, and Act, Item and Swap open in that same strip. An ending is seated like talk.
+Only the book has the whole screen, and it is opened and shut. Nothing scrolls.
+
+**The buttons** are the table above. In the book, Left, Right and the crank turn its sections:
+Journal, Company, Bag and Bestiary. Up and Down turn an entry, and A turns the page of a long one or
+opens what can be done there. A page is 45° of the crank. Let go of, the head settles in four
+updates. With Still on, a turn of the crank is only shown where it comes to rest.
+
+**The disk.** The browser's own save, written to `new.tmp` and renamed. Where a rename will not write
+over a file, as on the console, the last save steps aside as `old.tmp` and is looked for there. It is
+put away at a new map, a new beat, the end of a battle and an ending, from the menu, and when the
+console locks, runs low or leaves the game.
+
+**The stack.** Opening a save is still the deepest way in: 6,384 B by the call graph, and 5,744 B
+seen over the whole journey in the emulator, of about 10,000.
+
+**Not adopted.** A step draws one picture. Nothing of decision 18 is settled here.

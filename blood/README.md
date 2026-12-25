@@ -159,3 +159,36 @@ From the root:
 - Device bundle: `sh blood/playdate/build.sh device`
 - Console profiling (requires an unlocked macOS session for `/Volumes/PLAYDATE` mount):
   `python3 blood/playdate/profile.py run`, and `fetch` for one that broke off
+
+## play, cartridge, and rehearsal
+
+Phase 23 is the whole game on a Playdate, in Blood, over the same library.
+
+- `play/`: the shell. `held.blood` has what is kept between two updates, `hand.blood` the
+  buttons and the crank, `words.blood` lines and pages, `draw.blood` the screen, `store.blood` the
+  disk, `voices.blood` the eleven cues and `score.blood` the accompaniment, after
+  `web/strata-score.js`. It reaches the game through `strata.seam` and `laws.mjs` holds it to that.
+- `cartridge/`: the console's entries and the system menu, as `StrataPlay.pdx`. It never names
+  the game. Exports can live only in an entry's own package, so they are here and not in `play`.
+- `rehearsal/`: the same shell played by itself, by its buttons, through every command of
+  `tests/journey.json`. Every save is read back from the disk and played on. `heap.h` counts the
+  blocks of the heap that have not been given back.
+- `play/art.mjs` makes the font and the portraits at each build. The SDK's Roobert 10 Bold has the
+  em dash and lacks `×`, `·` and `→`, which are drawn into its free cells with `▲` and `▼`. The
+  SDK's files stay out of the repository.
+- `play/host.c` stands in for the console on the Mac, with no window. It also cuts the power at each
+  step of a save, holds each screen's words to the screen, and the talk box under the picture.
+
+From the root:
+
+- Gate: `sh blood/play/gate.sh`, about two minutes. The last of it plays the whole journey in the
+  console's own code in the emulator, with the stack watched.
+- Bundles: `sh blood/play/build.sh cartridge` and `sh blood/play/build.sh rehearsal`, each `all`,
+  `sim` or `device`, in `target/blood/play`.
+- In the Simulator: open `StrataRehearsal.pdx`, wait for a file named `done` in its data folder, and
+  give `rehearsal.log` there to `node blood/play/oracle.mjs check`. A file named `want-shots` put
+  there first asks for pictures, in `shots.bin`. One Simulator at a time: two share the folder, and
+  a polite `kill` does not end one.
+- On the console, with the Mac unlocked: `python3 blood/play/console.py rehearse`, then `install`.
+  `Strata.pdx` and its save stay as they are.
+- After a change to the web's score: `node blood/play/score.mjs`, which writes `play_tests.blood`.

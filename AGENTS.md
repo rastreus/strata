@@ -25,6 +25,9 @@ shell in plain HTML, CSS and JavaScript.
   picture still misses 20 ms (24.7 / 47.4 ms at two cycles/instruction). Simulator wall
   times are host speed, not console speed. `PLAYDATE.md` is the canonical record and
   `perf/LEDGER.md` holds the measures.
+- The Blood shell for the Playdate is `blood/play`, with its entries in `blood/cartridge` and
+  `blood/rehearsal`. Build and check it with `sh blood/play/build.sh` and `sh blood/play/gate.sh`.
+  It installs as `StrataPlay.pdx` beside the Rust `Strata.pdx`, which stays the oracle.
 - The camera belongs to `web/strata-lens.js` and the view to `web/strata-country.js`.
   Turning is free. Keep the player's heading out of engine state and saves.
 - Preserve the one-screen layout, keyboard, touch and gamepad controls, live
