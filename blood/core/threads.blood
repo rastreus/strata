@@ -46,11 +46,10 @@ priv fn follow(decisions: [strata.state.Decision], here: [bool]) -> Vec<Trail> {
     let out: Vec<Trail> = [Trail {} for _ in 0..strata.graph.THREADS.len()]
     for i in 0..decisions.len() {
         if decisions[i].unpicked { continue }
-        let .Some(hub) = strata.graph.hub(decisions[i].hub) else { continue }
-        if strata.graph.LINKS[hub].is_empty() { continue }
-        let .Some(node) = strata.graph.node_in(strata.graph.HUBS[hub].nodes, decisions[i].node) else { continue }
-        for l in strata.graph.LINKS[hub] {
-            if l.node == node && l.choice == decisions[i].choice { mark(mut out[l.thread], l.part, i, here[hub]) }
+        let .Some(a) = strata.graph.address(decisions[i]) else { continue }
+        if strata.graph.LINKS[a.hub].is_empty() { continue }
+        for l in strata.graph.LINKS[a.hub] {
+            if l.node == a.node && l.choice == a.choice { mark(mut out[l.thread], l.part, i, here[a.hub]) }
         }
     }
     out
@@ -148,14 +147,13 @@ pub fn reward(mut s: strata.state.GameState) {
         // Spending on roads cannot reset the cap.
         let trained: u32 = 0
         for c in s.party { trained += c.lessons_taken() }
-        for c in s.sanctuary { trained += c.lessons_taken() }
+        for c in s.sanctuary_list() { trained += c.lessons_taken() }
         if !s.lesson_due && std.num.max(trained, s.run.seeking_hours) <= s.player.chimes.len() {
             s.run.seeking_hours += 1
             s.lesson_due = true
         }
         s.remember_here("tied", strata.graph.THREADS[t].id)
-        let i = s.run.standing.or_put(strata.folk.country(s.player.map_id), 0)
-        s.run.standing.values[i] = std.num.clamp(s.run.standing.values[i].wrapping_add(1), 1, 9)
+        s.run.stand(strata.folk.country(s.player.map_id), 1, 1, 9)
     }
 }
 
@@ -166,7 +164,7 @@ pub fn keep_account(mut s: strata.state.GameState, thread: u64, telling: str, wh
         if h.thread == strata.graph.THREADS[thread].id && h.telling == telling { return }
     }
     let map = s.player.map_id.clone()
-    s.run.heard.push(strata.state.Heard {
+    s.run.hear(strata.state.Heard {
         thread: strata.graph.THREADS[thread].id.clone(), telling: telling.clone(), who: who.clone(), map: move map,
     })
 }

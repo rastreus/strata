@@ -6831,6 +6831,53 @@ pub const OPTIONAL: [Vec<u64>; 12] = [
 /// The optional hubs that are no marks, by row.
 pub const CHANCES: [u64; 8] = [14, 28, 30, 31, 41, 44, 56, 68]
 
+/// Every conversation name a grafted hub attaches to, in graph order.
+pub const GRAFTS: [Graft; 43] = [
+    Graft { dialogue: "limen_ready", hub: 10 },
+    Graft { dialogue: "limen_open", hub: 11 },
+    Graft { dialogue: "baiulus_npc", hub: 12 },
+    Graft { dialogue: "corvus_after", hub: 13 },
+    Graft { dialogue: "strix_after", hub: 14 },
+    Graft { dialogue: "mentor_progress", hub: 15 },
+    Graft { dialogue: "mentor_ready", hub: 16 },
+    Graft { dialogue: "roundel_done", hub: 17 },
+    Graft { dialogue: "radix_intro", hub: 27 },
+    Graft { dialogue: "radix_after", hub: 28 },
+    Graft { dialogue: "agaricus_after", hub: 29 },
+    Graft { dialogue: "drosera_guard", hub: 30 },
+    Graft { dialogue: "lycoperdon_npc", hub: 31 },
+    Graft { dialogue: "vigil_npc", hub: 40 },
+    Graft { dialogue: "arcus_npc", hub: 41 },
+    Graft { dialogue: "chorus_intro", hub: 42 },
+    Graft { dialogue: "textrix_after", hub: 43 },
+    Graft { dialogue: "tessera_after", hub: 44 },
+    Graft { dialogue: "libra_intro", hub: 45 },
+    Graft { dialogue: "portitor_after", hub: 54 },
+    Graft { dialogue: "sopor_sleep", hub: 55 },
+    Graft { dialogue: "talpa_sleep", hub: 56 },
+    Graft { dialogue: "cetus_intro", hub: 57 },
+    Graft { dialogue: "claviger_after", hub: 67 },
+    Graft { dialogue: "grus_npc", hub: 68 },
+    Graft { dialogue: "custos_intro", hub: 69 },
+    Graft { dialogue: "excubitor_open", hub: 70 },
+    Graft { dialogue: "nidus_npc", hub: 77 },
+    Graft { dialogue: "reticulum_intro", hub: 78 },
+    Graft { dialogue: "cervus_roadback", hub: 79 },
+    Graft { dialogue: "cervus_idle", hub: 80 },
+    Graft { dialogue: "mola_wake_intro", hub: 81 },
+    Graft { dialogue: "mola_awake_talk", hub: 82 },
+    Graft { dialogue: "spore_get", hub: 127 },
+    Graft { dialogue: "corvus_trade", hub: 128 },
+    Graft { dialogue: "agaricus_trade", hub: 129 },
+    Graft { dialogue: "textrix_trade", hub: 130 },
+    Graft { dialogue: "portitor_trade", hub: 131 },
+    Graft { dialogue: "claviger_trade", hub: 132 },
+    Graft { dialogue: "mentor_first", hub: 133 },
+    Graft { dialogue: "mentor_progress", hub: 133 },
+    Graft { dialogue: "spore_after", hub: 135 },
+    Graft { dialogue: "reticulum_after", hub: 137 },
+]
+
 /// Where `hub` looks for a name.
 pub const SHELVES: [Vec<u64>; 64] = [
     [14, 107, 130, 145],

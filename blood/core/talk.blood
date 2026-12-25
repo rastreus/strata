@@ -487,6 +487,70 @@ priv fn invite(s: strata.state.GameState, found: [strata.threads.Found], id: str
     .None
 }
 
+/// Zero-alloc check for whether a folk NPC opens with a graftable conversation.
+pub fn subject(s: strata.state.GameState, id: str) -> Option<str> {
+    let post: u64 = 0
+    while post < POSTS.len() && POSTS[post].id != id { post += 1 }
+    if post == POSTS.len() { return .None }
+    let anyone = POSTS[post].species_id.is_some()
+    let doorstep = id.starts_with("door_")
+    if anyone && !doorstep && s.run.spoke.contains(id) {
+        if !strata.engine.has_graft_again(id) { return .None }
+        let found = if follows_news(id) { strata.threads.found(s) } else { [] }
+        if exchange(s, found, id, 0) is .Some(d) {
+            return if d.choices.is_empty() { .Some(d.id.clone()) } else { .None }
+        }
+        return .Some("${id}_again")
+    }
+    if !anyone {
+        let name = if id == "stall" { "stall" } else { "table" }
+        return if name == "table" && strata.engine.has_graft("table") { .Some("table") } else { .None }
+    }
+    if doorstep {
+        let name = match id {
+            "door_lophius" => if s.has_flag("door_met") { "door_lophius_after" } else { "door_lophius" },
+            "door_fern" => return if s.has_flag("door_fern") && strata.engine.has_graft("door_fern_after") { .Some("door_fern_after") } else { .None },
+            "door_furca" => if s.has_flag("door_note") { "door_furca_after" } else { "door_furca" },
+            "door_portitor" => return .None,
+            _ => return .None,
+        }
+        return if strata.engine.has_graft(name) { .Some(name.clone()) } else { .None }
+    }
+    let n = now(s) ?? UNLANDED
+    if o_id(s, id, n) is .Some(sp) {
+        return if strata.engine.has_graft(sp) { .Some(sp) } else { .None }
+    }
+    .None
+}
+
+/// Zero-alloc opening speech id for folk NPCs.
+priv fn o_id(s: strata.state.GameState, id: str, n: Now) -> Option<str> {
+    let first = n.day == 1
+    let morning = first && n.hour == .Morning
+    .Some(match id {
+        "hydra" => if n.wedding() { "hydra_wedding" } else if morning { "hydra_pier" } else if first { "hydra_after" } else if n.market() { "hydra_market" } else { "hydra_home" },
+        "catena" => if n.wedding() { "catena_wedding" } else if morning { "catena_pier" } else if first { "catena_after" } else { "catena_later" },
+        "oniscus" => if n.wedding() { "oniscus_wedding" } else if morning { "oniscus_table" } else {
+            let laid = std.num.min(s.run.planks, PLANKS)
+            return .Some("oniscus_bridge$laid")
+        },
+        "nodus" | "anulus" => if n.wedding() {
+            if s.has_flag("wedding_seen") { "wedding_guest" } else { "wedding" }
+        } else if first {
+            if id == "nodus" { "nodus_nerves" } else { "anulus_nerves" }
+        } else if id == "anulus" { "anulus_wed" } else { "nodus_wed" },
+        "filix" => if n.contest() { "filix_still" } else { "filix_queue" },
+        "arum" => "arum_judge",
+        "clathrus" => if n.contest() { "clathrus_still" } else { "clathrus_home" },
+        "lacuna" => if n.market() { "lacuna_market" } else { "lacuna_place" },
+        "rota" => if n.market() { "rota_market" } else { "rota_errand" },
+        "polypus" => "polypus_errands",
+        "stilla" => "stilla_drop",
+        "cometes" => "cometes_late",
+        _ => return .None,
+    })
+}
+
 /// An opening line for anybody in the tables. None if there is no such person.
 pub fn talk(s: strata.state.GameState, id: str) -> Option<strata.state.DialogueState> { opening(s, strata.threads.found(s), id, false) }
 

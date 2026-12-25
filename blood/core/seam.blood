@@ -1,0 +1,121 @@
+// The seam: all that a shell and the game say to each other. The laws are in PLAYDATE.md.
+//
+// The game calls nobody. A shell holds a `Session`, tells it one command at a time, and asks for
+// what it means to show. It names nothing of the core but what is in this namespace and the few
+// plain types that these functions take and give: `Command`, `BattleAction`, `Dir`, `ActKind`,
+// `ItemKind` and `TendKind`, then `Cue`, `Event`, `StepResult` and `BattleOutcome`. Blood has no
+// second name for a type, or they would be here too. laws.mjs holds a shell to that. The pilot,
+// the walkthrough and the gate are instruments and not shells. They look inside.
+namespace strata.seam
+
+/// Why a save was not opened.
+@derive(Eq)
+pub struct Refused { pub why: str }
+
+/// One journey at a time, as a shell holds it. It stays for as long as the shell runs, so that a
+/// `Kept` can tell when another journey has come into it.
+pub struct Session { priv game: Box<strata.state.GameState> }
+
+priv fn lay_out(mut s: strata.state.GameState, seed: u64) {
+    s.begin(seed)
+    strata.seed.plant(mut s.run, seed)
+}
+
+/// A game at its title. One is enough: `begin`, `ashore` and `open` each put another journey in
+/// the place of the one that is there.
+pub fn Session.new(seed: u64) -> Session {
+    let game = strata.state.GameState.blank()
+    let s = game.view_of_mut()
+    lay_out(mut s[0], seed)
+    Session { game: move game }
+}
+
+/// Another game, at its title.
+pub fn Session.begin(mut one: Session, seed: u64) {
+    let next = Session.new(seed)
+    one.take_from(mut next)
+}
+
+/// Another game, already in the village, past the island.
+pub fn Session.ashore(mut one: Session, seed: u64) {
+    one.begin(seed)
+    let s = one.game.view_of_mut()
+    s[0].mode = .Overworld
+    s[0].toast = .Some("Tide Village.")
+}
+
+/// The journey that `save` gave. If it cannot be opened, the shell still has the one it had.
+pub fn Session.open(mut one: Session, save: str) fails { Refused } {
+    let next = Session { game: strata.state.GameState.blank() }
+    let n = next.game.view_of_mut()
+    strata.save.open(save, mut n[0]) catch { strata.save.Refused { why } => fail Refused { why: why } }
+    one.take_from(mut next)
+}
+
+priv fn Session.take_from(mut one: Session, mut next: Session) {
+    let s = one.game.view_of_mut()
+    let n = next.game.view_of_mut()
+    s[0].give_way(mut n[0])
+}
+
+/// The journey as text, for the shell to put away as it likes. It is added to `out`.
+pub fn Session.save(one: Session, mut out: std.bytes.Bytes) { strata.save.write(one.game.view_of()[0], mut out) }
+
+/// The one way in. Gives back what should be heard and what happened.
+pub fn Session.tell(mut one: Session, cmd: strata.step.Command) -> strata.told.StepResult {
+    let s = one.game.view_of_mut()
+    strata.step.game(mut s[0], cmd)
+}
+
+/// The whole view, made afresh. Nothing that was in `v` stays.
+pub fn Session.view(one: Session, mut v: GameView) {
+    let s = one.game.view_of()
+    put_glance(mut v.glance, s[0])
+    v.tiles = tile_rows(s[0])
+    v.entities = entity_views(s[0])
+    v.party = companion_views(s[0].party)
+    v.sanctuary = companion_views(s[0].sanctuary_list())
+    v.items = item_views(s[0])
+    v.beats = beat_views(s[0])
+    v.bestiary = bestiary_items(s[0])
+    v.flags = s[0].flags.clone()
+    v.decisions = decision_views(s[0])
+    v.threads = thread_views(s[0])
+}
+
+/// Where things stand, without what is asked for below. Nothing that was in `g` stays.
+pub fn Session.glance(one: Session, mut g: Glance) { put_glance(mut g, one.game.view_of()[0]) }
+
+/// Which of the parts below are new since `kept` was last shown them.
+pub fn Session.changed(one: Session, mut kept: Kept) -> Changed { look(mut kept, one.game.view_of()[0]) }
+
+/// The ground as it is today, by the letter the map files use. Past the edge it is wall.
+pub fn Session.tile(one: Session, x: i32, y: i32) -> u8 {
+    let s = one.game.view_of()
+    strata.folk.tile(s[0], strata.world.map(s[0].player.map_id), x, y)
+}
+
+/// Whether the traveller could stand there now. Somebody may be in the way.
+pub fn Session.walkable(one: Session, x: i32, y: i32) -> bool { strata.world.walkable(one.tile(x, y), one.game.view_of()[0].player) }
+
+/// All of the ground, a row to each text.
+pub fn Session.tiles(one: Session) -> Vec<str> { tile_rows(one.game.view_of()[0]) }
+
+/// Everybody and everything on this map.
+pub fn Session.entities(one: Session) -> Vec<MapEntityView> { entity_views(one.game.view_of()[0]) }
+
+pub fn Session.party(one: Session) -> Vec<CompanionView> { companion_views(one.game.view_of()[0].party) }
+
+pub fn Session.sanctuary(one: Session) -> Vec<CompanionView> { companion_views(one.game.view_of()[0].sanctuary_list()) }
+
+pub fn Session.items(one: Session) -> Vec<ItemView> { item_views(one.game.view_of()[0]) }
+
+pub fn Session.beats(one: Session) -> Vec<BeatView> { beat_views(one.game.view_of()[0]) }
+
+pub fn Session.bestiary(one: Session) -> Vec<BestiaryItemView> { bestiary_items(one.game.view_of()[0]) }
+
+pub fn Session.flags(one: Session) -> [str] { one.game.view_of()[0].flags }
+
+pub fn Session.decisions(one: Session) -> Vec<DecisionView> { decision_views(one.game.view_of()[0]) }
+
+pub fn Session.threads(one: Session) -> Vec<ThreadView> { thread_views(one.game.view_of()[0]) }

@@ -397,8 +397,8 @@ priv fn tend(mut s: strata.state.GameState, index: u64, kind: strata.state.TendK
 }
 
 priv fn swap(mut s: strata.state.GameState, party: u64, sanctuary: u64, mut res: strata.told.StepResult) {
-    if party >= s.party.len() || sanctuary >= s.sanctuary.len() { return }
-    std.mem.swap(mut s.party[party], mut s.sanctuary[sanctuary])
+    if party >= s.party.len() || sanctuary >= s.sanctuary_list().len() { return }
+    s.swap_sanctuary(party, sanctuary)
     s.toast = .Some("${strata.raising.name_of(s.party[party])} steps in.")
     res.hear(.Confirm)
 }

@@ -63,8 +63,9 @@ priv fn standing(run: strata.state.RunState, idx: u32) -> Option<strata.graph.An
 /// Writes a decision down, and pays whatever it ties. The only door by which one is made.
 @inline(never)
 priv fn decide(mut s: strata.state.GameState, a: strata.graph.Answer) {
-    s.run.decisions.push(strata.state.Decision {
+    s.run.decide(strata.state.Decision {
         hub: strata.graph.HUBS[a.hub].id.clone(), node: strata.graph.HUBS[a.hub].nodes[a.node].id.clone(), choice: a.choice,
+        hub_row: a.hub.to_i32(), node_row: a.node.to_i32(),
     })
     strata.threads.reward(mut s)
     strata.threads.overhear(mut s)
@@ -96,7 +97,7 @@ priv fn follow(mut s: strata.state.GameState, a: strata.graph.Answer) -> Option<
         }
         .End => {
             // Unpicking may just have reopened another hub. This one closes.
-            let _ = shut(mut s, strata.graph.HUBS[a.hub].id)
+            let _ = s.run.shut(strata.graph.HUBS[a.hub].id)
             .None
         }
         .Leave => .None,
@@ -119,10 +120,6 @@ priv fn go_on(mut s: strata.state.GameState, next: Next, land: str) -> Option<st
         }
     }
 }
-
-/// Closes a hub for the rest of the run. False if it was. This and `unpick` are the only doors
-/// to `run.closed`.
-priv fn shut(mut s: strata.state.GameState, hub: str) -> bool { strata.sorted.add(mut s.run.closed, hub.clone()) }
 
 /// What the creature will remember of having been spoken with.
 priv fn remember(mut s: strata.state.GameState, effects: [strata.graph.Effect]) {
@@ -188,10 +185,7 @@ priv fn apply(mut s: strata.state.GameState, e: strata.graph.Effect, land: str, 
             give_item(mut s, item, n)
         }
         .Pebbles(n) => give_pebbles(mut s, n),
-        .Standing { map, n } => {
-            let i = s.run.standing.or_put(map.clone(), 0)
-            s.run.standing.values[i] = std.num.clamp(s.run.standing.values[i].wrapping_add(n), -9, 9)
-        }
+        .Standing { map, n } => s.run.stand(map, n, -9, 9),
         .Bond(n) => bond(mut s, n),
         .Hp(n) => {
             // The graph can hurt but never fell you.
@@ -224,7 +218,7 @@ priv fn apply(mut s: strata.state.GameState, e: strata.graph.Effect, land: str, 
         .Spar { species, level } => taken.next = .Spar { species, level },
         .Shut(hub) => {
             let lost = if strata.graph.hub(hub) is .Some(h) { strata.seed.present(s.seed, h) } else { false }
-            if shut(mut s, hub) && lost { note(mut s, "Somewhere, a door closes") }
+            if s.run.shut(hub) && lost { note(mut s, "Somewhere, a door closes") }
         }
         .Unpick => unpick(mut s),
         _ => {}
@@ -245,7 +239,7 @@ priv fn apply_to_foe(mut s: strata.state.GameState, e: strata.graph.Effect, mut 
             taken.sound = .Some(.Chime)
         }
         .Kith => {
-            if there && !s.run.kith.contains(s.battle[0].enemy_id) { s.run.kith.push(s.battle[0].enemy_id) }
+            if there { s.run.leave_free(s.battle[0].enemy_id) }
             strata.battle.settle_part(mut s)
             taken.sound = .Some(.Chime)
         }
@@ -322,14 +316,14 @@ pub fn known(list: [strata.state.Companion], id: u8) -> bool {
 @inline(never)
 priv fn join(mut s: strata.state.GameState, id: u8, land: str) {
     s.mark_befriended(id)
-    if known(s.party, id) || known(s.sanctuary, id) { return }
+    if known(s.party, id) || known(s.sanctuary_list(), id) { return }
     let c = strata.raising.companion(id, strata.raising.wild_level(s), 10, land)
     let name = strata.raising.name_of(c)
     if s.party.len() < 3 {
         s.party.push(move c)
         note(mut s, "$name joined your party!")
     } else {
-        s.sanctuary.push(move c)
+        s.take_sanctuary(move c)
         note(mut s, "$name waits in your Sanctuary")
     }
 }
@@ -356,7 +350,7 @@ priv fn unpick(mut s: strata.state.GameState) {
     }
     for i in 0..s.run.decisions.len() {
         if s.run.decisions[i].hub != strata.graph.HUBS[h].id { continue }
-        s.run.decisions[i].unpicked = true
+        s.run.unpick(i)
         let .Some(n) = strata.graph.node_in(strata.graph.HUBS[h].nodes, s.run.decisions[i].node) else { continue }
         let c = s.run.decisions[i].choice.to_u64()
         if c >= strata.graph.HUBS[h].nodes[n].choices.len() { continue }
@@ -364,6 +358,6 @@ priv fn unpick(mut s: strata.state.GameState) {
             if e is .Flag(f) { s.drop_flag("g:$f") }
         }
     }
-    strata.sorted.drop(mut s.run.closed, strata.graph.HUBS[h].id)
+    s.run.reopen(strata.graph.HUBS[h].id)
     note(mut s, "Unpicked: ${strata.graph.HUBS[h].title}")
 }

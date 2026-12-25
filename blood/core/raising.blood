@@ -54,14 +54,18 @@ pub fn companion(species_id: u8, level: u32, bond_xp: u32, met_in: str) -> strat
     c
 }
 
+/// The Bond that brings the next level.
+@overflow(wrap)
+pub fn bond_next(c: strata.state.Companion) -> u32 { c.level * 25 }
+
 /// Bond is a creature's experience. Says what moved, if anything did.
 @overflow(wrap)
 pub fn gain_bond(mut c: strata.state.Companion, bond: u32) -> Option<str> {
     let level = c.level
     let before: [i32; 3] = [stat(c, .Hp), stat(c, .Attack), stat(c, .Defence)]
     c.bond_xp += bond
-    while c.bond_xp >= c.level * 25 {
-        c.bond_xp -= c.level * 25
+    while c.bond_xp >= bond_next(c) {
+        c.bond_xp -= bond_next(c)
         c.level += 1
     }
     if c.level == level { return .None }

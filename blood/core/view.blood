@@ -1,0 +1,719 @@
+// What a shell is shown. It is made from the state and never changes it, a part at a time or
+// all together. A name or a line that is always the same is the table's own and takes no memory.
+// Everything here is in `strata.seam`, since a shell has to be able to name it.
+namespace strata.seam
+
+pub struct MapEntityView {
+    pub kind: str = ""
+    pub id: str = ""
+    pub name: str = ""
+    pub slug: Option<str> = .None
+    pub svg_file: Option<str> = .None
+    pub x: i32 = 0
+    pub y: i32 = 0
+    pub active: bool = true
+    /// Has a decision waiting beyond its usual conversation.
+    pub beckons: bool = false
+    /// The distinctive a barred gate asks of whoever leads.
+    pub asks: Option<str> = .None
+}
+
+pub struct AccountView {
+    pub who: str
+    pub place: str
+    pub line: str
+}
+
+pub struct ThreadView {
+    priv thread: u64
+    pub place: str
+    priv status_kind: strata.threads.Status
+    priv is_tied: bool
+    /// What people say of it until it is looked at, and what companions add at any time.
+    pub accounts: Vec<AccountView>
+    /// On the stair only: the index into `GATHERS`, or -1.
+    priv gather_idx: i32
+}
+
+pub fn ThreadView.question(t: ThreadView) -> str { strata.graph.THREADS[t.thread].question.clone() }
+
+pub fn ThreadView.status(t: ThreadView) -> str {
+    match t.status_kind {
+        .Loose => "loose",
+        .Tied => "tied",
+        .GoneBy => "gone-by",
+    }
+}
+
+pub fn ThreadView.kept(t: ThreadView) -> Option<str> {
+    if t.is_tied { .Some(strata.graph.THREADS[t.thread].kept.clone()) } else { .None }
+}
+
+pub fn ThreadView.gather(t: ThreadView) -> Option<str> {
+    if t.gather_idx >= 0 { .Some(strata.graph.GATHERS[t.gather_idx.to_u64()].line.clone()) } else { .None }
+}
+
+@derive(Copy)
+pub struct DecisionView {
+    priv answer: strata.graph.Answer
+    pub unpicked: bool
+}
+
+priv fn choice_label_in(nodes: [strata.graph.Node], node: u64, choices: [strata.graph.Choice], choice: u64) -> str {
+    let _ = node
+    choices[choice].label.clone()
+}
+
+priv fn node_choice_label(nodes: [strata.graph.Node], node: u64, choice: u64) -> str {
+    choice_label_in(nodes, node, nodes[node].choices, choice)
+}
+
+pub fn DecisionView.place(d: DecisionView) -> str { strata.graph.HUBS[d.answer.hub].title.clone() }
+
+pub fn DecisionView.choice(d: DecisionView) -> str {
+    node_choice_label(strata.graph.HUBS[d.answer.hub].nodes, d.answer.node, d.answer.choice.to_u64())
+}
+
+pub struct EndingView {
+    pub id: str
+    pub title: str
+    pub lines: Vec<str>
+    pub total: u32
+}
+
+pub struct CompanionView {
+    pub species_id: u8
+    pub level: u32
+    pub bond_xp: u32
+    pub bond_next: u32
+    pub hp: i32
+    pub max_hp: i32
+    pub attack: i32
+    pub defence: i32
+    pub lessons: u32
+    priv roads_bits: strata.state.Members
+    pub lessons_max: u32
+    priv mood_kind: strata.state.Mood
+    pub met_in: str
+}
+
+pub fn CompanionView.slug(c: CompanionView) -> str { strata.species.ALL_SPECIES[strata.species.by_id(c.species_id)].slug.clone() }
+
+pub fn CompanionView.name(c: CompanionView) -> str { strata.species.ALL_SPECIES[strata.species.by_id(c.species_id)].name.clone() }
+
+pub fn CompanionView.svg_file(c: CompanionView) -> str { strata.species.ALL_SPECIES[strata.species.by_id(c.species_id)].svg_file.clone() }
+
+pub fn CompanionView.distinctive(c: CompanionView) -> str { strata.species.ALL_SPECIES[strata.species.by_id(c.species_id)].distinctive.name() }
+
+pub fn CompanionView.roads(c: CompanionView) -> Vec<str> {
+    [d.name() for d in strata.distinctive.DISTINCTIVES if c.roads_bits.has(d.place())]
+}
+
+pub fn CompanionView.mood(c: CompanionView) -> str { mood_name(c.mood_kind) }
+
+pub fn CompanionView.skill_name(c: CompanionView) -> str { strata.species.ALL_SPECIES[strata.species.by_id(c.species_id)].skill_name.clone() }
+
+@derive(Copy)
+pub struct ItemView {
+    priv kind: strata.state.ItemKind
+    pub qty: u32
+}
+
+pub fn ItemView.id(it: ItemView) -> str { strata.state.ITEMS_KEYS[strata.state.place(strata.state.ITEMS, it.kind)].clone() }
+
+pub fn ItemView.name(it: ItemView) -> str { it.kind.name() }
+
+pub fn ItemView.desc(it: ItemView) -> str { it.kind.desc() }
+
+pub struct KeyItemView {
+    pub name: str
+    pub desc: str
+}
+
+@derive(Copy)
+pub struct BeatView {
+    pub index: u8
+    pub visited: bool
+    pub current: bool
+    priv closed: bool
+}
+
+pub fn BeatView.question(b: BeatView) -> Option<str> {
+    if b.current { .Some(strata.state.BEATS[b.index.to_u64() - 1].question()) } else { .None }
+}
+
+pub fn BeatView.label(b: BeatView) -> str {
+    if b.closed { strata.state.BEATS[b.index.to_u64() - 1].label() } else { "" }
+}
+
+pub fn BeatView.summary(b: BeatView) -> str {
+    if b.closed { strata.state.BEATS[b.index.to_u64() - 1].summary() } else { "" }
+}
+
+@derive(Copy)
+pub struct BestiaryItemView {
+    pub id: u8
+    pub seen: bool
+    pub befriended: bool
+    pub defeated: bool
+}
+
+pub fn BestiaryItemView.slug(b: BestiaryItemView) -> str { strata.species.ALL_SPECIES[b.id.to_u64()].slug.clone() }
+
+pub fn BestiaryItemView.name(b: BestiaryItemView) -> str { strata.species.ALL_SPECIES[b.id.to_u64()].name.clone() }
+
+pub fn BestiaryItemView.svg_file(b: BestiaryItemView) -> str { strata.species.ALL_SPECIES[b.id.to_u64()].svg_file.clone() }
+
+pub fn BestiaryItemView.stratum(b: BestiaryItemView) -> u8 { strata.species.ALL_SPECIES[b.id.to_u64()].stratum }
+
+pub fn BestiaryItemView.temperament(b: BestiaryItemView) -> str { strata.species.ALL_SPECIES[b.id.to_u64()].temperament.name() }
+
+pub fn BestiaryItemView.distinctive(b: BestiaryItemView) -> str { strata.species.ALL_SPECIES[b.id.to_u64()].distinctive.name() }
+
+pub fn BestiaryItemView.field_note(b: BestiaryItemView) -> str { strata.species.ALL_SPECIES[b.id.to_u64()].field_note.clone() }
+
+pub struct DialogueView {
+    pub id: str
+    pub speaker: str
+    pub speaker_slug: Option<str>
+    pub speaker_svg: Option<str>
+    pub text: str
+    pub has_more: bool
+    pub choices: Vec<str>
+    pub choice_idx: u32
+}
+
+pub struct BattleView {
+    pub enemy_id: u8 = 0
+    pub enemy_slug: str = ""
+    pub enemy_name: str = ""
+    pub enemy_svg: str = ""
+    pub enemy_hp: i32 = 0
+    pub enemy_max_hp: i32 = 0
+    pub enemy_level: u32 = 0
+    pub temperament: str = ""
+    pub distinctive: str = ""
+    /// How the lead's blows land on it, and its on them: hard, even, or soft.
+    pub strikes: str = ""
+    pub struck: str = ""
+    pub trust: i32 = 0
+    pub trust_needed: i32 = 0
+    pub inspected: bool = false
+    pub preferred_acts: Vec<str> = []
+    pub is_boss: bool = false
+    pub can_flee: bool = false
+    pub outcome: str = ""
+    pub log: Vec<str> = []
+    pub can_speak: bool = false
+}
+
+/// The map underfoot, but for its ground and who is on it.
+pub struct MapView {
+    pub id: str = ""
+    pub name: str = ""
+    pub region_name: str = ""
+    pub interior: bool = false
+    pub width: i32 = 0
+    pub height: i32 = 0
+}
+
+/// The view without the parts that are asked for one at a time. A shell keeps one and has it
+/// filled again.
+pub struct Glance {
+    pub mode: str = ""
+    pub turn: u64 = 0
+    pub seed: u64 = 0
+    pub map: MapView = MapView {}
+    pub player_x: i32 = 0
+    pub player_y: i32 = 0
+    pub facing: str = ""
+    pub hp: i32 = 0
+    pub max_hp: i32 = 0
+    pub sp: i32 = 0
+    pub max_sp: i32 = 0
+    pub level: u32 = 0
+    pub xp: u32 = 0
+    pub xp_next: u32 = 0
+    pub pebbles: u32 = 0
+    pub abilities: Vec<str> = []
+    pub chimes: Vec<str> = []
+    pub key_items: Vec<KeyItemView> = []
+    pub act: str = ""
+    pub current_beat_index: u8 = 0
+    pub current_beat_label: str = ""
+    pub beats_visited: u32 = 0
+    pub seen_count: u32 = 0
+    pub befriend_count: u32 = 0
+    pub total_species: u32 = 0
+    /// None or one, and so are `battle` and `ending`.
+    pub dialogue: Vec<DialogueView> = []
+    pub battle: Vec<BattleView> = []
+    pub menu_tab: u32 = 0
+    pub menu_cursor: u32 = 0
+    pub toast: Option<str> = .None
+    pub ended_note: Option<str> = .None
+    pub battles_won_fight: u32 = 0
+    pub battles_won_befriend: u32 = 0
+    pub trading_complete: bool = false
+    pub available_actions: Vec<str> = []
+    /// The day and the hour of it. None before landing.
+    pub when: Option<str> = .None
+    /// The Roundel's reading of the run so far.
+    pub hum: str = ""
+    pub ending: Vec<EndingView> = []
+    pub endings_total: u32 = 0
+}
+
+/// All of it.
+pub struct GameView {
+    pub glance: Glance = Glance {}
+    /// A row of the map to each, from the top, in the letters the map files use.
+    pub tiles: Vec<str> = []
+    pub entities: Vec<MapEntityView> = []
+    pub party: Vec<CompanionView> = []
+    pub sanctuary: Vec<CompanionView> = []
+    pub items: Vec<ItemView> = []
+    pub beats: Vec<BeatView> = []
+    pub bestiary: Vec<BestiaryItemView> = []
+    pub flags: Vec<str> = []
+    pub decisions: Vec<DecisionView> = []
+    pub threads: Vec<ThreadView> = []
+}
+
+// ---------- The country ----------
+
+priv fn tile_rows(s: strata.state.GameState) -> Vec<str> {
+    let map = strata.world.map(s.player.map_id)
+    let h = strata.world.MAPS[map].height
+    let w = strata.world.MAPS[map].width
+    let rows: Vec<str> = Vec.with_capacity(h.to_u64())
+    for y in 0..h {
+        let row: str = ""
+        for x in 0..w {
+            let b = strata.folk.tile(s, map, x, y)
+            if b < 128 { row.push_byte(b) }
+        }
+        rows.push(move row)
+    }
+    rows
+}
+
+priv fn person_view(s: strata.state.GameState, p: strata.folk.Person) -> MapEntityView {
+    let v = MapEntityView { kind: "prop", id: p.id.clone(), name: strata.folk.name_of(p), x: p.x, y: p.y }
+    if p.species_id is .Some(species) {
+        let row = strata.species.by_id(species)
+        v.kind = "npc"
+        v.slug = .Some(strata.species.ALL_SPECIES[row].slug.clone())
+        v.svg_file = .Some(strata.species.ALL_SPECIES[row].svg_file.clone())
+        v.beckons = strata.dialogue.beckons(s, p.id)
+        v.active = p.id != "spore_pickup" || !s.has_flag("spore_taken") || v.beckons
+    }
+    v
+}
+
+priv fn portal_view(s: strata.state.GameState, p: strata.world.Portal) -> MapEntityView {
+    MapEntityView {
+        kind: "portal", id: p.target_map.clone(), name: strata.world.MAPS[strata.world.map(p.target_map)].name.clone(), x: p.x, y: p.y,
+        active: strata.roads.ready(s, p),
+        asks: if strata.roads.asks(s, p) is .Some(d) { .Some(d.name()) } else { .None },
+    }
+}
+
+@inline(never)
+priv fn add_people(s: strata.state.GameState, map: u64, mut out: Vec<MapEntityView>) {
+    for p in strata.folk.people(s, map) { out.push(person_view(s, p)) }
+}
+
+@inline(never)
+priv fn add_chests(s: strata.state.GameState, chests: [strata.world.Chest], mut out: Vec<MapEntityView>) {
+    for c in chests {
+        out.push(MapEntityView { kind: "chest", id: c.id.clone(), name: "Cache", x: c.x, y: c.y, active: !s.has_flag(c.id) })
+    }
+}
+
+@inline(never)
+priv fn add_traces(traces: [strata.world.Trace], mut out: Vec<MapEntityView>) {
+    for t in traces {
+        out.push(MapEntityView { kind: "trace", id: t.id.clone(), name: t.name.clone(), x: t.x, y: t.y })
+    }
+}
+
+@inline(never)
+priv fn add_portals(s: strata.state.GameState, portals: [strata.world.Portal], mut out: Vec<MapEntityView>) {
+    for p in portals { out.push(portal_view(s, p)) }
+}
+
+@inline(never)
+priv fn add_marks(s: strata.state.GameState, mut out: Vec<MapEntityView>) {
+    for m in strata.engine.open_marks(s) {
+        out.push(MapEntityView {
+            kind: "mark", id: strata.graph.HUBS[m.hub].id.clone(), name: strata.graph.HUBS[m.hub].title.clone(), x: m.x, y: m.y, beckons: true,
+        })
+    }
+}
+
+priv fn entity_cap(m: strata.world.Map) -> u64 { m.chests.len() + m.traces.len() + m.portals.len() + 16 }
+
+/// Everybody and everything on this map.
+priv fn entity_views(s: strata.state.GameState) -> Vec<MapEntityView> {
+    let map = strata.world.map(s.player.map_id)
+    let out: Vec<MapEntityView> = Vec.with_capacity(entity_cap(strata.world.MAPS[map]))
+    add_people(s, map, mut out)
+    add_chests(s, strata.world.MAPS[map].chests, mut out)
+    add_traces(strata.world.MAPS[map].traces, mut out)
+    add_portals(s, strata.world.MAPS[map].portals, mut out)
+    add_marks(s, mut out)
+    out
+}
+
+// ---------- The company, the bag and the book ----------
+
+priv fn mood_name(m: strata.state.Mood) -> str { strata.state.MOODS_KEYS[strata.state.place(strata.state.MOODS, m)].clone() }
+
+priv fn companion_view(c: strata.state.Companion) -> CompanionView {
+    CompanionView {
+        species_id: c.species_id
+        level: c.level
+        bond_xp: c.bond_xp
+        bond_next: strata.raising.bond_next(c)
+        hp: c.hp
+        max_hp: c.max_hp
+        attack: strata.raising.stat(c, .Attack)
+        defence: strata.raising.stat(c, .Defence)
+        lessons: c.lessons_taken()
+        roads_bits: c.roads
+        lessons_max: strata.state.LESSONS
+        mood_kind: c.mood
+        met_in: c.met_in.clone()
+    }
+}
+
+priv fn companion_views(list: [strata.state.Companion]) -> Vec<CompanionView> {
+    let out: Vec<CompanionView> = Vec.with_capacity(list.len())
+    for c in list { out.push(companion_view(c)) }
+    out
+}
+
+priv fn item_views(s: strata.state.GameState) -> Vec<ItemView> {
+    let out: Vec<ItemView> = Vec.with_capacity(strata.state.ITEMS.len())
+    for i in 0..strata.state.ITEMS.len() {
+        let it = strata.state.ITEMS[i]
+        out.push(ItemView { kind: it, qty: s.item_count(it) })
+    }
+    out
+}
+
+/// Whether this beat is behind the player. The last one closes only with the story.
+priv fn beat_closed(s: strata.state.GameState, i: u64) -> bool {
+    s.visited_beats.has(i) && (strata.state.BEATS[i] != s.current_beat || s.has_flag("elixir_returned"))
+}
+
+/// The beat in a line: what it asks until it is closed, and then its name.
+priv fn beat_line(s: strata.state.GameState) -> str {
+    // Let Portitor say it first.
+    if s.mode == .Title || !s.dialogue.is_empty() && s.dialogue[0].id == "crossing" { return "" }
+    if beat_closed(s, strata.state.place(strata.state.BEATS, s.current_beat)) { s.current_beat.label() } else { s.current_beat.question() }
+}
+
+priv fn beat_views(s: strata.state.GameState) -> Vec<BeatView> {
+    let out: Vec<BeatView> = Vec.with_capacity(strata.state.BEATS.len())
+    let begun = !beat_line(s).is_empty()
+    for i in 0..strata.state.BEATS.len() {
+        let b = strata.state.BEATS[i]
+        let closed = beat_closed(s, i)
+        let current = s.current_beat == b && !closed && begun
+        out.push(BeatView { index: b.index(), visited: s.visited_beats.has(i), current, closed })
+    }
+    out
+}
+
+priv fn bestiary_items(s: strata.state.GameState) -> Vec<BestiaryItemView> {
+    let out: Vec<BestiaryItemView> = Vec.with_capacity(strata.species.ALL_SPECIES.len())
+    for i in 0..strata.species.ALL_SPECIES.len() {
+        let id = strata.species.ALL_SPECIES[i].id
+        let e = if s.bestiary.find(id) is .Some(at) { s.bestiary.values[at] } else { strata.state.BestiaryEntry {} }
+        out.push(BestiaryItemView { id, seen: e.seen, befriended: e.befriended, defeated: e.defeated })
+    }
+    out
+}
+
+// ---------- The Journal ----------
+
+priv fn decision_views(s: strata.state.GameState) -> Vec<DecisionView> {
+    let written = strata.engine.journal(s)
+    let out: Vec<DecisionView> = Vec.with_capacity(written.len())
+    for w in written { out.push(DecisionView { answer: w.answer, unpicked: w.unpicked }) }
+    out
+}
+
+/// Whether an account of a thread is still on the page.
+priv fn told_still(h: strata.state.Heard, tied: bool, has_late: bool) -> bool {
+    match h.telling {
+        // News that has coalesced replaces the stale abroad one.
+        "away" => !tied && !has_late,
+        // Once she has seen for herself, hearsay leaves the page and stays in the save.
+        "home" | "late" => !tied,
+        _ => true,
+    }
+}
+
+@inline(never)
+priv fn account_views(s: strata.state.GameState, thread: u64, tied: bool) -> Vec<AccountView> {
+    let has_late = false
+    for h in s.run.heard { has_late = has_late || h.telling == "late" && h.thread == strata.graph.THREADS[thread].id }
+    let out: Vec<AccountView> = []
+    for h in s.run.heard {
+        if h.thread != strata.graph.THREADS[thread].id || !told_still(h, tied, has_late) { continue }
+        // A save can hold a name that nobody and nowhere has.
+        let .Some(who) = strata.species.by_slug(h.who) else { continue }
+        let .Some(map) = strata.world.find(h.map) else { continue }
+        let .Some(line) = strata.threads.telling(thread, h.telling) else { continue }
+        out.push(AccountView { who: strata.species.ALL_SPECIES[who].name.clone(), place: strata.world.MAPS[map].name.clone(), line: line.clone() })
+    }
+    out
+}
+
+/// Where a thread was opened. An answer given in talk belongs to its speaker's room, even after
+/// the player leaves it.
+priv fn opened_at(s: strata.state.GameState, opened: u64) -> str {
+    let .Some(hub) = strata.graph.hub(s.run.decisions[opened].hub) else { return "" }
+    if strata.graph.hub_map(hub) is .Some(map) { return strata.world.MAPS[strata.world.map(map)].name.clone() }
+    strata.graph.HUBS[hub].title.clone()
+}
+
+/// The row of `GATHERS` a thread draws together under, or -1 if none.
+priv fn gather_row(thread: u64) -> i32 {
+    let id = strata.graph.THREADS[thread].id
+    for i in 0..strata.graph.GATHERS.len() {
+        for t in strata.graph.GATHERS[i].threads {
+            if t == id { return i.to_i32() }
+        }
+    }
+    -1
+}
+
+priv fn thread_views(s: strata.state.GameState) -> Vec<ThreadView> {
+    // Decision 13: the threads gather only on the stair, so the shape arrives late for everyone.
+    // Until then no save shows which threads belong together, in the page or the view.
+    let on_the_stair = s.current_beat.act_number() == 3
+    let found = strata.threads.all(s)
+    let out: Vec<ThreadView> = Vec.with_capacity(found.len())
+    for f in found {
+        out.push(ThreadView {
+            thread: f.thread
+            place: opened_at(s, f.opened)
+            status_kind: f.status
+            is_tied: f.tied.is_some()
+            accounts: account_views(s, f.thread, f.tied.is_some())
+            gather_idx: if on_the_stair { gather_row(f.thread) } else { -1 }
+        })
+    }
+    out
+}
+
+// ---------- Where things stand ----------
+
+@inline(never)
+priv fn put_scene(mut g: Glance, s: strata.state.GameState) {
+    g.dialogue.clear()
+    for d in s.dialogue {
+        let more = d.line_idx.to_u64() + 1 < d.lines.len()
+        let svg: Option<str> = .None
+        if d.speaker_slug is .Some(slug) {
+            if strata.species.by_slug(slug) is .Some(row) { svg = .Some(strata.species.ALL_SPECIES[row].svg_file.clone()) }
+        }
+        g.dialogue.push(DialogueView {
+            id: d.id.clone()
+            speaker: d.speaker.clone()
+            speaker_slug: d.speaker_slug.clone()
+            speaker_svg: svg
+            text: if d.line_idx.to_u64() < d.lines.len() { d.lines[d.line_idx.to_u64()].clone() } else { "" }
+            has_more: more
+            choices: if more { [] } else { [c.label.clone() for c in d.choices] }
+            choice_idx: d.choice_idx
+        })
+    }
+}
+
+priv fn outcome_name(o: strata.state.BattleOutcome) -> str {
+    match o {
+        .Ongoing => "ongoing",
+        .WonFight => "won_fight",
+        .WonBefriend => "won_befriend",
+        .Fled => "fled",
+        .Defeated => "defeated",
+        .Parted => "parted",
+    }
+}
+
+@inline(never)
+priv fn put_battle(mut g: Glance, s: strata.state.GameState) {
+    g.battle.clear()
+    for b in s.battle {
+        let row = strata.species.by_id(b.enemy_id)
+        let foe = strata.species.ALL_SPECIES[row].distinctive
+        let ours: Option<strata.distinctive.Distinctive> = if strata.raising.lead(s) is .Some(c) { .Some(strata.raising.nature(s.party[c].species_id)) } else { .None }
+        let known = b.inspected || s.has_key(.FieldGlass)
+        g.battle.push(BattleView {
+            enemy_id: b.enemy_id
+            enemy_slug: strata.species.ALL_SPECIES[row].slug.clone()
+            enemy_name: b.enemy_name.clone()
+            enemy_svg: strata.species.ALL_SPECIES[row].svg_file.clone()
+            enemy_hp: b.enemy_hp
+            enemy_max_hp: b.enemy_max_hp
+            enemy_level: b.enemy_level
+            temperament: strata.species.ALL_SPECIES[row].temperament.name()
+            distinctive: foe.name()
+            strikes: if ours is .Some(d) { d.against(foe).key() } else { "even" }
+            struck: if ours is .Some(d) { foe.against(d).key() } else { "even" }
+            trust: b.trust
+            trust_needed: strata.battle.trust_needed(b)
+            inspected: b.inspected
+            preferred_acts: if known { [a.name() for a in strata.species.ALL_SPECIES[row].preferred_acts] } else { [] }
+            is_boss: b.is_boss
+            can_flee: b.can_flee
+            outcome: outcome_name(b.outcome)
+            log: [l.clone() for l in b.log]
+            can_speak: strata.engine.can_speak(s)
+        })
+    }
+}
+
+/// What may be done, in words. No shell reads it, but it is in the view: debt 2 of PLAYDATE.md.
+@inline(never)
+priv fn put_actions(mut g: Glance, s: strata.state.GameState) {
+    g.available_actions.clear()
+    match s.mode {
+        .Title => g.available_actions.push("Confirm (New Journey)"),
+        .Overworld => {
+            g.available_actions.push("Move (Up/Down/Left/Right)")
+            g.available_actions.push("Confirm (Interact)")
+            g.available_actions.push("OpenMenu")
+        }
+        .Dialogue => if !g.dialogue.is_empty() && !g.dialogue[0].choices.is_empty() {
+            for c in g.dialogue[0].choices { g.available_actions.push(c.clone()) }
+        } else {
+            g.available_actions.push("Confirm")
+        },
+        .Battle => if !g.battle.is_empty() { put_battle_actions(mut g, s) },
+        .Menu => {
+            g.available_actions.push("MenuTab(0..3)")
+            g.available_actions.push("Cancel")
+        }
+        .Victory => {
+            g.available_actions.push("ContinueAfterVictory")
+            g.available_actions.push("NewGame")
+        }
+    }
+}
+
+const ACT_WORDS: [str; 5] = ["Act(Inspect)", "Act(Listen)", "Act(Offer)", "Act(Mirror)", "Act(Soothe)"]
+
+priv fn put_battle_actions(mut g: Glance, s: strata.state.GameState) {
+    if s.battle[0].outcome != .Ongoing { return g.available_actions.push("Confirm (Continue)") }
+    g.available_actions.push("Fight")
+    for a in ACT_WORDS { g.available_actions.push(a.clone()) }
+    g.available_actions.push("Befriend")
+    if !strata.folk.on_doorstep(s) { g.available_actions.push("Skill") }
+    if g.battle[0].can_speak { g.available_actions.push("Speak") }
+    if s.battle[0].can_flee { g.available_actions.push("Flee") }
+}
+
+priv fn any_tied(s: strata.state.GameState) -> bool {
+    for f in strata.threads.found(s) {
+        if f.tied.is_some() { return true }
+    }
+    false
+}
+
+@inline(never)
+priv fn put_ending(mut g: Glance, s: strata.state.GameState) {
+    g.ending.clear()
+    let .Some(id) = s.run.ending else { return }
+    for i in 0..strata.graph.ENDINGS.len() {
+        if strata.graph.ENDINGS[i].id != id { continue }
+        let lines = [l.clone() for l in strata.graph.ENDINGS[i].close]
+        // Each ending takes up what was tied, and leaves out, kindly, what was not. Nothing is
+        // summed, and an empty page stays empty.
+        if !strata.graph.ENDINGS[i].takes.is_empty() && any_tied(s) { lines.push(strata.graph.ENDINGS[i].takes.clone()) }
+        g.ending.push(EndingView { id: id.clone(), title: strata.graph.ENDINGS[i].title.clone(), lines: move lines, total: strata.graph.ENDINGS.len().to_u32() })
+        return
+    }
+}
+
+@inline(never)
+priv fn put_traveller(mut g: Glance, s: strata.state.GameState) {
+    g.player_x = s.player.x
+    g.player_y = s.player.y
+    g.facing = s.player.facing.name()
+    g.hp = s.player.hp
+    g.max_hp = s.player.max_hp
+    g.sp = s.player.sp
+    g.max_sp = s.player.max_sp
+    g.level = s.player.level
+    g.xp = s.player.xp
+    g.xp_next = s.player.xp_for_next_level()
+    g.pebbles = s.player.pebbles
+    g.abilities.clear()
+    for i in 0..strata.state.ABILITIES.len() {
+        if s.player.abilities.has(i) { g.abilities.push(strata.state.ABILITIES[i].name()) }
+    }
+    g.chimes.clear()
+    for i in 0..strata.state.CHIMES.len() {
+        if s.player.chimes.has(i) { g.chimes.push(strata.state.CHIMES[i].name()) }
+    }
+    g.key_items.clear()
+    for i in 0..strata.state.KEY_ITEMS.len() {
+        if s.player.key_items.has(i) { g.key_items.push(KeyItemView { name: strata.state.KEY_ITEMS[i].name(), desc: strata.state.KEY_ITEMS[i].desc() }) }
+    }
+}
+
+priv fn put_map(mut m: MapView, map: u64) {
+    m.id = strata.world.MAPS[map].id.clone()
+    m.name = strata.world.MAPS[map].name.clone()
+    m.region_name = strata.world.MAPS[map].region_name.clone()
+    m.interior = strata.world.MAPS[map].interior
+    m.width = strata.world.MAPS[map].width
+    m.height = strata.world.MAPS[map].height
+}
+
+priv fn mode_name(m: strata.state.Mode) -> str {
+    match m {
+        .Title => "title",
+        .Overworld => "overworld",
+        .Dialogue => "dialogue",
+        .Battle => "battle",
+        .Menu => "menu",
+        .Victory => "victory",
+    }
+}
+
+/// Fills `g` with where things stand. Nothing that was in it stays.
+priv fn put_glance(mut g: Glance, s: strata.state.GameState) {
+    g.mode = mode_name(s.mode)
+    g.turn = s.turn
+    g.seed = s.seed
+    put_map(mut g.map, strata.world.map(s.player.map_id))
+    put_traveller(mut g, s)
+    g.act = s.current_beat.act()
+    g.current_beat_index = s.current_beat.index()
+    g.current_beat_label = beat_line(s)
+    g.beats_visited = s.visited_beats.len()
+    g.seen_count = s.seen_count()
+    g.befriend_count = s.befriend_count()
+    g.total_species = strata.species.ALL_SPECIES.len().to_u32()
+    put_scene(mut g, s)
+    put_battle(mut g, s)
+    g.menu_tab = s.menu_tab
+    g.menu_cursor = s.menu_cursor
+    g.toast = s.toast.clone()
+    g.ended_note = s.ended_note.clone()
+    g.battles_won_fight = s.battles_won_fight
+    g.battles_won_befriend = s.battles_won_befriend
+    g.trading_complete = s.has_flag("trading_complete")
+    put_actions(mut g, s)
+    g.when = if strata.folk.now(s) is .Some(n) { .Some(n.name()) } else { .None }
+    g.hum = strata.engine.hum(s)
+    put_ending(mut g, s)
+    g.endings_total = strata.graph.ENDINGS.len().to_u32()
+}

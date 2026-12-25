@@ -277,16 +277,101 @@ priv fn story(s: strata.state.GameState, id: str) -> Option<strata.state.Dialogu
 
 /// Whether the map should show this one as having something more to say.
 pub fn beckons(s: strata.state.GameState, id: str) -> bool {
-    let .Some(subject) = subject(s, id) else { return false }
-    strata.engine.offers(s, subject)
+    let .Some(subj) = subject(s, id) else { return false }
+    strata.engine.offers(s, subj)
+}
+
+/// Zero-alloc check of the dialogue id a story character opens with, if it has no choices.
+@inline(never)
+priv fn story_subject(s: strata.state.GameState, id: str) -> Option<str> {
+    let raw: str = match id {
+        "roundel_shrine" => if s.has_flag("elixir_returned") {
+            "roundel_done"
+        } else if s.has_flag("mola_awake") {
+            "roundel_return"
+        } else if s.has_flag("mentor_met") && s.has_flag("called_to_adventure") {
+            "roundel_hum"
+        } else {
+            "roundel_call"
+        },
+        "cottage_bed" => if s.has_flag("called_to_adventure") && !s.has_flag("refusal_seen") {
+            return .None
+        } else {
+            "cottage_rest"
+        },
+        "cottage_desk" => if strata.roads.has_desk(s) { return .None } else { "cottage_desk" },
+        "nautilus_mentor" => if !s.has_flag("called_to_adventure") || !s.has_flag("refusal_seen") {
+            "mentor_wait"
+        } else if !s.has_flag("mentor_met") {
+            "mentor_first"
+        } else if s.player.chimes.len() < 4 {
+            "mentor_progress"
+        } else {
+            "mentor_ready"
+        },
+        "limen_npc" => if !s.has_flag("mentor_met") {
+            "limen_early"
+        } else if s.has_flag("threshold_crossed") {
+            "limen_open"
+        } else if s.has_flag("refusal_seen") {
+            "limen_ready"
+        } else {
+            return .None
+        },
+        "strix_npc" => if s.has_flag("strix_quest_done") {
+            "strix_after"
+        } else if s.has_flag("sopor_visited") {
+            "strix_reward"
+        } else if s.has_flag("threshold_crossed") {
+            "strix_quest"
+        } else {
+            "strix_early"
+        },
+        "corvus_npc" => if s.has_key(.GlimmerSpore) { "corvus_trade" } else if s.has_flag("trade_1_done") { "corvus_after" } else { "corvus_hint" },
+        "agaricus_npc" => if s.has_key(.FlintSpark) { "agaricus_trade" } else if s.has_flag("trade_2_done") { "agaricus_after" } else { "agaricus_hint" },
+        "textrix_npc" => if s.has_key(.AmberBead) { "textrix_trade" } else if s.has_flag("trade_3_done") { "textrix_after" } else { "textrix_hint" },
+        "portitor_shallows" | "portitor_deep" => if s.has_key(.WovenOarCloth) { "portitor_trade" } else if s.has_flag("trade_4_done") { "portitor_after" } else { "portitor_hint" },
+        "claviger_npc" => if s.has_key(.OpalPenny) { "claviger_trade" } else if s.has_flag("trade_5_done") { "claviger_after" } else { "claviger_hint" },
+        "baiulus_npc" | "lycoperdon_npc" | "drosera_guard" | "vigil_npc" | "arcus_npc" | "grus_npc" | "nidus_npc" => id,
+        "sopor_npc" => "sopor_sleep",
+        "talpa_npc" => "talpa_sleep",
+        "spore_pickup" => if s.has_flag("spore_taken") { "spore_after" } else { "spore_get" },
+        "tessera_npc" => if s.has_flag("tessera_done") { "tessera_after" } else { return .None },
+        "libra_guard" => if s.has_flag("libra_settled") { "libra_after" } else { "libra_intro" },
+        "radix_boss" => if s.has_flag("chime_growth") { "radix_after" } else { "radix_intro" },
+        "chorus_boss" => if s.has_flag("chime_stone") { "chorus_after" } else { "chorus_intro" },
+        "cetus_boss" => if s.has_flag("chime_deep") { "cetus_after" } else { "cetus_intro" },
+        "custos_boss" => if s.has_flag("chime_sky") { "custos_after" } else { "custos_intro" },
+        "reticulum_boss" => if s.has_flag("ordeal_won") { "reticulum_after" } else { "reticulum_intro" },
+        "excubitor_npc" => if s.player.chimes.len() >= 4 {
+            if s.has_flag("trading_complete") || s.has_flag("excubitor_open") { "excubitor_open" } else { "excubitor_key" }
+        } else {
+            "excubitor_locked"
+        },
+        "cervus_npc" => if s.has_flag("ordeal_won") && !s.has_flag("road_back_cleared") && !s.has_flag("mola_awake") {
+            "cervus_roadback"
+        } else {
+            "cervus_idle"
+        },
+        "mola_crown" => if !s.has_flag("ordeal_won") {
+            "mola_sleep"
+        } else if s.has_flag("mola_awake") {
+            "mola_awake_talk"
+        } else if s.has_flag("road_back_cleared") {
+            "mola_wake_intro"
+        } else {
+            "mola_shadow"
+        },
+        _ => return .None,
+    }
+    if strata.engine.has_graft(raw) { .Some(raw.clone()) } else { .None }
 }
 
 /// The conversation this one would open, if it leaves room for the graph's answers.
 @inline(never)
 priv fn subject(s: strata.state.GameState, id: str) -> Option<str> {
-    let found: Vec<strata.threads.Found> = if s.run.spoke.contains(id) { threads(s, id) } else { [] }
-    let .Some(d) = opening(s, found, id, true) else { return .None }
-    if d.choices.is_empty() { .Some(d.id.clone()) } else { .None }
+    let own = story_subject(s, id)
+    if own.is_some() { own } else { strata.folk.subject(s, id) }
 }
 
 /// What has become of the threads, for those who would know.
@@ -320,6 +405,14 @@ pub fn start(mut s: strata.state.GameState, id: str) -> bool {
     let .Some(d) = opening(s, found, id, false) else { return false }
     seat(mut s, found, id, move d)
     true
+}
+
+/// Previews an NPC's opening conversation and any grafted decision without mutating state.
+pub fn preview(s: strata.state.GameState, id: str) -> Option<strata.state.DialogueState> {
+    let found = threads(s, id)
+    let .Some(d) = opening(s, found, id, false) else { return .None }
+    let _ = strata.engine.graft(s, mut d)
+    .Some(move d)
 }
 
 @inline(never)

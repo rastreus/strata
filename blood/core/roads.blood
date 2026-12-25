@@ -125,6 +125,13 @@ pub fn recall(mut s: strata.state.GameState) {
     }
 }
 
+pub fn has_desk(s: strata.state.GameState) -> bool {
+    for i in 0..ROADS.len() {
+        if traced(s, i) { return true }
+    }
+    false
+}
+
 pub fn desk(s: strata.state.GameState) -> Vec<strata.state.DialogueChoice> {
     let out: Vec<strata.state.DialogueChoice> = []
     for i in 0..ROADS.len() {

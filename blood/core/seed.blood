@@ -177,7 +177,7 @@ priv fn lay(mut run: strata.state.RunState, seed: u64, land: u64, hub: str, site
     }
     let .Some(i) = found else { return }
     exclude(mut taken, land, i / height, i % height, 6)
-    run.marks.push(strata.state.MarkState { hub: hub.clone(), map: strata.world.MAPS[land].id.clone(), x: i / height, y: i % height })
+    run.lay_mark(strata.state.MarkState { hub: hub.clone(), map: strata.world.MAPS[land].id.clone(), x: i / height, y: i % height })
 }
 
 /// The ground a mark may lie on: what is near the terrain it speaks of, or all there is.
@@ -210,7 +210,7 @@ priv fn complete(run: strata.state.RunState, here: [bool]) -> bool {
 pub fn plant(mut run: strata.state.RunState, seed: u64) {
     let here = here(seed)
     if run.planted && run.map_revision == MAP_REVISION && complete(run, here) { return }
-    run.marks.clear()
+    run.have_marks(Vec.with_capacity(48))
     run.map_revision = MAP_REVISION
     run.planted = true
     for land in 0..strata.world.MAPS.len() {

@@ -1,0 +1,176 @@
+// What a shell has already seen of the view, so that it need only look again at what changed.
+// Most of the view changes rarely. Each part is held here by what it is made of, never by what
+// it says, and compared after a command.
+//
+// What is short is compared as it is. What grows all through a journey has a count in the state
+// (`strata.state.Counts`) and is held by that alone. The counts run on when another game takes
+// this one's place in a `Session`, so a `Kept` goes with one `Session` for as long as either
+// lasts. Shown another `Session`, it would take that one's counts for its own.
+namespace strata.seam
+
+/// The parts of the view that have changed since the shell last asked.
+@derive(Copy, Eq)
+pub struct Changed {
+    pub tiles: bool = false
+    pub entities: bool = false
+    pub party: bool = false
+    pub sanctuary: bool = false
+    pub items: bool = false
+    pub beats: bool = false
+    pub bestiary: bool = false
+    pub flags: bool = false
+    pub decisions: bool = false
+    pub threads: bool = false
+}
+
+/// All that who is on the map, and what they look like there, can hang on besides the tiles,
+/// the party, the bag, the bestiary and the flags.
+@derive(Eq)
+priv struct Around {
+    seed: u64 = 0
+    pebbles: u32 = 0
+    fights: u32 = 0
+    chimes: strata.state.Members = strata.state.Members {}
+    keys: strata.state.Members = strata.state.Members {}
+    tallies: [i32; 5] = [0; 5]
+    echo: Option<str> = .None
+    kith: u64 = 0
+    closed: u64 = 0
+    standing: u64 = 0
+    marks: u64 = 0
+    scene: strata.folk.Scene = strata.folk.Scene { now: .None, planks: 0, at: .None }
+}
+
+/// All that the threads hang on besides the decisions.
+@derive(Copy, Eq)
+priv struct Told {
+    seed: u64 = 0
+    closed: u64 = 0
+    heard: u64 = 0
+    act: u8 = 0
+}
+
+@derive(Eq)
+priv struct Beats {
+    at: strata.state.StoryBeat = .OrdinaryWorld
+    visited: strata.state.Members = strata.state.Members {}
+    line: str = ""
+}
+
+pub struct Kept {
+    /// Nothing has been shown yet, and so everything is new.
+    priv begun: bool = false
+    priv map: u64 = 0
+    priv planks: u8 = 0
+    priv party: Vec<strata.state.Companion> = []
+    priv sanctuary: u64 = 0
+    priv items: [u32; 4] = [0; 4]
+    priv beats: Beats = Beats {}
+    /// Who has been seen, befriended and defeated, a bit to each species.
+    priv bestiary: [u64; 3] = [0; 3]
+    priv flags: u64 = 0
+    priv around: Around = Around {}
+    priv decisions: u64 = 0
+    priv told: Told = Told {}
+}
+
+/// What a shell has that has shown nothing.
+pub fn Kept.new() -> Kept { Kept {} }
+
+priv fn around(s: strata.state.GameState) -> Around {
+    let a = Around {
+        seed: s.seed, pebbles: s.player.pebbles, fights: s.battles_won_fight, chimes: s.player.chimes, keys: s.player.key_items,
+        echo: s.run.echo.clone(), kith: s.run.counts.kith, closed: s.run.counts.closed, standing: s.run.counts.standing,
+        marks: s.run.counts.marks, scene: strata.folk.scene(s),
+    }
+    for i in 0..strata.graph.LEANS.len() { a.tallies[i] = strata.engine.tally(s, strata.graph.LEANS[i]) }
+    a
+}
+
+priv fn bestiary_bits(s: strata.state.GameState) -> [u64; 3] {
+    let bits: [u64; 3] = [0; 3]
+    for i in 0..s.bestiary.keys.len() {
+        // A save can speak of a creature that nobody has.
+        if s.bestiary.keys[i] >= 64 { continue }
+        let one: u64 = 1 << s.bestiary.keys[i].to_u64()
+        let e = s.bestiary.values[i]
+        if e.seen { bits[0] = bits[0] | one }
+        if e.befriended { bits[1] = bits[1] | one }
+        if e.defeated { bits[2] = bits[2] | one }
+    }
+    bits
+}
+
+priv fn alike(kept: [strata.state.Companion], live: [strata.state.Companion]) -> bool {
+    if kept.len() != live.len() { return false }
+    for i in 0..kept.len() {
+        if kept[i] != live[i] { return false }
+    }
+    true
+}
+
+/// Whether the company is as it was, after which it is kept as it is.
+@inline(never)
+priv fn company_moved(mut kept: Vec<strata.state.Companion>, live: [strata.state.Companion], begun: bool) -> bool {
+    if begun && alike(kept, live) { return false }
+    kept.clear()
+    for c in live { kept.push(c.clone()) }
+    true
+}
+
+@inline(never)
+priv fn around_moved(mut k: Kept, s: strata.state.GameState) -> bool {
+    let now = around(s)
+    if k.begun && now == k.around { return false }
+    k.around = move now
+    true
+}
+
+@inline(never)
+priv fn beats_moved(mut k: Kept, s: strata.state.GameState) -> bool {
+    let now = Beats { at: s.current_beat, visited: s.visited_beats, line: beat_line(s) }
+    if k.begun && now == k.beats { return false }
+    k.beats = move now
+    true
+}
+
+/// The ground, the bag, the bestiary and the flags.
+@inline(never)
+priv fn things_moved(mut k: Kept, s: strata.state.GameState, mut new: Changed) {
+    let map = strata.world.map(s.player.map_id)
+    new.tiles = !k.begun || k.map != map || k.planks != s.run.planks
+    k.map = map
+    k.planks = s.run.planks
+    let items: [u32; 4] = [0; 4]
+    for i in 0..strata.state.ITEMS.len() { items[i] = s.item_count(strata.state.ITEMS[i]) }
+    new.items = !k.begun || k.items != items
+    k.items = items
+    let bits = bestiary_bits(s)
+    new.bestiary = !k.begun || k.bestiary != bits
+    k.bestiary = bits
+    new.flags = !k.begun || k.flags != s.flag_count
+    k.flags = s.flag_count
+}
+
+/// What is new since the last time this was asked. Another game may have taken the old one's
+/// place in between.
+priv fn look(mut k: Kept, s: strata.state.GameState) -> Changed {
+    let new = Changed {}
+    things_moved(mut k, s, mut new)
+    new.party = company_moved(mut k.party, s.party, k.begun)
+    new.sanctuary = !k.begun || k.sanctuary != s.sanctuary_rev()
+    k.sanctuary = s.sanctuary_rev()
+    new.beats = beats_moved(mut k, s)
+    // Asked whatever the others say, since it has to be kept.
+    let moved = around_moved(mut k, s)
+    new.entities = moved || new.tiles || new.party || new.items || new.bestiary || new.flags
+    new.decisions = !k.begun || k.decisions != s.run.counts.decisions
+    k.decisions = s.run.counts.decisions
+    // A closed keeper, a different deal, something said, or the stair opening, which gathers the
+    // threads, can also change the page without a single decision.
+    let told = Told { seed: s.seed, closed: s.run.counts.closed, heard: s.run.counts.heard, act: s.current_beat.act_number() }
+    new.threads = new.decisions || k.told != told
+    k.told = told
+    k.begun = true
+    new
+}

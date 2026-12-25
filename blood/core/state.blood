@@ -285,6 +285,7 @@ pub fn Members.drop(mut m: Members, place: u64) { m.bits = m.bits & ~(1 << place
 
 pub fn Members.len(m: Members) -> u32 { m.bits.popcount() }
 
+@derive(Eq)
 pub struct Companion {
     pub species_id: u8 = 0
     pub level: u32 = 0
@@ -398,6 +399,9 @@ pub struct Decision {
     pub node: str = ""
     pub choice: u32 = 0
     pub unpicked: bool = false
+    /// Cached rows into `HUBS` and `HUBS[hub].nodes`, never written to a save; -1 when unresolved.
+    pub hub_row: i32 = -1
+    pub node_row: i32 = -1
 }
 
 /// Something said about a question while it was open, and who said it. The words themselves
@@ -423,8 +427,25 @@ pub struct Active {
     pub node: str = ""
 }
 
+/// How many times each part of a run has changed. Rust shares these parts and can see whether
+/// two of them are one and the same. Nothing is shared here, so `strata.seam.Kept` goes by the
+/// count: while it stands still the part does too, and nobody need look inside.
+///
+/// A part with a count is `priv`. All of the core reads it, and only this namespace can write it,
+/// which the compiler holds. So a part cannot change without its count.
+@derive(Copy, Eq)
+pub struct Counts {
+    pub standing: u64 = 0
+    pub closed: u64 = 0
+    pub marks: u64 = 0
+    pub decisions: u64 = 0
+    pub heard: u64 = 0
+    pub kith: u64 = 0
+}
+
 /// Everything the decision graph has written about this run.
 pub struct RunState {
+    priv counts: Counts = Counts {}
     pub tallies: strata.sorted.Table<str, u32> = strata.sorted.Table.new()
     /// Unpicking a decision cannot earn the same hour twice.
     pub seeking_hours: u32 = 0
@@ -432,18 +453,18 @@ pub struct RunState {
     /// Who was met, which marks were read and what was tied, by place. For the map's piers
     /// alone: no condition can name it.
     pub familiar: strata.sorted.Table<str, Vec<str>> = strata.sorted.Table.new()
-    pub standing: strata.sorted.Table<str, i32> = strata.sorted.Table.new()
+    priv standing: strata.sorted.Table<str, i32> = strata.sorted.Table.new()
     /// Hubs decided, or shut by a decision elsewhere.
-    pub closed: Vec<str> = []
+    priv closed: Vec<str> = []
     pub planted: bool = false
     pub map_revision: u8 = 0
-    pub marks: Vec<MarkState> = []
-    pub decisions: Vec<Decision> = []
+    priv marks: Vec<MarkState> = []
+    priv decisions: Vec<Decision> = []
     /// Accounts for the Journal, in the order they were given. No condition can name it.
-    pub heard: Vec<Heard> = []
+    priv heard: Vec<Heard> = []
     pub active: Option<Active> = .None
     pub notes: Vec<str> = []
-    pub kith: Vec<u8> = []
+    priv kith: Vec<u8> = []
     pub memories: strata.sorted.Table<u8, Memory> = strata.sorted.Table.new()
     pub strays: strata.sorted.Table<str, Vec<u8>> = strata.sorted.Table.new()
     pub omens: strata.sorted.Table<str, Omen> = strata.sorted.Table.new()
@@ -472,10 +493,14 @@ pub struct GameState {
     pub seed: u64 = 0
     pub player: Player = Player {}
     pub party: Vec<Companion> = []
-    pub sanctuary: Vec<Companion> = []
+    priv sanctuary: Vec<Companion> = []
+    /// As `Counts`, of the sanctuary.
+    priv sanctuary_count: u64 = 0
     pub inventory: strata.sorted.Table<ItemKind, u32> = strata.sorted.Table.new()
     pub bestiary: strata.sorted.Table<u8, BestiaryEntry> = strata.sorted.Table.new()
-    pub flags: Vec<str> = []
+    priv flags: Vec<str> = []
+    /// As `Counts`, of the flags.
+    priv flag_count: u64 = 0
     pub current_beat: StoryBeat = .OrdinaryWorld
     /// Of `BEATS`.
     pub visited_beats: Members = Members {}
@@ -508,7 +533,20 @@ pub fn GameState.blank() -> Box<GameState> { Box.new(GameState {}) }
 pub fn GameState.clear(mut s: GameState) {
     let blank = GameState.blank()
     let place = blank.view_of_mut()
-    std.mem.swap(mut s, mut place[0])
+    s.give_way(mut place[0])
+}
+
+/// Changes places with another game. The counts run on from the ones that were here, each one
+/// further, so whoever kept them sees that every part is another's.
+pub fn GameState.give_way(mut s: GameState, mut next: GameState) {
+    next.flag_count = s.flag_count + 1
+    next.sanctuary_count = s.sanctuary_count + 1
+    let c = s.run.counts
+    next.run.counts = Counts {
+        standing: c.standing + 1, closed: c.closed + 1, marks: c.marks + 1, decisions: c.decisions + 1, heard: c.heard + 1,
+        kith: c.kith + 1,
+    }
+    std.mem.swap(mut s, mut next)
 }
 
 /// Fills a blank with the first moment of a run. The marks come after, from `seed.plant`.
@@ -530,10 +568,20 @@ pub fn GameState.advance_beat(mut s: GameState, beat: StoryBeat) {
 
 pub fn GameState.has_flag(s: GameState, flag: str) -> bool { strata.sorted.holds(s.flags, flag) }
 
-pub fn GameState.set_flag(mut s: GameState, flag: str) { let _ = strata.sorted.add(mut s.flags, flag.clone()) }
+pub fn GameState.set_flag(mut s: GameState, flag: str) {
+    if strata.sorted.add(mut s.flags, flag.clone()) { s.flag_count += 1 }
+}
 
 /// Takes a flag back. Only unpicking does.
-pub fn GameState.drop_flag(mut s: GameState, flag: str) { strata.sorted.drop(mut s.flags, flag) }
+pub fn GameState.drop_flag(mut s: GameState, flag: str) {
+    if strata.sorted.drop(mut s.flags, flag) { s.flag_count += 1 }
+}
+
+/// All of the flags, as a save has them.
+pub fn GameState.have_flags(mut s: GameState, move flags: Vec<str>) {
+    s.flags = move flags
+    s.flag_count += 1
+}
 
 pub fn GameState.has_key(s: GameState, key: KeyItem) -> bool { s.player.key_items.has(place(KEY_ITEMS, key)) }
 
@@ -600,6 +648,129 @@ pub fn GameState.heal_all(mut s: GameState) {
         if c.mood == .Tired { c.mood = .Calm }
     }
     for c in mut s.sanctuary { c.hp = c.max_hp }
+    if !s.sanctuary.is_empty() { s.sanctuary_count += 1 }
+}
+
+pub fn GameState.sanctuary_list(s: GameState) -> [Companion] { s.sanctuary }
+
+pub fn GameState.sanctuary_rev(s: GameState) -> u64 { s.sanctuary_count }
+
+pub fn GameState.take_sanctuary(mut s: GameState, move c: Companion) {
+    s.sanctuary.push(move c)
+    s.sanctuary_count += 1
+}
+
+pub fn GameState.swap_sanctuary(mut s: GameState, party: u64, sanctuary: u64) {
+    std.mem.swap(mut s.party[party], mut s.sanctuary[sanctuary])
+    s.sanctuary_count += 1
+}
+
+pub fn GameState.have_sanctuary(mut s: GameState, move list: Vec<Companion>) {
+    s.sanctuary = move list
+    s.sanctuary_count += 1
+}
+
+pub fn GameState.raise_sanctuary(mut s: GameState) {
+    for c in mut s.sanctuary {
+        if c.lessons_taken() > 0 {
+            c.roads.add(strata.species.ALL_SPECIES[strata.species.by_id(c.species_id)].distinctive.place())
+        }
+        c.refit()
+    }
+    if !s.sanctuary.is_empty() { s.sanctuary_count += 1 }
+}
+
+// ---------- The ways a counted part can change ----------
+// The `have_` ones are for a save, which gives a part whole.
+
+/// Closes a hub for the rest of the run. False if it was.
+pub fn RunState.shut(mut r: RunState, hub: str) -> bool {
+    if !strata.sorted.add(mut r.closed, hub.clone()) { return false }
+    r.counts.closed += 1
+    true
+}
+
+/// Opens a hub again. Only unpicking does.
+pub fn RunState.reopen(mut r: RunState, hub: str) {
+    if strata.sorted.drop(mut r.closed, hub) { r.counts.closed += 1 }
+}
+
+pub fn RunState.have_closed(mut r: RunState, move hubs: Vec<str>) {
+    r.closed = move hubs
+    r.counts.closed += 1
+}
+
+pub fn RunState.have_marks(mut r: RunState, move marks: Vec<MarkState>) {
+    r.marks = move marks
+    r.counts.marks += 1
+}
+
+pub fn RunState.lay_mark(mut r: RunState, move m: MarkState) {
+    r.marks.push(move m)
+    r.counts.marks += 1
+}
+
+pub fn RunState.decide(mut r: RunState, move d: Decision) {
+    r.decisions.push(move d)
+    r.counts.decisions += 1
+}
+
+pub fn RunState.unpick(mut r: RunState, i: u64) {
+    r.decisions[i].unpicked = true
+    r.counts.decisions += 1
+}
+
+pub fn RunState.have_decisions(mut r: RunState, move decisions: Vec<Decision>) {
+    r.decisions = move decisions
+    r.counts.decisions += 1
+}
+
+/// Records the resolved graph rows for a decision without changing its save or revision count.
+pub fn RunState.cache_decision(mut r: RunState, i: u64, hub_row: i32, node_row: i32) {
+    r.decisions[i].hub_row = hub_row
+    r.decisions[i].node_row = node_row
+}
+
+pub fn RunState.hear(mut r: RunState, move h: Heard) {
+    r.heard.push(move h)
+    r.counts.heard += 1
+}
+
+pub fn RunState.have_heard(mut r: RunState, move heard: Vec<Heard>) {
+    r.heard = move heard
+    r.counts.heard += 1
+}
+
+/// What has been said, lent to an instrument.
+pub fn RunState.accounts(r: RunState) -> [Heard] { r.heard }
+
+/// As `accounts`, of how each country thinks of the player.
+pub fn RunState.standings(r: RunState) -> view strata.sorted.Table<str, i32> { r.standing }
+
+/// How a country thinks of the player, moved by `n` and kept between two ends.
+pub fn RunState.stand(mut r: RunState, map: str, n: i32, least: i32, most: i32) {
+    let i = r.standing.or_put(map.clone(), 0)
+    r.standing.values[i] = std.num.clamp(r.standing.values[i].wrapping_add(n), least, most)
+    r.counts.standing += 1
+}
+
+pub fn RunState.have_standing(mut r: RunState, move standing: strata.sorted.Table<str, i32>) {
+    r.standing = move standing
+    r.counts.standing += 1
+}
+
+/// A creature left free, once each.
+pub fn RunState.leave_free(mut r: RunState, species_id: u8) {
+    if r.kith.contains(species_id) { return }
+    r.kith.push(species_id)
+    r.counts.kith += 1
+}
+
+pub fn RunState.kith_count(r: RunState) -> u64 { r.kith.len() }
+
+pub fn RunState.have_kith(mut r: RunState, move kith: Vec<u8>) {
+    r.kith = move kith
+    r.counts.kith += 1
 }
 
 /// Notes something met, read or tied in one place.

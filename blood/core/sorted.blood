@@ -36,15 +36,16 @@ pub fn add<K: std.Ord + std.Eq>(mut keys: Vec<K>, move key: K) -> bool {
     true
 }
 
-/// Takes out of a set, if it is there.
-pub fn drop<K: std.Ord + std.Eq>(mut keys: Vec<K>, key: K) {
+/// Takes out of a set. False if it was not there.
+pub fn drop<K: std.Ord + std.Eq>(mut keys: Vec<K>, key: K) -> bool {
     let at = seek(keys, key)
-    if at == keys.len() || keys[at] != key { return }
+    if at == keys.len() || keys[at] != key { return false }
     while at + 1 < keys.len() {
         keys.swap(at, at + 1)
         at += 1
     }
     keys.truncate(at)
+    true
 }
 
 /// A map. `values[i]` belongs to `keys[i]`.

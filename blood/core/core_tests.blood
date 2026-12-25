@@ -360,3 +360,88 @@ test "why a blow lands as it does is told once each way" {
         assert s[0].battle[0].told.len() == if even { 0 } else { 2 }
     }
 }
+
+test "cues and events are spelled as they were" {
+    let res = strata.told.StepResult {
+        sounds: [.Blip, .Confirm, .Cancel, .Step, .Door, .Heal, .Hit, .Trust, .Tame, .Chime, .Victory],
+        events: [
+            .NewGame, .Hour, .Victory, .Talk("a"), .Mark("b"), .Decide("c"), .Chest("d"), .Warp("e"),
+            .Encounter("f"), .BossBattle("g"), .BattleEnd(.WonFight),
+        ],
+    }
+    assert heard(res) == "{\"sounds\":[\"blip\",\"confirm\",\"cancel\",\"step\",\"door\",\"heal\",\"hit\",\"trust\",\"tame\",\"chime\",\"victory\"],\"events\":[\"new_game\",\"hour\",\"victory\",\"talk:a\",\"mark:b\",\"decide:c\",\"chest:d\",\"warp:e\",\"encounter:f\",\"boss_battle:g\",\"battle_end:WonFight\"]}"
+}
+
+fn writer_text(mut w: strata.seam.ViewWriter, g: strata.seam.Session) -> str {
+    let out = std.bytes.Bytes.new()
+    let _ = w.write(g, mut out)
+    std.text.from_utf8_slice(out) catch { std.Malformed { .. } => "not UTF-8" }
+}
+
+fn fresh_text(g: strata.seam.Session) -> str {
+    let v = Box.new(strata.seam.GameView {})
+    let place = v.view_of_mut()
+    g.view(mut place[0])
+    let out = std.bytes.Bytes.new()
+    place[0].write(mut out)
+    std.text.from_utf8_slice(out) catch { std.Malformed { .. } => "not UTF-8" }
+}
+
+test "what has not changed need not be asked for again" {
+    let g = strata.seam.Session.new(42)
+    let k = strata.seam.Kept.new()
+    let first = g.changed(mut k)
+    assert first.tiles && first.entities && first.party && first.sanctuary && first.items
+    assert first.beats && first.bestiary && first.flags && first.decisions && first.threads
+    let second = g.changed(mut k)
+    assert !second.tiles && !second.entities && !second.party && !second.sanctuary && !second.items
+    assert !second.beats && !second.bestiary && !second.flags && !second.decisions && !second.threads
+    let w = strata.seam.ViewWriter.new()
+    assert writer_text(mut w, g) == fresh_text(g)
+    g.ashore(7)
+    let moved = g.changed(mut k)
+    assert !moved.tiles && moved.entities && moved.threads && moved.flags && moved.decisions && moved.sanctuary
+    assert writer_text(mut w, g) == fresh_text(g)
+    let _ = g.tell(.Move(.Right))
+    let stepped = g.changed(mut k)
+    assert !stepped.tiles && !stepped.items && !stepped.bestiary && !stepped.flags && !stepped.decisions && !stepped.threads
+    assert writer_text(mut w, g) == fresh_text(g)
+}
+
+test "a shell keeps the journey as text" {
+    let g = strata.seam.Session.new(7)
+    g.ashore(7)
+    let _ = g.tell(.Move(.Right))
+    let saved = std.bytes.Bytes.new()
+    g.save(mut saved)
+    let raw = std.text.from_utf8_slice(saved) catch { std.Malformed { .. } => "not UTF-8" }
+    let back = strata.seam.Session.new(99)
+    back.open(raw) catch { strata.seam.Refused { .. } => assert false }
+    let again = std.bytes.Bytes.new()
+    back.save(mut again)
+    assert again.view_of() == saved.view_of()
+    let wa = strata.seam.ViewWriter.new()
+    let wb = strata.seam.ViewWriter.new()
+    assert writer_text(mut wa, g) == writer_text(mut wb, back)
+    let refused = false
+    back.open("{}") catch { strata.seam.Refused { .. } => refused = true }
+    assert refused
+    let kept = std.bytes.Bytes.new()
+    back.save(mut kept)
+    assert kept.view_of() == saved.view_of()
+}
+
+test "tile and walkable match tiles and stop past the edge" {
+    let g = strata.seam.Session.new(7)
+    g.ashore(7)
+    let rows = g.tiles()
+    let gl = strata.seam.Glance {}
+    g.glance(mut gl)
+    assert rows.len().to_i32() == gl.map.height
+    assert g.tile(-1, 0) == '#' && !g.walkable(-1, 0)
+    assert g.tile(gl.map.width, 0) == '#' && !g.walkable(gl.map.width, 0)
+    assert g.tile(0, -1) == '#' && !g.walkable(0, -1)
+    assert g.tile(0, gl.map.height) == '#' && !g.walkable(0, gl.map.height)
+    assert g.tile(gl.player_x, gl.player_y) == rows[gl.player_y.to_u64()].byte(gl.player_x.to_u64())
+    assert g.walkable(gl.player_x, gl.player_y)
+}

@@ -56,7 +56,7 @@ priv fn validate(s: strata.state.GameState) fails { Refused } {
         || s.player.sp < 0 || s.player.sp > s.player.max_sp {
         fail no("invalid player stats")
     }
-    if any_wrong(s.party) || any_wrong(s.sanctuary) || any_unknown(s.run.strays) { fail no("invalid creature") }
+    if any_wrong(s.party) || any_wrong(s.sanctuary_list()) || any_unknown(s.run.strays) { fail no("invalid creature") }
     // Speak temporarily layers dialogue over an ongoing battle.
     let (talking, fighting) = (!s.dialogue.is_empty(), !s.battle.is_empty())
     if (s.mode == .Dialogue) != talking || s.mode == .Battle && !fighting
@@ -151,8 +151,11 @@ priv fn mend(mut s: strata.state.GameState) fails { Refused } {
     // Saves from before the graph existed get this run's marks on load.
     let seed = s.seed
     strata.seed.plant(mut s.run, seed)
+    for i in 0..s.run.decisions.len() {
+        if strata.graph.address(s.run.decisions[i]) is .Some(a) { s.run.cache_decision(i, a.hub.to_i32(), a.node.to_i32()) }
+    }
     raise(mut s.party)
-    raise(mut s.sanctuary)
+    s.raise_sanctuary()
     remember(mut s)
     // Honour completed lessons in old saves, never an unanswered gate offer.
     if s.dialogue.len() > 0 && s.dialogue[0].id == "field_lesson" { strata.dialogue.close(mut s) }

@@ -1,0 +1,444 @@
+// The view as text, for a shell that is not Blood. The browser reads it after every command.
+// Nothing else in the core knows that the view can be written down.
+namespace strata.seam
+
+/// Each part of the view that is kept has its JSON kept with it, and laid into the rest.
+pub struct ViewWriter {
+    priv kept: Kept = Kept {}
+    priv parts: Parts = Parts {}
+}
+
+/// Each of them as JSON.
+priv struct Parts {
+    tiles: std.bytes.Bytes = std.bytes.Bytes.new()
+    entities: std.bytes.Bytes = std.bytes.Bytes.new()
+    party: std.bytes.Bytes = std.bytes.Bytes.new()
+    sanctuary: std.bytes.Bytes = std.bytes.Bytes.new()
+    items: std.bytes.Bytes = std.bytes.Bytes.new()
+    beats: std.bytes.Bytes = std.bytes.Bytes.new()
+    bestiary: std.bytes.Bytes = std.bytes.Bytes.new()
+    flags: std.bytes.Bytes = std.bytes.Bytes.new()
+    decisions: std.bytes.Bytes = std.bytes.Bytes.new()
+    threads: std.bytes.Bytes = std.bytes.Bytes.new()
+}
+
+pub fn ViewWriter.new() -> ViewWriter { ViewWriter {} }
+
+// ---------- Fields ----------
+// Every record has a first field that is always there, so each of the others begins with a comma.
+
+priv fn put_name(mut out: std.bytes.Bytes, name: str) {
+    out.push_str(",\"")
+    out.push_str(name)
+    out.push_str("\":")
+}
+
+priv fn put_text(mut out: std.bytes.Bytes, name: str, text: str) {
+    put_name(mut out, name)
+    strata.json.put_text(mut out, text)
+}
+
+priv fn put_maybe(mut out: std.bytes.Bytes, name: str, text: Option<str>) {
+    put_name(mut out, name)
+    strata.json.put_maybe(mut out, text)
+}
+
+/// A field that is left out when there is nothing to say.
+priv fn put_if(mut out: std.bytes.Bytes, name: str, text: Option<str>) {
+    if text is .Some(t) { put_text(mut out, name, t) }
+}
+
+priv fn put_count(mut out: std.bytes.Bytes, name: str, n: u64) {
+    put_name(mut out, name)
+    out.push_u64(n)
+}
+
+priv fn put_number(mut out: std.bytes.Bytes, name: str, n: i32) {
+    put_name(mut out, name)
+    out.push_i64(n.to_i64())
+}
+
+priv fn put_yes(mut out: std.bytes.Bytes, name: str, yes: bool) {
+    put_name(mut out, name)
+    strata.json.put_yes(mut out, yes)
+}
+
+priv fn put_texts(mut out: std.bytes.Bytes, list: [str]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        strata.json.put_comma(mut out, i)
+        strata.json.put_text(mut out, list[i])
+    }
+    out.push_byte(']')
+}
+
+priv fn put_list(mut out: std.bytes.Bytes, name: str, list: [str]) {
+    put_name(mut out, name)
+    put_texts(mut out, list)
+}
+
+priv fn put_part(mut out: std.bytes.Bytes, name: str, part: std.bytes.Bytes) {
+    put_name(mut out, name)
+    out.push_bytes(part)
+}
+
+/// Opens the record at `i` of a list, as far as its first name.
+priv fn put_open(mut out: std.bytes.Bytes, i: u64, first: str) {
+    strata.json.put_comma(mut out, i)
+    out.push_str("{\"")
+    out.push_str(first)
+    out.push_str("\":")
+}
+
+// ---------- The parts ----------
+
+priv fn write_entities(mut out: std.bytes.Bytes, list: [MapEntityView]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        put_open(mut out, i, "kind")
+        strata.json.put_text(mut out, list[i].kind)
+        put_text(mut out, "id", list[i].id)
+        put_text(mut out, "name", list[i].name)
+        put_maybe(mut out, "slug", list[i].slug)
+        put_maybe(mut out, "svg_file", list[i].svg_file)
+        put_number(mut out, "x", list[i].x)
+        put_number(mut out, "y", list[i].y)
+        put_yes(mut out, "active", list[i].active)
+        put_yes(mut out, "beckons", list[i].beckons)
+        put_if(mut out, "asks", list[i].asks)
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+priv fn write_companions(mut out: std.bytes.Bytes, list: [CompanionView]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        put_open(mut out, i, "species_id")
+        out.push_u64(list[i].species_id.to_u64())
+        put_text(mut out, "slug", list[i].slug())
+        put_text(mut out, "name", list[i].name())
+        put_text(mut out, "svg_file", list[i].svg_file())
+        put_text(mut out, "distinctive", list[i].distinctive())
+        put_count(mut out, "level", list[i].level.to_u64())
+        put_count(mut out, "bond_xp", list[i].bond_xp.to_u64())
+        put_count(mut out, "bond_next", list[i].bond_next.to_u64())
+        put_number(mut out, "hp", list[i].hp)
+        put_number(mut out, "max_hp", list[i].max_hp)
+        put_number(mut out, "attack", list[i].attack)
+        put_number(mut out, "defence", list[i].defence)
+        put_count(mut out, "lessons", list[i].lessons.to_u64())
+        put_list(mut out, "roads", list[i].roads())
+        put_count(mut out, "lessons_max", list[i].lessons_max.to_u64())
+        put_text(mut out, "mood", list[i].mood())
+        put_text(mut out, "skill_name", list[i].skill_name())
+        put_text(mut out, "met_in", list[i].met_in)
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+priv fn write_items(mut out: std.bytes.Bytes, list: [ItemView]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        put_open(mut out, i, "id")
+        strata.json.put_text(mut out, list[i].id())
+        put_text(mut out, "name", list[i].name())
+        put_text(mut out, "desc", list[i].desc())
+        put_count(mut out, "qty", list[i].qty.to_u64())
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+priv fn write_beats(mut out: std.bytes.Bytes, list: [BeatView]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        strata.json.put_comma(mut out, i)
+        // The question comes first, and only one beat has one.
+        out.push_byte('{')
+        if list[i].question() is .Some(q) {
+            out.push_str("\"question\":")
+            strata.json.put_text(mut out, q)
+            out.push_byte(',')
+        }
+        out.push_str("\"index\":")
+        out.push_u64(list[i].index.to_u64())
+        put_text(mut out, "label", list[i].label())
+        put_text(mut out, "summary", list[i].summary())
+        put_yes(mut out, "visited", list[i].visited)
+        put_yes(mut out, "current", list[i].current)
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+priv fn write_bestiary(mut out: std.bytes.Bytes, list: [BestiaryItemView]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        put_open(mut out, i, "id")
+        out.push_u64(list[i].id.to_u64())
+        put_text(mut out, "slug", list[i].slug())
+        put_text(mut out, "name", list[i].name())
+        put_text(mut out, "svg_file", list[i].svg_file())
+        put_count(mut out, "stratum", list[i].stratum().to_u64())
+        put_text(mut out, "temperament", list[i].temperament())
+        put_text(mut out, "distinctive", list[i].distinctive())
+        put_text(mut out, "field_note", list[i].field_note())
+        put_yes(mut out, "seen", list[i].seen)
+        put_yes(mut out, "befriended", list[i].befriended)
+        put_yes(mut out, "defeated", list[i].defeated)
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+priv fn write_decisions(mut out: std.bytes.Bytes, list: [DecisionView]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        put_open(mut out, i, "place")
+        strata.json.put_text(mut out, list[i].place())
+        put_text(mut out, "choice", list[i].choice())
+        put_yes(mut out, "unpicked", list[i].unpicked)
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+priv fn write_accounts(mut out: std.bytes.Bytes, list: [AccountView]) {
+    if list.is_empty() { return }
+    put_name(mut out, "accounts")
+    out.push_byte('[')
+    for i in 0..list.len() {
+        put_open(mut out, i, "who")
+        strata.json.put_text(mut out, list[i].who)
+        put_text(mut out, "place", list[i].place)
+        put_text(mut out, "line", list[i].line)
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+priv fn write_threads(mut out: std.bytes.Bytes, list: [ThreadView]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        put_open(mut out, i, "place")
+        strata.json.put_text(mut out, list[i].place)
+        put_text(mut out, "question", list[i].question())
+        put_text(mut out, "status", list[i].status())
+        put_if(mut out, "kept", list[i].kept())
+        write_accounts(mut out, list[i].accounts)
+        put_if(mut out, "gather", list[i].gather())
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+// ---------- The rest of it ----------
+
+priv fn write_dialogue(mut out: std.bytes.Bytes, list: [DialogueView]) {
+    put_name(mut out, "dialogue")
+    if list.is_empty() { return out.push_str("null") }
+    put_open(mut out, 0, "id")
+    strata.json.put_text(mut out, list[0].id)
+    put_text(mut out, "speaker", list[0].speaker)
+    put_maybe(mut out, "speaker_slug", list[0].speaker_slug)
+    put_maybe(mut out, "speaker_svg", list[0].speaker_svg)
+    put_text(mut out, "text", list[0].text)
+    put_yes(mut out, "has_more", list[0].has_more)
+    put_list(mut out, "choices", list[0].choices)
+    put_count(mut out, "choice_idx", list[0].choice_idx.to_u64())
+    out.push_byte('}')
+}
+
+priv fn write_battle(mut out: std.bytes.Bytes, list: [BattleView]) {
+    put_name(mut out, "battle")
+    if list.is_empty() { return out.push_str("null") }
+    put_open(mut out, 0, "enemy_id")
+    out.push_u64(list[0].enemy_id.to_u64())
+    put_text(mut out, "enemy_slug", list[0].enemy_slug)
+    put_text(mut out, "enemy_name", list[0].enemy_name)
+    put_text(mut out, "enemy_svg", list[0].enemy_svg)
+    put_number(mut out, "enemy_hp", list[0].enemy_hp)
+    put_number(mut out, "enemy_max_hp", list[0].enemy_max_hp)
+    put_count(mut out, "enemy_level", list[0].enemy_level.to_u64())
+    put_text(mut out, "temperament", list[0].temperament)
+    put_text(mut out, "distinctive", list[0].distinctive)
+    put_text(mut out, "strikes", list[0].strikes)
+    put_text(mut out, "struck", list[0].struck)
+    put_number(mut out, "trust", list[0].trust)
+    put_number(mut out, "trust_needed", list[0].trust_needed)
+    put_yes(mut out, "inspected", list[0].inspected)
+    put_list(mut out, "preferred_acts", list[0].preferred_acts)
+    put_yes(mut out, "is_boss", list[0].is_boss)
+    put_yes(mut out, "can_flee", list[0].can_flee)
+    put_text(mut out, "outcome", list[0].outcome)
+    put_list(mut out, "log", list[0].log)
+    put_yes(mut out, "can_speak", list[0].can_speak)
+    out.push_byte('}')
+}
+
+priv fn write_ending(mut out: std.bytes.Bytes, list: [EndingView]) {
+    put_name(mut out, "ending")
+    if list.is_empty() { return out.push_str("null") }
+    put_open(mut out, 0, "id")
+    strata.json.put_text(mut out, list[0].id)
+    put_text(mut out, "title", list[0].title)
+    put_list(mut out, "lines", list[0].lines)
+    put_count(mut out, "total", list[0].total.to_u64())
+    out.push_byte('}')
+}
+
+priv fn write_key_items(mut out: std.bytes.Bytes, list: [KeyItemView]) {
+    put_name(mut out, "key_items")
+    out.push_byte('[')
+    for i in 0..list.len() {
+        put_open(mut out, i, "name")
+        strata.json.put_text(mut out, list[i].name)
+        put_text(mut out, "desc", list[i].desc)
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+priv fn write_map(mut out: std.bytes.Bytes, m: MapView, parts: Parts) {
+    put_name(mut out, "map")
+    put_open(mut out, 0, "id")
+    strata.json.put_text(mut out, m.id)
+    put_text(mut out, "name", m.name)
+    put_text(mut out, "region", m.region_name)
+    put_yes(mut out, "interior", m.interior)
+    put_number(mut out, "width", m.width)
+    put_number(mut out, "height", m.height)
+    put_part(mut out, "tiles", parts.tiles)
+    put_part(mut out, "entities", parts.entities)
+    out.push_byte('}')
+}
+
+priv fn write_traveller(mut out: std.bytes.Bytes, g: Glance) {
+    put_number(mut out, "player_x", g.player_x)
+    put_number(mut out, "player_y", g.player_y)
+    put_text(mut out, "facing", g.facing)
+    put_number(mut out, "hp", g.hp)
+    put_number(mut out, "max_hp", g.max_hp)
+    put_number(mut out, "sp", g.sp)
+    put_number(mut out, "max_sp", g.max_sp)
+    put_count(mut out, "level", g.level.to_u64())
+    put_count(mut out, "xp", g.xp.to_u64())
+    put_count(mut out, "xp_next", g.xp_next.to_u64())
+    put_count(mut out, "pebbles", g.pebbles.to_u64())
+    put_list(mut out, "abilities", g.abilities)
+    put_list(mut out, "chimes", g.chimes)
+}
+
+/// The whole view, with the parts already written.
+priv fn write_view(mut out: std.bytes.Bytes, g: Glance, parts: Parts) {
+    put_open(mut out, 0, "mode")
+    strata.json.put_text(mut out, g.mode)
+    put_count(mut out, "turn", g.turn)
+    put_count(mut out, "seed", g.seed)
+    write_map(mut out, g.map, parts)
+    write_traveller(mut out, g)
+    put_part(mut out, "party", parts.party)
+    put_part(mut out, "sanctuary", parts.sanctuary)
+    put_part(mut out, "items", parts.items)
+    write_key_items(mut out, g.key_items)
+    put_text(mut out, "act", g.act)
+    put_count(mut out, "current_beat_index", g.current_beat_index.to_u64())
+    put_text(mut out, "current_beat_label", g.current_beat_label)
+    put_count(mut out, "beats_visited", g.beats_visited.to_u64())
+    put_part(mut out, "beats", parts.beats)
+    put_count(mut out, "seen_count", g.seen_count.to_u64())
+    put_count(mut out, "befriend_count", g.befriend_count.to_u64())
+    put_count(mut out, "total_species", g.total_species.to_u64())
+    put_part(mut out, "bestiary", parts.bestiary)
+    write_dialogue(mut out, g.dialogue)
+    write_battle(mut out, g.battle)
+    put_count(mut out, "menu_tab", g.menu_tab.to_u64())
+    put_count(mut out, "menu_cursor", g.menu_cursor.to_u64())
+    put_maybe(mut out, "toast", g.toast)
+    put_maybe(mut out, "ended_note", g.ended_note)
+    put_count(mut out, "battles_won_fight", g.battles_won_fight.to_u64())
+    put_count(mut out, "battles_won_befriend", g.battles_won_befriend.to_u64())
+    put_yes(mut out, "trading_complete", g.trading_complete)
+    put_part(mut out, "flags", parts.flags)
+    put_list(mut out, "available_actions", g.available_actions)
+    put_maybe(mut out, "when", g.when)
+    put_text(mut out, "hum", g.hum)
+    put_part(mut out, "decisions", parts.decisions)
+    put_part(mut out, "threads", parts.threads)
+    write_ending(mut out, g.ending)
+    put_count(mut out, "endings_total", g.endings_total.to_u64())
+    out.push_byte('}')
+}
+
+/// Writes the parts that are new over what was there.
+priv fn write_parts(mut p: Parts, one: Session, new: Changed) {
+    if new.tiles {
+        p.tiles.clear()
+        put_texts(mut p.tiles, one.tiles())
+    }
+    if new.entities {
+        p.entities.clear()
+        write_entities(mut p.entities, one.entities())
+    }
+    if new.party {
+        p.party.clear()
+        write_companions(mut p.party, one.party())
+    }
+    if new.sanctuary {
+        p.sanctuary.clear()
+        write_companions(mut p.sanctuary, one.sanctuary())
+    }
+    if new.items {
+        p.items.clear()
+        write_items(mut p.items, one.items())
+    }
+    if new.beats {
+        p.beats.clear()
+        write_beats(mut p.beats, one.beats())
+    }
+    if new.bestiary {
+        p.bestiary.clear()
+        write_bestiary(mut p.bestiary, one.bestiary())
+    }
+    if new.flags {
+        p.flags.clear()
+        put_texts(mut p.flags, one.flags())
+    }
+    if new.decisions {
+        p.decisions.clear()
+        write_decisions(mut p.decisions, one.decisions())
+    }
+    if new.threads {
+        p.threads.clear()
+        write_threads(mut p.threads, one.threads())
+    }
+}
+
+/// The view of a game, written into a buffer that is used again. Says which parts were new.
+pub fn ViewWriter.write(mut w: ViewWriter, one: Session, mut out: std.bytes.Bytes) -> Changed {
+    let new = one.changed(mut w.kept)
+    write_parts(mut w.parts, one, new)
+    let g = Glance {}
+    one.glance(mut g)
+    out.clear()
+    write_view(mut out, g, w.parts)
+    new
+}
+
+/// A view that is already made, added to `out`. It reads as `ViewWriter.write` would have it.
+pub fn GameView.write(v: GameView, mut out: std.bytes.Bytes) {
+    let p = Parts {}
+    put_texts(mut p.tiles, v.tiles)
+    write_entities(mut p.entities, v.entities)
+    write_companions(mut p.party, v.party)
+    write_companions(mut p.sanctuary, v.sanctuary)
+    write_items(mut p.items, v.items)
+    write_beats(mut p.beats, v.beats)
+    write_bestiary(mut p.bestiary, v.bestiary)
+    put_texts(mut p.flags, v.flags)
+    write_decisions(mut p.decisions, v.decisions)
+    write_threads(mut p.threads, v.threads)
+    write_view(mut out, v.glance, p)
+}

@@ -97,13 +97,21 @@ pub fn mark_at(s: strata.state.GameState, x: i32, y: i32) -> Option<u64> {
     .None
 }
 
-/// Every mark of this map that can be read, as rows of `run.marks`.
-pub fn open_marks(s: strata.state.GameState) -> Vec<u64> {
-    let out: Vec<u64> = []
+/// A mark that can be read, by the row of its hub, and where it lies.
+@derive(Copy)
+pub struct Lying {
+    pub hub: u64
+    pub x: i32
+    pub y: i32
+}
+
+/// Every mark of this map that can be read, in the order they were laid.
+pub fn open_marks(s: strata.state.GameState) -> Vec<Lying> {
+    let out: Vec<Lying> = []
     for i in 0..s.run.marks.len() {
         if s.run.marks[i].map != s.player.map_id { continue }
         let .Some(h) = strata.graph.hub(s.run.marks[i].hub) else { continue }
-        if is_open(s, h) { out.push(i) }
+        if is_open(s, h) { out.push(Lying { hub: h, x: s.run.marks[i].x, y: s.run.marks[i].y }) }
     }
     out
 }
@@ -189,20 +197,45 @@ pub fn open_node(mut s: strata.state.GameState, hub: u64, node: u64) {
 /// The hubs with answers for the conversation `id`, in the order of the graph.
 pub fn graft_hubs(id: str) -> Vec<u64> {
     let out: Vec<u64> = []
-    for h in 0..strata.graph.HUBS.len() {
-        if strata.graph.HUBS[h].anchor is .Graft { dialogue, .. } {
-            if strata.words.lists(dialogue, id) { out.push(h) }
-        }
+    for i in 0..strata.graph.GRAFTS.len() {
+        if strata.graph.GRAFTS[i].dialogue == id { out.push(strata.graph.GRAFTS[i].hub) }
     }
     out
 }
 
-/// Whether the graph has any answer to give to the conversation `id` now.
+/// Whether any grafted hub names `id`. Zero-alloc.
+pub fn has_graft(id: str) -> bool {
+    for i in 0..strata.graph.GRAFTS.len() {
+        if strata.graph.GRAFTS[i].dialogue == id { return true }
+    }
+    false
+}
+
+/// Whether any grafted hub names `${id}_again`. Zero-alloc.
+pub fn has_graft_again(id: str) -> bool {
+    let len = id.len() + 6
+    for i in 0..strata.graph.GRAFTS.len() {
+        let d = strata.graph.GRAFTS[i].dialogue
+        if d.len() == len && d.starts_with(id) && d.ends_with("_again") { return true }
+    }
+    false
+}
+
+priv fn has_available_in(s: strata.state.GameState, choices: [strata.graph.Choice]) -> bool {
+    for i in 0..choices.len() {
+        if holds(s, choices[i].cond) { return true }
+    }
+    false
+}
+
+/// Whether the graph has any answer to give to the conversation `id` now. Zero-alloc.
 pub fn offers(s: strata.state.GameState, id: str) -> bool {
-    for h in graft_hubs(id) {
+    for i in 0..strata.graph.GRAFTS.len() {
+        if strata.graph.GRAFTS[i].dialogue != id { continue }
+        let h = strata.graph.GRAFTS[i].hub
         if !is_open(s, h) { continue }
         if strata.graph.node_in(strata.graph.HUBS[h].nodes, "start") is .Some(n) {
-            if !available(s, h, n).is_empty() { return true }
+            if has_available_in(s, strata.graph.HUBS[h].nodes[n].choices) { return true }
         }
     }
     false
@@ -237,22 +270,26 @@ pub struct Written {
 }
 
 priv fn opens_a_thread(a: strata.graph.Answer) -> bool {
-    for t in strata.graph.THREADS {
-        for open in t.open {
-            if open == a { return true }
-        }
+    for l in strata.graph.LINKS[a.hub] {
+        if l.part == .Open && l.node == a.node && l.choice == a.choice { return true }
     }
     false
 }
 
+priv fn has_effects(choices: [strata.graph.Choice], c: u64) -> bool { !choices[c].effects.is_empty() }
+
+priv fn node_has_effects(nodes: [strata.graph.Node], n: u64, c: u64) -> bool { has_effects(nodes[n].choices, c) }
+
+priv fn choice_count(nodes: [strata.graph.Node], n: u64) -> u64 { nodes[n].choices.len() }
+
 /// The decisions worth writing down, oldest first.
 pub fn journal(s: strata.state.GameState) -> Vec<Written> {
-    let out: Vec<Written> = []
+    let out: Vec<Written> = Vec.with_capacity(s.run.decisions.len())
     for d in s.run.decisions {
         let .Some(a) = strata.graph.address(d) else { continue }
-        if a.choice.to_u64() >= strata.graph.HUBS[a.hub].nodes[a.node].choices.len() { continue }
+        if a.choice.to_u64() >= choice_count(strata.graph.HUBS[a.hub].nodes, a.node) { continue }
         let marked = strata.graph.HUBS[a.hub].anchor is .Mark(_)
-        if marked || !strata.graph.HUBS[a.hub].nodes[a.node].choices[a.choice.to_u64()].effects.is_empty() || opens_a_thread(a) {
+        if marked || node_has_effects(strata.graph.HUBS[a.hub].nodes, a.node, a.choice.to_u64()) || opens_a_thread(a) {
             out.push(Written { answer: a, unpicked: d.unpicked })
         }
     }

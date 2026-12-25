@@ -271,6 +271,12 @@ priv fn shelf(id: str) -> u64 {
     (n + 3 * id.byte(n / 2).to_u64() + 7 * id.byte(n - 1).to_u64()) % 64
 }
 
+/// A grafted hub and one conversation name it attaches to.
+pub struct Graft {
+    pub dialogue: str
+    pub hub: u64
+}
+
 /// The row of the hub with this id. A turn can ask this of every decision there has been.
 pub fn hub(id: str) -> Option<u64> {
     for i in SHELVES[shelf(id)] {
@@ -289,6 +295,9 @@ pub fn node_in(nodes: [Node], id: str) -> Option<u64> {
 
 /// The answer a decision was, in rows. None if this graph has no such node.
 pub fn address(d: strata.state.Decision) -> Option<Answer> {
+    if d.hub_row >= 0 && d.node_row >= 0 {
+        return .Some(Answer { hub: d.hub_row.to_u64(), node: d.node_row.to_u64(), choice: d.choice })
+    }
     let .Some(h) = hub(d.hub) else { return .None }
     let .Some(n) = node_in(HUBS[h].nodes, d.node) else { return .None }
     .Some(Answer { hub: h, node: n, choice: d.choice })

@@ -128,13 +128,13 @@ priv fn take_in(mut s: strata.state.GameState, row: u64) {
         return
     }
     let id = strata.species.ALL_SPECIES[row].id
-    if strata.engine.known(s.party, id) || strata.engine.known(s.sanctuary, id) { return }
+    if strata.engine.known(s.party, id) || strata.engine.known(s.sanctuary_list(), id) { return }
     let c = strata.raising.companion(id, s.battle[0].enemy_level, 10, s.battle[0].region_name)
     if s.party.len() < 3 {
         s.party.push(move c)
         s.battle[0].log.push("$name walks with you.")
     } else {
-        s.sanctuary.push(move c)
+        s.take_sanctuary(move c)
         s.battle[0].log.push("$name waits in the Sanctuary.")
     }
 }
