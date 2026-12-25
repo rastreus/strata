@@ -1,0 +1,762 @@
+{
+ "label": "pd13-marks",
+ "date": "2026-12-24",
+ "rust": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+ "clock": 168000000.0,
+ "pace": 2,
+ "budgets": {
+  "frame_ms": 20,
+  "turn_ms": 5,
+  "stack": 6144,
+  "one_stack": 2000,
+  "journey": 65536,
+  "core": 2097152,
+  "pictures": 8388608,
+  "step_asks": 64,
+  "step_bytes": 16384,
+  "save_ms": 100,
+  "start_ms": 1000
+ },
+ "code": {
+  "text": 590628,
+  "rodata": 402288,
+  "data": 1324,
+  "bss": 26372188
+ },
+ "core": {
+  "start": 13056520,
+  "opened": 1322191,
+  "save": 473026,
+  "save_bytes": 25645,
+  "turns": 4315,
+  "kinds": {
+   "a new journey": {
+    "turns": 1,
+    "over": {
+     "turn": 0,
+     "asks": 1,
+     "bytes": 1
+    },
+    "instructions": {
+     "median": 236275,
+     "p99": 236275,
+     "most": 236275
+    },
+    "asks": {
+     "median": 214,
+     "p99": 214,
+     "most": 214
+    },
+    "bytes": {
+     "median": 17160,
+     "p99": 17160,
+     "most": 17160
+    },
+    "kept": 8320
+   },
+   "a conversation": {
+    "turns": 579,
+    "over": {
+     "turn": 0,
+     "asks": 187,
+     "bytes": 108
+    },
+    "instructions": {
+     "median": 30030,
+     "p99": 316082,
+     "most": 349188
+    },
+    "asks": {
+     "median": 35,
+     "p99": 538,
+     "most": 674
+    },
+    "bytes": {
+     "median": 1288,
+     "p99": 46624,
+     "most": 59248
+    },
+    "kept": 62152
+   },
+   "a step": {
+    "turns": 3365,
+    "over": {
+     "turn": 0,
+     "asks": 0,
+     "bytes": 0
+    },
+    "instructions": {
+     "median": 25155,
+     "p99": 70655,
+     "most": 98971
+    },
+    "asks": {
+     "median": 12,
+     "p99": 35,
+     "most": 55
+    },
+    "bytes": {
+     "median": 336,
+     "p99": 5144,
+     "most": 6448
+    },
+    "kept": -10816
+   },
+   "a battle": {
+    "turns": 313,
+    "over": {
+     "turn": 0,
+     "asks": 70,
+     "bytes": 4
+    },
+    "instructions": {
+     "median": 47519,
+     "p99": 112046,
+     "most": 322041
+    },
+    "asks": {
+     "median": 41,
+     "p99": 198,
+     "most": 554
+    },
+    "bytes": {
+     "median": 1568,
+     "p99": 17648,
+     "most": 46688
+    },
+    "kept": 4896
+   },
+   "a crossing": {
+    "turns": 55,
+    "over": {
+     "turn": 0,
+     "asks": 1,
+     "bytes": 0
+    },
+    "instructions": {
+     "median": 59556,
+     "p99": 94693,
+     "most": 94693
+    },
+    "asks": {
+     "median": 37,
+     "p99": 78,
+     "most": 78
+    },
+    "bytes": {
+     "median": 3128,
+     "p99": 7984,
+     "most": 7984
+    },
+    "kept": 10720
+   },
+   "the rest": {
+    "turns": 2,
+    "over": {
+     "turn": 0,
+     "asks": 0,
+     "bytes": 0
+    },
+    "instructions": {
+     "median": 32198.5,
+     "p99": 58112,
+     "most": 58112
+    },
+    "asks": {
+     "median": 25.0,
+     "p99": 42,
+     "most": 42
+    },
+    "bytes": {
+     "median": 2860.0,
+     "p99": 5504,
+     "most": 5504
+    },
+    "kept": 16
+   }
+  },
+  "every": {
+   "median": 26004,
+   "p99": 261753,
+   "most": 349188
+  },
+  "over_turns": 0,
+  "parts": {
+   "tell": {
+    "sum": 23216955,
+    "median": 2807,
+    "p99": 50364,
+    "most": 290680
+   },
+   "changed": {
+    "sum": 48326116,
+    "median": 10550,
+    "p99": 23781,
+    "most": 26977
+   },
+   "glance": {
+    "sum": 49170420,
+    "median": 11726,
+    "p99": 20394,
+    "most": 70397
+   },
+   "entities": {
+    "sum": 16154727,
+    "median": 15,
+    "p99": 53182,
+    "most": 56700
+   },
+   "parts": {
+    "sum": 18653961,
+    "median": 45,
+    "p99": 152674,
+    "most": 215725
+   }
+  },
+  "heap": {
+   "world": 911160,
+   "first": -12144,
+   "most": 63144,
+   "last": 63144,
+   "peak": 995928,
+   "saving": 1023472,
+   "state": 39624,
+   "shown": 48712
+  }
+ },
+ "picture": {
+  "pictures": 213,
+  "maps": 12,
+  "instructions": {
+   "median": 2072169,
+   "p99": 3460221,
+   "most": 3980485
+  },
+  "over": 169,
+  "over_at_one": 4,
+  "people_apart": {
+   "median": 1845896,
+   "p99": 2959387,
+   "most": 3140625
+  },
+  "passes": {
+   "mix": {
+    "median": 12734,
+    "p99": 12734,
+    "most": 12734
+   },
+   "ground": {
+    "median": 593220,
+    "p99": 1169803,
+    "most": 1381840
+   },
+   "blocks": {
+    "median": 246303,
+    "p99": 416284,
+    "most": 433847
+   },
+   "stands": {
+    "median": 394318,
+    "p99": 1618370,
+    "most": 1755964
+   },
+   "outline": {
+    "median": 258659,
+    "p99": 722720,
+    "most": 835620
+   },
+   "develop": {
+    "median": 130594,
+    "p99": 130594,
+    "most": 130594
+   },
+   "figures": {
+    "median": 101691,
+    "p99": 1537492,
+    "most": 2058631
+   }
+  },
+  "poses": {
+   "at rest": {
+    "median": 2133922,
+    "p99": 3871888,
+    "most": 3871888
+   },
+   "in a step": {
+    "median": 2065686,
+    "p99": 3980485,
+    "most": 3980485
+   },
+   "in a turn": {
+    "median": 1951387,
+    "p99": 3263615,
+    "most": 3263615
+   }
+  },
+  "worst": [
+   {
+    "map": "shallows",
+    "pose": "in a step",
+    "people": 5,
+    "instructions": 3980485,
+    "wrong": 8.333333333333333e-05,
+    "mix": 12734,
+    "ground": 699715,
+    "blocks": 225898,
+    "stands": 561179,
+    "outline": 291734,
+    "develop": 130594,
+    "figures": 2058631
+   },
+   {
+    "map": "shallows",
+    "pose": "at rest",
+    "people": 5,
+    "instructions": 3871888,
+    "wrong": 8.333333333333333e-05,
+    "mix": 12734,
+    "ground": 639235,
+    "blocks": 230694,
+    "stands": 574116,
+    "outline": 268356,
+    "develop": 130594,
+    "figures": 2016159
+   },
+   {
+    "map": "grown",
+    "pose": "at rest",
+    "people": 3,
+    "instructions": 3460221,
+    "wrong": 0.0002916666666666667,
+    "mix": 12734,
+    "ground": 562465,
+    "blocks": 345182,
+    "stands": 1262217,
+    "outline": 288683,
+    "develop": 130594,
+    "figures": 858346
+   }
+  ],
+  "wrong": {
+   "median": 8.333333333333333e-05,
+   "p99": 0.0015833333333333333,
+   "most": 0.0030833333333333333
+  },
+  "sizes": [
+   {
+    "map": "doorstep",
+    "tables": 25133,
+    "stands": 112,
+    "skins": 69888,
+    "ground": 214081,
+    "cuts": 2066368,
+    "views": 589824,
+    "plots": 49,
+    "people": 3,
+    "all": 2971566
+   },
+   {
+    "map": "doorstep_pier",
+    "tables": 17267,
+    "stands": 53,
+    "skins": 69888,
+    "ground": 122332,
+    "cuts": 1652672,
+    "views": 196608,
+    "plots": 28,
+    "people": 1,
+    "all": 2061735
+   },
+   {
+    "map": "shallows",
+    "tables": 42999,
+    "stands": 948,
+    "skins": 174720,
+    "ground": 515542,
+    "cuts": 2408384,
+    "views": 2162688,
+    "plots": 118,
+    "people": 11,
+    "all": 5357421
+   },
+   {
+    "map": "cottage",
+    "tables": 16865,
+    "stands": 11,
+    "skins": 174720,
+    "ground": 43690,
+    "cuts": 455936,
+    "views": 393216,
+    "plots": 10,
+    "people": 2,
+    "all": 1085043
+   },
+   {
+    "map": "cairn_study",
+    "tables": 16865,
+    "stands": 9,
+    "skins": 139776,
+    "ground": 52428,
+    "cuts": 441216,
+    "views": 196608,
+    "plots": 12,
+    "people": 1,
+    "all": 847397
+   },
+   {
+    "map": "grown",
+    "tables": 45554,
+    "stands": 1622,
+    "skins": 174720,
+    "ground": 419424,
+    "cuts": 4423616,
+    "views": 983040,
+    "plots": 96,
+    "people": 5,
+    "all": 6137186
+   },
+   {
+    "map": "conservatory",
+    "tables": 17632,
+    "stands": 63,
+    "skins": 139776,
+    "ground": 34952,
+    "cuts": 663680,
+    "views": 393216,
+    "plots": 8,
+    "people": 2,
+    "all": 1252784
+   },
+   {
+    "map": "grown",
+    "tables": 45554,
+    "stands": 1613,
+    "skins": 174720,
+    "ground": 419424,
+    "cuts": 3259264,
+    "views": 983040,
+    "plots": 96,
+    "people": 5,
+    "all": 4972330
+   },
+   {
+    "map": "shallows",
+    "tables": 42999,
+    "stands": 951,
+    "skins": 174720,
+    "ground": 519911,
+    "cuts": 2175552,
+    "views": 1769472,
+    "plots": 119,
+    "people": 9,
+    "all": 4735910
+   },
+   {
+    "map": "deep",
+    "tables": 43218,
+    "stands": 895,
+    "skins": 104832,
+    "ground": 423793,
+    "cuts": 1460992,
+    "views": 1179648,
+    "plots": 97,
+    "people": 6,
+    "all": 3262603
+   },
+   {
+    "map": "deep",
+    "tables": 43218,
+    "stands": 865,
+    "skins": 104832,
+    "ground": 423793,
+    "cuts": 835712,
+    "views": 1179648,
+    "plots": 97,
+    "people": 6,
+    "all": 2635643
+   },
+   {
+    "map": "sky",
+    "tables": 45554,
+    "stands": 917,
+    "skins": 69888,
+    "ground": 432531,
+    "cuts": 1794944,
+    "views": 983040,
+    "plots": 99,
+    "people": 5,
+    "all": 3377309
+   },
+   {
+    "map": "sky",
+    "tables": 45554,
+    "stands": 917,
+    "skins": 69888,
+    "ground": 432531,
+    "cuts": 1724224,
+    "views": 983040,
+    "plots": 99,
+    "people": 5,
+    "all": 3306589
+   },
+   {
+    "map": "shallows",
+    "tables": 42999,
+    "stands": 955,
+    "skins": 174720,
+    "ground": 524280,
+    "cuts": 2175552,
+    "views": 2162688,
+    "plots": 120,
+    "people": 11,
+    "all": 5133719
+   },
+   {
+    "map": "stone",
+    "tables": 44131,
+    "stands": 599,
+    "skins": 139776,
+    "ground": 358258,
+    "cuts": 1264704,
+    "views": 983040,
+    "plots": 82,
+    "people": 5,
+    "all": 2823453
+   },
+   {
+    "map": "loom_vault",
+    "tables": 24530,
+    "stands": 113,
+    "skins": 104832,
+    "ground": 200974,
+    "cuts": 926272,
+    "views": 589824,
+    "plots": 46,
+    "people": 3,
+    "all": 1852760
+   },
+   {
+    "map": "stone",
+    "tables": 44131,
+    "stands": 586,
+    "skins": 139776,
+    "ground": 358258,
+    "cuts": 1423872,
+    "views": 1179648,
+    "plots": 82,
+    "people": 6,
+    "all": 3178501
+   },
+   {
+    "map": "shallows",
+    "tables": 42999,
+    "stands": 954,
+    "skins": 174720,
+    "ground": 519911,
+    "cuts": 2175552,
+    "views": 1966080,
+    "plots": 119,
+    "people": 10,
+    "all": 4932686
+   },
+   {
+    "map": "grown",
+    "tables": 45554,
+    "stands": 1613,
+    "skins": 174720,
+    "ground": 419424,
+    "cuts": 3340736,
+    "views": 983040,
+    "plots": 96,
+    "people": 5,
+    "all": 5053802
+   },
+   {
+    "map": "loom_vault",
+    "tables": 24530,
+    "stands": 113,
+    "skins": 104832,
+    "ground": 200974,
+    "cuts": 774080,
+    "views": 589824,
+    "plots": 46,
+    "people": 3,
+    "all": 1700568
+   },
+   {
+    "map": "sky",
+    "tables": 45554,
+    "stands": 917,
+    "skins": 69888,
+    "ground": 432531,
+    "cuts": 1724224,
+    "views": 983040,
+    "plots": 99,
+    "people": 5,
+    "all": 3306589
+   },
+   {
+    "map": "quiet_rim",
+    "tables": 37342,
+    "stands": 445,
+    "skins": 104832,
+    "ground": 493697,
+    "cuts": 995456,
+    "views": 786432,
+    "plots": 113,
+    "people": 4,
+    "all": 2442679
+   }
+  ]
+ },
+ "stack": {
+  "deepest": {
+   "probe_start": 3460,
+   "probe_tell": 2224,
+   "probe_changed": 508,
+   "probe_glance": 976,
+   "probe_entities": 1240,
+   "probe_parts": 808,
+   "probe_save": 588,
+   "probe_open": 5520,
+   "draw_begin": 8,
+   "draw_mix": 68,
+   "draw_ground": 168,
+   "draw_blocks": 296,
+   "draw_stands": 248,
+   "draw_outline": 48,
+   "draw_develop": 92,
+   "draw_figures": 1064
+  },
+  "largest": [
+   [
+    "_RINvXs4_NtCs2kP6De7lMlv_10serde_json2deQINtB6_12DeserializerNtNtB8_4read7StrReadENtNtCs9WX9DDZz47v_10serde_core2de12Deserializer18deserialize_structNtNvXNvNtCsi8JyJDFMPw6_11strata_core5statesL_1__NtB2t_9GameStateNtB1j_11Deserialize11deserialize9___VisitorEB2v_",
+    1720
+   ],
+   [
+    "_RNvMCsi8JyJDFMPw6_11strata_coreNtB2_4Game14from_save_json",
+    1480
+   ],
+   [
+    "_RINvXs4_NtCs2kP6De7lMlv_10serde_json2deQINtB6_12DeserializerNtNtB8_4read7StrReadENtNtCs9WX9DDZz47v_10serde_core2de12Deserializer18deserialize_structNtNvXNvNtCsi8JyJDFMPw6_11strata_core5statesJ_1__NtB2t_8RunStateNtB1j_11Deserialize11deserialize9___VisitorEB2v_",
+    1176
+   ],
+   [
+    "_RNvNtNtCsi8JyJDFMPw6_11strata_core5graph5parse11parse_block",
+    1128
+   ],
+   [
+    "draw_figures",
+    1056
+   ],
+   [
+    "_RNvMs1_NtCsi8JyJDFMPw6_11strata_core5worldNtB5_5World4load",
+    1048
+   ],
+   [
+    "_RINvNtNtNtNtCs2Y5aVkZPKTG_4core5slice4sort8unstable9quicksort9quicksortTyReENvYB17_NtNtBa_3cmp10PartialOrd2ltECsi8JyJDFMPw6_11strata_core",
+    880
+   ],
+   [
+    "probe_open",
+    760
+   ],
+   [
+    "probe_glance",
+    584
+   ],
+   [
+    "probe_tell",
+    576
+   ],
+   [
+    "_RNvNtCsi8JyJDFMPw6_11strata_core6battle21execute_battle_action",
+    528
+   ],
+   [
+    "_RNvNtCsi8JyJDFMPw6_11strata_core8dialogue18build_npc_dialogue",
+    528
+   ]
+  ]
+ },
+ "verdicts": [
+  {
+   "what": "the picture, worst of all",
+   "is_": 47.38672619047619,
+   "budget": 20,
+   "unit": "ms",
+   "met": false
+  },
+  {
+   "what": "a turn, worst of all",
+   "is_": 4.157,
+   "budget": 5,
+   "unit": "ms",
+   "met": true
+  },
+  {
+   "what": "stack, the core at its deepest",
+   "is_": 5520,
+   "budget": 6144,
+   "unit": "B",
+   "met": true
+  },
+  {
+   "what": "stack, the largest one function",
+   "is_": 1720,
+   "budget": 2000,
+   "unit": "B",
+   "met": true
+  },
+  {
+   "what": "heap, a journey at its most",
+   "is_": 63144,
+   "budget": 65536,
+   "unit": "B",
+   "met": true
+  },
+  {
+   "what": "heap, the core with world and graph",
+   "is_": 995928,
+   "budget": 2097152,
+   "unit": "B",
+   "met": true
+  },
+  {
+   "what": "pictures kept for the heaviest map",
+   "is_": 6137186,
+   "budget": 8388608,
+   "unit": "B",
+   "met": true
+  },
+  {
+   "what": "a step, allocations at worst",
+   "is_": 55,
+   "budget": 64,
+   "unit": "",
+   "met": true
+  },
+  {
+   "what": "a step, bytes asked at worst",
+   "is_": 6448,
+   "budget": 16384,
+   "unit": "B",
+   "met": true
+  },
+  {
+   "what": "saving",
+   "is_": 5.631261904761905,
+   "budget": 100,
+   "unit": "ms",
+   "met": true
+  },
+  {
+   "what": "starting",
+   "is_": 155.4347619047619,
+   "budget": 1000,
+   "unit": "ms",
+   "met": true
+  }
+ ],
+ "seconds": 55.0
+}

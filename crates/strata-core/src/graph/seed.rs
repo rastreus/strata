@@ -206,14 +206,63 @@ fn setting(hub: &str) -> Option<TileKind> {
 struct MarkPlan {
     hub_id: &'static str,
     optional: bool,
-    nearby: Option<Vec<(i32, i32)>>,
+    nearby: Option<Vec<u32>>,
 }
 
 struct MapPlan {
     map_id: String,
-    ground: Vec<(i32, i32)>,
+    ground: Vec<u32>,
+    width: i32,
+    height: i32,
     optional: Vec<&'static str>,
     marks: Vec<MarkPlan>,
+}
+
+// The bit order is mark_ground's column order. Each mark excludes a
+// diamond from the next draw, regardless of its own terrain preference.
+fn site_bits(map: &MapDef, sites: &[(i32, i32)]) -> Vec<u32> {
+    let mut bits = vec![0; (map.width * map.height + 31) as usize / 32];
+    for &(x, y) in sites {
+        let i = (x * map.height + y) as usize;
+        bits[i / 32] |= 1 << (i % 32);
+    }
+    bits
+}
+
+impl MapPlan {
+    fn exclude(&self, mask: &mut [u32], x: i32, y: i32, gap: i32) {
+        for col in (x - gap + 1).max(0)..(x + gap).min(self.width) {
+            let reach = gap - 1 - (col - x).abs();
+            let first = (col * self.height + (y - reach).max(0)) as usize;
+            let last = (col * self.height + (y + reach).min(self.height - 1)) as usize;
+            // At most eleven rows, crossing at most one word boundary.
+            let left = u32::MAX << (first % 32);
+            let right = u32::MAX >> (31 - last % 32);
+            if first / 32 == last / 32 {
+                mask[first / 32] |= left & right;
+            } else {
+                mask[first / 32] |= left;
+                mask[last / 32] |= right;
+            }
+        }
+    }
+
+    fn pick(&self, sites: &[u32], excluded: &[u32], roll: u64) -> Option<(i32, i32)> {
+        let open = sites.iter().zip(excluded).map(|(s, e)| s & !e);
+        let count: u32 = open.clone().map(u32::count_ones).sum();
+        if count == 0 { return None; }
+        let mut rank = (roll % count as u64) as u32;
+        for (word, mut bits) in open.enumerate() {
+            let n = bits.count_ones();
+            if rank < n {
+                for _ in 0..rank { bits &= bits - 1; }
+                let i = word as i32 * 32 + bits.trailing_zeros() as i32;
+                return Some((i / self.height, i % self.height));
+            }
+            rank -= n;
+        }
+        unreachable!()
+    }
 }
 
 /// Static reachable mark ground and setting-filtered subsets for each embedded map.
@@ -243,7 +292,7 @@ fn plant_plans(world: &World) -> &'static [MapPlan] {
                             })
                         })
                         .collect();
-                    (!filtered.is_empty()).then_some(filtered)
+                    (!filtered.is_empty()).then(|| site_bits(map, &filtered))
                 });
                 marks.push(MarkPlan {
                     hub_id: hub.id.as_str(),
@@ -254,7 +303,9 @@ fn plant_plans(world: &World) -> &'static [MapPlan] {
             if !marks.is_empty() {
                 plans.push(MapPlan {
                     map_id: map.id.clone(),
-                    ground,
+                    ground: site_bits(map, &ground),
+                    width: map.width,
+                    height: map.height,
                     optional,
                     marks,
                 });
@@ -283,31 +334,32 @@ pub fn plant(state: &mut GameState, world: &World) {
     let seed = state.seed;
     let mut pool: Vec<(u64, &'static str)> = Vec::new();
     let mut taken: Vec<(i32, i32)> = Vec::new();
-    let mut open: Vec<(i32, i32)> = Vec::new();
+    let mut excluded = Vec::new();
+    let mut relaxed = Vec::new();
     for plan in plant_plans(world) {
         let keep = fill_kept_marks(seed, &plan.map_id, &plan.optional, &mut pool);
         let kept = &pool[..keep];
         taken.clear();
+        excluded.clear();
+        excluded.resize(plan.ground.len(), 0);
         for mark in &plan.marks {
             if mark.optional && !kept.iter().any(|(_, id)| *id == mark.hub_id) {
                 continue;
             }
             let sites = mark.nearby.as_deref().unwrap_or(&plan.ground);
-            // Relax the spacing until something fits.
+            let roll = mix_bytes(seed, &[b"place:", mark.hub_id.as_bytes()]);
+            // Keep the six-pace mask even when one mark needs less space.
             for gap in [6, 4, 3, 2, 1] {
-                open.clear();
-                open.extend(sites.iter().copied().filter(|&(x, y)| {
-                    taken
-                        .iter()
-                        .all(|&(tx, ty)| (x - tx).abs() + (y - ty).abs() >= gap)
-                }));
-                if open.is_empty() {
-                    continue;
-                }
-                let idx =
-                    (mix_bytes(seed, &[b"place:", mark.hub_id.as_bytes()]) % open.len() as u64)
-                        as usize;
-                let (x, y) = open[idx];
+                let mask = if gap == 6 {
+                    &excluded
+                } else {
+                    relaxed.clear();
+                    relaxed.resize(excluded.len(), 0);
+                    for &(x, y) in &taken { plan.exclude(&mut relaxed, x, y, gap); }
+                    &relaxed
+                };
+                let Some((x, y)) = plan.pick(sites, mask, roll) else { continue };
+                plan.exclude(&mut excluded, x, y, 6);
                 taken.push((x, y));
                 state.run.marks.push(MarkState {
                     hub: mark.hub_id.to_string(),

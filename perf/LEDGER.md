@@ -55,7 +55,15 @@ worst. Bytes are the 32-bit build's. What it needs is at the head of the file.
 | [pd13-entities](pd13-entities.json) | 24.7 / 47.4 | 169 of 213 | 0.8 / 8.6 / 12.2 | 113 of 4315 | 12 / 177 / 193 | 336 / 8,880 / 11,152 | 39,520 + 44,720 | 1,052,496 | 6,137,186 | 5,736 | 7 of 11 |
 | [pd13-snapshots](pd13-snapshots.json) | 24.7 / 47.4 | 169 of 213 | 0.3 / 8.2 / 12.1 | 108 of 4315 | 12 / 35 / 55 | 336 / 5,144 / 6,448 | 39,624 + 48,712 | 1,043,384 | 6,137,186 | 5,520 | 9 of 11 |
 | [pd13-graph](pd13-graph.json) | 24.7 / 47.4 | 169 of 213 | 0.3 / 3.1 / 12.0 | 1 of 4315 | 12 / 35 / 55 | 336 / 5,144 / 6,448 | 39,624 + 48,712 | 1,056,792 | 6,137,186 | 5,520 | 9 of 11 |
+| [pd13-marks](pd13-marks.json) | 24.7 / 47.4 | 169 of 213 | 0.3 / 3.1 / 4.2 | 0 of 4315 | 12 / 35 / 55 | 336 / 5,144 / 6,448 | 39,624 + 48,712 | 995,928 | 6,137,186 | 5,520 | 10 of 11 |
 <!-- playdate.py puts its next row here -->
+
+Phase 13 uses the same count. From `pd13-snapshots`, game and shown share
+collections until a write. The two quantities above are measured after opening
+the save, when the old view is still held alongside the new game. For the
+journey limit use `core.heap.most` in the linked records, 63,144 B at the end
+of the series. The unjudged `first` subtracts even the tables installed later
+in play, so it can fall below zero.
 
 ## The web and the CLI
 
