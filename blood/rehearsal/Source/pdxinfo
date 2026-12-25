@@ -1,0 +1,7 @@
+name=Strata Rehearsal
+author=Russell Dillin
+description=Strata's Blood shell, played by itself
+bundleID=com.rastreus.strata.rehearsal
+version=0.23
+buildNumber=23
+imagePath=launcher

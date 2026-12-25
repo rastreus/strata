@@ -1,0 +1,370 @@
+// The play shell played by itself, from the title to the last command of tests/journey.json. It
+// has no way into the game but the console's own buttons and crank: each update works out the one
+// button that brings the next command nearer, and presses it. What was put away is read back from
+// the disk and played on, and what the host is to hold against the Rust goes into rehearsal.log.
+namespace rehearsal
+
+const LEFT: u32 = 1
+const RIGHT: u32 = 2
+const UP: u32 = 4
+const DOWN: u32 = 8
+const B: u32 = 16
+const A: u32 = 32
+
+/// journey.bin: how many, and two bytes to a command.
+const JOURNEY_CAP: u64 = 16384
+const BEGIN: u8 = 0
+const CONFIRM: u8 = 1
+const MOVE: u8 = 2
+const SELECT: u8 = 3
+const ACT: u8 = 4
+const BEFRIEND: u8 = 5
+const ITEM: u8 = 6
+const LEAD: u8 = 7
+const CANCEL: u8 = 8
+
+/// The same round of the head, the book and the disk this often, to see what the heap keeps of it.
+const ROUNDS: u32 = 5
+/// Rounds are made in the country, the first time she stands there after so many commands.
+const PLACES: [u32; 3] = [35, 1300, 3100]
+
+/// What an update came to, for its time.
+const GROUPS: u64 = 7
+const SAVED: u64 = 5
+const CROSSED: u64 = 6
+
+@repr(C)
+pub struct Game {
+    pub stage: play.Stage
+    pub commands: [u8; 16384]
+    pub screen: [u8; 12480]
+    /// Updates by how many milliseconds they took.
+    pub times: [u32; 1792]
+    pub worst: [u32; 7]
+    pub log: playdate.File
+    pub shots: playdate.File
+    pub shot_count: u32
+    pub count: u32
+    pub updates: u32
+    pub presses: u32
+    pub now: u32
+    /// Presses since the last command.
+    pub tries: u32
+    pub saves: u32
+    pub last_way: u32
+    pub seen_told: u32
+    /// Everything that was on the screen, one frame after another.
+    pub rolled: u32
+    pub place: u32
+    /// Where in a round it is: 0 is not in one.
+    pub at: u32
+    pub round: u32
+    pub live: u32
+    pub leaked: i32
+    pub wrong: u32
+    pub kind_shown: u32
+    pub done: bool
+}
+
+extern service Heap {
+    /// Blocks of the heap that have not been given back.
+    fn live() -> u32 = "strata_live"
+}
+
+@export("pd_game_size")
+pub fn size() -> u32 { std.mem.size_of<Game>().to_u32() }
+
+@inline(never)
+priv fn note(game: Game, line: str) needs { playdate.Api } {
+    playdate.System.log("[P23] $line")
+    let _ = playdate.Files.write(game.log, line)
+    let _ = playdate.Files.write(game.log, "\n")
+    let _ = playdate.Files.flush(game.log)
+}
+
+@export("pd_game_start")
+pub fn start(mut game: Game) needs { playdate.Api, Heap } {
+    playdate.Display.set_refresh_rate(0.0)
+    playdate.System.set_auto_lock_disabled(true)
+    game.log = playdate.Files.open("rehearsal.log", playdate.WRITE)
+    let asked = playdate.FileStat.zero()
+    // The host asks for pictures by leaving a file of this name.
+    game.shots = if playdate.Files.stat("want-shots", mut asked) == 0 { playdate.Files.open("shots.bin", playdate.WRITE) } else { playdate.File.none() }
+    let f = playdate.Files.open("journey.bin", playdate.READ)
+    let _ = playdate.Files.read(f, mut game.commands)
+    let _ = playdate.Files.close(f)
+    game.count = picture.read_u32_le(game.commands, 0)
+    game.rolled = 2166136261
+    play.make(mut game.stage)
+    play.first(mut game.stage)
+    note(game, "begin commands=${game.count}")
+}
+
+priv fn row_step(cursor: u32, to: u32, across: u32) -> u32 {
+    if cursor == to { return A }
+    if cursor / across != to / across { return if to > cursor { DOWN } else { UP } }
+    if to > cursor { RIGHT } else { LEFT }
+}
+
+priv fn find(h: play.Held, label: str) -> u32 {
+    for i in 0..h.choices.len() { if h.choices[i].label.starts_with(label) { return i.to_u32() } }
+    0
+}
+
+priv fn turn_to(h: play.Held, way: u32) -> u32 {
+    let at = h.heading()
+    if at == way { 0 } else if (at + 1) % 4 == way { RIGHT } else { LEFT }
+}
+
+const ACTS: [str; 5] = ["Inspect", "Listen", "Offer", "Mirror", "Soothe"]
+
+@inline(never)
+priv fn fight(h: play.Held, kind: u8, arg: u8) -> u32 {
+    if h.leaf + 1 < h.leaves() { return A }
+    let across = h.across()
+    match kind {
+        ACT => if h.offer == .Act { row_step(h.cursor, find(h, ACTS[arg.to_u64()]), across) } else { row_step(h.cursor, find(h, "Act"), across) },
+        ITEM => if h.offer == .Item { row_step(h.cursor, find(h, "Tidestone"), across) } else { row_step(h.cursor, find(h, "Item"), across) },
+        _ => row_step(h.cursor, find(h, "Befriend"), across),
+    }
+}
+
+/// The button that brings the next command nearer, or 0 if there is none here.
+@inline(never)
+priv fn next(game: Game, h: play.Held, kind: u8, arg: u8) -> u32 {
+    let way = arg.to_u32()
+    match h.screen() {
+        .Book => {
+            if kind != LEAD { return B }
+            if h.section != .Company { return RIGHT }
+            if h.offer == .Act { return row_step(h.leaf, find(h, "Lead"), 8) }
+            if h.cursor != way { DOWN } else { A }
+        }
+        .Country => match kind {
+            LEAD => B,
+            MOVE => {
+                let at = h.heading()
+                if at == way { UP } else if (at + 2) % 4 == way { DOWN } else { turn_to(h, way) }
+            }
+            // The journey's Confirm reaches the way she last stepped, and A the way she looks.
+            CONFIRM => {
+                let turn = turn_to(h, game.last_way)
+                if turn == 0 { A } else { turn }
+            }
+            _ => 0,
+        },
+        .Talk => match kind {
+            CONFIRM => if h.choices.is_empty() { A } else { 0 },
+            SELECT => if !h.asking() || h.cursor == way { A } else { DOWN },
+            CANCEL => B,
+            _ => 0,
+        },
+        .Battle => if kind == CONFIRM || kind == ACT || kind == ITEM || kind == BEFRIEND { if kind == CONFIRM { A } else { fight(h, kind, arg) } } else { 0 },
+        .Ending => A,
+        .Title => 0,
+    }
+}
+
+priv fn hand(keys: u32, turn: f32, now: u32) -> play.Hand { play.Hand { keys: keys, down: 0, turn: turn, save: false, still: false, sound: true, now: now } }
+
+/// One turn of a round: all about with the crank, every page of the book both ways, a save by the
+/// menu, and the save opened again. Says when it is over.
+@inline(never)
+priv fn round(mut game: Game, h: play.Held) -> (u32, f32, bool) {
+    let at = game.at
+    game.at += 1
+    if at <= 36 { return (0, 10.0, false) }
+    if at <= 44 { return (0, 0.0, false) }
+    if at == 45 { return (B, 0.0, false) }
+    // Down through the entries until the first is back, and then the crank to the next section.
+    if h.screen() != .Book { return (0, 0.0, true) }
+    if h.offer == .Act { return (B, 0.0, false) }
+    if h.leaf + 1 < h.leaves() || !h.choices.is_empty() && at % 3 == 0 { return (A, 0.0, false) }
+    if h.entries() > 1 && h.cursor + 1 < h.entries() { return (DOWN, 0.0, false) }
+    if h.section == .Bestiary { return (B, 0.0, false) }
+    (0, 45.0, false)
+}
+
+/// Reads the save back from the disk and goes on with it. It has to be the same to the byte.
+@inline(never)
+priv fn reopen(mut game: Game, mut h: play.Held) needs { playdate.Api } {
+    let sum = h.save_sum
+    let out = std.bytes.Bytes.with_capacity(32768)
+    if h.go_on() { h.game.save(mut out) }
+    h.lay()
+    let again = picture.fnv1a_32(out)
+    if again != sum { game.wrong += 1 }
+    note(game, "save told=${h.told} sum=$sum again=$again bytes=${out.len()} map=${h.view.map.id}")
+}
+
+/// What is on the screen goes into the one sum, and into shots.bin if it is wanted.
+@inline(never)
+priv fn look(mut game: Game, h: play.Held) needs { playdate.Api } {
+    let _ = playdate.Graphics.read_frame(0, mut game.screen)
+    let sum = game.rolled
+    for y in 0..240u64 {
+        for i in 0..50u64 { sum = (sum ^ game.screen[y * 52 + i].to_u32()).wrapping_mul(16777619) }
+    }
+    game.rolled = sum
+    if game.shots.is_none() || game.at > 0 && game.round > 0 { return }
+    let kind = shown(h) | (play.place_of(h.section) << 4) | (h.offer_place() << 8) | (std.num.min(h.leaf, 3) << 12)
+    if kind == game.kind_shown && h.told % 61 != 0 { return }
+    game.kind_shown = kind
+    if game.shot_count >= 1500 { return }
+    let _ = playdate.Files.write(game.shots, game.screen)
+    note(game, "shot n=${game.shot_count} told=${h.told} screen=${shown(h)} section=${play.place_of(h.section)} leaf=${h.leaf} map=${h.view.map.id}")
+    game.shot_count += 1
+}
+
+priv fn shown(h: play.Held) -> u32 {
+    match h.screen() { .Country => 0, .Talk => 1, .Battle => 2, .Book => 3, _ => 4 }
+}
+
+@inline(never)
+priv fn timed(mut game: Game, mut h: play.Held, keys: u32, turn: f32) needs { playdate.Api } {
+    game.now = game.now.wrapping_add(33)
+    let saves = h.saves
+    let map = h.map.clone()
+    playdate.System.reset_elapsed_time()
+    let drew = play.step(mut game.stage, mut h, hand(keys, turn, game.now))
+    let took = (playdate.System.elapsed_time() * 1000000.0).to_u32()
+    game.updates += 1
+    if keys != 0 { game.presses += 1 }
+    let group = if h.map != map { CROSSED } else if h.saves != saves { SAVED } else { shown(h).to_u64() }
+    if drew || group >= SAVED {
+        game.times[group * 256 + std.num.min(took / 1000, 255).to_u64()] += 1
+        game.worst[group] = std.num.max(game.worst[group], took)
+    }
+    if drew { look(mut game, h) }
+}
+
+@inline(never)
+priv fn summary(game: Game, h: play.Held) needs { playdate.Api } {
+    for g in 0..GROUPS {
+        let line = "times group=$g worst=${game.worst[g]} ms="
+        for i in 0..256u64 {
+            let n = game.times[g * 256 + i]
+            if n > 0 { line.push("$i:$n,") }
+        }
+        note(game, line)
+    }
+    note(game, "end told=${h.told} of=${game.count} updates=${game.updates} presses=${game.presses} screens=${game.rolled} wrong=${game.wrong} leaked=${game.leaked} mode=${h.view.mode} turn=${h.view.turn} beats=${h.view.beats_visited}")
+}
+
+/// One update of the rehearsal, with the shell's state in hand.
+@inline(never)
+priv fn go(mut game: Game, mut h: play.Held) needs { playdate.Api, Heap } {
+    // The rest of a crossing, before anything is pressed.
+    if h.crossing { return timed(mut game, mut h, 0, 0.0) }
+    if h.saves != game.saves {
+        game.saves = h.saves
+        reopen(mut game, mut h)
+    }
+    if game.at > 0 { return go_round(mut game, mut h) }
+    if game.place < 3 && h.told >= PLACES[game.place.to_u64()] && h.screen() == .Country {
+        game.place += 1
+        game.round = 0
+        game.at = 1
+        return
+    }
+    if h.told >= game.count {
+        summary(game, h)
+        game.done = true
+        return
+    }
+    if h.told != game.seen_told {
+        game.seen_told = h.told
+        game.tries = 0
+        if h.told % 100 == 0 {
+            let out = std.bytes.Bytes.with_capacity(32768)
+            h.game.save(mut out)
+            note(game, "sum told=${h.told} sum=${picture.fnv1a_32(out)} live=${Heap.live()}")
+        }
+    }
+    let kind = game.commands[4 + h.told.to_u64() * 2]
+    let arg = game.commands[5 + h.told.to_u64() * 2]
+    if kind == BEGIN {
+        h.begin(42)
+        return timed(mut game, mut h, 0, 0.0)
+    }
+    let key = next(game, h, kind, arg)
+    game.tries += 1
+    if key == 0 || game.tries > 300 {
+        note(game, "STUCK told=${h.told} kind=$kind arg=$arg screen=${shown(h)} mode=${h.view.mode} cursor=${h.cursor} leaf=${h.leaf}")
+        summary(game, h)
+        game.done = true
+        return
+    }
+    let told = h.told
+    timed(mut game, mut h, key, 0.0)
+    if kind == MOVE && h.told > told { game.last_way = arg.to_u32() }
+}
+
+@inline(never)
+priv fn go_round(mut game: Game, mut h: play.Held) needs { playdate.Api, Heap } {
+    let (key, turn, over) = round(mut game, h)
+    if !over { return timed(mut game, mut h, key, turn) }
+    // What the disk has of it is read again, as after any save.
+    if !h.put_away() { game.wrong += 1 }
+    game.saves = h.saves
+    reopen(mut game, mut h)
+    let live = Heap.live()
+    // The first round makes room that is kept, and the others find it there.
+    if game.round > 1 { game.leaked += live.to_i32() - game.live.to_i32() }
+    note(game, "round place=${game.place} n=${game.round} live=$live")
+    game.live = live
+    game.round += 1
+    game.at = if game.round < ROUNDS { 1 } else { 0 }
+}
+
+@export("pd_game_update")
+pub fn update(mut game: Game) -> bool needs { playdate.Api, Heap } {
+    if game.done { return false }
+    let b: std.Box<play.Held> = std.hot.box_take(game.stage.held)
+    let h = b.view_of_mut()
+    go(mut game, mut h[0])
+    std.hot.box_put(game.stage.held, move b)
+    if game.done {
+        let _ = playdate.Files.close(game.log)
+        if !game.shots.is_none() { let _ = playdate.Files.close(game.shots) }
+        let _ = playdate.write_file("done", "done")
+    }
+    true
+}
+
+/// Never runs. A device build keeps only what `main` reaches, so this reaches every export.
+pub fn main() -> u8 {
+    provide { playdate.Api, Heap } {
+        let game = Game {
+            commands: [0; 16384], screen: [0; 12480], times: [0; 1792], worst: [0; 7]
+            log: playdate.File.none(), shots: playdate.File.none()
+            shot_count: 0, count: 0, updates: 0, presses: 0, now: 0, tries: 0, saves: 0, last_way: 0, seen_told: 0
+            rolled: 0, place: 0, at: 0, round: 0, live: 0, leaked: 0, wrong: 0, kind_shown: 0, done: false
+            // Last, or the compiler makes room for it three times over, and refuses.
+            stage: play.Stage {
+                canvas: picture.Canvas {
+                    tone: [0; 24000]
+                    deep: [0.0; 24000]
+                    kind: [0; 24000]
+                    thin: [0; 128]
+                    faces: [0; 512]
+                    frame: [0; 12480]
+                    fig_source: [0; 400]
+                    fig_edges: [0; 129]
+                    barks: [0; 32]
+                    _pad0: [0; 1]
+                    world_off: 0, ex: 0.0, ey: 0.0, yaw: 0.0, fx: 0.0, fy: 0.0, rx: 0.0, ry: 0.0, level: 0.0, time: 0.0
+                    extras_off: 0, extra_count: 0, figures_off: 0, figure_count: 0, busy_off: 0
+                    barred_off: 0, barred_count: 0, barred_skin: 0
+                    cols: 0, rows: 0, inside: 0, room: 0, ceiling: 0.0, top: 0.0, air: 0.0, sky: 0
+                    tide0: 0.0, tide1: 0.0, tide2: 0.0, wood: 0
+                    block_off: 0, skin_off: 0, floor_off: 0, bed_off: 0, first_off: 0, stands_off: 0
+                    skins_off: 0, plots_off: 0, cuts_off: 0, paints_off: 0
+                }
+                map_buf: [0; 6553600], face_buf: [0; 5120], held: 0
+            }
+        }
+        start(mut game)
+        if update(mut game) && size() > 0 { 0 } else { 1 }
+    }
+}

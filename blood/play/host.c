@@ -1,0 +1,455 @@
+// The Blood shell without a Playdate: enough of the library's C side for the shell to play on the
+// Mac with no window, as fast as it will go. sh blood/play/host.sh builds both.
+//
+//   rehearsal ASSETS LOG   plays the whole journey, and leaves its log for oracle.mjs
+//   cartridge ASSETS       plays by hand, and cuts the power at every step of putting away
+//
+// Pictures are not drawn here but for the country itself, and words only have a width. The disk
+// lies in memory. As on the console, a rename will not write over a file, or it does, as the SDK's
+// notes have it: both kinds are tried.
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+typedef struct { int32_t is_dir; uint32_t size; int32_t year, month, day, hour, minute, second; } pdb_FileStat;
+typedef void (*pdb_fn)(void);
+extern uint32_t pd_game_size(void);
+extern void pd_game_start(void *game);
+extern bool pd_game_update(void *game);
+
+// ---------- The disk ----------
+
+enum { FILES = 12, ROOM = 1 << 20 };
+typedef struct { char name[32]; uint32_t size; uint8_t bytes[ROOM]; } file;
+typedef struct { file files[FILES]; bool over; } disk;
+static disk *data; // shared with the children that lose power
+static int left = -1; // steps until the power goes, or none
+static const char *assets;
+static struct { FILE *cart; file *own; uint32_t at; bool open; } opened[8];
+
+static void step(void) { if (left >= 0 && left-- == 0) _exit(9); }
+static file *find(const char *name) {
+	for (int i = 0; i < FILES; i++) if (strcmp(data->files[i].name, name) == 0) return &data->files[i];
+	return NULL;
+}
+static void named(char *out, const uint8_t *s, size_t n) { assert(n < 32); memcpy(out, s, n); out[n] = 0; }
+#define NAME(z, s, n) char z[32]; named(z, s, n)
+
+uint64_t pdb_files_open(const uint8_t *name, size_t n, uint32_t mode) {
+	NAME(z, name, n);
+	int k = 0;
+	while (opened[k].open) assert(++k < 8);
+	opened[k].cart = NULL; opened[k].own = NULL; opened[k].at = 0;
+	if (mode == 1) {
+		char path[1024];
+		snprintf(path, sizeof path, "%s/%s", assets, z);
+		if ((opened[k].cart = fopen(path, "rb")) == NULL) return 0;
+	} else {
+		step();
+		file *f = find(z);
+		if (mode == 4) {
+			if (f == NULL) { f = find(""); assert(f); strcpy(f->name, z); }
+			f->size = 0;
+		}
+		if (f == NULL) return 0;
+		opened[k].own = f;
+	}
+	opened[k].open = true;
+	return (uint64_t)k + 1;
+}
+int32_t pdb_files_close(uint64_t f) {
+	if (opened[f - 1].cart) fclose(opened[f - 1].cart); else step();
+	opened[f - 1].open = false;
+	return 0;
+}
+int32_t pdb_files_flush(uint64_t f) { return 0; }
+int32_t pdb_files_read(uint64_t f, uint8_t *out, size_t n) {
+	if (opened[f - 1].cart) return (int32_t)fread(out, 1, n, opened[f - 1].cart);
+	file *o = opened[f - 1].own;
+	uint32_t has = o->size - opened[f - 1].at;
+	if (n > has) n = has;
+	memcpy(out, o->bytes + opened[f - 1].at, n);
+	opened[f - 1].at += n;
+	return (int32_t)n;
+}
+int32_t pdb_files_write(uint64_t f, const uint8_t *in, size_t n) {
+	file *o = opened[f - 1].own;
+	assert(o->size + n <= ROOM);
+	memcpy(o->bytes + o->size, in, n / 2);
+	o->size += n / 2;
+	step(); // half of it has been written
+	memcpy(o->bytes + o->size, in + n / 2, n - n / 2);
+	o->size += n - n / 2;
+	return (int32_t)n;
+}
+int32_t pdb_files_seek(uint64_t f, int32_t at, uint32_t whence) { return fseek(opened[f - 1].cart, at, (int)whence); }
+int32_t pdb_files_stat(const uint8_t *name, size_t n, pdb_FileStat *out) {
+	NAME(z, name, n);
+	file *f = find(z);
+	if (f) { out->size = f->size; return 0; }
+	char path[1024];
+	snprintf(path, sizeof path, "%s/%s", assets, z);
+	FILE *c = fopen(path, "rb");
+	if (c == NULL) return -1;
+	fseek(c, 0, SEEK_END);
+	out->size = (uint32_t)ftell(c);
+	fclose(c);
+	return 0;
+}
+int32_t pdb_files_unlink(const uint8_t *name, size_t n, bool all) {
+	step();
+	NAME(z, name, n);
+	file *f = find(z);
+	if (f == NULL) return -1;
+	f->name[0] = 0;
+	return 0;
+}
+int32_t pdb_files_rename(const uint8_t *from, size_t fn, const uint8_t *to, size_t tn) {
+	step();
+	NAME(a, from, fn);
+	NAME(b, to, tn);
+	file *f = find(a), *t = find(b);
+	if (f == NULL || (t != NULL && !data->over)) return -1;
+	if (t != NULL) t->name[0] = 0;
+	strcpy(f->name, b);
+	return 0;
+}
+
+// ---------- The screen ----------
+
+static uint8_t frame[12480];
+// What the last update did: whether it put the country up, how high its paper came, and its words.
+static struct { bool country; int paper; char words[8192]; size_t n; } shown;
+static int wide[0x10000];
+static void read_font(void) {
+	char path[1024], line[256];
+	snprintf(path, sizeof path, "%s/Strata-10.fnt", assets);
+	FILE *f = fopen(path, "r");
+	assert(f);
+	while (fgets(line, sizeof line, f)) {
+		const uint8_t *s = (const uint8_t *)line;
+		uint32_t c = 0;
+		int n = 1;
+		if (strncmp(line, "space", 5) == 0) { c = ' '; n = 5; }
+		else if (s[0] < 0x80) c = s[0];
+		else if (s[0] < 0xe0) { c = (s[0] & 31u) << 6 | (s[1] & 63); n = 2; }
+		else if (s[0] < 0xf0) { c = (s[0] & 15u) << 12 | (s[1] & 63u) << 6 | (s[2] & 63); n = 3; }
+		if (c && s[n] == '\t') wide[c] = atoi(line + n) + 1;
+	}
+	fclose(f);
+}
+int32_t pdb_graphics_text_width(uint64_t font, const uint8_t *s, size_t n, uint32_t encoding, int32_t tracking) {
+	int32_t w = 0;
+	for (size_t i = 0; i < n;) {
+		uint32_t c = s[i++];
+		if (c >= 0xe0) { c = (c & 15) << 12 | (s[i] & 63u) << 6 | (s[i + 1] & 63); i += 2; }
+		else if (c >= 0xc0) { c = (c & 31) << 6 | (s[i] & 63); i++; }
+		if (c != '\n' && wide[c & 0xffff] == 0) { fprintf(stderr, "no glyph for U+%04X\n", c); exit(1); }
+		w += wide[c & 0xffff];
+	}
+	return w;
+}
+int32_t pdb_graphics_draw_text(const uint8_t *s, size_t n, uint32_t encoding, int32_t x, int32_t y) {
+	int32_t w = pdb_graphics_text_width(0, s, n, encoding, 0);
+	// Everything said has to fit on the screen.
+	if (x < 0 || x + w > 401 || y < 0 || y + 14 > 240) {
+		fprintf(stderr, "words off the screen at %d,%d and %d wide: %.*s\n", x, y, w, (int)n, s);
+		exit(1);
+	}
+	if (shown.n + n + 2 < sizeof shown.words) {
+		memcpy(shown.words + shown.n, s, n);
+		shown.n += n;
+		shown.words[shown.n++] = '\n';
+		shown.words[shown.n] = 0;
+	}
+	return w;
+}
+void pdb_graphics_clear(uint32_t c) { shown.paper = 0; }
+void pdb_graphics_draw_bitmap(uint64_t b, int32_t x, int32_t y, uint32_t flip) {}
+void pdb_graphics_draw_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t c) {}
+void pdb_graphics_fill_ellipse(int32_t x, int32_t y, int32_t w, int32_t h, float a, float b, uint32_t c) {}
+void pdb_graphics_fill_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t c) { if (w == 400 && y < shown.paper) shown.paper = y; }
+uint64_t pdb_graphics_load_bitmap(const uint8_t *p, size_t n) { return 1; }
+uint64_t pdb_graphics_load_font(const uint8_t *p, size_t n) { return 1; }
+void pdb_graphics_mark_updated_rows(int32_t a, int32_t b) {}
+uint64_t pdb_graphics_new_bitmap(int32_t w, int32_t h, uint32_t c) { return 1; }
+uint32_t pdb_graphics_read_frame(uint32_t at, uint8_t *out, size_t n) { memcpy(out, frame + at, n); return (uint32_t)n; }
+uint32_t pdb_graphics_write_frame(uint32_t at, const uint8_t *in, size_t n) { assert(at + n <= sizeof frame); memcpy(frame + at, in, n); shown.country = true; return (uint32_t)n; }
+uint32_t pdb_graphics_set_draw_mode(uint32_t m) { return 0; }
+void pdb_graphics_set_font(uint64_t f) {}
+uint32_t pdb_graphics_write_bitmap(uint64_t b, uint32_t at, const uint8_t *in, size_t n) { return (uint32_t)n; }
+uint32_t pdb_graphics_write_bitmap_mask(uint64_t b, uint32_t at, const uint8_t *in, size_t n) { return (uint32_t)n; }
+
+// ---------- Sound, the clock and the rest ----------
+
+static uint32_t notes, clock_ms = 1000;
+uint32_t pdb_sound_time(void) { return clock_ms * 44; }
+uint64_t pdb_synths_envelope(uint64_t s) { return 1; }
+uint64_t pdb_synths_new(void) { return 1; }
+void pdb_envelopes_set_curvature(uint64_t e, float a) {}
+void pdb_synths_play_note(uint64_t s, float hz, float vel, float len, uint32_t when) {
+	assert(hz > 20 && hz < 12000 && vel >= 0 && vel <= 1 && len > 0 && len < 12);
+	notes++;
+}
+void pdb_synths_set_attack_time(uint64_t s, float t) {}
+void pdb_synths_set_decay_time(uint64_t s, float t) {}
+void pdb_synths_set_release_time(uint64_t s, float t) {}
+void pdb_synths_set_sustain_level(uint64_t s, float t) {}
+void pdb_synths_set_waveform(uint64_t s, uint32_t w) {}
+void pdb_synths_stop(uint64_t s) {}
+void pdb_display_set_refresh_rate(float r) {}
+void pdb_system_log(const uint8_t *m, size_t n) {}
+bool pdb_system_reduce_flashing(void) { return false; }
+void pdb_system_set_auto_lock_disabled(bool b) {}
+uint32_t pdb_system_seconds_since_epoch(uint32_t *ms) { *ms = 7; return 820000000; }
+static struct timespec from;
+void pdb_system_reset_elapsed_time(void) { clock_gettime(CLOCK_MONOTONIC, &from); }
+float pdb_system_elapsed_time(void) {
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return (float)(now.tv_sec - from.tv_sec) + (float)(now.tv_nsec - from.tv_nsec) / 1e9f;
+}
+
+static void *boot(void) {
+	memset(opened, 0, sizeof opened);
+	void *game = calloc(1, pd_game_size());
+	pd_game_start(game);
+	return game;
+}
+
+#ifdef CARTRIDGE
+extern void pd_game_event(void *game, uint32_t event, uint32_t arg);
+static uint64_t globals[64];
+static uint32_t pushed, held;
+static float turned;
+static struct { pdb_fn call; int value; } menu[4];
+static int menus;
+uint64_t pdb_memory_global(uint32_t slot) { return globals[slot]; }
+void pdb_memory_set_global(uint32_t slot, uint64_t v) { globals[slot] = v; }
+uint64_t pdb_system_add_menu_item(const uint8_t *t, size_t n, pdb_fn f, uint32_t c) { menu[menus].call = f; return (uint64_t)++menus; }
+uint64_t pdb_system_add_checkmark_menu_item(const uint8_t *t, size_t n, int32_t v, pdb_fn f, uint32_t c) { menu[menus].value = v; return (uint64_t)++menus; }
+int32_t pdb_system_menu_item_value(uint64_t m) { return menu[m - 1].value; }
+void pdb_system_button_state(uint32_t *c, uint32_t *p, uint32_t *r) { *c = held; *p = pushed; *r = 0; pushed = 0; }
+float pdb_system_crank_change(void) { float t = turned; turned = 0; return t; }
+bool pdb_system_is_crank_docked(void) { return false; }
+uint32_t pdb_system_milliseconds(void) { return clock_ms; }
+
+enum { LEFT = 1, RIGHT = 2, UP = 4, DOWN = 8, B = 16, A = 32, LOCK = 2, TERMINATE = 6 };
+static bool tick(void *game, uint32_t keys, float turn) {
+	pushed = keys; turned = turn; clock_ms += 33;
+	typeof(shown) before = shown;
+	shown.country = false; shown.paper = 240; shown.n = 0; shown.words[0] = 0;
+	bool drew = pd_game_update(game);
+	if (!drew) shown = before;
+	return drew;
+}
+static void settle(void *game) { for (int i = 0; i < 6; i++) tick(game, 0, 0); }
+static void press(void *game, uint32_t key) { tick(game, key, 0); settle(game); }
+
+typedef struct { uint8_t bytes[ROOM]; uint32_t size; } copy;
+static void copy_save(copy *to) {
+	file *f = find("journey.json");
+	assert(f);
+	memcpy(to->bytes, f->bytes, f->size);
+	to->size = f->size;
+}
+static bool same(const copy *c) { file *f = find("journey.json"); return f && f->size == c->size && memcmp(f->bytes, c->bytes, c->size) == 0; }
+
+/// Runs a part of the game that the power may be cut in. Says whether it came to its end.
+static bool alone(void (*part)(void), int cut) {
+	fflush(NULL);
+	pid_t child = fork();
+	if (child == 0) {
+		left = cut;
+		part();
+		_exit(0);
+	}
+	int status;
+	waitpid(child, &status, 0);
+	if (WIFEXITED(status) && WEXITSTATUS(status) == 9) return false;
+	if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) { printf("a cut of %d broke the shell: %d\n", cut, status); exit(1); }
+	return true;
+}
+static void *playing;
+static void put_away(void) { pd_game_event(playing, TERMINATE, 0); }
+/// Starts again, goes on with what there is, and puts it away as it was.
+static void reopen(void) {
+	menus = 0;
+	playing = boot();
+	settle(playing);
+	press(playing, A);
+	put_away();
+}
+
+#define HOLDS(what) do { if (!(what)) { printf("line %d: %s\n%s", __LINE__, #what, shown.words); exit(1); } } while (0)
+static bool says(const char *words) { return strstr(shown.words, words) != NULL; }
+
+// Two ways to come to the same step. The heading is the shell's, so the saves have to be one.
+static void by_buttons(void) { press(playing, RIGHT); press(playing, UP); put_away(); }
+static void by_crank(void) {
+	for (int i = 0; i < 9; i++) tick(playing, 0, 11);
+	settle(playing);
+	press(playing, UP);
+	put_away();
+}
+static void only_crank(void) {
+	for (int i = 0; i < 100; i++) tick(playing, 0, i < 50 ? 17 : -31);
+	settle(playing);
+	press(playing, B);
+	for (int i = 0; i < 100; i++) tick(playing, 0, i < 50 ? 17 : -31);
+	press(playing, B);
+	put_away();
+}
+
+/// The screens and the crank, from a journey just begun. PLAYDATE.md has the table.
+static void screens(void) {
+	static copy at, other;
+	menus = 0;
+	playing = boot();
+	settle(playing);
+	HOLDS(says("Begin") && !says("Continue"));
+	press(playing, B);
+	HOLDS(says("Begin"));
+	press(playing, A);
+	settle(playing);
+	// Somebody is talking, and the country is still over it. Not one line of paper goes above the box.
+	HOLDS(shown.country && shown.paper == 152 && !says("HP "));
+	int pages = 0;
+	while (shown.paper == 152 && pages++ < 40) { HOLDS(shown.country); press(playing, A); }
+	HOLDS(pages > 1 && shown.country && says("HP ") && says("The Doorstep"));
+	put_away();
+	copy_save(&at);
+	alone(only_crank, -1);
+	HOLDS(same(&at)); // looking is never told to the game
+	alone(by_buttons, -1);
+	copy_save(&other);
+	HOLDS(!same(&at));
+	alone(by_crank, -1);
+	HOLDS(same(&other));
+	// Let go of between two ways, the head comes to rest at the nearer.
+	uint8_t north[sizeof frame];
+	memcpy(north, frame, sizeof frame);
+	for (int i = 0; i < 4; i++) tick(playing, 0, 10);
+	HOLDS(shown.country && memcmp(north, frame, sizeof frame) != 0);
+	settle(playing);
+	HOLDS(memcmp(north, frame, sizeof frame) == 0);
+	// The book, with the crank and with the buttons.
+	const char *in[] = { "The shore", "Alone.", "Nothing yet.", "1 / 64" };
+	press(playing, B);
+	for (int i = 0; i < 9; i++) { HOLDS(says(in[i % 4]) && shown.paper == 0); if (i % 2) press(playing, RIGHT); else { tick(playing, 0, 46); settle(playing); } }
+	for (int i = 9; i > 0; i--) { HOLDS(says(in[i % 4])); if (i % 2) press(playing, LEFT); else { tick(playing, 0, -46); settle(playing); } }
+	tick(playing, 0, 44); // less than a page
+	HOLDS(says("The shore"));
+	press(playing, B);
+	HOLDS(shown.country && says("HP "));
+	put_away();
+	HOLDS(same(&at));
+	// A reaches the way she looks, whichever way she last stepped. The one with the lamp is north of here.
+	const uint32_t there[] = { UP, UP, UP, RIGHT, UP, UP, UP, UP, LEFT };
+	for (int i = 0; i < 9; i++) press(playing, there[i]);
+	press(playing, LEFT);
+	press(playing, A);
+	HOLDS(shown.country && says("HP ") && !says("Lophius Geode"));
+	press(playing, RIGHT);
+	press(playing, A);
+	HOLDS(shown.country && shown.paper == 152 && says("Lophius Geode"));
+	put_away();
+	// A save that is not one is left as it is, and said to be.
+	file *f = find("journey.json");
+	f->bytes[f->size / 2] = 1;
+	copy_save(&at);
+	menus = 0;
+	playing = boot();
+	settle(playing);
+	HOLDS(says("Continue"));
+	press(playing, A);
+	HOLDS(says("That journey does not open.") && same(&at));
+	menu[0].call();
+	settle(playing);
+	HOLDS(says("There is no journey yet.") && same(&at));
+}
+
+int main(int argc, char **argv) {
+	assets = argv[1];
+	data = mmap(NULL, sizeof *data, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+	assert(data != MAP_FAILED);
+	read_font();
+	screens();
+	static copy first, second;
+	int cuts = 0, lost = 0;
+	for (int over = 0; over < 2; over++) {
+		memset(data, 0, sizeof *data);
+		data->over = over;
+		menus = 0;
+		playing = boot();
+		settle(playing);
+		assert(find("journey.json") == NULL);
+		press(playing, A); // Begin
+		for (int i = 0; i < 40; i++) press(playing, A);
+		press(playing, UP);
+		menu[0].call(); // Save, from the system menu
+		settle(playing);
+		copy_save(&first);
+		press(playing, B); // the book, which the game is not told of
+		tick(playing, 0, 50);
+		press(playing, B);
+		press(playing, UP);
+		press(playing, UP);
+		static disk before;
+		before = *data;
+		put_away();
+		copy_save(&second);
+		assert(first.size != second.size || memcmp(first.bytes, second.bytes, first.size) != 0);
+		bool whole = false;
+		for (int cut = 0; !whole; cut++) {
+			*data = before;
+			whole = alone(put_away, cut);
+			alone(reopen, -1);
+			// What is opened again is one of the two, to the byte, and the last one if there was no cut.
+			if (!(same(&second) || (!whole && same(&first)))) { lost++; printf("lost: renames %s, cut at step %d\n", over ? "write over" : "will not write over", cut); }
+			// And the next save has to work from there.
+			alone(put_away, -1);
+			if (!same(&second)) { lost++; printf("stuck: cut at step %d\n", cut); }
+			cuts += !whole;
+		}
+		// The little notes beside it go the same way.
+		menu[1].value = 0;
+		tick(playing, 0, 0);
+		file *s = find("settings.txt");
+		assert(s && s->size == 13 && memcmp(s->bytes, "quiet moving\n", 13) == 0);
+		uint32_t heard = notes;
+		press(playing, B);
+		press(playing, B);
+		assert(notes == heard); // and quiet it is
+		menus = 0;
+		boot();
+		assert(menu[1].value == 0 && menu[2].value == 0);
+	}
+	printf("{\"cuts\":%d,\"lost\":%d,\"notes\":%u}\n", cuts, lost, notes);
+	return lost != 0;
+}
+#else
+int main(int argc, char **argv) {
+	assets = argv[1];
+	data = mmap(NULL, sizeof *data, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+	assert(data != MAP_FAILED);
+	read_font();
+	void *game = boot();
+	long updates = 0;
+	while (find("done") == NULL && ++updates < 200000) pd_game_update(game);
+	file *log = find("rehearsal.log");
+	assert(log);
+	FILE *out = fopen(argv[2], "wb");
+	fwrite(log->bytes, 1, log->size, out);
+	fclose(out);
+	printf("{\"updates\":%ld,\"notes\":%u}\n", updates, notes);
+	return find("done") == NULL;
+}
+#endif
