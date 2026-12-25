@@ -140,16 +140,22 @@ Phase 22 ports `perf/playdate/src/picture.rs` and `playdate/src/land.rs` to Bloo
   tests.
 - `picprobe/`: `@export("pic_*")` wrappers and `picprobe.main` for Unicorn verification and
   `frames.mjs`.
-- `playdate/`: `art.mjs` (all 12 standalone `STM1` map tables, <= 8 MB resident each, plus
-  `poses.bin` with Rust FNV-1a 32-bit hashes), `verify.py` (Unicorn Cortex-M7 differential
-  runner), `gate.sh` (end-to-end Phase 22 gate), `build.sh` (device `StrataBlood.pdx` with
-  `MOVW`/`MOVT`, `.f64`/`d16..d31`, `.su` <= 2,000 B, and recursion guards), `profile.py`
-  (real-console USB profiler), and `src/main.blood` (flat `@repr(C)` `Game` streaming one map
-  at a time from flash).
+- `playdate/`: `art.mjs` (all 12 standalone `STM1` map tables, <= 8 MB resident each, with
+  `poses.bin`, `sweep.bin` and their Rust FNV-1a 32-bit hashes), `verify.py` (Unicorn
+  Cortex-M7 differential runner), `gate.sh` (end-to-end Phase 22 gate), `build.sh` (device
+  `StrataBlood.pdx`), `guard.sh` (no `MOVW`/`MOVT`, `.f64` or `d16..d31` in either build),
+  `profile.py` (real-console USB profiler), and `src/main.blood` (flat `@repr(C)` `Game`
+  streaming one map at a time from flash).
+
+The gate draws each picture three ways and holds all three to the Rust renderer: from the
+browser's own scenes, from the streamed tables as the browser would stage them, and from a
+save through the seam and `land.prepare`, as a shell does. `frames.mjs --exports=pic_` counts
+the probe's exports as called, since what `picprobe.main` does after its first sure failure is
+not in the build.
 
 From the root:
 
 - Gate: `sh blood/playdate/gate.sh`
 - Device bundle: `sh blood/playdate/build.sh device`
 - Console profiling (requires an unlocked macOS session for `/Volumes/PLAYDATE` mount):
-  `python3 blood/playdate/profile.py run`
+  `python3 blood/playdate/profile.py run`, and `fetch` for one that broke off

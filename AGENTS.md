@@ -15,7 +15,8 @@ shell in plain HTML, CSS and JavaScript.
   budgets and the known debt are in `PLAYDATE.md`. Read it before changing the seam or
   starting a shell. The core stays `no_std`: no clock, file, print or thread.
 - The Playdate shell lives in `playdate/` (Rust for `thumbv7em-none-eabihf` plus
-  `playdate/shim.c`, built with `sh playdate/build.sh sim|smoke|bench|device`). Active SDK
+  `playdate/shim.c`, built with `sh playdate/build.sh sim|smoke|bench|device`, and `save` to test
+  its saves against power loss). Active SDK
   is 3.1.2 at `~/Developer/PlaydateSDK` (2.6.2 kept beside it). Device linking uses
   arm64 `/opt/homebrew/bin/arm-none-eabi-gcc` (GCC 16.2.0, binutils 2.47) with newlib
   headers/archives from `/usr/local/playdate/gcc-arm-none-eabi-9-2019-q4-major/arm-none-eabi`

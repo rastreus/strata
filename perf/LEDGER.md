@@ -365,21 +365,23 @@ step 5 asks / 1,512 B.
 
 | Blood core | Cases | `seen` scripts / cmds / looks | Differ | Functions (`gate` / `shell`) | Largest frame (`gate` / `shell`) | Deepest chain (`gate` / `shell`) | Recursion | `gate.wasm` | `shell.wasm` | `strata-pilot` |
 |---|---|---|---|---|---|---|---|---|---|---|
-| seam, views, `Kept`, `ViewWriter`, pilot as well | 312,522 | 582 / 450,167 / 331,716 (+ 1 / 1,126 / 1,127 walkthrough) | 0 | 1,676 / 1,439 | 1,976 B (`strata.parse.thread`) / 1,808 B (`std.validate_utf8_nonascii`; ours 1,768 B) | 5,784 B / 5,984 B | 0 | 1,705,927 B | 1,628,473 B | 1,590,841 B |
+| seam, views, `Kept`, `ViewWriter`, pilot as well | 312,522 | 582 / 450,167 / 331,716 (of which the walkthrough 1 / 1,126 / 1,127) | 0 | 1,676 / 1,439 | 1,976 B (`strata.parse.thread`) / 1,808 B (`std.validate_utf8_nonascii`; ours 1,768 B) | 5,784 B / 5,984 B | 0 | 1,705,927 B | 1,628,473 B | 1,590,841 B |
 
 The whole gate took 72 s, warm (`1:11.88`).
 
 ### Phase 22 · Playdate Blood shell I (25 December 2026)
 
 Three evidence kinds are kept strictly separate below: static device build,
-Unicorn Cortex-M7 emulator instruction counts, and real hardware (blocked).
+Unicorn Cortex-M7 emulator instruction counts, and real hardware.
 
 **1. Static device build (`sh blood/playdate/build.sh device`, `playdate-blood` `f46b99d8`)**
 
 | Target | Size | Relocs / VFP | Reachable fns / recursion | Max `.su` frame | Deepest chain |
 |---|---|---|---|---|---|
-| `StrataBlood.pdx` (`pdex.elf` / `pdex.bin`) | 1,347,516 B (`.text` 1,346,532 / `.data` 528 / `.bss` 456) / **450,942 B** | 0 `R_ARM_THM_MOV[WT]`, 0 `.f64`/`d16..d31` | 2,133 / 0 | 1,816 B (`std.rt.print_f64`; excl. `strata_pd.main`) | — |
+| `StrataBlood.pdx` (`pdex.elf` / `pdex.bin`) | 1,347,516 B (`.text` 1,346,532 / `.data` 528 / `.bss` 456) / **450,942 B** | 0 `R_ARM_THM_MOV[WT]`, 0 `.f64`/`d16..d31` | 2,133 / 0 | 1,408 B (`strata.step.on_the_ground`) | 6,552 B |
+| the same, reviewed | 1,295,984 B (`.text` 1,295,000 / `.data` 528 / `.bss` 456) / **410,990 B** | 0, 0 | 1,688 / 0 | 1,808 B (`std.validate_utf8_nonascii`) | 5,992 B |
 | `picprobe.main` (`frames.mjs`) | — | 0 `R_ARM_THM_MOV[WT]`, 0 `.f64`/`d16..d31` | 638 / 0 | 272 B (`picture.blocks`) | 544 B |
+| `picprobe`, reviewed, with its exports | — | 0, 0 | 1,821 / 0 | 1,808 B (`std.validate_utf8_nonascii`) | 5,968 B |
 
 Art tables (all 12 maps, `STM1`, streamed one map at a time from flash):
 **35,962,572 B (34.30 MB)** total on flash; largest resident map **`grown.bin` =
@@ -403,16 +405,80 @@ diffs** across 2,658,240 B).
 | `develop` | 130,594 / 130,594 / 130,594 | 216,920 / 216,924 / 216,924 |
 | `figures` | 101,691 / 1,537,492 / 2,058,631 | 238,015 / 3,569,424 / 5,110,241 |
 
-**3. Real hardware (`PDU1-Y011515`, USB via `pdutil`) — BLOCKED / NOT RUN**
+**3. Real hardware (`PDU1-Y011515`, Playdate OS 3.1.2, 25 December 2026)**
 
-macOS was screen-locked (`CGSSessionScreenIsLocked = true`), causing
-`loginwindow` (`CopySLMountApprovalCallback`) to dissent USB Mass Storage mount
-(`0xF8DA0008`) and eject `/Volumes/PLAYDATE` back to CDC serial in ~2.1 s. No
-hardware Blood numbers were collected yet. Phase 15 Rust hardware baseline
-(Doorstep, real console): opening render **49.026 ms median / 62.362 ms worst**,
-moving sweep **44.795 ms median / 62.016 ms worst**; per-pass medians `ground`
-15.288, `stands` 14.627, `outline` 4.985, `blocks` 3.457, `develop` 3.002,
-`figures` 1.316, `prep` 1.008, `present` 0.606, `mix` 0.243 ms. Once unlocked:
-`sh blood/playdate/build.sh device && python3 blood/playdate/profile.py run`.
-No moving-frame tradeoff is adopted (Decision 18 remains Russell's).
+`python3 blood/playdate/profile.py run`, timed by the console's own
+`getElapsedTime()`. `render` is mix to figures and the present, as in phase 15.
+[console-phase22-first.tsv](console-phase22-first.tsv) is Russell's run of `5d3511c` at
+07:06, and [console-phase22.tsv](console-phase22.tsv) the reviewed build's. `python3
+blood/playdate/profile.py summarize FILE` reads both.
 
+| `render`, ms | Frames | First: min / median / p99 / worst | Reviewed: min / median / p99 / worst | Over 20 ms |
+|---|---:|---:|---:|---:|
+| journey, at rest | 71 | 36.029 / 62.813 / 110.489 / 117.619 | 32.188 / 56.486 / 93.571 / 97.608 | all |
+| journey, in a step | 71 | 36.570 / 63.131 / 108.334 / 115.405 | 34.599 / 56.194 / 91.508 / 97.662 | all |
+| journey, in a turn | 71 | 36.806 / 59.693 / 93.838 / 100.947 | 34.318 / 55.450 / 81.921 / 89.342 | all |
+| journey, all | 213 | 36.029 / 61.618 / 110.489 / 117.619 | 32.188 / 55.978 / 93.571 / 97.662 | all |
+| Doorstep sweep, moving | 95 | 30.976 / 69.908 / 96.805 / 120.349 (another save) | 30.106 / 57.524 / 79.272 / 79.773 | all |
+
+Without the present the first run is 61.474 median and 116.994 worst at rest, with
+the Doorstep at rest 53.048, and `stands` 21.382 and `ground` 17.176 its medians there.
+
+| Map | Bytes | Load ms | Frames | Reviewed `render`: min / median / worst ms | First: median / worst ms |
+|---|---:|---:|---:|---:|---:|
+| `doorstep` | 3,085,164 | 466.9 | 3 | 48.057 / 49.604 / 53.506 | 54.747 / 59.499 |
+| `doorstep_pier` | 2,170,384 | 328.7 | 3 | 38.736 / 42.473 / 46.330 | 43.581 / 49.506 |
+| `shallows` | 5,701,072 | 861.0 | 63 | 33.270 / 69.061 / 89.230 | 76.049 / 100.850 |
+| `cottage` | 971,544 | 147.8 | 6 | 43.450 / 52.612 / 74.932 | 54.574 / 77.161 |
+| `cairn_study` | 880,568 | 134.0 | 3 | 44.424 / 48.478 / 56.561 | 49.589 / 58.929 |
+| `grown` | 6,486,348 | 980.7 | 24 | 47.975 / 73.379 / 97.662 | 80.356 / 117.619 |
+| `conservatory` | 1,286,832 | 195.0 | 6 | 49.661 / 56.295 / 62.469 | 59.128 / 66.968 |
+| `stone` | 3,425,476 | 518.2 | 24 | 40.308 / 63.302 / 80.456 | 66.838 / 88.034 |
+| `loom_vault` | 1,888,868 | 286.1 | 9 | 44.172 / 49.199 / 79.667 | 51.888 / 83.631 |
+| `deep` | 3,835,340 | 579.8 | 24 | 32.188 / 51.281 / 70.659 | 56.469 / 84.343 |
+| `sky` | 3,811,536 | 577.0 | 36 | 34.824 / 46.613 / 56.776 | 52.623 / 64.700 |
+| `quiet_rim` | 2,419,440 | 367.3 | 12 | 40.897 / 46.806 / 55.959 | 51.560 / 63.557 |
+
+| Pass, median / worst ms | Blood, journey (213) | Blood, sweep (98) | Rust, sweep (98, phase 15) |
+|---|---:|---:|---:|
+| `prep` | 2.346 / 6.230 | 1.508 / 2.184 | 1.008 / 1.560 |
+| `begin` | 0.252 / 1.249 | 0.249 / 1.232 | not timed |
+| `mix` | 0.259 / 1.244 | 0.259 / 1.233 | 0.243 / 0.817 |
+| `ground` | 17.830 / 27.004 | 17.912 / 29.473 | 15.288 / 28.415 |
+| `blocks` | 5.038 / 35.098 | 4.295 / 5.875 | 3.457 / 5.708 |
+| `stands` | 16.853 / 65.499 | 20.543 / 40.034 | 14.627 / 29.355 |
+| `outline` | 5.770 / 19.674 | 8.707 / 14.084 | 4.985 / 8.149 |
+| `develop` | 2.727 / 3.420 | 2.790 / 3.290 | 3.002 / 3.245 |
+| `figures` | 2.071 / 28.367 | 1.967 / 9.944 | 1.316 / 17.478 |
+| `present` | 1.089 / 1.603 | 1.090 / 1.606 | 0.606 / 0.819 |
+
+Same save, same places, Rust and then Blood: `bench_rest` 36.103 and 42.383,
+`bench_step` 39.070 and 47.300, `bench_turn` 38.589 and 48.082, moving median 44.795 and
+57.524, moving worst 62.016 and 79.773. The Rust shell of phase 15 drew Lophius two
+tiles off, so a few of its frames are not quite the same picture.
+
+| Same renderer source | `pdex.bin` | Median / worst, 213 poses | `stands` median |
+|---|---:|---:|---:|
+| `5d3511c`, first run | 450,942 B | 61.618 / 117.619 | 21.153 |
+| `5d3511c`, built and run again | 450,942 B | 62.210 / 117.338 | 21.028 |
+| reviewed, first run | 410,990 B | 55.978 / 97.662 | 16.853 |
+| reviewed, run again | 410,990 B | 55.918 / 98.504 | 16.817 |
+
+In the slower build four small helpers are called from the inner loops and in the
+faster they are inlined. A single frame moves by up to 8% from run to run. No
+moving-frame tradeoff is adopted (Decision 18 remains Russell's).
+
+### Review of phases 14–16, 21 and 22 (25 December 2026)
+
+| Checked | As recorded | Now |
+|---|---|---|
+| Phase 17 gate, at `802afe7` | 73,808 | the same |
+| Phase 21 gate | 312,522 cases, 76,550 seen, 80,481 heeded, 9 budgets | the same |
+| Phase 22 gate | 213 + 213 poses, 0 differ | the same, and 213 + 98 by the live path |
+| Frames held to a hash on the console | "every row" | 213 of 311 then, 311 of 311 now |
+| Functions the probe's stack check follows | 638 | 1,821 |
+| Save cut off at each step, Rust shell | not tried | 1 of 12 lost before, 0 after |
+| Rust `Strata.pdx` with its two fixes | `pdex.bin` 881,485 B | 881,595 B, `pdex.elf` 4,061,120 B |
+| Picture gate, warm | 17 s | 42 s |
+
+The findings are in ../PLAN.md, under phase 22.

@@ -622,7 +622,7 @@ marks of seeds 0 to 199, and 76,550 views and events against `076eddd`. The Wasm
 | # | Decision | Recommendation |
 |---|---|---|
 | 17 | Rust or Blood for the shell? | **Settled by Russell, 2026-12-24:** *"I want it all in Blood. Use playdate-blood. And then I also want the Playdate design considerations to be folded back into the WASM web implementation. It should be the same game experience across the different deployment platforms in that regard."* Game moves to Blood (`playdate-blood` on Playdate, Blood WASM on web). Rust becomes the **reference oracle and hardware baseline**; no further Rust-shell work is spent. Phase 16 is its first step. |
-| 18 | Is a picture at less than 30 frames a second good enough while moving? | *Still Russell's.* Try it first. Phase 15 measured real Doorstep hardware at 36–62 ms (~16–27 fps moving). |
+| 18 | Is a picture at less than 30 frames a second good enough while moving? | *Still Russell's.* Try it first. On the console the Rust picture took 25–62 ms while moving about the Doorstep (phase 15, 16 to 40 frames a second), and Blood's 30–98 ms over all twelve maps (phase 22). |
 | 19 | Does the crank turn the head? | *Still Russell's.* Yes, and pages. Nothing else, and nothing needs it. |
 | 20 | May the core be tuned next, at no change to the game? | Yes: work the threads out once a turn, and drop the sort's scratch. The web gains too. |
 
@@ -818,7 +818,7 @@ Russell's.
      unreserved; zero leak across the 98-frame sweep).
    - **What this says to Decision 18 (still Russell's):** the exact Doorstep
      picture misses the 20 ms budget on *every* measured hardware frame
-     (36–62 ms, ~16–27 fps moving, ~20 fps median on the lightest outdoor map,
+     (25–62 ms, 16–40 fps moving, ~22 fps median on the lightest outdoor map,
      before heavier maps like Shallows or Grown). Unicorn's 24.7 / 47.4 ms
      model at two cycles/instruction was optimistic for the Doorstep. Either a
      slower moving frame rate (~15–20 fps) or a faster/coarser moving picture
@@ -1330,12 +1330,11 @@ console `PDU1-Y011515` against the 20 ms picture budget (informing Decision 18).
 a Russell-approved moving-frame tradeoff under Decision 18), 0 `MOVW`/`MOVT`,
 0 `.f64`/`d16..d31`, every reachable function ≤ 2,000 B stack.
 
-**Done, 25 December 2026 (hardware profiling blocked by macOS screen lock).**
+**Done, 25 December 2026.**
 The Blood country renderer, all-12-map streaming art pipeline, and
 `StrataBlood.pdx` device bundle pass every static, stack, law, differential,
-and Unicorn Cortex-M7 emulator gate. Real-console profiling on `PDU1-Y011515`
-could not mount the USB data disk because the Mac session was locked
-(`CGSSessionScreenIsLocked = true`; details below), so no moving-frame
+and Unicorn Cortex-M7 emulator gate. The console was measured later the same
+day, once the Mac was unlocked: neither renderer meets 20 ms. No moving-frame
 tradeoff is adopted and Decision 18 remains Russell's. `crates/`, `playdate/`,
 `web/`, and `perf/playdate/` are unchanged from `7bdad81`.
 
@@ -1364,10 +1363,10 @@ tradeoff is adopted and Decision 18 remains Russell's. `crates/`, `playdate/`,
   `kubukoz/playdate-blood` (`f46b99d8e744077fa4fadec8e605097d991db24d` in
   `blood/package.lock`) with post-link `MOVW`/`MOVT`, `.f64`/`d16..d31`,
   `.su` ≤ 2,000 B, and call-graph recursion guards. `src/main.blood` holds a
-  flat `@repr(C)` `Game` (6,720,440 B, zero `Vec`/`Bytes`/`Unsafe`, zero C
+  flat `@repr(C)` `Game` (6,720,408 B, zero `Vec`/`Bytes`/`Unsafe`, zero C
   shims) that streams each map for the 213-pose Phase A check and runs the
-  exact 98-pose Phase 15 Doorstep sweep in Phase B. `profile.py` is ready to
-  run and summarize on-hardware USB captures once unlocked.
+  98 poses of Phase 15's Doorstep sweep in Phase B. `profile.py` runs it over USB
+  and sums it up.
 
 *All-12-map art tables (flash: 35,962,572 B / 34.30 MB; max `grown.bin`: 6,486,348 B / 6.19 MB ≤ 8 MB).*
 
@@ -1392,13 +1391,12 @@ tradeoff is adopted and Decision 18 remains Russell's. `crates/`, `playdate/`,
    `.text` 1,346,532 B, `.data` 528 B, `.bss` 456 B (**1,347,516 B** total);
    `pdex.bin` **450,942 B**. **0** `R_ARM_THM_MOV[WT]` relocations; **0**
    `.f64`/`d16..d31` instructions. Call graph: **2,133 reachable fns, 0
-   recursion**. Max reachable `.su` frame (excl. unreachable `strata_pd.main`):
-   **1,816 B** (`std.rt.print_f64`), `std.validate_utf8_nonascii` 1,808 B,
-   `strata.step.on_the_ground` 1,408 B, `strata.engine.open_node` 1,312 B,
-   `strata_pd.run_timed_draw` 1,224 B, `strata.state.GameState.give_way` 1,184 B,
-   `strata_pd.init_doorstep_ents` 1,168 B. On `picprobe.main` (`frames.mjs`):
-   **638 reachable fns**, max **272 B** (`picture.blocks`), deepest chain
-   **544 B**, **0 recursion**. `node blood/laws.mjs shell picture playdate/src`:
+   recursion**, deepest chain **6,552 B**. Largest frame reached: **1,408 B**
+   (`strata.step.on_the_ground`). The 1,816 B of `std.rt.print_f64` was put here
+   as the largest reached, and is the largest compiled. On `picprobe.main`
+   (`frames.mjs`): **638 fns**, max **272 B** (`picture.blocks`), deepest chain
+   **544 B**, which missed the live path (see the review below).
+   `node blood/laws.mjs shell picture playdate/src`:
    ok (`core_files: 35`).
 2. **Unicorn Cortex-M7 emulator counts (2 cy/instr, 168 MHz — NOT console speed):**
    `scenes.bin` **213/213 exact** and all 12 streamed `STM1` maps **213/213
@@ -1421,20 +1419,42 @@ tradeoff is adopted and Decision 18 remains Russell's. `crates/`, `playdate/`,
    Notice Blood executes ~1.82× Rust's median instructions (and ~2.09× worst) on
    the unoptimized direct port, before real-hardware measurement or any
    Decision 18 choice.
-3. **Real hardware (`PDU1-Y011515`, USB via `pdutil`) — BLOCKED / NOT DONE:**
-   macOS was screen-locked (`CGSSessionScreenIsLocked = true`). Switching
-   `PDU1-Y011515` to USB Mass Storage (`pdutil datadisk`) triggered
-   `loginwindow`'s `CopySLMountApprovalCallback` dissent (`status = 0xF8DA0008`)
-   and immediate `DADiskEject`, returning the console to CDC serial in ~2.1 s.
-   The lock was not bypassed. Console state was left clean and untouched on its
-   ordinary launcher (`SDK=3.1.2`, `build=1a63be33-3.1.2-release.213590-gitlab-runner-260916`,
-   `PCT=100.00%`, `mem alloced: 1,332,704`, no crash flag). Phase 15's real
-   Rust Doorstep baseline remains: opening render **49.026 ms median / 62.362 ms
-   worst**, moving sweep **44.795 ms median / 62.016 ms worst** (per-pass
-   medians `ground` 15.288, `stands` 14.627, `outline` 4.985, `blocks` 3.457,
-   `develop` 3.002, `figures` 1.316, `prep` 1.008, `present` 0.606, `mix`
-   0.243 ms). Once the Mac is unlocked, collect Blood hardware numbers with:
-   `sh blood/playdate/build.sh device && python3 blood/playdate/profile.py run`.
+3. **Real hardware (`PDU1-Y011515`, Playdate OS 3.1.2):** the first try found the
+   Mac locked, and macOS does not mount a disk then. Russell unlocked it and ran
+   `5d3511c`'s build at 07:06. That run is
+   [console-phase22-first.tsv](perf/console-phase22-first.tsv). The review below
+   put right what it timed and how it was labelled, and ran that build
+   ([console-phase22.tsv](perf/console-phase22.tsv)). `render` is mix to figures
+   and the present, as in phase 15, in ms:
+
+   | Console, `render` | Frames | min | median | p99 | worst | Over 20 ms |
+   |---|---:|---:|---:|---:|---:|---:|
+   | First run, at rest | 71 | 36.029 | 62.813 | 110.489 | 117.619 | 71 of 71 |
+   | First run, all poses of the journey | 213 | 36.029 | 61.618 | 110.489 | 117.619 | 213 of 213 |
+   | Reviewed, at rest | 71 | 32.188 | **56.486** | 93.571 | **97.608** | 71 of 71 |
+   | Reviewed, all poses of the journey | 213 | 32.188 | 55.978 | 93.571 | 97.662 | 213 of 213 |
+   | Reviewed, moving Doorstep sweep | 95 | 30.106 | 57.524 | 79.272 | 79.773 | 95 of 95 |
+
+   Russell's headline from the first run is without the present: at rest 61.47
+   median and 116.99 worst, the Doorstep at rest 53.05, and medians at rest of
+   21.382 for `stands` and 17.176 for `ground`. All of it comes out of the file
+   again. The worst frame of that run was in the sweep, 118.79 (120.349 with the
+   present).
+
+   Rust and Blood from the same save and the same places, in ms:
+
+   | Doorstep | Rust, phase 15 | Blood, reviewed | |
+   |---|---:|---:|---:|
+   | `bench_rest` | 36.103 | 42.383 | 1.17× |
+   | `bench_step` | 39.070 | 47.300 | 1.21× |
+   | `bench_turn` | 38.589 | 48.082 | 1.25× |
+   | sweep, moving, median | 44.795 | 57.524 | 1.28× |
+   | sweep, moving, worst | 62.016 | 79.773 | 1.29× |
+
+   Setting 53.05 beside Rust's 49.026 understates that. The second is a median of
+   19 frames of the opening and not the same picture. The emulator's 1.82× counts
+   instructions, and is not time. Per map and per pass:
+   [perf/LEDGER.md](perf/LEDGER.md).
 
 *Does it catch?* **26 / 26 mutations caught** in scratch copies, plus a
 comment-only control that passed: 14/14 `picture.blood` pixel mutations (mix,
@@ -1466,9 +1486,88 @@ an assembled `vcvt.f64.f32 d1, s0`.
     `blood/picture/` a pure library with zero exports. (And `frames.mjs` strips
     `^blood\$(?:\w+_(?=\w+\.))?`, so probe package names avoid underscores.)
 
-*For the phases after.* Once the Mac is unlocked, run `profile.py run` to give
-Russell real-hardware per-map and per-pass Blood numbers beside Phase 15's Rust
-baseline for Decision 18. Phase 23 builds the full playable Playdate Blood shell.
+*For the phases after.* Phase 23 builds the full playable Playdate Blood shell.
+
+#### Review of phases 14–16, 21 and 22 (25 December 2026)
+
+Claude read what Neon had made and derived its numbers again, on the Mac, in the
+emulator and on the console. The ports hold: no pixel, look or save differed, and
+every budget table came out as written. What failed was mostly around them:
+checks that could not fail, and labels that said more than had been looked at.
+
+*Derived again, and as recorded.* Phase 21's gate: 312,522 cases, 76,550 seen
+commands and 80,481 heeded, the nine budgets and every size. Phase 17's 73,808, at
+its own commit. Phase 22's gate: 213 poses exact twice over and the instruction
+table. Phase 14's 66 `MOVW`/`MOVT` pairs, at its commit, with the code where the
+crash log has it. Phase 15's frame, pass, boot and heap numbers from its raw log,
+and its save, still on the console and still the browser's bytes. Phase 22's
+first console run from its rows.
+
+*Wrong, and put right in source.*
+1. The probe's `MOVW`/`MOVT` guard read a build that keeps no relocations, so it
+   could only pass. `guard.sh` serves both builds and fails with nothing to read.
+   Its answer is still 0.
+2. The probe's stack check followed 638 functions and never `prepare`, since
+   `picprobe.main` is sure to fail before it gets there. It follows the exports
+   now: 1,821 functions, deepest chain 5,968 B of 6,144.
+3. **The live path had never been compared.** The gate drew what the browser had
+   staged. `picture.land.prepare`, which phase 23 will use, took its heading from the
+   renderer's short sine: 0.99984 for a quarter turn, where the browser and the Rust
+   shell have 1. It is exact now. All 213 poses and the 98 of the sweep go from a
+   save through the seam, and every byte staged and every pixel drawn is held to the
+   browser's view and to the Rust renderer.
+4. "Every row's `hash_ok` = 1" was true of the file and not of the frames. The 98 of
+   the sweep and the 13 map rows had been held to nothing and wrote 1 all the same.
+   Now all 311 are held to a hash on the console, and all are right.
+5. The sweep was not like for like. Rust had been timed after the opening's first
+   battle and Blood where a new game starts, with Fern in the way: `figures` 6.875 and
+   not 1.967. `render` left out the present, and `mix` had `begin` in it.
+6. `profile.py` stopped at `shutil.copy2`, which brings along the `arch` flag that the
+   console's disk gives a file. macOS does not let one set it. It copies bytes now and
+   compares them. The copy that failed was done again on the same file on the same
+   disk, and three whole runs since have ended clean, with nothing left behind.
+7. The Rust shell drew Lophius at (9,13) after the opening had moved him to (11,15).
+   This is a fix to the oracle's shell and not to its renderer. The evidence is in
+   its commit: from the same save, facing south, it drew no frame that the game has.
+8. The Rust shell's save swap could lose the journey. Power that goes between its two
+   renames left it only as `old.tmp`, which nothing read. `sh playdate/build.sh save`
+   cuts a save off at each step: one of 12 was lost, and now none. Phase 23 should
+   keep both halves of that.
+
+*Wrong in the records, and put right.* Phase 15's sweep starts at 24.9 ms and not 36,
+so 16 to 40 frames a second. Phase 21's walkthrough is in its totals already and
+not to be added. The console's log has `Game` at 6,720,408 B, not 6,720,440.
+
+*Worth knowing for phase 23.* **The same renderer can differ by a tenth from one build
+to the next.** `picture.blood` is the same in both console builds, and the median went from
+61.6 to 56.0 ms and the worst from 117.6 to 97.7. Run again, each build comes within
+1% of itself at the median and the worst. In the slower one `floor_i32`, `ceil_i32`,
+`min_i32` and `min_f32` are called from the inner loops, 39 times over, and in the
+faster they are inlined. Nothing says which it will be. So a change to the picture
+wants two builds timed on one day, or those four held inline. And the deepest chain
+is opening a save, 5,992 B in the cartridge, before phase 23 puts anything above it.
+
+*Which engine did what in phase 21.* Its records name none. The job's log has Claude
+from 01:46 to 02:05, when its limit ended it: the first draft of the core's views,
+`Kept`, the seam and the writer, the first Blood shell, the oracle's `watch`, the
+gate's looking part, and `turns/` with a first run of the budgets, some of them
+missed. Neon had the rest until 02:50: the tuning that met them, `strata-pilot`,
+`laws.mjs`, the mutations, the records and all four commits. A line of code cannot be
+told by its commit.
+
+*Not derived again.* The mutation counts of phases 21 (47) and 22 (26): neither
+harness was kept. Eleven of my own on the picture and its staging: ten were caught
+and one changes nothing that can be seen. Three of those ten got past the first form
+of the live check. The 234 double-precision instructions of phase 15: phase 14's
+build has 37, and the one between was not built again. The emulator is the only
+witness to the core's turn times.
+
+*Still owed, and Russell's.*
+- Decision 18.
+- The README's first line says the game is written in Blood. `llms.txt` and the same
+  README further down say Rust, which is what ships until phase 24.
+- The console has phase 15's `Strata.pdx`, without items 7 and 8.
+- Crank feel and dither crawl, from phase 15.
 
 ### 23. Playdate Blood shell II: Full play, one-frame UI, crank, saves, and sound
 

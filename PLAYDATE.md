@@ -522,6 +522,11 @@ Two further Playdate-OS-only bugs appeared once the title screen ran into play:
    (23.5 ms) and manual `Save` (23.0 ms) left the earlier file untouched.
    Fixed in `playdate/shim.c` (`store()`) with a backup-and-rename fallback
    (`journey.json` -> `old.tmp`, `new.tmp` -> `journey.json`, unlink `old.tmp`).
+   The SDK's own notes for 3.1.2 say that `rename` overwrites. The console's 4,317
+   bytes of `NewGame` after two later saves say that it does not. Power that goes
+   between the two renames leaves the journey as `old.tmp` alone, so `restore()`
+   looks there too (since the review of 25 December). `sh playdate/build.sh save`
+   cuts a save off at each of its steps, on both kinds of disk.
 
 ### Hardware measures (Playdate OS 3.1.2, Cortex-M7, 168 MHz)
 
@@ -641,7 +646,7 @@ the post-battle Doorstep (`12-resumed.png`, 36,960 ink px, sha256
 1. **Crank feel** — physical resistance, free turning, and the 4-frame settle
    back to the nearest cardinal on the real crank.
 2. **Dither crawl on the real screen** — how the fixed ordered screen reads
-   during turns and glides on the reflective LCD at ~16–27 fps.
+   during turns and glides on the reflective LCD at 16–40 fps.
 
 ## Phase 16 · Slice 1 — The launcher card
 
@@ -791,3 +796,20 @@ the Phase 16 web-shell mode-by-mode audit. One non-negotiable UI rule from
 Russell's console play (2026-12-24 22:15): **talking must stay seated beneath
 the picture on the same screen, never becoming a separate navigation page**, and
 all long prose/lists/menus page-turn in frame instead of scrolling or shrinking.
+
+## Phase 22 · Blood's picture on the console
+
+Real console, `PDU1-Y011515`, 25 December 2026. Blood's country takes 32 to 98 ms at rest
+over the twelve maps, 56 at the median, and 1.17 to 1.29 times what Rust's takes from
+the same places on the Doorstep. Neither meets 20 ms on any frame. All 311 frames are the
+Rust renderer's, by their hashes. The tables are in [perf/LEDGER.md](perf/LEDGER.md) and
+what the review of phases 14 to 22 found in [PLAN.md](PLAN.md), under phase 22.
+
+`python3 blood/playdate/profile.py run` does it again and leaves the console as it was. If
+it breaks off, `fetch` takes the times off and clears up. Two builds with the same renderer
+can differ by a tenth, so time a change against its parent on the same day.
+
+The review changed this shell in two places: figures are drawn where the game has them
+now, and not where the opening first put them, and `restore()` as above. The console still
+has phase 15's build. The new one is 881,595 B (`pdex.bin`), with 0 `MOVW`/`MOVT` and 0
+double precision.

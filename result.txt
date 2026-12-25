@@ -1,155 +1,123 @@
-Phase 22 — Playdate Blood shell I: country renderer and all-map art tables
-25 December 2026 · main · from 7bdad81 · not pushed
+Review of Neon's Strata work — phases 14, 15, 16, 21 and 22
+25 December 2026 · main · from 5d3511c · not pushed
 
-The static, stack, law, differential, and Unicorn Cortex-M7 emulator gates pass.
-The Blood country renderer (port of perf/playdate/src/picture.rs and
-playdate/src/land.rs) matches the frozen Rust Arm frame dump pixel-for-pixel on
-all 213 poses — both on scenes.bin and across all 12 streamed STM1 map tables
-(0 byte diffs, 0 bit diffs across 2,658,240 bytes). StrataBlood.pdx builds
-cleanly over pinned kubukoz/playdate-blood with 0 MOVW/MOVT, 0 .f64/d16..d31,
-every reachable function <= 2,000 B stack, and 0 recursion. Real-hardware
-profiling on PDU1-Y011515 was blocked by macOS screen lock refusing USB Mass
-Storage mount (loginwindow dissent 0xF8DA0008); no moving-frame tradeoff is
-adopted, and Decision 18 stays Russell's. The Rust oracle is unchanged.
+The fixes landed in source, in 7 commits, with the records in an 8th. The ports
+hold: no pixel, look or save differed from Rust, and every budget table came out
+again as written. What failed was mostly the checks around them and some labels.
+Neither renderer meets 20 ms on the console, and Decision 18 stays Russell's.
 
 
-WHAT LANDED
+THE CONSOLE (PDU1-Y011515, ms, render = mix to figures and the present)
 
-blood/picture/     Pure library (zero @export, zero Unsafe, zero f64, zero
-                   render-time heap): picture.blood (flat @repr(C) Canvas
-                   158,244 B, flat 1D PAPER_BITS [u8; 896], single-precision
-                   trig/rounding/hash, passes begin/mix/ground/blocks/stands/
-                   outline/develop/figures/draw_all), land.blood (STM1 staging
-                   over strata.seam types alone), and picture_tests.blood (4
-                   new unit tests; 40/40 Blood tests total).
-blood/picprobe/    @export("pic_*") wrappers and picprobe.main for Unicorn
-                   verification and blood/frames.mjs (no underscore so
-                   frames.mjs's prefix regex matches directly).
-blood/playdate/    art.mjs (all 12 standalone STM1 map tables <= 8 MB resident
-                   each, manifest.json, poses.bin with Rust FNV-1a 32-bit
-                   hashes), verify.py (Unicorn Cortex-M7 rust-dump/verify),
-                   gate.sh (end-to-end Phase 22 gate), build.sh (StrataBlood.pdx
-                   with MOVW/MOVT, .f64/d16..d31, .su <= 2,000 B, and call-graph
-                   recursion guards), profile.py (ready-to-run USB hardware
-                   profiler), src/main.blood (flat @repr(C) Game 6,720,440 B,
-                   zero Vec/Bytes/Unsafe, zero C shims; Phase A 12-map 213-pose
-                   check, Phase B 98-pose Phase 15 Doorstep sweep), and
-                   Source/pdxinfo.
-blood/workspace.blood, blood/package.lock
-                   Added playdate workspace member and locked kubukoz/
-                   playdate-blood at f46b99d8e744077fa4fadec8e605097d991db24d.
-Docs               PLAN.md (Phase 22 record + findings 28-30), perf/LEDGER.md
-                   (Phase 22 section, evidence kinds separated),
-                   blood/README.md (picture, picprobe, playdate), this file.
+                         First run, 07:06     Reviewed build
+Rest median / worst      62.813 / 117.619     56.486 / 97.608
+All 213 poses            61.618 / 117.619     55.978 / 97.662
+Moving Doorstep sweep    not like for like    57.524 / 79.773
+                                              Rust 44.795 / 62.016
+bench_rest, _step, _turn not like for like    42.383, 47.300, 48.082
+                                              Rust 36.103, 39.070, 38.589
+Frames held to a hash    213 of 311           311 of 311, all right
+
+Russell's headline all comes out of the first file again: 61.47 / 116.99 and
+53.05 at rest without the present, stands 21.382 and ground 17.176 at rest.
+That run's worst frame is in the sweep, 118.79 without the present.
+
+Blood takes 1.17 to 1.29 times what Rust takes from the same places. 53.05
+against 49.026 is not that comparison: 49.026 is a median over other frames.
+
+The two builds have the same renderer source. Each was run twice and comes
+within 1% of itself at the median and the worst. In the slower one four small
+helpers are called from the inner loops, and in the faster they are inlined.
 
 
-ALL-12-MAP ART TABLES (STM1, streamed one map at a time from flash)
+FIXED
 
-Total flash        35,962,572 B (34.30 MB)
-Max resident map   grown.bin 6,486,348 B (6.19 MB; budget 8,388,608 B / 8 MB)
-Per map            doorstep 3,085,164 B (2.94 MB, 3 actors, 49 plots, 2 skins, 112 stands)
-                   doorstep_pier 2,170,384 B (2.07 MB, 1 actor, 28 plots, 2 skins, 53 stands)
-                   shallows 5,701,072 B (5.44 MB, 11 actors, 120 plots, 5 skins, 948 stands)
-                   cottage 971,544 B (0.93 MB, 2 actors, 10 plots, 5 skins, 11 stands)
-                   cairn_study 880,568 B (0.84 MB, 1 actor, 12 plots, 4 skins, 9 stands)
-                   grown 6,486,348 B (6.19 MB, 6 actors, 96 plots, 5 skins, 1,622 stands, ab=1)
-                   conservatory 1,286,832 B (1.23 MB, 2 actors, 8 plots, 4 skins, 63 stands)
-                   stone 3,425,476 B (3.27 MB, 6 actors, 82 plots, 4 skins, 599 stands, ab=2)
-                   loom_vault 1,888,868 B (1.80 MB, 3 actors, 46 plots, 3 skins, 113 stands)
-                   deep 3,835,340 B (3.66 MB, 8 actors, 97 plots, 3 skins, 895 stands, ab=3)
-                   sky 3,811,536 B (3.63 MB, 7 actors, 99 plots, 2 skins, 917 stands)
-                   quiet_rim 2,419,440 B (2.31 MB, 4 actors, 113 plots, 3 skins, 445 stands)
+67d3c72  Guards. The probe's MOVW/MOVT guard had no relocations to read and
+         could only pass. Its stack check never reached the live path: 638
+         functions then, 1,821 now, deepest chain 5,968 B of 6,144.
+e4091a8  The live path (picture.land.prepare, which phase 23 will use) had been
+         compared with nothing. Its heading was 0.99984 for a quarter turn, and
+         is now exact. 213 + 98 poses go from a save through the seam.
+81307be  "Every row's hash_ok = 1": 98 sweep rows and 13 map rows wrote 1 and
+         had been held to nothing. The sweep also began from another save than
+         phase 15's, and render left out the present.
+cc3cb58  profile.py. copy2 brings the console disk's "arch" flag, which macOS
+         does not let one set. Shown failing on the file it had failed on, then
+         fixed: it fetched that file, and three whole runs since ended clean.
+a7c0b8a  Rust shell: Lophius was drawn at (9,13) after moving to (11,15).
+63ebc33  Rust shell: power lost between the two renames of a save lost the
+         journey. 12 cuts on two kinds of disk: 1 lost before, 0 after.
+70dd580  The live check compares every byte staged, not only what shows.
 
-
-THE GATE (sh blood/playdate/gate.sh)
-
-Pixel match        scenes.bin: 213/213 exact vs Rust Arm dump.
-                   All 12 streamed STM1 maps: 213/213 exact vs Rust Arm dump.
-                   0 byte diffs, 0 bit diffs (2,658,240 B compared each).
-Laws               node blood/laws.mjs shell picture playdate/src: ok
-                   (core_files: 35).
+The two Rust fixes are in the shell. The core, the renderer and the browser
+binary are untouched. Evidence is in each commit.
 
 
-STATIC DEVICE BUILD (sh blood/playdate/build.sh device)
+RECORDS PUT RIGHT
 
-StrataBlood.pdx    pdex.elf: .text 1,346,532 B, .data 528 B, .bss 456 B
-                   (1,347,516 B total); pdex.bin: 450,942 B.
-Relocations        0 R_ARM_THM_MOV[WT] (both picture-probe.elf and pdex.elf).
-VFP                0 .f64 / d16..d31 (both picture-probe.elf and pdex.elf).
-Call graph         StrataBlood: 2,133 reachable fns, 0 recursion.
-                   picprobe.main (frames.mjs): 638 reachable fns, 0 recursion,
-                   deepest chain 544 B.
-Largest .su frame  StrataBlood (excl. unreachable strata_pd.main): 1,816 B
-                   (std.rt.print_f64), std.validate_utf8_nonascii 1,808 B,
-                   strata.step.on_the_ground 1,408 B, strata.engine.open_node
-                   1,312 B, strata_pd.run_timed_draw 1,224 B.
-                   picprobe.main: 272 B (picture.blocks), figures 248 B,
-                   upright 208 B, ground 192 B.
+- PLAN.md, perf/LEDGER.md, PLAYDATE.md and blood/README.md have the hardware
+  numbers and this review. Both runs are kept, as perf/console-phase22*.tsv.
+- Phase 15's moving frames are 24.9 to 62.0 ms, 16 to 40 frames a second. The
+  records had 36 to 62.
+- Phase 21's totals already contain its walkthrough.
+- 1,816 B was the largest frame compiled, not the largest reached (1,408 B).
+- The SDK's notes say rename overwrites. The console does not.
 
 
-UNICORN CORTEX-M7 EMULATOR COUNTS (2 cy/instr, 168 MHz — NOT console speed)
+DERIVED AGAIN, AND THE SAME
 
-Rust Arm oracle    2,072,169 median / 3,460,221 p99 / 3,980,485 worst instr
-                   (24.67 ms median / 47.39 ms worst at 2 cy/instr).
-Blood Arm port     3,763,416 median / 6,813,516 p99 / 8,336,892 worst instr
-                   (44.80 ms median / 99.25 ms worst at 2 cy/instr).
-blood_land_draw    3,814,402 median / 6,872,817 p99 / 8,414,670 worst instr.
-Per-pass medians / p99 / worst (instr):
-  mix              Blood   13,925 /    13,925 /    13,925   | Rust   12,734 /    12,734 /    12,734
-  ground           Blood  854,236 / 1,297,448 / 1,485,570   | Rust  593,220 / 1,169,803 / 1,381,840
-  blocks           Blood  445,712 /   896,694 / 1,088,006   | Rust  246,303 /   416,284 /   433,847
-  stands           Blood  669,940 / 2,663,078 / 2,958,505   | Rust  394,318 / 1,618,370 / 1,755,964
-  outline          Blood  668,050 / 1,947,127 / 2,299,063   | Rust  258,659 /   722,720 /   835,620
-  develop          Blood  216,920 /   216,924 /   216,924   | Rust  130,594 /   130,594 /   130,594
-  figures          Blood  238,015 / 3,569,424 / 5,110,241   | Rust  101,691 / 1,537,492 / 2,058,631
-
-Phase 15 real-hardware Rust baseline (Doorstep, for comparison once Blood runs
-on console): opening render 49.026 ms median / 62.362 ms worst; moving sweep
-44.795 ms median / 62.016 ms worst; per-pass medians ground 15.288, stands
-14.627, outline 4.985, blocks 3.457, develop 3.002, figures 1.316, prep 1.008,
-present 0.606, mix 0.243 ms.
+Phase 17   73,808 at its own commit.
+Phase 21   312,522 cases, 76,550 seen, 80,481 heeded, nine budgets, all sizes.
+Phase 22   213 + 213 poses exact, the instruction table.
+Phase 14   66 MOVW/MOVT pairs at its commit, code where the crash log has it.
+Phase 15   Frame, pass, boot and heap numbers from its raw log. Its save is
+           still on the console and still the browser's, byte for byte.
 
 
-DOES IT CATCH?
+PHASE 21, BY ENGINE
 
-26 / 26 mutations caught in scratch copies, plus a comment-only control that
-passed: 14/14 picture.blood pixel mutations, 7/7 land.blood pixel mutations, and
-5/5 guard mutations (art > 8 MB cap, std.f64.sqrt link error, > 2,000 B stack
-frame, mutual recursion, Law 11 violation). Separately, the objdump VFP regex
-guard was verified directly against assembled `vcvt.f64.f32 d1, s0`.
-
-
-WHAT ELSE WAS CHECKED
-
-Blood core gate    blood check (ok), blood lint (0 errors; 1 upstream
-                   playdate.Collision large_copy_struct advice), blood test
-                   (40/40 passed), sh blood/gate.sh (passed, 10/10 non-picture
-                   budgets met, 0 differs), sh blood/diff.sh (544 tile pairs
-                   matched), sh blood/diff.sh paths (258,404 searches matched).
-Cargo              153 passed across 21 suites (--locked; 1 pre-existing unused
-                   mut warning in crates/strata-core/tests/folk.rs:143).
-Node / Chrome      234/234 passed serially across 8 suites (0 failures, 0
-                   skipped, 162.2 s).
-Browser build      sh build-wasm.sh produced a byte-identical web/strata.wasm.
-Seed 42            1,126 turns, 12 beats, victory.
-Matrices           Plain and --heed both reach all five endings.
-Frozen oracle      git diff --stat 7bdad81 -- crates playdate web perf/playdate
-                   is empty.
+The records name none. The job's log has Claude from 01:46 to 02:05: first drafts
+of the views, Kept, the seam, the writer, the Blood shell, the oracle's watch and
+the budget runner. Neon had the rest until 02:50: the tuning that met the
+budgets, strata-pilot, laws.mjs, the mutations, the records and all 4 commits.
+Commits alone cannot say who wrote a line.
 
 
-NOT DONE
+BATTERY, AFTER THE FIXES
 
-- Real-hardware profiling on PDU1-Y011515 was blocked by macOS screen lock
-  (CGSSessionScreenIsLocked = true): pdutil datadisk switched the console to USB
-  Mass Storage, and loginwindow (CopySLMountApprovalCallback) dissented mount
-  approval (status = 0xF8DA0008) and ejected /Volumes/PLAYDATE back to CDC
-  serial in ~2.1 s. The lock was not bypassed. Console state was left clean
-  and untouched on its ordinary launcher (SDK=3.1.2, PCT=100.00%,
-  mem alloced 1,332,704, no crash flag).
-  Once the Mac is unlocked, collect the per-map and per-pass Blood hardware
-  numbers with:
-    sh blood/playdate/build.sh device && python3 blood/playdate/profile.py run
-- No moving-frame tradeoff is adopted. Decision 18 remains Russell's, waiting
-  on those real-hardware numbers.
-- No page screenshots: no web page has changed.
-- Nothing was pushed.
+blood/gate.sh          passed: 312,522 cases, 0 differ, 9 budgets met
+blood/playdate/gate.sh passed: 213 + 213 poses, 213 + 98 by the live path
+blood test             41 of 41. check ok, lint 0 errors
+blood/diff.sh          544 tile pairs, and with paths 258,404 searches, matched
+cargo test --locked    153 of 153
+node --test            234 of 234, one after another on a quiet machine. Before
+                       that two loaded runs had 4 and 2 timing failures in the
+                       depth, eye and sound files, all of which passed again.
+                       eye.test.js failed once in three alone, and not in three
+                       at the parent. web/, tests/ and crates/ are the parent's.
+build-wasm.sh          web/strata.wasm byte-identical
+Seed 42                1,126 turns, 12 beats, victory. Both matrices reach all
+                       five endings.
+Rust shell             device, measure and smoke build. The Simulator's save is
+                       the browser's (check.mjs). save test 0 lost of 12 cuts.
+Console                left with its own Strata.pdx and save, and nothing of mine.
+No page has changed, so there are no page screenshots.
+
+
+NOT DERIVED AGAIN
+
+- Phase 21's 47 and phase 22's 26 mutations: neither harness was kept. I ran 11
+  of my own: 10 caught, 1 changes nothing that can be seen.
+- Phase 15's 234 double-precision instructions, from a build between commits
+  that I did not make again. Phase 14's has 37.
+- Turn times of the core rest on the emulator alone.
+
+
+STILL OWED, RUSSELL'S
+
+- Decision 18: is less than 30 frames a second good enough while moving?
+- README.md's first line says the game is written in Blood. llms.txt and the
+  README's own later text say Rust, and Rust is what ships.
+- The console still has phase 15's Strata.pdx, without the two shell fixes. The
+  new one is in target/playdate/device. I did not install it.
+- Crank feel and dither crawl on the real screen, from phase 15.
