@@ -439,13 +439,27 @@ function measurePictureMemory(wasmBytes) {
   for (const list of w.stands) if (list) for (const s of list) if (s.name) used.add(s.name);
   for (const name of used) for (let side = 0; side < 16; side++) Country.cutOf(name, side);
   const caches = Country._caches();
+  // --root can also point at the phase 26 shell, which used an object.
+  const cuts = caches.cuts instanceof Map ? [...caches.cuts.values()] : Object.values(caches.cuts);
+  assert.equal(cuts.length, used.size * 16, "the full grown survey must fit at once");
+  // Count the backing stores actually retained, including row indices.
+  // The expanded planes exposed to the art cutters are transient.
+  function retainedBytes(obj) {
+    return Object.values(obj).reduce((sum, field) =>
+      sum + (ArrayBuffer.isView(field) ? field.buffer.byteLength : 0), 0);
+  }
   let cutBytes = 0, skinBytes = 0, plotBytes = 0;
-  for (const c of Object.values(caches.cuts)) for (const mip of c) cutBytes += mip.tone.byteLength + mip.near.byteLength;
+  for (const c of cuts) for (const mip of c) cutBytes += retainedBytes(mip);
   for (const s of Object.values(caches.skins)) for (const mip of s) skinBytes += mip.byteLength;
   for (const g of Object.values(caches.plots)) for (const mip of g) plotBytes += mip.byteLength;
   const npcs = new Set(v.map.entities.filter(e => e.kind === "npc" && e.svg_file).map(e => e.svg_file));
-  // Each cutOut view in web/strata-country.js holds cells (n*n Uint8) + ink ((n+1)^2 Uint16) + all ((n+1)^2 Uint16).
-  const viewBytes128 = 128 * 128 + 2 * 129 * 129 * 2;
+  // As in phase 26 charge every NPC all 48 full-size views. Draw one
+  // first so any lazily retained planes are included in its footprint.
+  const sample = Country.cutOut(new Uint8Array(128 * 128 * 4), 128);
+  assert.ok(Country.figure(eye, sample, eye.x + eye.fx * 2, eye.y + eye.fy * 2, 0,
+    [0, 0], new Uint32Array(4 * Lens.WIDE * Lens.HIGH), 2 * Lens.WIDE, { ink: 1, paper: 2 }));
+  const viewBytes128 = retainedBytes(sample);
+  assert.ok(viewBytes128 > 0 && cutBytes > 0);
   const viewsBytes = npcs.size * 48 * viewBytes128;
   return {
     map: "grown",

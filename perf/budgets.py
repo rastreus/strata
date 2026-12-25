@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Any other miss on either platform fails immediately. --strict fails on these too.
 KNOWN_MISSES = {
     "playdate": {"frame_ms"},
-    "wasm": {"journey", "pictures"},
+    "wasm": {"journey"},
 }
 
 LABELS = [
@@ -168,7 +168,7 @@ def collect_wasm(wasm_data: dict, B: dict) -> dict:
         "one_stack": (int(st["one_stack"]), f"{st['one_stack']:,} B (fn {st['max_frame_fn']})"),
         "journey": (int(hp["journey_live_max"]), f"{hp['journey_live_max']:,} B max live"),
         "core": (core_val, f"{core_val:,} B linear ({hp['core_heap_peak']:,} B heap peak)"),
-        "pictures": (int(pic["total_bytes"]), f"{pic['total_bytes']:,} B (grown, uncompressed)"),
+        "pictures": (int(pic["total_bytes"]), f"{pic['total_bytes']:,} B (grown, all 48 views)"),
         "step_asks": (int(hp["step_asks"]["most"]), f"{hp['step_asks']['median']} med / {hp['step_asks']['most']} worst asks"),
         "step_bytes": (int(hp["step_bytes"]["most"]), f"{hp['step_bytes']['median']:,} med / {hp['step_bytes']['most']:,} worst B"),
         "save_ms": (float(rt["save_ms"]), f"{rt['save_ms']:.4f} ms (cold {rt['save_cold_ms']:.3f})"),

@@ -639,3 +639,38 @@ On turn four of `consoled` the map's tiles key was damaged. With a forward
 copy for overlapping ranges the same ELF objects passed all 5,275 handoffs.
 The browser probe now copies the save before allocating its load input.
 A Node Buffer slice had held a view that could detach on memory growth.
+
+### The pictures in Wasm
+
+Same `grown` survey as phase 26. The probe counts backing stores, now
+including every row offset. It draws one 128-square figure before
+counting its planes and charges all five people all 48 views apiece.
+Running this counter against `eb31104` reproduced the original total.
+
+| Kept | Before, B | After, B |
+| --- | ---: | ---: |
+| 15 models, all 16 angles and three grains | 10,646,160 | 4,947,504 |
+| Skins | 139,776 | 139,776 |
+| Ground | 74,273 | 74,273 |
+| One figure view | 82,948 | 4,096 |
+| 240 figure views | 19,907,520 | 983,040 |
+| **Total** | **30,767,729** | **6,144,593** |
+
+The 8,388,608 B check passes with 2,244,015 B to spare. The renderer
+keeps floats from the first solid cell of each row through the last.
+A tone of air never asks for depth. A figure keeps four cells in a byte.
+At a distance the sampling rectangles do not overlap, so one pass through
+their cells gives the same two majority votes as the summed-area tables.
+
+A separate check visited the first overworld view on each of twelve maps,
+asking for every angle before going on. With no eviction, the cuts alone
+reached 10,109,992 B. Bound them to 5 MiB, retiring the least recently
+used first. With that limit the largest sum in this check was 7,809,650 B,
+including all 48 views for each person on the current map. The browser
+keeps fronts and up to 160 side views across maps and can read the others
+again from the loaded strips. As before, the shared check measures retained
+typed arrays for the named map. It excludes browser image decoding, object
+headers and temporary work while making a picture.
+
+[Shared result](p27-budgets.json). Pictures now fail the gate on regression.
+Only Playdate frame time and Wasm journey heap remain on the exceptions list.

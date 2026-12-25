@@ -1910,3 +1910,18 @@ turn broke both limits. The runtime's Wasm handle table alone requests
 65,608 B, and JavaScript needs the entire current view. The save remains
 valid until the next save. The Arm instrument now copies overlapping
 ranges safely in both directions.
+
+*Wasm pictures, 8,388,608 B — met.* From 30,767,729 to **6,144,593 B**
+on `grown`, charging all 240 creature views. Keep the depth of a row
+from its first solid cell to its last, with the same floats. Four cells
+of a creature fit in a byte. Count the paper and ink when they are asked
+for. Retire old cuts and sides as the traveller goes. The budget gate
+now rejects a picture miss. The law in `PLAYDATE.md` is unchanged.
+
+*The gate.* 20 of 22 met. No unexpected miss. The browser matched
+`eb31104` on 12,330 canvas samples in five cases and on 4,316 sets of
+view, events and save bytes. All 67 rest views and both sets of 213
+Arm poses matched. 248 Node and Chrome tests, 153 Cargo tests, 51 Blood
+tests. Core, picture, play, interchange, both matrices, the seed-42 walk,
+544 tiles and 258,404 paths passed. Thirteen deliberate mistakes in
+scratch copies, thirteen caught. [The run](result.txt).

@@ -1362,9 +1362,12 @@
 
   // Creatures are seen from where you stand: their own forty-eight views, and from the front the
   // drawing itself. A strip is asked for when its creature first shows a side.
-  var figures = {}; // by drawing: { home, strip, cuts }
+  var figures = {}; // by drawing: { home, strip }
+  // Sides can always be sampled again from the loaded strip. Keep the
+  // fronts separately so a cache miss never changes which drawing shows.
+  var sides = new Map();
   function figureOf(svgFile, side) {
-    var kept = figures[svgFile] || (figures[svgFile] = { home: null, strip: null, cuts: {} });
+    var kept = figures[svgFile] || (figures[svgFile] = { home: null, strip: null });
     function cellsOf(image, n, top) {
       var off = document.createElement('canvas');
       off.width = off.height = n;
@@ -1385,11 +1388,13 @@
     }
     if (!kept.home && getSprite(svgFile, false)) kept.home = cellsOf(rawImages[svgFile], svgFile === 'avatar.svg' ? 64 : 128, null);
     if (!side || !kept.home || !kept.strip.naturalWidth) return kept.home;
-    if (!kept.cuts[side]) {
-      kept.cuts[side] = cellsOf(kept.strip, kept.strip.naturalWidth, -side * kept.strip.naturalWidth);
-      kept.cuts[side].bare = kept.home.bare; // it does not bob as it turns
-    }
-    return kept.cuts[side];
+    var key = svgFile + ':' + side, drawn = sides.get(key);
+    if (drawn) return drawn;
+    drawn = cellsOf(kept.strip, kept.strip.naturalWidth, -side * kept.strip.naturalWidth);
+    drawn.bare = kept.home.bare; // it does not bob as it turns
+    if (sides.size >= 160) sides.delete(sides.keys().next().value);
+    sides.set(key, drawn);
+    return drawn;
   }
 
   // Which way each creature looks: along the road it keeps, until you are near, and then at you

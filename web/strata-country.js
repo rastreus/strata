@@ -520,15 +520,66 @@
     }
     return out;
   }
-  var cuts = {};
+  // The air on either side of a row has no depth. Keep the tones
+  // addressable as before, and one run of exact floats per row.
+  function packDepth(level) {
+    var w = level.wide, h = level.high, tone = level.tone;
+    var offsets = new Int32Array(h), count = 0;
+    for (var y = 0; y < h; y++) {
+      var first = y * w, end = first + w;
+      while (first < end && tone[first] === NONE) first++;
+      while (end > first && tone[end - 1] === NONE) end--;
+      offsets[y] = count - first;
+      count += end - first;
+    }
+    var depths = new Float32Array(count);
+    for (var i = 0; i < tone.length; i++) {
+      if (tone[i] !== NONE) depths[i + offsets[i / w | 0]] = level.near[i];
+    }
+    return { wide: w, high: h, tone: tone, offsets: offsets, depths: depths };
+  }
+
+  // The art cutters ask for a rectangular depth plane. No expanded
+  // plane stays in the cache, and the renderer reads the runs directly.
+  function fullCut(name, side) {
+    var cut = cutOf(name, side);
+    var levels = cut.map(function (level) {
+      var near = new Float32Array(level.tone.length);
+      for (var i = 0; i < near.length; i++) {
+        if (level.tone[i] !== NONE) near[i] = level.depths[i + level.offsets[i / level.wide | 0]];
+      }
+      return { wide: level.wide, high: level.high, tone: level.tone, near: near };
+    });
+    levels.thin = cut.thin;
+    return levels;
+  }
+
+  // Keep the whole wood warm. Across crossings retire the least recently
+  // used angles first, so past countries cannot fill the heap.
+  var cuts = new Map(), cutBytes = 0;
+  var CUT_LIMIT = 5 * 1024 * 1024;
   function cutOf(name, side) {
-    var key = name + ':' + side, made = cuts[key];
-    if (made) return made;
+    var key = name + ':' + side, made = cuts.get(key);
+    if (made) {
+      cuts.delete(key);
+      cuts.set(key, made);
+      return made;
+    }
     var model = MODELS[name], first = model.beads ? cutStems(model, side) : carve(model, side);
     var second = halved(first);
-    made = [first, second, halved(second)];
+    made = [first, second, halved(second)].map(packDepth);
     made.thin = Boolean(model.thin);
-    return (cuts[key] = made);
+    made.bytes = made.reduce(function (n, level) {
+      return n + level.tone.byteLength + level.depths.byteLength + level.offsets.byteLength;
+    }, 0);
+    cuts.set(key, made);
+    cutBytes += made.bytes;
+    while (cutBytes > CUT_LIMIT) {
+      var oldest = cuts.keys().next().value;
+      cutBytes -= cuts.get(oldest).bytes;
+      cuts.delete(oldest);
+    }
+    return made;
   }
 
   // A wood seen for the first time wants all its trees at once. Cut them beforehand, a few
@@ -917,11 +968,11 @@
       if (v >= from.high) continue;
       var slide = lean ? lean * (v / from.high) : 0, left = x - half + slide;
       var x0 = Math.max(0, Math.ceil(left - 0.5)), x1 = Math.min(WIDE, Math.ceil(left + 2 * half - 0.5));
-      var src = v * from.wide, i = y * WIDE + x0, u = (x0 + 0.5 - left) * k;
+      var src = v * from.wide, offset = from.offsets[v], i = y * WIDE + x0, u = (x0 + 0.5 - left) * k;
       for (var c = x0; c < x1; c++, i++, u += k) {
         var t = from.tone[src + (u | 0)];
         if (t === NONE) continue;
-        var d = depth + scale * from.near[src + (u | 0)];
+        var d = depth + scale * from.depths[offset + src + (u | 0)];
         if (d < Lens.NEAR || d >= deep[i]) continue;
         tone[i] = thin[fade + t];
         deep[i] = d;
@@ -1060,18 +1111,11 @@
      laid at the game's full grain: whole at one tile off, which is where it is spoken to, and
      further away each pixel is the weight of all that fall in it. */
   var FIGURE = 128 / (2 * REACH) * (1 + Lens.BACK); // how much of a tile a drawing's square is
-  function weights(drawn) {
-    if (drawn.ink) return;
-    var n = drawn.n, w = n + 1;
-    drawn.ink = new Uint16Array(w * w);
-    drawn.all = new Uint16Array(w * w);
-    for (var y = 0; y < n; y++) for (var x = 0, a = 0, b = 0; x < n; x++) {
-      var c = drawn.cells[y * n + x], at = (y + 1) * w + x + 1;
-      if (c) a++;
-      if (c === 2) b++;
-      drawn.all[at] = drawn.all[at - w] + a;
-      drawn.ink[at] = drawn.ink[at - w] + b;
-    }
+  // Four cells per byte. The cutters still read a flat plane, on demand.
+  function unpackCells() {
+    var cells = new Uint8Array(this.n * this.n);
+    for (var i = 0; i < cells.length; i++) cells[i] = this.packed[i >> 2] >> (2 * (i & 3)) & 3;
+    return cells;
   }
   // Paper round a drawing is not part of it. `data` is its pixels, four numbers to each.
   function cutOut(data, n) {
@@ -1089,26 +1133,38 @@
     }
     // It stands on its lowest mark, not on the edge of its square
     for (i = n * n - 1; i > 0 && !cells[i]; i--);
-    return { n: n, cells: cells, bare: (n - 1 - (i / n | 0)) / n };
+    var packed = new Uint8Array(Math.ceil(cells.length / 4));
+    for (var j = 0; j < cells.length; j++) packed[j >> 2] |= cells[j] << (2 * (j & 3));
+    var drawn = { n: n, packed: packed, bare: (n - 1 - (i / n | 0)) / n };
+    return Object.defineProperty(drawn, 'cells', { get: unpackCells });
   }
   // `up` is what it stands on, and `at` where its own breath has it, in pixels
   function figure(eye, drawn, x, y, up, at, px, wide, colours) {
     var depth = Lens.ahead(eye, x, y);
     if (depth < 0.3 || depth > FAR) return null;
-    var size = Math.max(3, Math.round(2 * REACH * FIGURE / depth)), n = drawn.n, w = n + 1;
+    var size = Math.max(3, Math.round(2 * REACH * FIGURE / depth)), n = drawn.n;
     var left = Math.round(2 * Lens.column(Lens.aside(eye, x, y), depth) - size / 2) + at[0];
     var top = Math.round(2 * Lens.row(eye, up, depth) + drawn.bare * size) - size + at[1];
     if (left >= wide || left + size <= 0) return null;
-    weights(drawn);
+    // The reduction rectangles partition the source. Count each cell
+    // on the spot instead of retaining two summed-area tables per side.
+    var packed = drawn.packed, cells = packed ? null : drawn.cells;
     var high = 2 * HIGH, faint = Lens.bandOf(depth) > 1;
     for (var v = Math.max(0, -top); v < size && top + v < high; v++) {
       var y0 = v * n / size | 0, y1 = Math.max(y0 + 1, (v + 1) * n / size | 0);
       for (var u = Math.max(0, -left); u < size && left + u < wide; u++) {
         if (deep[(top + v >> 1) * WIDE + (left + u >> 1)] < depth - 0.05) continue;
         var x0 = u * n / size | 0, x1 = Math.max(x0 + 1, (u + 1) * n / size | 0);
-        var a = y0 * w + x0, b = y0 * w + x1, c = y1 * w + x0, d = y1 * w + x1, area = (y1 - y0) * (x1 - x0);
-        if ((drawn.all[d] - drawn.all[b] - drawn.all[c] + drawn.all[a]) * 2 < area) continue;
-        var dark = (drawn.ink[d] - drawn.ink[b] - drawn.ink[c] + drawn.ink[a]) * 2 >= area;
+        var area = (y1 - y0) * (x1 - x0), all = 0, ink = 0;
+        for (var row = y0; row < y1; row++) {
+          for (var i = row * n + x0, end = row * n + x1; i < end; i++) {
+            var cell = packed ? packed[i >> 2] >> (2 * (i & 3)) & 3 : cells[i];
+            if (cell) all++;
+            if (cell === 2) ink++;
+          }
+        }
+        if (all * 2 < area) continue;
+        var dark = ink * 2 >= area;
         // Far off it is thinner, like everything there
         if (dark && faint) dark = BAYER[(top + v >> 1 & 3) * 4 + (left + u >> 1 & 3)] < 10;
         px[(top + v) * wide + left + u] = dark ? colours.ink : colours.paper;
@@ -1215,7 +1271,7 @@
   var api = {
     around: around,
     LANDS: LANDS, MODELS: MODELS, PAPER: PAPER, INK: INK, WARM: WARM, NONE: NONE, FIGURE: FIGURE,
-    perch: perch, prepare: prepare, look: look, develop: develop, figure: figure, cutOut: cutOut, landing: landing, shut: shut, rock: rock, survey: survey, cutOf: cutOf, tone: tone, deep: deep, kind: kind
+    perch: perch, prepare: prepare, look: look, develop: develop, figure: figure, cutOut: cutOut, landing: landing, shut: shut, rock: rock, survey: survey, cutOf: fullCut, tone: tone, deep: deep, kind: kind
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.StrataCountry = api;

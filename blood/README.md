@@ -24,7 +24,9 @@ are needed. Set `BLOOD_WASM_LD` to select a linker.
 `browser.blood` holds the session, writer and buffers between calls. The seam reads
 the command with the save reader’s JSON primitives. `abi.c` keeps the handle and
 the addresses of the buffers and pairs the loader’s allocations with Blood’s frees.
-The module imports nothing. The loader reads the view and events before the next
+The module imports nothing.
+The view itself holds the ten cached sections. The writer moves the tail only
+when an edit changes length. The loader reads the view and events before the next
 step, init or successful load, and a save before the next save.
 
 To compare a build with the last shipped Rust Wasm, from the root:
@@ -223,9 +225,9 @@ any mismatch.
 
 From the root:
 
-- Shared budget gate: `python3 perf/budgets.py --out perf/p26-budgets.json`
-  (`--strict` also fails on the three honestly recorded misses: Playdate
-  `frame_ms`, WASM `journey` and `pictures`).
+- Shared budget gate: `python3 perf/budgets.py --out perf/p27-budgets.json`
+  (`--strict` also fails on the two remaining misses, Playdate `frame_ms`
+  and WASM `journey`).
 - Blood WASM budget probe: `node blood/browser/budgets.mjs [OUT_JSON]` (verifies
   `web/strata.wasm` rebuilds byte-identically, scans shadow-stack frames, wraps
   `malloc`/`calloc`/`realloc`/`free`/`posix_memalign` via `browser/probe.c`,

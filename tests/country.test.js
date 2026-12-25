@@ -258,3 +258,26 @@ test('every place in the game can be stood in and looked round', () => {
     assert.ok(stands, map.id);
   }
 });
+
+test('a packed drawing keeps the air, enclosed paper and ink at each scale', () => {
+  const n = 65, cells = new Uint8Array(n * n);
+  for (let y = 3; y < n - 3; y++) for (let x = 3; x < n - 3; x++) {
+    const edge = x === 3 || y === 3 || x === n - 4 || y === n - 4;
+    cells[y * n + x] = edge || (x + y) % 3 === 0 ? 2 : 1;
+  }
+  const rgba = new Uint8Array(4 * cells.length).fill(255);
+  cells.forEach((c, i) => { if (c === 2) rgba[4 * i] = 0; });
+  const packed = Country.cutOut(rgba, n);
+  assert.deepEqual(packed.cells, cells);
+  assert.equal(packed.bare, 3 / n);
+  const { eye } = look(field(), 7, 12, 'Up');
+  for (const y of [11, 9, 7, 3]) {
+    const render = drawn => {
+      const pixels = new Uint32Array(4 * WIDE * HIGH);
+      Country.figure(eye, drawn, 7.5, y + 0.5, 0, [0, 0], pixels, 2 * WIDE, { ink: 1, paper: 2 });
+      assert.ok(pixels.some(Boolean));
+      return pixels;
+    };
+    assert.deepEqual(render(packed), render({ n, cells, bare: 3 / n }));
+  }
+});
