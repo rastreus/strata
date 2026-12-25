@@ -4,19 +4,34 @@
 //   rehearsal ASSETS LOG   plays the whole journey, and leaves its log for oracle.mjs
 //   cartridge ASSETS       plays by hand, and cuts the power at every step of putting away
 //
+// arm.sh builds the first for the console's processor, from the very code the console gets, and
+// arm.py plays it in the emulator.
+//
 // Pictures are not drawn here but for the country itself, and words only have a width. The disk
 // lies in memory. As on the console, a rename will not write over a file, or it does, as the SDK's
 // notes have it: both kinds are tried.
-#include <assert.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
+#include <string.h>
+#ifdef __arm__
+extern void *calloc(size_t n, size_t size);
+extern __attribute__((noreturn)) void pdb_trap(void);
+#define assert(what) do { if (!(what)) pdb_trap(); } while (0)
+#define WRONG(...) pdb_trap()
+#define _exit(n) pdb_trap()
+#else
+#include <assert.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#define WRONG(...) (fprintf(stderr, __VA_ARGS__), exit(1))
+#endif
 
 typedef struct { int32_t is_dir; uint32_t size; int32_t year, month, day, hour, minute, second; } pdb_FileStat;
 typedef void (*pdb_fn)(void);
@@ -31,8 +46,35 @@ typedef struct { char name[32]; uint32_t size; uint8_t bytes[ROOM]; } file;
 typedef struct { file files[FILES]; bool over; } disk;
 static disk *data; // shared with the children that lose power
 static int left = -1; // steps until the power goes, or none
+static struct { const uint8_t *bytes; uint32_t size, at; file *own; bool open; } opened[8];
+
+// What is in the cartridge, which nothing here changes.
+#ifdef __arm__
+typedef struct { char name[32]; const uint8_t *bytes; uint32_t size; } asset;
+static const uint8_t *cart(const char *name, uint32_t *size) {
+	for (const asset *a = (const asset *)0x80000000; a->bytes; a++) if (strcmp(a->name, name) == 0) return *size = a->size, a->bytes;
+	return NULL;
+}
+#else
 static const char *assets;
-static struct { FILE *cart; file *own; uint32_t at; bool open; } opened[8];
+static const uint8_t *cart(const char *name, uint32_t *size) {
+	static struct { char name[32]; const uint8_t *bytes; uint32_t size; } had[24];
+	int i = 0;
+	while (had[i].bytes) { if (strcmp(had[i].name, name) == 0) return *size = had[i].size, had[i].bytes; assert(++i < 23); }
+	char path[1024];
+	struct stat st;
+	snprintf(path, sizeof path, "%s/%s", assets, name);
+	int f = open(path, O_RDONLY);
+	if (f < 0) return NULL;
+	fstat(f, &st);
+	const void *at = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, f, 0);
+	assert(at != MAP_FAILED);
+	close(f);
+	memcpy(had[i].name, name, strlen(name) + 1);
+	had[i].bytes = at;
+	return *size = had[i].size = (uint32_t)st.st_size, at;
+}
+#endif
 
 static void step(void) { if (left >= 0 && left-- == 0) _exit(9); }
 static file *find(const char *name) {
@@ -46,36 +88,34 @@ uint64_t pdb_files_open(const uint8_t *name, size_t n, uint32_t mode) {
 	NAME(z, name, n);
 	int k = 0;
 	while (opened[k].open) assert(++k < 8);
-	opened[k].cart = NULL; opened[k].own = NULL; opened[k].at = 0;
+	memset(&opened[k], 0, sizeof opened[k]);
 	if (mode == 1) {
-		char path[1024];
-		snprintf(path, sizeof path, "%s/%s", assets, z);
-		if ((opened[k].cart = fopen(path, "rb")) == NULL) return 0;
+		if ((opened[k].bytes = cart(z, &opened[k].size)) == NULL) return 0;
 	} else {
 		step();
 		file *f = find(z);
 		if (mode == 4) {
-			if (f == NULL) { f = find(""); assert(f); strcpy(f->name, z); }
+			if (f == NULL) { f = find(""); assert(f); memcpy(f->name, z, n + 1); }
 			f->size = 0;
 		}
 		if (f == NULL) return 0;
 		opened[k].own = f;
+		opened[k].bytes = f->bytes;
+		opened[k].size = f->size;
 	}
 	opened[k].open = true;
 	return (uint64_t)k + 1;
 }
 int32_t pdb_files_close(uint64_t f) {
-	if (opened[f - 1].cart) fclose(opened[f - 1].cart); else step();
+	if (opened[f - 1].own) step();
 	opened[f - 1].open = false;
 	return 0;
 }
 int32_t pdb_files_flush(uint64_t f) { return 0; }
 int32_t pdb_files_read(uint64_t f, uint8_t *out, size_t n) {
-	if (opened[f - 1].cart) return (int32_t)fread(out, 1, n, opened[f - 1].cart);
-	file *o = opened[f - 1].own;
-	uint32_t has = o->size - opened[f - 1].at;
+	uint32_t has = opened[f - 1].size - opened[f - 1].at;
 	if (n > has) n = has;
-	memcpy(out, o->bytes + opened[f - 1].at, n);
+	memcpy(out, opened[f - 1].bytes + opened[f - 1].at, n);
 	opened[f - 1].at += n;
 	return (int32_t)n;
 }
@@ -89,19 +129,12 @@ int32_t pdb_files_write(uint64_t f, const uint8_t *in, size_t n) {
 	o->size += n - n / 2;
 	return (int32_t)n;
 }
-int32_t pdb_files_seek(uint64_t f, int32_t at, uint32_t whence) { return fseek(opened[f - 1].cart, at, (int)whence); }
+int32_t pdb_files_seek(uint64_t f, int32_t at, uint32_t whence) { opened[f - 1].at = (uint32_t)at; return whence == 0 && (uint32_t)at <= opened[f - 1].size ? 0 : -1; }
 int32_t pdb_files_stat(const uint8_t *name, size_t n, pdb_FileStat *out) {
 	NAME(z, name, n);
 	file *f = find(z);
 	if (f) { out->size = f->size; return 0; }
-	char path[1024];
-	snprintf(path, sizeof path, "%s/%s", assets, z);
-	FILE *c = fopen(path, "rb");
-	if (c == NULL) return -1;
-	fseek(c, 0, SEEK_END);
-	out->size = (uint32_t)ftell(c);
-	fclose(c);
-	return 0;
+	return cart(z, &out->size) ? 0 : -1;
 }
 int32_t pdb_files_unlink(const uint8_t *name, size_t n, bool all) {
 	step();
@@ -118,7 +151,7 @@ int32_t pdb_files_rename(const uint8_t *from, size_t fn, const uint8_t *to, size
 	file *f = find(a), *t = find(b);
 	if (f == NULL || (t != NULL && !data->over)) return -1;
 	if (t != NULL) t->name[0] = 0;
-	strcpy(f->name, b);
+	memcpy(f->name, b, tn + 1);
 	return 0;
 }
 
@@ -129,21 +162,24 @@ static uint8_t frame[12480];
 static struct { bool country; int paper; char words[8192]; size_t n; } shown;
 static int wide[0x10000];
 static void read_font(void) {
-	char path[1024], line[256];
-	snprintf(path, sizeof path, "%s/Strata-10.fnt", assets);
-	FILE *f = fopen(path, "r");
-	assert(f);
-	while (fgets(line, sizeof line, f)) {
-		const uint8_t *s = (const uint8_t *)line;
-		uint32_t c = 0;
-		int n = 1;
-		if (strncmp(line, "space", 5) == 0) { c = ' '; n = 5; }
-		else if (s[0] < 0x80) c = s[0];
-		else if (s[0] < 0xe0) { c = (s[0] & 31u) << 6 | (s[1] & 63); n = 2; }
-		else if (s[0] < 0xf0) { c = (s[0] & 15u) << 12 | (s[1] & 63u) << 6 | (s[2] & 63); n = 3; }
-		if (c && s[n] == '\t') wide[c] = atoi(line + n) + 1;
+	uint32_t size = 0, i = 0;
+	const uint8_t *s = cart("Strata-10.fnt", &size);
+	assert(s);
+	while (i < size) {
+		uint32_t c = 0, n = 1;
+		if (size - i > 5 && memcmp(s + i, "space", 5) == 0) { c = ' '; n = 5; }
+		else if (s[i] < 0x80) c = s[i];
+		else if (s[i] < 0xe0) { c = (s[i] & 31u) << 6 | (s[i + 1] & 63); n = 2; }
+		else if (s[i] < 0xf0) { c = (s[i] & 15u) << 12 | (s[i + 1] & 63u) << 6 | (s[i + 2] & 63); n = 3; }
+		i += n;
+		if (i < size && c > 31 && s[i] == '\t') {
+			int w = 0;
+			while (s[i] == '\t' || (s[i] >= '0' && s[i] <= '9')) { if (s[i] != '\t') w = w * 10 + s[i] - '0'; i++; }
+			wide[c] = w + 1;
+		}
+		while (i < size && s[i] != '\n') i++;
+		i++;
 	}
-	fclose(f);
 }
 int32_t pdb_graphics_text_width(uint64_t font, const uint8_t *s, size_t n, uint32_t encoding, int32_t tracking) {
 	int32_t w = 0;
@@ -151,7 +187,7 @@ int32_t pdb_graphics_text_width(uint64_t font, const uint8_t *s, size_t n, uint3
 		uint32_t c = s[i++];
 		if (c >= 0xe0) { c = (c & 15) << 12 | (s[i] & 63u) << 6 | (s[i + 1] & 63); i += 2; }
 		else if (c >= 0xc0) { c = (c & 31) << 6 | (s[i] & 63); i++; }
-		if (c != '\n' && wide[c & 0xffff] == 0) { fprintf(stderr, "no glyph for U+%04X\n", c); exit(1); }
+		if (c != '\n' && wide[c & 0xffff] == 0) WRONG("no glyph for U+%04X\n", c);
 		w += wide[c & 0xffff];
 	}
 	return w;
@@ -159,10 +195,7 @@ int32_t pdb_graphics_text_width(uint64_t font, const uint8_t *s, size_t n, uint3
 int32_t pdb_graphics_draw_text(const uint8_t *s, size_t n, uint32_t encoding, int32_t x, int32_t y) {
 	int32_t w = pdb_graphics_text_width(0, s, n, encoding, 0);
 	// Everything said has to fit on the screen.
-	if (x < 0 || x + w > 401 || y < 0 || y + 14 > 240) {
-		fprintf(stderr, "words off the screen at %d,%d and %d wide: %.*s\n", x, y, w, (int)n, s);
-		exit(1);
-	}
+	if (x < 0 || x + w > 401 || y < 0 || y + 14 > 240) WRONG("words off the screen at %d,%d and %d wide: %.*s\n", x, y, w, (int)n, s);
 	if (shown.n + n + 2 < sizeof shown.words) {
 		memcpy(shown.words + shown.n, s, n);
 		shown.n += n;
@@ -209,6 +242,10 @@ void pdb_system_log(const uint8_t *m, size_t n) {}
 bool pdb_system_reduce_flashing(void) { return false; }
 void pdb_system_set_auto_lock_disabled(bool b) {}
 uint32_t pdb_system_seconds_since_epoch(uint32_t *ms) { *ms = 7; return 820000000; }
+#ifdef __arm__
+void pdb_system_reset_elapsed_time(void) {}
+float pdb_system_elapsed_time(void) { return 0; }
+#else
 static struct timespec from;
 void pdb_system_reset_elapsed_time(void) { clock_gettime(CLOCK_MONOTONIC, &from); }
 float pdb_system_elapsed_time(void) {
@@ -216,10 +253,12 @@ float pdb_system_elapsed_time(void) {
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	return (float)(now.tv_sec - from.tv_sec) + (float)(now.tv_nsec - from.tv_nsec) / 1e9f;
 }
+#endif
 
 static void *boot(void) {
 	memset(opened, 0, sizeof opened);
 	void *game = calloc(1, pd_game_size());
+	assert(game);
 	pd_game_start(game);
 	return game;
 }
@@ -434,6 +473,41 @@ int main(int argc, char **argv) {
 	}
 	printf("{\"cuts\":%d,\"lost\":%d,\"notes\":%u}\n", cuts, lost, notes);
 	return lost != 0;
+}
+#elif defined __arm__
+// As the library's runtime.c has them: this processor has none, and one thread runs the game.
+uint64_t __atomic_load_8(const volatile void *p, int order) { return *(const volatile uint64_t *)p; }
+void __atomic_store_8(volatile void *p, uint64_t v, int order) { *(volatile uint64_t *)p = v; }
+bool __atomic_compare_exchange_8(volatile void *p, void *expected, uint64_t v, bool weak, int success, int failure) {
+	uint64_t now = __atomic_load_8(p, success);
+	if (now != *(uint64_t *)expected) { *(uint64_t *)expected = now; return false; }
+	__atomic_store_8(p, v, success);
+	return true;
+}
+uint64_t __atomic_fetch_add_8(volatile void *p, uint64_t v, int order) {
+	uint64_t old = __atomic_load_8(p, order);
+	__atomic_store_8(p, old + v, order);
+	return old;
+}
+
+extern struct { uint32_t asks, bytes, live, most; } heap_count;
+/// What is held, in bytes: heap.c counts those.
+uint32_t strata_live(void) { return heap_count.live; }
+void *arm_game, *arm_log;
+uint32_t arm_size;
+int arm_start(void) {
+	static disk memory;
+	data = &memory;
+	read_font();
+	arm_game = boot();
+	arm_log = find("rehearsal.log")->bytes;
+	return (int)pd_game_size();
+}
+/// Some updates. Says whether there are more.
+int arm_play(int n) {
+	while (n-- && find("done") == NULL) pd_game_update(arm_game);
+	arm_size = find("rehearsal.log")->size;
+	return find("done") == NULL;
 }
 #else
 int main(int argc, char **argv) {

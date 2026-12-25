@@ -15,4 +15,6 @@ grep -h '"guard"\|"deepest"\|pdex.bin$' target/blood/play-cartridge.log target/b
 # Every screen's words fit it, talking keeps the country up, looking is not told to the game, no cut
 # of the power loses a save, and the whole journey by the buttons is the Rust's, save by save.
 sh blood/play/host.sh cartridge rehearsal
+# And once more in the code the console gets, in the emulator of its processor, with the stack watched.
+sh blood/play/arm.sh
 echo "the play gate is open"
