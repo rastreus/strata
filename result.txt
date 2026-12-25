@@ -1,67 +1,114 @@
-Phase 25 — The Playdate book and the browser
-25 December 2026 · main · from 4b9534a · not pushed
+Phase 26 — Shared console budgets and cross-platform save interchange
+25 December 2026 · main · from 4df394a · not pushed
 
-The country stays above the words. The battle stays above the log.
-There is one book, and reading it costs nothing. A change of lead
-costs one turn, including the way in and the way out.
+One budget table from PLAYDATE.md governs both shipping Blood builds,
+and saves round-trip byte-identically between browser localStorage
+(strata-save-v1) and Playdate /Data/com.rastreus.strata/journey.json
+across Act I, Act II, Act III, and all five endings. No budget number
+in PLAYDATE.md changed. This closes the Blood arc.
 
 
 WHAT LANDED
 
-0df3c7d  Four rows of talk, three of log. Answers stay together.
-         A long reply turns a page at the same reading size.
-104b8fb  The paper, tabs and foot on the canvas. Left and Right turn
-         sections, Up and Down turn entries. Save, Sound, Still,
-         Controller and Full Screen at the back.
-bd51f1d  The Bestiary in the book. Eight entries to a leaf, the plate
-         and field note, facts and chart. B still opens it anywhere.
-11d3f98  Layout, touch and all sixteen bindings in six controller pages.
-2201250  A gate for the reading surfaces, with replies from the journey.
-3674af3  The title above the portrait, the last words below the plinth.
-c4f4a28  Turn the book in the shell. Keep the old commands and saves.
-09017f4  WebMCP sees Settings. Hold the stage through Speak, Act,
-         Item and Swap.
-280c9ae  The design, README and both files for agents.
-23c0bd5  Take the journey’s change of lead through Party by tool id.
-5400ce4  PLAN.md and the seven surfaces.
+9733f7c  perf/budgets.json holding PLAYDATE.md’s 11 budgets, wired into
+         blood/turns/budgets.py, blood/frames.mjs, blood/playdate/art.mjs,
+         blood/playdate/verify.py, and perf/playdate.py.
+462989d  blood/browser/probe.c (wrapped malloc/calloc/realloc/free/
+         posix_memalign probe, excluding host scratch) and
+         blood/browser/budgets.mjs (padded LEB128 frame scan, shadow-
+         stack painting, journey heap, grown caches, Chrome turn frames).
+6f5423a  perf/budgets.py enforcing perf/budgets.json against PLAYDATE.md
+         verbatim across Blood Playdate and Blood WASM, keeping Phase 22
+         hardware measurements separate.
+259c2ff  blood/play/interchange.c, blood/play/arm_interchange.py,
+         blood/play/interchange.sh, and tests/interchange.test.js
+         proving live browser <-> Playdate save interchange.
+3689e42  True continuation in both directions across all Act I–III
+         overworld checkpoints and full-body Wasm stack-store scanning.
+(head)   perf/p26-budgets.json, perf/LEDGER.md, blood/README.md,
+         PLAN.md, and result.txt.
+
+
+SHARED BUDGETS (perf/p26-budgets.json; PLAYDATE.md unchanged)
+
+Blood Playdate  10/11 MET, 1 MISS (Unicorn Cortex-M7 @ 168 MHz, 2 cy/instr;
+                STM1 manifest; clang .su call graph).
+                MISS  frame_ms: 44.80 med / 99.25 worst ms (budget 20 ms).
+                      Separate hardware note (perf/console-phase22.tsv,
+                      PDU1-Y011515 OS 3.1.2): 32.188 min / 55.978 med /
+                      97.662 worst ms over 213 journey frames.
+                MET   turn_ms 0.306 / 3.966 ms; stack 4,608 rt / 5,984
+                      static B; one_stack 1,808 B; journey 55,320 B;
+                      core 313,792 B peak; pictures 6,486,348 B (grown.bin);
+                      step_asks 12; step_bytes 13,400 B; save_ms 8.533 ms;
+                      start_ms 2.417 ms.
+
+Blood WASM      9/11 MET, 2 MISS (Node 24 + wrapped malloc probe +
+                uncompressed web/strata-country.js + headless Chrome).
+                MISS  journey: 248,952 B max live (budget 65,536 B).
+                      Host retains ViewWriter’s 10 cached JSON sections
+                      plus view, events and save buffers for JavaScript.
+                MISS  pictures: 30,767,729 B (budget 8,388,608 B).
+                      web/strata-country.js keeps uncompressed Float32Array
+                      cuts and Uint16Array summed-area views on grown.
+                MET   frame_ms 1.10 / 11.30 ms (142 frames); turn_ms 0.0042 /
+                      0.0875 ms; stack 4,152 B (load; step 3,952 B);
+                      one_stack 1,440 B (fn 177); core 1,376,256 B linear
+                      (258,528 B heap peak); step_asks 7 / 17; step_bytes
+                      1,136 / 13,720 B; save_ms 0.0353 ms (cold 0.530);
+                      start_ms 0.0282 ms (cold 3.455).
 
 
 THE GATE
 
-Node and Chrome   243 passed, 0 failed, 0 skipped. Files run serially.
-                  All 67 rest views pixel-exact. No reference rewritten.
-                  Fog by eye and ear, the live words and L.
-Site              Served under /strata/. Viewed all three pages at desktop,
-                  390 and 320 in light and dark. Also checked 23 game
-                  frames at each size and theme. No overflow or console
-                  errors. Theme persistence and reduced motion checked.
-Book              98 Journal entries, 39 in company and Sanctuary, 10 in
-                  the bag. Through the Bestiary and back to the road,
-                  save unchanged. All 80 cards, facts and chart pages.
-                  One change of lead gave Blood’s exact save.
-Journey           4,315 commands in Rust and Blood Wasm, 45 reopens.
-                  Every view, event reply and save alike. Old saves and
-                  failed loads checked. The browser binary rebuilt alike.
-                  The Chord Held in Chrome at 4,314 turns, directly and
-                  by WebMCP, with a test host for document.modelContext.
-Walkthrough       Seed 42, 1,126 turns, 12 beats, victory.
-Matrices          18 plain, 18 heed, all five endings in each.
-Cargo             153 passed.
-Blood             0.0.22, check, lint and 51 tests. The pinned library’s
-                  Collision copy advisory remains. Core, picture and play
-                  gates open. 544 tiles and 258,404 paths. All 213 poses
-                  exact both ways on 12 maps. Mac and Arm rehearsals won,
-                  142 saves read back each, 0 leaked. 12 cuts, 0 lost.
-Mistakes          12 seeded in scratch copies, 12 caught. Raised seat,
-                  five rows, small type, raised log, unpaged ending,
-                  lost stage in Speak, turns spent on the log and book,
-                  a Bestiary command, double index page, skipped
-                  controller page and Still left off.
+Interchange     Live Chrome localStorage['strata-save-v1'] <-> Playdate
+                /Data/com.rastreus.strata/journey.json (tests/interchange.test.js,
+                4/4 passed): 12 checkpoints across Act I (11, 35, 246),
+                Act II (711, 1306, 1799, 2354, 2905, dialogue, battle), and
+                Act III (4062, 4311), alternating OS 3.1.2 non-overwriting
+                and POSIX rename, with true continuation forward on both
+                platforms; Playdate-originated journey -> browser -> back;
+                all 5 endings across Victory and ContinueAfterVictory;
+                legacy map_revision/heard migration and old.tmp recovery.
+                No leftover new.tmp or old.tmp.
+Arm Unicorn     sh blood/play/interchange.sh: all 5 checkpoints byte-
+                identical on Cortex-M7 (disk.over = false): act1_doorstep
+                3,512 B, act2_grown 6,545 B, act3_quiet_rim 22,334 B,
+                ending_chord 25,645 B, ending_continue 25,647 B; max
+                stack 5,412 B (<= 10,000 B).
+Node and Chrome 247 passed, 0 failed, 0 skipped. Files run serially.
+                All 67 rest views pixel-exact. No reference rewritten.
+                Fog by eye and ear, parity, WebMCP, wasm, interchange.
+Site            Served under /strata/. Viewed desktop (1440) and phone
+                (390, 320) screenshots of play, bestiary and country in
+                light and dark themes. Zero overflow or console errors.
+Wasm            sh build-wasm.sh rebuilt web/strata.wasm byte-identically
+                (rebuilt_matches: true).
+Walkthrough     Seed 42, 1,126 turns, 12 beats, victory.
+Matrices        18 plain, 18 heed, all five endings in each.
+Cargo           153 passed, 0 failed.
+Blood           0.0.22, check, lint and 51/51 tests (pinned library’s
+                Collision copy advice remains). Core (blood/gate.sh),
+                picture (blood/playdate/gate.sh) and play (blood/play/gate.sh)
+                gates open. 544 tiles and 258,404 paths matched.
+Mistakes        18 seeded in scratch copies, 18 caught (plus comment-only
+                control passed). 10 budget mutations: budgets.json drift,
+                Wasm single-fn stack, Wasm runtime stack, step_asks,
+                step_bytes, core memory, turn_ms, Chrome frame_ms, Playdate
+                pictures, Playdate turn_ms. 8 interchange mutations: 1-byte
+                flip, dropped localStorage.setItem, broken old.tmp recovery,
+                broken non-overwriting rename fallback, crank sending Move,
+                broken ContinueAfterVictory, broken map_revision migration,
+                and corrupted byte in Arm Cortex-M7 save.
 
 
-LEFT OPEN
+LEFT OPEN (closing the Blood arc)
 
-No console or Simulator run. No physical phone or controller test.
-Phase 23’s hardware rehearsal, hardware saves and Russell’s crank and
-LCD dither sign-off stay open. No change to the console picture budget.
-Live save interchange stays with phase 26. No push.
+No console attached here. Still open outside Phase 26:
+- Phase 23’s hardware rehearsal and hardware save checks on physical
+  Playdate PDU1-Y011515.
+- One solo run of StrataRehearsal.pdx in the Playdate Simulator.
+- Russell’s hands-on sign-off on crank feel and LCD dither crawl.
+- Russell’s Decisions 18 (Playdate frame_ms miss, plus WASM journey and
+  pictures misses recorded above) and 19 (crank uses).
+No push.

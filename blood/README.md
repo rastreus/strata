@@ -212,3 +212,28 @@ From the root:
 - On the console, with the Mac unlocked: `python3 blood/play/console.py rehearse`, then `install`.
   `Strata.pdx` and its save stay as they are.
 - After a change to the web's score: `node blood/play/score.mjs`, which writes `play_tests.blood`.
+
+## Shared budgets and save interchange
+
+Phase 26 puts `PLAYDATE.md`'s eleven budgets in `perf/budgets.json`, read by
+`blood/turns/budgets.py`, `blood/frames.mjs`, `blood/playdate/art.mjs`,
+`blood/playdate/verify.py`, `perf/playdate.py`, `blood/browser/budgets.mjs`, and
+`perf/budgets.py`. `perf/budgets.py` parses `PLAYDATE.md` directly and refuses
+any mismatch.
+
+From the root:
+
+- Shared budget gate: `python3 perf/budgets.py --out perf/p26-budgets.json`
+  (`--strict` also fails on the three honestly recorded misses: Playdate
+  `frame_ms`, WASM `journey` and `pictures`).
+- Blood WASM budget probe: `node blood/browser/budgets.mjs [OUT_JSON]` (verifies
+  `web/strata.wasm` rebuilds byte-identically, scans shadow-stack frames, wraps
+  `malloc`/`calloc`/`realloc`/`free`/`posix_memalign` via `browser/probe.c`,
+  measures `web/strata-country.js` caches on `grown`, and times moving turn
+  frames in headless Chrome).
+- Cortex-M7 Arm save interchange: `sh blood/play/interchange.sh` (runs
+  `blood/cartridge` inside Unicorn with non-overwriting `rename`, checking Act I,
+  Act II, Act III, Victory and `ContinueAfterVictory`).
+- Browser `localStorage['strata-save-v1']` ↔ Playdate `journey.json` live
+  round-trip: `node --test tests/interchange.test.js` (also part of the full
+  Node test suite).

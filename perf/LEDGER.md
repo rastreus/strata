@@ -544,3 +544,38 @@ the browser engine.
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
 | [p24-rust](p24-rust.json) | release | 850617 | 299145 | 8.713 | 9.723 | 9.121 | 1126 | 0.127 | 0.132 | 527.9 (524.7 + 14 µs) | browser step 11.3 µs, opening 15 | 1455 → 156 |
 | [p24-blood](p24-blood.json) | release | 1400904 | 336968 | 2.120 | 10.325 | 9.324 | 1126 | 0.137 | 0.145 | 572.9 (569.6 + 15 µs) | browser step 6.9 µs, opening 18 | 1455 → 156 |
+
+## Phase 26 · Shared console budgets, 25 December 2026
+
+One budget table ([budgets.json](budgets.json)), parsed against `PLAYDATE.md`
+verbatim by `perf/budgets.py`, now governs both shipping Blood builds. Evidence
+kinds stay strictly separate: Blood Playdate uses Unicorn Cortex-M7 counts at
+168 MHz (two cycles per instruction), `STM1` art manifests and clang `.su` call
+graphs; Blood WASM uses Node 24 runtime timing, shadow-stack painting, a
+wrapped `malloc`/`calloc`/`realloc`/`free`/`posix_memalign` probe
+(`blood/browser/probe.c`), uncompressed `web/strata-country.js` cache sizes, and
+headless Chrome moving turn frames. Saved run: [p26-budgets.json](p26-budgets.json).
+
+| Budget | `PLAYDATE.md` | Blood Playdate | Blood WASM |
+|---|---:|---|---|
+| The country, in a moving frame | 20 ms | **MISS** 44.80 med / 99.25 worst ms (2 cy/instr) | **MET** 1.10 med / 11.30 worst ms (142 frames) |
+| A turn (worst) | 5 ms | **MET** 0.306 med / 3.966 worst ms | **MET** 0.0042 med / 0.0875 worst ms |
+| Stack, the core at its deepest | 6,144 B | **MET** 4,608 rt / 5,984 static B | **MET** 4,152 B (load; step 3,952 B) |
+| Stack, any one function | 2,000 B | **MET** 1,808 B (`std.validate_utf8_nonascii`) | **MET** 1,440 B (fn 177) |
+| Heap, a journey | 65,536 B | **MET** 55,320 B | **MISS** 248,952 B max live |
+| Heap, core with world and graph | 2,097,152 B | **MET** 313,792 B peak | **MET** 1,376,256 B linear (258,528 B heap peak) |
+| Heap, pictures kept to hand | 8,388,608 B | **MET** 6,486,348 B (`grown.bin`) | **MISS** 30,767,729 B (grown, uncompressed) |
+| A step along a road, allocations | 64 | **MET** 12 asks | **MET** 7 med / 17 worst asks |
+| A step along a road, bytes | 16,384 B | **MET** 13,400 B | **MET** 1,136 med / 13,720 worst B |
+| Saving | 100 ms | **MET** 8.533 ms | **MET** 0.0353 ms (cold 0.530 ms) |
+| Starting | 1,000 ms | **MET** 2.417 ms | **MET** 0.0282 ms (cold 3.455 ms) |
+
+Summary: **Blood Playdate 10/11 MET**, **Blood WASM 9/11 MET**. No budget number
+in `PLAYDATE.md` changed. On Playdate, `frame_ms` misses (Decision 18); real
+hardware (`PDU1-Y011515`, OS 3.1.2, [console-phase22.tsv](console-phase22.tsv),
+separate evidence kind) measured 32.188 min / 55.978 med / 97.662 worst ms over
+213 journey frames. On WASM, `journey` misses because `Host` retains
+`ViewWriter`'s ten cached JSON sections plus the view, events and save buffers
+for JavaScript, and `pictures` misses because `web/strata-country.js` keeps
+uncompressed `Float32Array` cuts and `Uint16Array` summed-area creature views
+(`PLAYDATE.md` Risk #2).

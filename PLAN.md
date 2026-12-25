@@ -1782,3 +1782,108 @@ Blood WASM, and prove live save interchange between browser `localStorage`
 **Oracle gate.** Cross-platform save round-trip byte-identical across Act I,
 Act II, Act III, and endings; all budgets green; full verification battery
 clean.
+
+**25 December 2026 · main, from `4df394a`.** The Blood arc closes here. One
+budget table (`perf/budgets.json`, parsed verbatim against `PLAYDATE.md` by
+`perf/budgets.py`) now governs both shipping Blood builds, and live save
+interchange between browser `localStorage['strata-save-v1']` and Playdate
+`/Data/com.rastreus.strata/journey.json` is proven byte-identical across both
+directions on Mac host and Cortex-M7 Unicorn. No budget number in `PLAYDATE.md`
+changed, and `web/strata.wasm` is unchanged.
+
+*What moved.*
+- `perf/budgets.json` holds the eleven `PLAYDATE.md` budgets.
+  `blood/turns/budgets.py`, `blood/frames.mjs`, `blood/playdate/art.mjs`,
+  `blood/playdate/verify.py`, and `perf/playdate.py` all read from it.
+- `blood/browser/probe.c` wraps `malloc`, `calloc`, `realloc`, `free`, and
+  `posix_memalign` (excluding host `wasm_alloc`/`wasm_dealloc` scratch) using
+  the same 8-byte aligned + 8-byte header accounting as `blood/turns/heap.c`.
+  `blood/browser/budgets.mjs` verifies `web/strata.wasm` rebuilds
+  byte-identically, scans shadow-stack frames (handling padded LEB128), paints
+  the runtime shadow stack, replays all 4,315 commands (3,365 road steps),
+  measures `web/strata-country.js` caches on `grown`, and times moving turn
+  frames in headless Chrome.
+- `perf/budgets.py` checks `perf/budgets.json` against `PLAYDATE.md`'s markdown
+  table verbatim, prints one 11-row table across Blood Playdate and Blood WASM,
+  writes `perf/p26-budgets.json`, and keeps Phase 22 real hardware data separate.
+- `blood/play/interchange.c`, `blood/play/arm_interchange.py`,
+  `blood/play/interchange.sh`, and `tests/interchange.test.js` drive the real
+  `blood/cartridge` against real filesystem `Data/com.rastreus.strata/` (both
+  Playdate OS 3.1.2 non-overwriting `rename` and POSIX overwrite), against
+  Cortex-M7 Unicorn RAM (`over = false`), and against live headless Chrome
+  `localStorage['strata-save-v1']` under `/strata/`.
+
+*Shared budget table outcome* ([perf/p26-budgets.json](perf/p26-budgets.json),
+[perf/LEDGER.md](perf/LEDGER.md)). **Blood Playdate: 10/11 MET, 1 MISS.
+Blood WASM: 9/11 MET, 2 MISS.**
+
+| Budget | `PLAYDATE.md` | Blood Playdate | Blood WASM |
+|---|---:|---|---|
+| The country, in a moving frame | 20 ms | **MISS** 44.80 med / 99.25 worst ms (2 cy/instr) | **MET** 1.10 med / 11.30 worst ms (142 frames) |
+| A turn (worst) | 5 ms | **MET** 0.306 med / 3.966 worst ms | **MET** 0.0042 med / 0.0875 worst ms |
+| Stack, the core at its deepest | 6,144 B | **MET** 4,608 rt / 5,984 static B | **MET** 4,152 B (load; step 3,952 B) |
+| Stack, any one function | 2,000 B | **MET** 1,808 B (`std.validate_utf8_nonascii`) | **MET** 1,440 B (fn 177) |
+| Heap, a journey | 65,536 B | **MET** 55,320 B | **MISS** 248,952 B max live |
+| Heap, core with world and graph | 2,097,152 B | **MET** 313,792 B peak | **MET** 1,376,256 B linear (258,528 B heap peak) |
+| Heap, pictures kept to hand | 8,388,608 B | **MET** 6,486,348 B (`grown.bin`) | **MISS** 30,767,729 B (grown, uncompressed) |
+| A step along a road, allocations | 64 | **MET** 12 asks | **MET** 7 med / 17 worst asks |
+| A step along a road, bytes | 16,384 B | **MET** 13,400 B | **MET** 1,136 med / 13,720 worst B |
+| Saving | 100 ms | **MET** 8.533 ms | **MET** 0.0353 ms (cold 0.530 ms) |
+| Starting | 1,000 ms | **MET** 2.417 ms | **MET** 0.0282 ms (cold 3.455 ms) |
+
+Miss by miss (none weakened; acceptance is Russell's call under Decision 18):
+- **Playdate `frame_ms` (MISS):** 44.80 med / 99.25 worst ms at 2 cy/instr in
+  Unicorn. Real hardware (`PDU1-Y011515`, OS 3.1.2, `perf/console-phase22.tsv`,
+  separate evidence kind) measured 32.188 min / 55.978 med / 97.662 worst ms
+  over 213 journey frames.
+- **WASM `journey` (MISS):** 248,952 B max live vs 65,536 B, because `Host`
+  holds `ViewWriter`'s ten cached JSON sections plus the view, events and save
+  buffers for JavaScript across calls.
+- **WASM `pictures` (MISS):** 30,767,729 B vs 8,388,608 B on `grown`, because
+  `web/strata-country.js` keeps uncompressed `Float32Array` cuts and
+  `Uint16Array` summed-area creature views (`PLAYDATE.md` Risk #2).
+
+*How it was held.*
+- **Live interchange (`tests/interchange.test.js`, 4/4):** byte-identical
+  round-trips across 12 checkpoints (Act I: `i=11, 35, 246`; Act II:
+  `i=711, 1306, 1799, 2354, 2905` covering 0–4 chimes plus mid-dialogue and
+  mid-battle; Act III: `i=4062, 4311`), Playdate-originated journey into Chrome
+  and back, all five endings (`The Chord Held`, `The Struck Bell`, `The Tide on
+  Loan`, `The Open Quiet`, `The Traded Quilt`) across both `Victory` and
+  `ContinueAfterVictory`, and legacy `map_revision` / `heard` migration with
+  Playdate `old.tmp` power-cut recovery. Every overworld checkpoint also proved
+  true continuation forward on Playdate (`A,<move>,SAVE`), reload into fresh
+  Chrome, continuation forward in Chrome, and reload back on Playdate,
+  byte-identical to `web/strata.wasm` with zero leftover `new.tmp`/`old.tmp`.
+- **Cortex-M7 Unicorn interchange (`blood/play/interchange.sh`):** all 5
+  checkpoints (`act1_doorstep` 3,512 B, `act2_grown` 6,545 B, `act3_quiet_rim`
+  22,334 B, `ending_chord` 25,645 B, `ending_continue` 25,647 B) byte-identical
+  with `disk.over = false`, max stack **5,412 B** (≤ 10,000 B).
+- **18/18 mistakes caught** in scratch copies (plus a comment-only control that
+  passed): 10 budget mutations (`budgets.json` drift, Wasm single-fn stack,
+  Wasm runtime stack, `step_asks`, `step_bytes`, core memory, `turn_ms`,
+  Chrome `frame_ms`, Playdate `pictures`, Playdate `turn_ms`) and 8 interchange
+  mutations (1-byte flip in `journey.json`, dropped `localStorage.setItem`,
+  broken `old.tmp` recovery, broken non-overwriting `rename` fallback, crank
+  sending `Move`, broken `ContinueAfterVictory`, broken `map_revision`
+  migration, and corrupted byte in Arm Cortex-M7 save).
+- **Full verification battery:** `cargo test --locked` **153/153**;
+  `sh build-wasm.sh` rebuilt `web/strata.wasm` byte-identically; seed-42
+  walkthrough **1,126 turns, 12 beats, victory**; both 18-run matrices reached
+  all **5 endings**; Blood `check`, `lint` and **51/51** tests (pinned library's
+  `Collision` copy advice remains); `blood/gate.sh`, `blood/playdate/gate.sh`,
+  and `blood/play/gate.sh` all open; **544** tile and **258,404** path
+  comparisons matched; Node/Chrome **247/247** (0 failed, 0 skipped, files run
+  serially, all **67/67** rest views pixel-exact); all three pages checked in
+  desktop (`1440`) and phone (`390`, `320`) light and dark screenshots with
+  zero overflow or console errors.
+
+*Blood arc closed — what remains open.* No software port work remains in the
+Blood arc. Still open outside this phase:
+1. Phase 23's hardware rehearsal and hardware save checks on physical Playdate
+   `PDU1-Y011515` (no console attached here).
+2. One solo run of `StrataRehearsal.pdx` in the Playdate Simulator.
+3. Russell's hands-on sign-off on crank feel and LCD dither crawl.
+4. Russell's Decisions **18** (moving frame rate / picture budget miss on
+   Playdate, plus WASM `journey` and `pictures` misses recorded here) and
+   **19** (crank uses).
