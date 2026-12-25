@@ -1,0 +1,13 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "playdate"
+      url: "https://github.com/kubukoz/playdate-blood.git"
+      version: "0.4.0"
+      commit: "f46b99d8e744077fa4fadec8e605097d991db24d"
+      hash: "blake3:42fa11042ed7c324cab0a0f11eac93b57e55a6f81211fee936d4d73382906335"
+      path: "playdate"
+      allow_ffi: true
+    }
+  ]
+}

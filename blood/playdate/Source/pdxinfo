@@ -1,0 +1,6 @@
+name=StrataBlood
+author=Russell Dillin
+description=Phase 22 Playdate Blood country renderer and all-map profiler
+bundleID=com.rastreus.strata.bloodland
+version=0.22.0
+buildNumber=22

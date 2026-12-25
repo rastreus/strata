@@ -1,0 +1,549 @@
+// Phase 22 Playdate Blood shell I: exact country renderer + all-12-map flash streamer
+// and real-hardware profiler over playdate-blood.
+//
+// Strictly flat @repr(C) Game (zero Vec/Bytes/Unsafe inside Game, zero C shims):
+// holds at most ONE streamed STM1 map in `map_buf` (6,553,600 B cap <= 8 MB resident).
+//
+// Runs two passes on launch (one frame per update so the OS stays responsive):
+//   Phase A: Streams each of the 12 STM1 maps from flash ONE AT A TIME, renders all
+//            213 journey poses, checks every 12,480-byte frame's FNV-1a 32-bit hash
+//            against the frozen Rust Arm frame dump, and writes per-pass hardware
+//            timings (us) to /Data/com.rastreus.strata.bloodland/profile.tsv.
+//   Phase B: Streams Doorstep, obtains initial entities through strata.seam.Session
+//            (NewGame + 10x Confirm), and runs the exact 98-pose Phase 15 apples-to-apples
+//            hardware sweep timing every pass.
+//
+// Reaches the core ONLY through strata.seam (Law 11).
+namespace strata_pd
+
+const CHUNK_BYTES: u64 = 65536
+const MAP_CAP: u64 = 6553600
+const POSE_CAP: u64 = 8192
+const SWEEP_COUNT: u32 = 98
+const MAX_DOOR_ENTS: u64 = 16
+
+const MAP_IDS: [str; 12] = [
+    "doorstep", "doorstep_pier", "shallows", "cottage", "cairn_study",
+    "grown", "conservatory", "stone", "loom_vault", "deep", "sky", "quiet_rim",
+]
+
+// Exact 47 PATH_POSES from playdate/src/game.rs (x*10, y*10, deg)
+const PATH_X10: [i16; 47] = [
+    50, 50, 50, 50, 50, 50, 50, 50, 50, 55, 60, 65, 70, 75, 80, 85, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90,
+    60, 60, 60, 60, 80, 80, 80, 80,
+    90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90,
+]
+const PATH_Y10: [i16; 47] = [
+    170, 165, 160, 155, 150, 145, 140, 140, 140, 140, 140, 140, 140, 140, 140, 140, 140, 140, 140, 135, 130, 125, 120, 115, 110, 105, 100,
+    140, 140, 140, 140, 140, 140, 140, 140,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+]
+const PATH_DEG: [i16; 47] = [
+    0, 0, 0, 0, 0, 0, 0, 45, 90, 90, 90, 90, 90, 90, 90, 90, 90, 45, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 90, 180, 270, 0, 90, 180, 270,
+    300, 310, 320, 330, 340, 350, 10, 20, 30, 40, 50, 60,
+]
+
+@repr(C) @derive(Copy)
+pub struct FlatEnt {
+    pub kind: u8
+    pub active: u8
+    pub asks: u8
+    pub _pad: u8
+    pub x: i32
+    pub y: i32
+    pub slug_hash: u32
+}
+
+@repr(C)
+pub struct Game {
+    pub canvas: picture.Canvas
+    pub map_buf: [u8; 6553600]
+    pub pose_buf: [u8; 8192]
+    pub door_ents: [FlatEnt; 16]
+    pub door_ent_count: u32
+    pub door_px: i32
+    pub door_py: i32
+    pub door_ab_mask: u8
+    pub _pad0: [u8; 3]
+    pub poses_file: playdate.File
+    pub report_file: playdate.File
+    pub font: playdate.Font
+    pub phase: u32          // 0=poses(12 maps), 1=doorstep sweep(98), 2=idle
+    pub loaded_map: i32
+    pub loaded_bytes: u32
+    pub load_us: u32
+    pub pose_total: u32
+    pub pose_idx: u32
+    pub has_hashes: bool
+    pub _pad1: [u8; 3]
+    pub mismatches: u32
+    pub sweep_idx: u32
+    pub map_poses_seen: u32
+    pub map_render_sum_us: u32
+    pub map_render_max_us: u32
+    pub map_over20: u32
+    pub map_ok: u32
+    pub px: f32
+    pub py: f32
+    pub deg: f32
+    pub fatal: bool
+    pub _pad2: [u8; 3]
+}
+
+@export("pd_game_size")
+pub fn size() -> u32 { std.mem.size_of<Game>().to_u32() }
+
+fn elapsed_us() -> u32 needs { playdate.System } {
+    (playdate.System.elapsed_time() * 1000000.0).to_u32()
+}
+
+fn write_line(f: playdate.File, s: str) needs { playdate.Files } {
+    if f.is_none() { return }
+    let bytes: [u8] = s
+    let _ = playdate.Files.write(f, bytes)
+}
+
+fn read_exact(f: playdate.File, mut dst: [u8]) -> bool needs { playdate.Files } {
+    let total = dst.len()
+    let got: u64 = 0
+    while got < total {
+        let end = if got + CHUNK_BYTES < total { got + CHUNK_BYTES } else { total }
+        let n = playdate.Files.read(f, mut dst[got..end])
+        if n <= 0 { return false }
+        got += n.to_u64()
+    }
+    true
+}
+
+fn map_path(map_idx: i32) -> str {
+    let id = MAP_IDS[map_idx.to_u64()].clone()
+    "maps/$id.bin"
+}
+
+fn axis(x: f32) -> f32 {
+    if picture.abs_f32(x) < 0.000_001 { 0.0 } else { x }
+}
+
+fn kind_code(k: str) -> u8 {
+    if k == "npc" { 0 }
+    else if k == "portal" { 1 }
+    else if k == "chest" { 2 }
+    else if k == "mark" { 3 }
+    else if k == "prop" { 4 }
+    else if k == "trace" { 5 }
+    else { 255 }
+}
+
+@inline(never)
+fn log_map_summary(game: Game) needs { playdate.System } {
+    if game.loaded_map < 0 || game.map_poses_seen == 0 { return }
+    let id = MAP_IDS[game.loaded_map.to_u64()].clone()
+    let avg = game.map_render_sum_us / game.map_poses_seen
+    playdate.System.log("[P22] map_done id=$id poses=${game.map_poses_seen} bytes=${game.loaded_bytes} load_us=${game.load_us} avg_us=$avg max_us=${game.map_render_max_us} over20=${game.map_over20} ok=${game.map_ok}")
+}
+
+@inline(never)
+fn stream_map(mut game: Game, map_idx: i32) -> bool needs { playdate.Files, playdate.System } {
+    if game.loaded_map == map_idx && game.loaded_bytes > 0 { return true }
+    log_map_summary(game)
+    game.loaded_map = -1
+    game.loaded_bytes = 0
+    game.map_poses_seen = 0
+    game.map_render_sum_us = 0
+    game.map_render_max_us = 0
+    game.map_over20 = 0
+    game.map_ok = 0
+
+    let path = map_path(map_idx)
+    let st = playdate.FileStat.zero()
+    if playdate.Files.stat(path, mut st) != 0 || st.size == 0 || st.size.to_u64() > MAP_CAP {
+        playdate.System.log("[P22] ERROR stat failed for $path size=${st.size}")
+        game.fatal = true
+        return false
+    }
+    let sz = st.size.to_u64()
+    let f = playdate.Files.open(path, playdate.READ)
+    if f.is_none() {
+        playdate.System.log("[P22] ERROR open failed for $path")
+        game.fatal = true
+        return false
+    }
+    playdate.System.reset_elapsed_time()
+    let ok = read_exact(f, mut game.map_buf[0..sz])
+    let load_us = elapsed_us()
+    let _ = playdate.Files.close(f)
+    if !ok {
+        playdate.System.log("[P22] ERROR read failed for $path")
+        game.fatal = true
+        return false
+    }
+    game.loaded_map = map_idx
+    game.loaded_bytes = sz.to_u32()
+    game.load_us = load_us
+    let id = MAP_IDS[map_idx.to_u64()].clone()
+    playdate.System.log("[P22] map_load id=$id bytes=$sz load_us=$load_us")
+    let line = "map\t$id\t$sz\t$load_us\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t1\n"
+    write_line(game.report_file, line)
+    true
+}
+
+@inline(never)
+fn run_timed_draw(mut game: Game, scene_off: u32, kind_tag: str, map_name: str, pose_id: u32, prep_us: u32, expected_hash: u32, check_hash: bool) needs { playdate.Graphics, playdate.Files, playdate.System } {
+    let data = game.map_buf[0..game.loaded_bytes.to_u64()]
+
+    playdate.System.reset_elapsed_time()
+    picture.begin(mut game.canvas, data, scene_off)
+    picture.mix(mut game.canvas)
+    let mix_us = elapsed_us()
+
+    playdate.System.reset_elapsed_time()
+    picture.ground(mut game.canvas, data)
+    let ground_us = elapsed_us()
+
+    playdate.System.reset_elapsed_time()
+    picture.blocks(mut game.canvas, data)
+    let blocks_us = elapsed_us()
+
+    playdate.System.reset_elapsed_time()
+    picture.stands(mut game.canvas, data)
+    let stands_us = elapsed_us()
+
+    playdate.System.reset_elapsed_time()
+    picture.outline(mut game.canvas)
+    let outline_us = elapsed_us()
+
+    playdate.System.reset_elapsed_time()
+    picture.develop(mut game.canvas)
+    let develop_us = elapsed_us()
+
+    playdate.System.reset_elapsed_time()
+    picture.figures(mut game.canvas, data)
+    let figures_us = elapsed_us()
+
+    playdate.System.reset_elapsed_time()
+    let _ = playdate.Graphics.write_frame(0, game.canvas.frame)
+    playdate.Graphics.mark_updated_rows(0, 239)
+    let present_us = elapsed_us()
+
+    let render_us = mix_us + ground_us + blocks_us + stands_us + outline_us + develop_us + figures_us
+    let draw_us = prep_us + render_us
+
+    let hash_ok: u32 = 1
+    if check_hash {
+        let got_hash = picture.frame_fnv32(game.canvas)
+        if got_hash != expected_hash {
+            hash_ok = 0
+            game.mismatches += 1
+            playdate.System.log("[P22] HASH_FAIL pose=$pose_id map=$map_name got=$got_hash exp=$expected_hash")
+        }
+    }
+
+    game.map_poses_seen += 1
+    game.map_render_sum_us += render_us
+    if render_us > game.map_render_max_us { game.map_render_max_us = render_us }
+    if render_us > 20000 { game.map_over20 += 1 }
+    if hash_ok == 1 { game.map_ok += 1 }
+
+    let row = "$kind_tag\t$map_name\t$pose_id\t$prep_us\t$mix_us\t$ground_us\t$blocks_us\t$stands_us\t$outline_us\t$develop_us\t$figures_us\t$present_us\t$render_us\t$draw_us\t$hash_ok\n"
+    write_line(game.report_file, row)
+}
+
+@inline(never)
+fn step_pose(mut game: Game) -> bool needs { playdate.Graphics, playdate.Files, playdate.System } {
+    if game.pose_idx >= game.pose_total {
+        log_map_summary(game)
+        if !game.poses_file.is_none() {
+            let _ = playdate.Files.close(game.poses_file)
+            game.poses_file = playdate.File.none()
+        }
+        game.phase = 1
+        game.sweep_idx = 0
+        playdate.System.log("[P22] phase_a_done poses=${game.pose_total} mismatches=${game.mismatches}")
+        return true
+    }
+
+    let hdr: [u8; 16] = [0; 16]
+    if !read_exact(game.poses_file, mut hdr) {
+        playdate.System.log("[P22] ERROR reading pose header ${game.pose_idx}")
+        game.fatal = true
+        return false
+    }
+    let map_idx = picture.read_u16_le(hdr, 0).to_i32()
+    let pose_kind = hdr[2]
+    let global_idx = picture.read_u32_le(hdr, 4)
+    let exp_hash = picture.read_u32_le(hdr, 8)
+    let pay_len = picture.read_u32_le(hdr, 12).to_u64()
+
+    if !stream_map(mut game, map_idx) { return false }
+
+    if pay_len > POSE_CAP {
+        playdate.System.log("[P22] ERROR pose payload too big: $pay_len")
+        game.fatal = true
+        return false
+    }
+    if !read_exact(game.poses_file, mut game.pose_buf[0..pay_len]) {
+        playdate.System.log("[P22] ERROR reading pose payload ${game.pose_idx}")
+        game.fatal = true
+        return false
+    }
+
+    playdate.System.reset_elapsed_time()
+    let pose = game.pose_buf[0..pay_len]
+    let player_x = picture.read_i32_le(pose, 0)
+    let player_y = picture.read_i32_le(pose, 4)
+    let ab_mask = pose[8]
+    let planks = pose[9]
+    let ent_count = picture.read_u16_le(pose, 10).to_u32()
+    let ex = picture.read_f32_le(pose, 12)
+    let ey = picture.read_f32_le(pose, 16)
+    let yaw = picture.read_f32_le(pose, 20)
+    let fx = picture.read_f32_le(pose, 24)
+    let fy = picture.read_f32_le(pose, 28)
+    let rx = picture.read_f32_le(pose, 32)
+    let ry = picture.read_f32_le(pose, 36)
+    let level = picture.read_f32_le(pose, 40)
+    let time = picture.read_f32_le(pose, 44)
+    let _ = picture.land.begin_stage(mut game.map_buf[0..game.loaded_bytes.to_u64()], player_x, player_y, ab_mask, planks, ex, ey, yaw, fx, fy, rx, ry, level, time)
+    let extra_n: u32 = 0
+    let fig_n: u32 = 0
+    let barred_n: u32 = 0
+    for i in 0..ent_count {
+        let off = 48 + i * 16
+        let kind = pose[off.to_u64()]
+        let active = pose[off.to_u64() + 1] != 0
+        let asks = pose[off.to_u64() + 2]
+        let x = picture.read_i32_le(pose, off + 4)
+        let y = picture.read_i32_le(pose, off + 8)
+        let p = picture.read_u32_le(pose, off + 12)
+        let model_id: u32 = if kind == 4 || kind == 5 { p } else { picture.land.NONE_ID }
+        let slug_hash: u32 = if kind == 0 { p } else { 0 }
+        let (en, fn_n, bn) = picture.land.stage_one(
+            mut game.map_buf[0..game.loaded_bytes.to_u64()], player_x, player_y, ex, ey, fx, fy,
+            kind, active, x, y, asks, model_id, slug_hash,
+            extra_n, fig_n, barred_n,
+        )
+        extra_n = en
+        fig_n = fn_n
+        barred_n = bn
+    }
+    let scene_off = picture.land.finish_stage(mut game.map_buf[0..game.loaded_bytes.to_u64()], extra_n, fig_n, barred_n)
+    let prep_us = elapsed_us()
+
+    let tag = match pose_kind { 0 => "rest", 1 => "step", _ => "turn" }
+    let map_name = MAP_IDS[map_idx.to_u64()].clone()
+    run_timed_draw(mut game, scene_off, tag, map_name, global_idx, prep_us, exp_hash, game.has_hashes)
+    game.pose_idx += 1
+    true
+}
+
+@inline(never)
+fn init_doorstep_ents(mut game: Game) needs { playdate.System } {
+    let sess = strata.seam.Session.new(42)
+    let _ = sess.tell(.NewGame)
+    for _ in 0..10 {
+        let _ = sess.tell(.Confirm)
+    }
+    let g = strata.seam.Glance {}
+    sess.glance(mut g)
+    let ents = sess.entities()
+    game.door_px = g.player_x
+    game.door_py = g.player_y
+    game.door_ab_mask = picture.land.abilities_mask_from(g.abilities)
+    let n: u64 = 0
+    for i in 0..ents.len() {
+        if n >= MAX_DOOR_ENTS { break }
+        let kc = kind_code(ents[i].kind.clone())
+        if kc == 255 { continue }
+        let sh: u32 = match ents[i].slug {
+            .Some(s) => {
+                let sb: [u8] = s
+                picture.fnv1a_32(sb)
+            },
+            .None => 0,
+        }
+        game.door_ents[n] = FlatEnt {
+            kind: kc
+            active: if ents[i].active { 1 } else { 0 }
+            asks: picture.land.asks_code(ents[i].asks.clone())
+            _pad: 0
+            x: ents[i].x
+            y: ents[i].y
+            slug_hash: sh
+        }
+        n += 1
+    }
+    game.door_ent_count = n.to_u32()
+    playdate.System.log("[P22] doorstep_session_ready ents=${game.door_ent_count} px=${game.door_px} py=${game.door_py}")
+}
+
+fn prepare_doorstep_pose(mut game: Game, px: f32, py: f32, degrees: f32) -> u32 {
+    let yaw = degrees * (picture.PI / 180.0)
+    let fx = axis(picture.sin_f32(yaw))
+    let fy = axis(0.0 - picture.cos_f32(yaw))
+    let ex = px + 0.5 - 0.4 * fx
+    let ey = py + 0.5 - 0.4 * fy
+    let rx = 0.0 - fy
+    let ry = fx
+    let _ = picture.land.begin_stage(mut game.map_buf[0..game.loaded_bytes.to_u64()], game.door_px, game.door_py, game.door_ab_mask, 0, ex, ey, yaw, fx, fy, rx, ry, 58.0, 1.7)
+    let extra_n: u32 = 0
+    let fig_n: u32 = 0
+    let barred_n: u32 = 0
+    for i in 0..game.door_ent_count.to_u64() {
+        let e = game.door_ents[i]
+        let (en, fn_n, bn) = picture.land.stage_one(
+            mut game.map_buf[0..game.loaded_bytes.to_u64()], game.door_px, game.door_py, ex, ey, fx, fy,
+            e.kind, e.active != 0, e.x, e.y, e.asks, picture.land.NONE_ID, e.slug_hash,
+            extra_n, fig_n, barred_n,
+        )
+        extra_n = en
+        fig_n = fn_n
+        barred_n = bn
+    }
+    picture.land.finish_stage(mut game.map_buf[0..game.loaded_bytes.to_u64()], extra_n, fig_n, barred_n)
+}
+
+fn sweep_pose_at(i: u32) -> (str, f32, f32, f32) {
+    if i == 0 { return ("bench_rest", 5.0, 17.0, 0.0) }
+    if i == 1 { return ("bench_step", 5.0, 17.5, 0.0) }
+    if i == 2 { return ("bench_turn", 5.0, 17.0, 315.0) }
+    let j = i - 3
+    if j < 24 { return ("sweep_spawn", 5.0, 17.0, (j * 15).to_f32()) }
+    let j = j - 24
+    if j < 24 { return ("sweep_cast", 9.0, 10.0, (j * 15).to_f32()) }
+    let j = (j - 24).to_u64()
+    ("sweep_path", PATH_X10[j].to_f32() * 0.1, PATH_Y10[j].to_f32() * 0.1, PATH_DEG[j].to_f32())
+}
+
+@inline(never)
+fn step_sweep(mut game: Game) -> bool needs { playdate.Graphics, playdate.Files, playdate.System } {
+    if game.sweep_idx == 0 {
+        if !stream_map(mut game, 0) { return false }
+        init_doorstep_ents(mut game)
+    }
+    if game.sweep_idx >= SWEEP_COUNT {
+        log_map_summary(game)
+        if !game.report_file.is_none() {
+            let _ = playdate.Files.flush(game.report_file)
+            let _ = playdate.Files.close(game.report_file)
+            game.report_file = playdate.File.none()
+        }
+        game.phase = 2
+        playdate.System.log("[P22] done mismatches=${game.mismatches}")
+        return true
+    }
+
+    let (tag, px, py, deg) = sweep_pose_at(game.sweep_idx)
+    playdate.System.reset_elapsed_time()
+    let scene_off = prepare_doorstep_pose(mut game, px, py, deg)
+    let prep_us = elapsed_us()
+    run_timed_draw(mut game, scene_off, tag, "doorstep_sweep", game.sweep_idx, prep_us, 0, false)
+    game.sweep_idx += 1
+    true
+}
+
+@inline(never)
+fn draw_interactive(mut game: Game) needs { playdate.Graphics } {
+    let scene_off = prepare_doorstep_pose(mut game, game.px, game.py, game.deg)
+    picture.draw_all(mut game.canvas, game.map_buf[0..game.loaded_bytes.to_u64()], scene_off)
+    let _ = playdate.Graphics.write_frame(0, game.canvas.frame)
+    playdate.Graphics.mark_updated_rows(0, 239)
+}
+
+@export("pd_game_start")
+pub fn start(mut game: Game) needs { playdate.Api } {
+    playdate.System.set_auto_lock_disabled(true)
+    playdate.Display.set_refresh_rate(30.0)
+    game.font = playdate.Graphics.load_font("Roobert-10-Bold")
+    game.loaded_map = -1
+    game.loaded_bytes = 0
+    game.phase = 0
+    game.pose_idx = 0
+    game.sweep_idx = 0
+    game.mismatches = 0
+    game.px = 5.0
+    game.py = 17.0
+    game.deg = 0.0
+
+    let pf = playdate.Files.open("poses.bin", playdate.READ)
+    if pf.is_none() {
+        playdate.System.log("[P22] ERROR cannot open poses.bin")
+        game.fatal = true
+        return
+    }
+    let hdr: [u8; 16] = [0; 16]
+    if !read_exact(pf, mut hdr) || picture.read_u32_le(hdr, 0) != 0x3150_5453 {
+        let _ = playdate.Files.close(pf)
+        playdate.System.log("[P22] ERROR bad poses.bin header")
+        game.fatal = true
+        return
+    }
+    game.poses_file = pf
+    game.pose_total = picture.read_u32_le(hdr, 4)
+    game.has_hashes = picture.read_u32_le(hdr, 12) != 0
+
+    let rf = playdate.Files.open("profile.tsv", playdate.WRITE)
+    game.report_file = rf
+    write_line(rf, "tag\tmap\tid\tprep_us\tmix_us\tground_us\tblocks_us\tstands_us\toutline_us\tdevelop_us\tfigures_us\tpresent_us\trender_us\tdraw_us\thash_ok\n")
+    playdate.System.log("[P22] start poses=${game.pose_total} has_hashes=${game.has_hashes} game_sz=${std.mem.size_of<Game>().to_u32()}")
+}
+
+@export("pd_game_update")
+pub fn update(mut game: Game) -> bool needs { playdate.Api } {
+    if game.fatal { return false }
+    if game.phase == 0 {
+        return step_pose(mut game)
+    }
+    if game.phase == 1 {
+        return step_sweep(mut game)
+    }
+    let b = playdate.buttons()
+    let crank = playdate.System.crank_change()
+    let dirty = false
+    if b.pushed.has(playdate.LEFT) { game.deg = game.deg - 90.0; dirty = true }
+    else if b.pushed.has(playdate.RIGHT) { game.deg = game.deg + 90.0; dirty = true }
+    else if crank > 2.0 || crank < -2.0 { game.deg = game.deg + crank; dirty = true }
+    if !dirty { return false }
+    draw_interactive(mut game)
+    true
+}
+
+/// Never runs on device. Roots exports so dead-stripping keeps them all.
+pub fn main() -> u8 {
+    provide { playdate.Api } {
+        let g = Game {
+            canvas: picture.Canvas {
+                tone: [0; 24000]
+                deep: [0.0; 24000]
+                kind: [0; 24000]
+                thin: [0; 128]
+                faces: [0; 512]
+                frame: [0; 12480]
+                fig_source: [0; 400]
+                fig_edges: [0; 129]
+                barks: [0; 32]
+                _pad0: [0; 1]
+                world_off: 0, ex: 0.0, ey: 0.0, yaw: 0.0, fx: 0.0, fy: 0.0, rx: 0.0, ry: 0.0, level: 0.0, time: 0.0
+                extras_off: 0, extra_count: 0, figures_off: 0, figure_count: 0, busy_off: 0
+                barred_off: 0, barred_count: 0, barred_skin: 0
+                cols: 0, rows: 0, inside: 0, room: 0, ceiling: 0.0, top: 0.0, air: 0.0, sky: 0
+                tide0: 0.0, tide1: 0.0, tide2: 0.0, wood: 0
+                block_off: 0, skin_off: 0, floor_off: 0, bed_off: 0, first_off: 0, stands_off: 0
+                skins_off: 0, plots_off: 0, cuts_off: 0, paints_off: 0
+            }
+            map_buf: [0; 6553600]
+            pose_buf: [0; 8192]
+            door_ents: [FlatEnt { kind: 0, active: 0, asks: 0, _pad: 0, x: 0, y: 0, slug_hash: 0 }; 16]
+            door_ent_count: 0, door_px: 0, door_py: 0, door_ab_mask: 0, _pad0: [0; 3]
+            poses_file: playdate.File.none()
+            report_file: playdate.File.none()
+            font: playdate.Font.none()
+            phase: 0, loaded_map: -1, loaded_bytes: 0, load_us: 0
+            pose_total: 0, pose_idx: 0, has_hashes: false, _pad1: [0; 3], mismatches: 0, sweep_idx: 0
+            map_poses_seen: 0, map_render_sum_us: 0, map_render_max_us: 0, map_over20: 0, map_ok: 0
+            px: 5.0, py: 17.0, deg: 0.0, fatal: false, _pad2: [0; 3]
+        }
+        start(mut g)
+        if update(mut g) && size() > 0 { 0 } else { 1 }
+    }
+}

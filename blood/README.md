@@ -1,8 +1,9 @@
 # Strata in Blood
 
 The game's core is moving here from Rust a phase at a time (PLAN.md, the Blood arc). `core/`
-is what has moved. `walkable/` and `paths/` are earlier experiments. Everything is held to
-the live Rust, which stays the reference, and nothing here ships yet.
+is what has moved. `picture/`, `picprobe/`, and `playdate/` are the Playdate country renderer
+and all-map streaming shell (phase 22). `walkable/` and `paths/` are earlier experiments.
+Everything is held to the live Rust, which stays the reference, and nothing here ships yet.
 
 From blood with ~/.blood/bin on PATH run `blood test`, then at the finish gate
 `blood check && blood lint && sh gate.sh && sh diff.sh && sh diff.sh paths`. Requires Blood
@@ -128,3 +129,27 @@ call. `pack_ns` is the cost of making the tiles, which every new map or goal nee
 From the root record a run with `python3 perf/run.py trial-3 --native speed --slice`.
 Not adopted: see the experiment row in ../perf/LEDGER.md. A walk asks for its next step,
 takes it, and asks again, so there is no batch to send.
+
+## picture, picprobe, and playdate
+
+Phase 22 ports `perf/playdate/src/picture.rs` and `playdate/src/land.rs` to Blood over
+`kubukoz/playdate-blood` (pinned in `package.lock` at `f46b99d8`).
+
+- `picture/`: pure library (zero `@export`s, zero `Unsafe`, zero `f64`, flat `@repr(C)`
+  `Canvas` 158,244 B) with `picture.blood`, `land.blood` (streaming `STM1` tables), and unit
+  tests.
+- `picprobe/`: `@export("pic_*")` wrappers and `picprobe.main` for Unicorn verification and
+  `frames.mjs`.
+- `playdate/`: `art.mjs` (all 12 standalone `STM1` map tables, <= 8 MB resident each, plus
+  `poses.bin` with Rust FNV-1a 32-bit hashes), `verify.py` (Unicorn Cortex-M7 differential
+  runner), `gate.sh` (end-to-end Phase 22 gate), `build.sh` (device `StrataBlood.pdx` with
+  `MOVW`/`MOVT`, `.f64`/`d16..d31`, `.su` <= 2,000 B, and recursion guards), `profile.py`
+  (real-console USB profiler), and `src/main.blood` (flat `@repr(C)` `Game` streaming one map
+  at a time from flash).
+
+From the root:
+
+- Gate: `sh blood/playdate/gate.sh`
+- Device bundle: `sh blood/playdate/build.sh device`
+- Console profiling (requires an unlocked macOS session for `/Volumes/PLAYDATE` mount):
+  `python3 blood/playdate/profile.py run`
