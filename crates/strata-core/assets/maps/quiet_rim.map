@@ -46,5 +46,7 @@ N 16,3 mola_crown mola-strata
 C 27,16 rim_chest prism_biscuit:2
 C 5,16 rim_chest_2 strata_tonic:2
 S 15,26 "The Sky"
+S 16,27 "An ochre line lies along the ground here, going round a stone and starting its count again. It has measured everything between the wood and the stair, and it is not done."
 S 15,18 "Beyond the arch, the lattice holds the quiet."
 S 15,5 "Crown Basin — Mola Strata."
+S 13,3 "A word is walking the path here, letter by letter, headed for the water. Beside every footprint on it, a smaller print keeps up."
