@@ -1,0 +1,1 @@
+Package { name: "gate", deps: [Dep { name: "strata", source: .Path { path: "../core" } }], ffi: Ffi { symbols: ["gate_*"] } }

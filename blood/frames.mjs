@@ -1,0 +1,89 @@
+// Holds the device build of the gate to the console's stack: every function that can be
+// reached takes 2,000 bytes at most, and none can reach itself. Usage: frames.mjs DIR ENTRY,
+// where DIR has the Arm objects and clang's .su files. PLAYDATE.md says why.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const MOST = 2000;
+const [dir, entry] = process.argv.slice(2);
+const plain = name => name.replace(/\$[0-9a-f]{32}/, "").replace(/^blood\$(?:\w+_(?=\w+\.))?/, "");
+const files = readdirSync(dir);
+const frames = new Map();
+for (const file of files.filter(f => f.endsWith(".su"))) {
+  for (const line of readFileSync(join(dir, file), "utf8").trim().split("\n")) {
+    if (!line) continue;
+    const [where, bytes, kind] = line.split("\t");
+    assert.equal(kind, "static", `${where} has a frame of no fixed size`);
+    frames.set(where.slice(where.indexOf(":") + 1), Number(bytes));
+  }
+}
+
+// Before linking, a call shows its own function as the target and the true one in the
+// relocation on the next line. A branch with no such line means what it says.
+const calls = new Map();
+const objects = files.filter(f => f.endsWith(".o")).map(f => join(dir, f));
+const code = execFileSync("arm-none-eabi-objdump", ["-dr", "--no-show-raw-insn", ...objects], { encoding: "utf8", maxBuffer: 1 << 30 });
+let at = null;
+let said = null;
+for (const line of code.split("\n")) {
+  const reloc = line.match(/R_ARM_THM_(?:CALL|JUMP24|JUMP19|JUMP11)\s+(\S+)/);
+  if (reloc) said = reloc[1];
+  if (said) calls.get(at).add(said);
+  // clang calls through a register when it calls often. Any address taken counts as a call.
+  const taken = line.match(/R_ARM_(?:ABS32|REL32)\s+(\S+)/);
+  if (taken && frames.has(taken[1])) calls.get(at).add(taken[1]);
+  said = null;
+  if (reloc) continue;
+  const head = line.match(/^[0-9a-f]+ <(.+)>:$/);
+  if (head) {
+    at = head[1];
+    if (!calls.has(at)) calls.set(at, new Set());
+    continue;
+  }
+  // A plain branch to the top of its own function is a loop, and `bl` is a call.
+  const near = line.match(/\t(b[a-z.]*)\t[0-9a-f]+ <([^+>]+)>/);
+  if (near && (near[1] === "bl" || near[2] !== at)) said = near[2];
+}
+
+const main = [...frames.keys()].find(name => plain(name) === entry);
+assert.ok(main, `no ${entry} in ${dir}`);
+// Depth first, the hard way round, since this file may not lean on what it forbids.
+const deepest = new Map();
+const open = new Set([main]);
+const stack = [[main, [...calls.get(main)]]];
+const loops = [];
+while (stack.length) {
+  const [name, left] = stack.at(-1);
+  const next = left.pop();
+  if (next === undefined) {
+    let best = { bytes: 0, way: [] };
+    for (const to of calls.get(name) ?? []) {
+      const below = deepest.get(to);
+      if (below && below.bytes > best.bytes) best = below;
+    }
+    deepest.set(name, { bytes: (frames.get(name) ?? 0) + best.bytes, way: [name, ...best.way] });
+    open.delete(name);
+    stack.pop();
+  } else if (open.has(next)) {
+    loops.push(`${plain(name)} -> ${plain(next)}`);
+  } else if (!deepest.has(next)) {
+    open.add(next);
+    stack.push([next, [...(calls.get(next) ?? [])]]);
+  }
+}
+// The entry itself never runs on the console.
+const reached = [...deepest.keys()].filter(name => name !== main && frames.has(name));
+const wide = reached.filter(name => frames.get(name) > MOST).map(name => `${plain(name)} ${frames.get(name)}`);
+const largest = reached.sort((a, b) => frames.get(b) - frames.get(a)).slice(0, 8);
+const way = [...calls.get(main)].map(to => deepest.get(to)).sort((a, b) => b.bytes - a.bytes)[0];
+console.log(JSON.stringify({
+  functions: reached.length,
+  largest: Object.fromEntries(largest.map(name => [plain(name), frames.get(name)])),
+  deepest: way.bytes, way: way.way.map(name => `${plain(name)} ${frames.get(name) ?? "?"}`),
+  loops,
+}, null, 1));
+assert.ok(reached.length > 100 && calls.get(main).size > 3, "the entry reaches too little to judge");
+assert.deepEqual(wide, [], `over ${MOST} bytes of stack`);
+assert.deepEqual(loops, [], "a function reaches itself");

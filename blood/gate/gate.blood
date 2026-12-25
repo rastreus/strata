@@ -1,0 +1,185 @@
+// What gate.mjs asks of the core. Every answer is text or numbers laid in the caller's buffer,
+// spelled as blood/oracle spells Rust's. The core itself exports nothing.
+namespace gate
+
+/// The length written, or one less than its negative when what was written is a refusal.
+priv fn give(said: [u8], mut out: [u8], refused: bool) -> i32 {
+    for i in 0..said.len() { out[i] = said[i] }
+    let n = said.len().to_i32()
+    if refused { 0 - n - 1 } else { n }
+}
+
+priv fn give_save(s: strata.state.GameState, mut out: [u8]) -> i32 {
+    let text = std.bytes.Bytes.with_capacity(8192)
+    strata.save.write(s, mut text)
+    give(text, mut out, false)
+}
+
+/// The core takes text. A shell with bytes finds out here whether they are.
+priv fn text(raw: [u8]) -> str { std.text.from_utf8_slice(raw) catch { std.Malformed { .. } => "not UTF-8" } }
+
+/// Reads a save and writes it again, with nothing put right.
+@export("gate_copy")
+pub fn copy_save(raw: [u8], mut out: [u8]) -> i32 {
+    let kept = strata.state.GameState.blank()
+    let place = kept.view_of_mut()
+    strata.save.read(text(raw), mut place[0]) catch { strata.json.Bad { want, .. } => return give(want, mut out, true) }
+    give_save(place[0], mut out)
+}
+
+/// Opens a save as a shell would, and writes what it opened.
+@export("gate_open")
+pub fn open_save(raw: [u8], mut out: [u8]) -> i32 {
+    let kept = strata.state.GameState.blank()
+    let place = kept.view_of_mut()
+    strata.save.open(text(raw), mut place[0]) catch { strata.save.Refused { why } => return give(why, mut out, true) }
+    give_save(place[0], mut out)
+}
+
+priv fn begin(mut s: strata.state.GameState, seed: u64) {
+    s.begin(seed)
+    strata.seed.plant(mut s.run, seed)
+}
+
+/// A new run, its marks laid.
+@export("gate_new")
+pub fn new_save(seed: u64, mut out: [u8]) -> i32 {
+    let kept = strata.state.GameState.blank()
+    let place = kept.view_of_mut()
+    begin(mut place[0], seed)
+    give_save(place[0], mut out)
+}
+
+/// Four kinds of draw in turn, filling `out`.
+@export("gate_dice")
+pub fn dice(seed: u64, mut out: [u64]) {
+    let rng = strata.rng.Rng.new(seed)
+    for i in 0..out.len() {
+        let n = i.to_u32()
+        out[i] = match i % 4 {
+            0 => rng.next(),
+            1 => rng.range(n % 7, n % 40).to_u64(),
+            2 => if rng.chance(n % 104) { 1 } else { 0 },
+            _ => rng.pick(i % 9) ?? std.u64.MAX,
+        }
+    }
+}
+
+/// Small moves on a new run, two bytes to each: which, and with what.
+@export("gate_moves")
+pub fn moves(seed: u64, list: [u8], mut out: [u8]) -> i32 {
+    let kept = strata.state.GameState.blank()
+    let place = kept.view_of_mut()
+    move_all(mut place[0], seed, list)
+    give_save(place[0], mut out)
+}
+
+priv fn move_all(mut s: strata.state.GameState, seed: u64, list: [u8]) {
+    s.begin(seed)
+    let told: u32 = 0
+    for i in 0..list.len() / 2 {
+        let with = list[i * 2 + 1]
+        let n = with.to_u64()
+        let item = strata.state.ITEMS[n % 4]
+        let key = strata.state.KEY_ITEMS[n % 10]
+        match list[i * 2] % 12 {
+            0 => s.advance_beat(strata.state.BEATS[n % 12]),
+            1 => s.set_flag("flag$n"),
+            2 => s.add_key(key),
+            3 => s.remove_key(key),
+            4 => s.add_item(item, with.to_u32() % 5),
+            5 => if s.take_item(item) { told += 1 },
+            6 => s.mark_seen(with),
+            7 => s.mark_befriended(with),
+            8 => s.mark_defeated(with),
+            9 => s.heal_all(),
+            10 => s.player.hp -= 1,
+            _ => if s.has_flag("flag$n") || s.has_key(key) { told += s.item_count(item) + 1 },
+        }
+    }
+    s.turn = (s.befriend_count() * 1000 + s.seen_count()).to_u64()
+    s.step_counter = told
+    s.player.xp = s.player.xp_for_next_level()
+    s.player.pebbles = (s.player.atk() * 100 + s.player.def()).to_u32()
+}
+
+priv fn line(mut out: std.bytes.Bytes, what: str) {
+    out.push_str(what)
+    out.push_byte('\n')
+}
+
+priv fn put_species(mut out: std.bytes.Bytes, s: strata.species.Species) {
+    line(mut out, "${s.id} ${s.slug} ${s.svg_file} ${s.stratum} ${strata.species.STRATA[s.stratum.to_u64()]}")
+    line(mut out, s.name)
+    let first = strata.state.ACTS_KEYS[strata.state.place(strata.state.ACTS, s.preferred_acts[0])]
+    let then = strata.state.ACTS_KEYS[strata.state.place(strata.state.ACTS, s.preferred_acts[1])]
+    line(mut out, "${s.temperament.name()} ${s.distinctive.name()} $first $then")
+    let skill = match s.skill_kind {
+        .HealTrust => "HealTrust",
+        .Strike => "Strike",
+        .Ward => "Ward",
+        .RevealTrust => "RevealTrust",
+        .Soften => "Soften",
+    }
+    line(mut out, "${s.base_hp} ${s.base_atk} ${s.base_def} $skill")
+    line(mut out, s.skill_name)
+    line(mut out, s.field_note)
+    line(mut out, s.description)
+    line(mut out, s.inspect_hint)
+    line(mut out, s.attack_line)
+    line(mut out, s.happy_line)
+    line(mut out, s.befriend_line)
+}
+
+/// Every species row, both ways of finding one, and every rule of the distinctives.
+@export("gate_cast")
+pub fn cast(mut out: [u8]) -> i32 {
+    let text = std.bytes.Bytes.new()
+    for i in 0..strata.species.ALL_SPECIES.len() { put_species(mut text, strata.species.ALL_SPECIES[i]) }
+    for i in 0..strata.species.GALLERY_ONLY.len() { put_species(mut text, strata.species.GALLERY_ONLY[i]) }
+    for i in 0..strata.species.ALL_SPECIES.len() {
+        let found = strata.species.by_slug(strata.species.ALL_SPECIES[i].slug) ?? 99
+        line(mut text, "$found ${strata.species.by_id(i.to_u8())}")
+    }
+    line(mut text, "${strata.species.by_slug("nobody").is_none()} ${strata.species.by_id(200)}")
+    for a in strata.distinctive.DISTINCTIVES {
+        line(mut text, "${a.name()} ${a.english()} ${a.gloss()}")
+        for b in strata.distinctive.DISTINCTIVES {
+            let force = a.against(b)
+            let why = if strata.distinctive.reason(a, b) is .Some(r) { strata.distinctive.REASONS[r].why.clone() } else { "" }
+            line(mut text, "${force.key()} ${force.quarters()} ${force.of(37)} ${force.of(-7)} $why")
+        }
+    }
+    give(text, mut out, false)
+}
+
+/// Every word that belongs to a member of the state's enums.
+@export("gate_words")
+pub fn words(mut out: [u8]) -> i32 {
+    let text = std.bytes.Bytes.new()
+    for d in strata.state.DIRS {
+        let (dx, dy) = d.delta()
+        line(mut text, "${d.name()} $dx $dy")
+    }
+    for b in strata.state.BEATS {
+        line(mut text, "${b.index()} ${b.act_number()} ${b.act()} ${b.label()}")
+        line(mut text, b.question())
+        line(mut text, b.summary())
+    }
+    for a in strata.state.ABILITIES { line(mut text, "${a.name()} ${a.desc()}") }
+    for c in strata.state.CHIMES { line(mut text, c.name()) }
+    for i in strata.state.ITEMS { line(mut text, "${i.name()} ${i.desc()}") }
+    for k in strata.state.KEY_ITEMS { line(mut text, "${k.name()} ${k.desc()}") }
+    line(mut text, "${strata.seed.MAP_REVISION} ${strata.state.LESSONS}")
+    give(text, mut out, false)
+}
+
+/// Never run. A device build begins at an entry and leaves out what the entry does not reach.
+pub fn main() -> u8 {
+    let raw: [u8; 2] = b"{}"
+    let dice_out: [u64; 4] = [0; 4]
+    let out: [u8; 64] = [0; 64]
+    dice(42, mut dice_out)
+    let n = copy_save(raw, mut out) + open_save(raw, mut out) + new_save(42, mut out) + moves(42, raw, mut out)
+    if n + cast(mut out) + words(mut out) > 0 { 0 } else { 1 }
+}
