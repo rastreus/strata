@@ -108,18 +108,38 @@ test('Act I, Act II, Act III, dialogue and battle saves round-trip byte-identica
     const view = wasm.step(journey[i]);
     const idx = i + 1;
     if (wanted.has(idx)) {
-      checkpoints.push({ label: `cmd-${idx}-${view.map.id}-${view.act}`, view, save: wasm.save() });
+      checkpoints.push({
+        label: `cmd-${idx}-${view.map.id}-${view.act}`,
+        idx,
+        view,
+        save: wasm.save(),
+        nextCmd: journey[idx],
+        afterCmd: journey[idx + 1],
+      });
     }
     if (!gotDialogue && view.mode === 'dialogue' && view.dialogue.choices.length === 0 && view.map.id === 'shallows') {
       gotDialogue = true;
-      checkpoints.push({ label: `dialogue-${idx}-${view.map.id}`, view, save: wasm.save() });
+      checkpoints.push({ label: `dialogue-${idx}-${view.map.id}`, idx, view, save: wasm.save() });
     }
     if (!gotBattle && view.mode === 'battle' && view.battle.outcome === 'ongoing' && view.map.id === 'grown') {
       gotBattle = true;
-      checkpoints.push({ label: `battle-${idx}-${view.map.id}`, view, save: wasm.save() });
+      checkpoints.push({ label: `battle-${idx}-${view.map.id}`, idx, view, save: wasm.save() });
     }
   }
   assert.equal(checkpoints.length, 12, 'expected 10 act/map checkpoints + 1 dialogue + 1 battle');
+
+  // Compute oracle post-move and post-second-command saves for every overworld checkpoint.
+  const MOVE_KEYS = { Up: 'U', Right: 'R,U', Down: 'D', Left: 'L,U' };
+  for (const cp of checkpoints) {
+    if (cp.view.mode === 'overworld' && cp.nextCmd && cp.nextCmd.Move) {
+      const o = makeWasm();
+      assert.equal(o.load(cp.save), 0);
+      o.step(cp.nextCmd);
+      cp.afterNextMoveSave = o.save();
+      o.step(cp.afterCmd);
+      cp.afterTwoCmdsSave = o.save();
+    }
+  }
 
   const chrome = await launch({ root: SITE_ROOT });
   t.after(() => chrome.close());
@@ -156,19 +176,36 @@ test('Act I, Act II, Act III, dialogue and battle saves round-trip byte-identica
       assert.equal(pd1.country, true, `${cp.label}: Playdate did not render country`);
     }
 
-    // 4. Advance Playdate on non-battle/dialogue or confirm/cancel check on overworld checkpoints
-    if (cp.view.mode === 'overworld' && cIdx < 5) {
-      // Turn & step via Playdate D-pad -> save changed -> reload into fresh Chrome context
-      runPlaydate(dataDir, overwrite, 'U,SAVE');
+    // 4. Advance Playdate on every overworld checkpoint across Act I-III, reload in Chrome,
+    //    advance one more command in Chrome, persist to localStorage, and reload on Playdate.
+    if (cp.view.mode === 'overworld' && cp.afterNextMoveSave) {
+      const moveKeys = MOVE_KEYS[cp.nextCmd.Move];
+      assert.ok(moveKeys, `${cp.label}: unmapped move ${JSON.stringify(cp.nextCmd)}`);
+      runPlaydate(dataDir, overwrite, `A,${moveKeys},SAVE`);
       const pdMoved = fs.readFileSync(journeyFile, 'utf8');
+      assert.notEqual(pdMoved, afterPdSame, `${cp.label}: Playdate move did not advance save`);
+      assert.equal(pdMoved, cp.afterNextMoveSave, `${cp.label}: Playdate continuation differed from Wasm`);
+
       const page2 = await openWithSave(chrome, pdMoved);
-      const web2 = await page2.run(() => ({
-        save: StrataGame.save(),
-        stored: localStorage.getItem('strata-save-v1'),
-        mode: StrataGame.view().mode,
-      }));
-      assert.equal(web2.save, pdMoved, `${cp.label}: Chrome failed byte-identical resume from Playdate`);
+      const web2 = await page2.run(cmd => {
+        const before = StrataGame.save();
+        StrataGame.step(cmd);
+        StrataGame.persist();
+        return {
+          before,
+          after: StrataGame.save(),
+          stored: localStorage.getItem('strata-save-v1'),
+        };
+      }, cp.afterCmd);
+      assert.equal(web2.before, pdMoved, `${cp.label}: Chrome failed byte-identical resume from Playdate`);
+      assert.equal(web2.stored, web2.after, `${cp.label}: Chrome failed to persist continuation`);
+      assert.equal(web2.after, cp.afterTwoCmdsSave, `${cp.label}: Chrome continuation differed from Wasm`);
       assert.deepEqual(page2.errors, [], `${cp.label} resume`);
+
+      // Hand Chrome's continued save back to Playdate and verify byte-identical reload + save
+      fs.writeFileSync(journeyFile, web2.stored, 'utf8');
+      runPlaydate(dataDir, overwrite, 'A,SAVE');
+      assert.equal(fs.readFileSync(journeyFile, 'utf8'), web2.stored, `${cp.label}: Playdate round-trip back differed`);
     } else {
       // Fresh Chrome context loads straight from Playdate journey.json via localStorage
       const page2 = await openWithSave(chrome, afterPdSame);

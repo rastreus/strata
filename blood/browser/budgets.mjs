@@ -157,8 +157,7 @@ function parseWasmStatic(bytes) {
       [, q] = uleb(body, q);
       q += 1;
     }
-    const scanEnd = Math.min(body.length - 4, q + 32);
-    for (let k = q; k < scanEnd; k++) {
+    for (let k = q; k < body.length - 4; k++) {
       if (body[k] === 0x23) {
         const [g, nxt] = uleb(body, k + 1);
         if (g === 0 && nxt < body.length && body[nxt] === 0x41) {
@@ -168,12 +167,23 @@ function parseWasmStatic(bytes) {
             if (body[nxt2] === 0x6b && val > 0) frame = val;
             else if (body[nxt2] === 0x6a && val < 0) frame = -val;
             if (frame > 0) {
-              frameFns++;
-              if (frame > maxFrame) {
-                maxFrame = frame;
-                maxFrameFn = fi;
+              // Confirm a stack-pointer store (`global.set 0`) follows shortly after.
+              let setsSp = false;
+              const setEnd = Math.min(body.length - 1, nxt2 + 12);
+              for (let s = nxt2 + 1; s < setEnd; s++) {
+                if (body[s] === 0x24) {
+                  const [sg] = uleb(body, s + 1);
+                  if (sg === 0) { setsSp = true; break; }
+                }
               }
-              break;
+              if (setsSp) {
+                frameFns++;
+                if (frame > maxFrame) {
+                  maxFrame = frame;
+                  maxFrameFn = fi;
+                }
+                break;
+              }
             }
           }
         }
