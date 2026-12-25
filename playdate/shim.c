@@ -54,7 +54,9 @@ int store(const char *bytes, unsigned len) {
 int restore(char *bytes, unsigned capacity) {
     const struct playdate_file *fs = pd->file;
     FileStat info;
-    if (fs->stat("journey.json",&info) || info.size > 131072) return -1;
+    // Power that goes between store's two renames leaves the save before, under its other name.
+    if (fs->stat("journey.json",&info) && (fs->rename("old.tmp","journey.json") || fs->stat("journey.json",&info))) return -1;
+    if (info.size > 131072) return -1;
     if (!bytes) return info.size;
     if (capacity != info.size) return -1;
     SDFile *f = fs->open("journey.json", kFileReadData);
@@ -129,9 +131,11 @@ int eventHandler(PlaydateAPI *api, PDSystemEvent event, uint32_t arg) {
         const char *error = NULL;
 #ifdef SMOKE
         pd->file->unlink("journey.json",0); // isolated .smoke bundle only
+        pd->file->unlink("old.tmp",0);
 #endif
 #ifdef MEASURE
         pd->file->unlink("journey.json",0); // isolated .measure bundle only
+        pd->file->unlink("old.tmp",0);
         pd->system->setAutoLockDisabled(1);
         pd->system->setSerialMessageCallback(on_serial_msg);
 #endif

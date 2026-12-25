@@ -3,7 +3,13 @@
 set -eu
 sdk=${PLAYDATE_SDK_PATH:-$HOME/Developer/PlaydateSDK}
 mode=${1:-sim}
-case "$mode" in bench|sim|smoke|device|measure) ;; *) exit 2 ;; esac
+case "$mode" in bench|sim|smoke|device|measure|save) ;; *) exit 2 ;; esac
+if [ "$mode" = save ]; then
+    mkdir -p target/playdate
+    clang -O1 -Wall -fsanitize=address,undefined -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -I"$sdk/C_API" \
+      playdate/save_test.c -o target/playdate/save_test
+    exec target/playdate/save_test
+fi
 out="$PWD/target/playdate/$mode"
 src="$out/Source"
 mkdir -p "$src"

@@ -1,0 +1,108 @@
+/* The shell's own save code on a disk that loses power. sh playdate/build.sh save
+   Cuts a save off at every step it takes, and starts again. What opens then has to be a whole
+   save, the last one or the one before. On the console a rename will not write over a file,
+   whatever the SDK's notes say, so both kinds of disk are tried. */
+#include "shim.c"
+#include <setjmp.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int update(void *unused) { return 0; }
+
+static struct { char name[16]; char bytes[64]; int size; } files[4];
+static struct { int file, at; } open_one;
+static jmp_buf dark;
+static int left, over;
+
+static void step(void) { if (left-- == 0) longjmp(dark, 1); }
+static int find(const char *name) {
+    for (int i = 0; i < 4; i++) if (strcmp(files[i].name, name) == 0) return i;
+    return -1;
+}
+static SDFile *fs_open(const char *name, FileOptions mode) {
+    step();
+    int i = find(name);
+    if (mode == kFileWrite) {
+        if (i < 0) i = find("");
+        strcpy(files[i].name, name);
+        files[i].size = 0;
+    }
+    if (i < 0) return NULL;
+    open_one.file = i;
+    open_one.at = 0;
+    return (SDFile *)&open_one;
+}
+static int fs_write(SDFile *f, const void *bytes, unsigned n) {
+    int half = n / 2, i = open_one.file;
+    memcpy(files[i].bytes, bytes, half);
+    files[i].size = half;
+    step();
+    memcpy(files[i].bytes, bytes, n);
+    files[i].size = n;
+    return n;
+}
+static int fs_read(SDFile *f, void *bytes, unsigned n) {
+    memcpy(bytes, files[open_one.file].bytes, n);
+    return n;
+}
+static int fs_close(SDFile *f) { step(); return 0; }
+static int fs_stat(const char *name, FileStat *info) {
+    int i = find(name);
+    if (i < 0) return -1;
+    info->size = files[i].size;
+    return 0;
+}
+static int fs_unlink(const char *name, int all) {
+    step();
+    int i = find(name);
+    if (i < 0) return -1;
+    files[i].name[0] = 0;
+    return 0;
+}
+static int fs_rename(const char *from, const char *to) {
+    step();
+    int i = find(from), j = find(to);
+    if (i < 0 || (j >= 0 && !over)) return -1;
+    if (j >= 0) files[j].name[0] = 0;
+    strcpy(files[i].name, to);
+    return 0;
+}
+
+int main(void) {
+    struct playdate_file fs = { .open = fs_open, .write = fs_write, .read = fs_read, .close = fs_close,
+                                .stat = fs_stat, .unlink = fs_unlink, .rename = fs_rename };
+    PlaydateAPI api = { .file = &fs };
+    const char *saves[] = { "the first save", "a second save, longer" };
+    int cuts = 0, lost = 0;
+    pd = &api;
+    for (over = 0; over < 2; over++) {
+        for (volatile int cut = 0, whole = 0; !whole; cut++) {
+            memset(files, 0, sizeof files);
+            left = 1 << 20;
+            if (!store(saves[0], strlen(saves[0]))) return puts("the first save failed"), 1;
+            left = cut;
+            if (setjmp(dark) == 0) {
+                if (!store(saves[1], strlen(saves[1]))) return puts("the second save failed"), 1;
+                whole = 1;
+            }
+            left = 1 << 20;
+            char got[64];
+            int n = restore(NULL, 0);
+            int fits = n > 0 && n < (int)sizeof got && restore(got, n) == n;
+            int last = fits && n == (int)strlen(saves[1]) && memcmp(got, saves[1], n) == 0;
+            int before = fits && n == (int)strlen(saves[0]) && memcmp(got, saves[0], n) == 0;
+            if (!last && (whole || !before)) {
+                lost++;
+                printf("lost: renames %s, cut at step %d\n", over ? "write over" : "will not write over", cut);
+            }
+            /* And the next save has to work from there. */
+            if (!store(saves[1], strlen(saves[1])) || restore(NULL, 0) != (int)strlen(saves[1])) {
+                lost++;
+                printf("stuck: cut at step %d\n", cut);
+            }
+            cuts += !whole;
+        }
+    }
+    printf("{\"cuts\":%d,\"lost\":%d}\n", cuts, lost);
+    return lost != 0;
+}
