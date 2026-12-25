@@ -48,6 +48,7 @@ function tell(command) {
   return JSON.parse(told("view"));
 }
 wasm.game_init(42, 0);
+const opening = process.argv[5] === "opening";
 const trace = JSON.parse(readFileSync(traceFile, "utf8"));
 let was = JSON.parse(told("view"));
 const walked = [], maps = new Map(), kinds = [];
@@ -62,6 +63,7 @@ for (const command of trace) {
     maps.set(now.map.id, now.map);
     if (kind === "a step" && (was.player_x !== now.player_x || was.player_y !== now.player_y)) walked.push({ now, way: command.Move });
   }
+  if (opening && walked.length) break;
   was = now;
 }
 wasm.game_save_prepare();
@@ -243,6 +245,16 @@ function stage(now) {
     }
   }
   return { met, busy, barred, extras };
+}
+
+// Share the survey, cuts and packed figures without making the cartridge
+// depend on any reference pixels or on the rest of the journey.
+if (opening) {
+  const { pack } = await import("../../playdate/art.mjs");
+  const { now } = walked[0];
+  pack({ out, now, own: worldAt(now.map, now.abilities), stage, stand, figureAt,
+    drawnOf, Country, put, parts, record });
+  process.exit(0);
 }
 
 /* ---------- The pictures ---------- */
