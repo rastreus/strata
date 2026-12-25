@@ -1,11 +1,11 @@
+//! The browser's shell, up to the door: the seam as numbers and text for JavaScript.
 use std::cell::RefCell;
 use std::slice;
 
-use strata_core::view::ViewWriter;
-use strata_core::{Command, Game};
+use strata_core::seam::{Command, Session, ViewWriter};
 
 struct WasmHost {
-    game: Option<Game>,
+    game: Option<Session>,
     writer: ViewWriter,
     view_buf: String,
     save_buf: String,
@@ -13,8 +13,8 @@ struct WasmHost {
 }
 
 impl WasmHost {
-    fn show(&mut self, g: Game) {
-        self.writer.write_json(&g.state, g.world, &mut self.view_buf);
+    fn show(&mut self, g: Session) {
+        self.writer.write(&g, &mut self.view_buf);
         self.game = Some(g);
     }
 }
@@ -51,7 +51,7 @@ pub extern "C" fn game_init(seed_lo: u32, seed_hi: u32) {
     let seed = (seed_lo as u64) | ((seed_hi as u64) << 32);
     HOST.with(|h| {
         let mut h = h.borrow_mut();
-        h.show(Game::new(seed));
+        h.show(Session::new(seed));
         h.events_buf = "{\"sounds\":[],\"events\":[]}".to_string();
     });
 }
@@ -72,9 +72,9 @@ pub unsafe extern "C" fn game_step(ptr: *const u8, len: usize) -> i32 {
         let WasmHost { game: Some(g), writer, view_buf, events_buf, .. } = &mut *h else {
             return -3;
         };
-        let res = g.step(cmd);
+        let res = g.tell(cmd);
         *events_buf = serde_json::to_string(&res).unwrap_or_else(|_| "{}".to_string());
-        writer.write_json(&g.state, g.world, view_buf);
+        writer.write(g, view_buf);
         0
     })
 }
@@ -104,7 +104,7 @@ pub extern "C" fn game_save_prepare() -> usize {
     HOST.with(|h| {
         let mut h = h.borrow_mut();
         if let Some(g) = h.game.as_ref() {
-            h.save_buf = g.to_save_json();
+            h.save_buf = g.save();
             h.save_buf.len()
         } else {
             h.save_buf.clear();
@@ -126,7 +126,7 @@ pub unsafe extern "C" fn game_load(ptr: *const u8, len: usize) -> i32 {
     let Ok(raw) = std::str::from_utf8(bytes) else {
         return -1;
     };
-    let Ok(g) = Game::from_save_json(raw) else {
+    let Ok(g) = Session::open(raw) else {
         return -2;
     };
     HOST.with(|h| {

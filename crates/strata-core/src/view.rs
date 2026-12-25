@@ -8,8 +8,7 @@ use crate::graph;
 use crate::raising::{lead, LESSONS};
 use crate::species::{species_by_id, species_by_slug, ALL_SPECIES};
 use crate::state::{
-    Ability, ActKind, BattleOutcome, Chime, Companion, Decision, GameState, Heard, ItemKind, KeyItem,
-    MarkState, Mode, Mood, StoryBeat,
+    Ability, ActKind, BattleOutcome, Chime, Companion, GameState, ItemKind, KeyItem, Mode, StoryBeat,
 };
 use crate::world::World;
 
@@ -284,7 +283,7 @@ pub fn build_view(state: &GameState, world: &World) -> GameView {
     )
 }
 
-fn entity_views(state: &GameState, world: &World, map: &crate::world::MapDef) -> Vec<MapEntityView> {
+pub(crate) fn entity_views(state: &GameState, world: &World, map: &crate::world::MapDef) -> Vec<MapEntityView> {
     let mut entities = Vec::new();
     for npc in folk::people(state, map) {
         let Some(sp) = npc.species_id.map(species_by_id) else {
@@ -380,7 +379,7 @@ fn entity_views(state: &GameState, world: &World, map: &crate::world::MapDef) ->
     entities
 }
 
-fn tile_rows(state: &GameState, map: &crate::world::MapDef) -> Vec<String> {
+pub(crate) fn tile_rows(state: &GameState, map: &crate::world::MapDef) -> Vec<String> {
     let mut rows = Vec::with_capacity(map.height as usize);
     for y in 0..map.height {
         let mut row = String::with_capacity(map.width as usize);
@@ -392,11 +391,11 @@ fn tile_rows(state: &GameState, map: &crate::world::MapDef) -> Vec<String> {
     rows
 }
 
-fn companion_views(list: &[Companion]) -> Vec<CompanionView> {
+pub(crate) fn companion_views(list: &[Companion]) -> Vec<CompanionView> {
     list.iter().map(companion_view).collect()
 }
 
-fn item_views(state: &GameState) -> Vec<ItemView> {
+pub(crate) fn item_views(state: &GameState) -> Vec<ItemView> {
     ItemKind::ALL
         .iter()
         .map(|&it| ItemView {
@@ -413,7 +412,7 @@ fn beat_closed(state: &GameState, beat: StoryBeat) -> bool {
         && (beat != state.current_beat || state.has_flag("elixir_returned"))
 }
 
-fn beat_line(state: &GameState) -> &'static str {
+pub(crate) fn beat_line(state: &GameState) -> &'static str {
     // Let Portitor say it first.
     if state.mode == Mode::Title || state.dialogue.as_ref().is_some_and(|d| d.id == "crossing") {
         ""
@@ -424,7 +423,7 @@ fn beat_line(state: &GameState) -> &'static str {
     }
 }
 
-fn beat_views(state: &GameState) -> Vec<BeatView> {
+pub(crate) fn beat_views(state: &GameState) -> Vec<BeatView> {
     StoryBeat::ALL
         .iter()
         .map(|&b| {
@@ -442,7 +441,7 @@ fn beat_views(state: &GameState) -> Vec<BeatView> {
         .collect()
 }
 
-fn thread_views(state: &GameState, world: &World) -> Vec<ThreadView> {
+pub(crate) fn thread_views(state: &GameState, world: &World) -> Vec<ThreadView> {
     use graph::ThreadStatus;
     // Decision 13: the threads gather only on the stair, so the shape arrives
     // late for everyone. Until then no save shows which threads belong together,
@@ -495,7 +494,7 @@ fn thread_views(state: &GameState, world: &World) -> Vec<ThreadView> {
         .collect()
 }
 
-fn decision_views(state: &GameState) -> Vec<DecisionView> {
+pub(crate) fn decision_views(state: &GameState) -> Vec<DecisionView> {
     graph::journal(state)
         .into_iter()
         .map(|(place, choice, unpicked)| DecisionView {
@@ -506,7 +505,7 @@ fn decision_views(state: &GameState) -> Vec<DecisionView> {
         .collect()
 }
 
-fn bestiary_items(state: &GameState) -> Vec<BestiaryItemView> {
+pub(crate) fn bestiary_items(state: &GameState) -> Vec<BestiaryItemView> {
     ALL_SPECIES
         .iter()
         .map(|sp| {
@@ -528,334 +527,8 @@ fn bestiary_items(state: &GameState) -> Vec<BestiaryItemView> {
         .collect()
 }
 
-fn roads_mask(c: &Companion) -> u8 {
-    let mut mask = 0u8;
-    for &r in &c.roads {
-        mask |= 1u8 << (r as u8);
-    }
-    mask
-}
-
-struct CompanionKey {
-    species_id: u8,
-    level: u32,
-    bond_xp: u32,
-    hp: i32,
-    max_hp: i32,
-    mood: Mood,
-    lessons: [u32; 3],
-    roads: u8,
-    met_in: String,
-}
-
-impl CompanionKey {
-    fn from(c: &Companion) -> Self {
-        Self {
-            species_id: c.species_id,
-            level: c.level,
-            bond_xp: c.bond_xp,
-            hp: c.hp,
-            max_hp: c.max_hp,
-            mood: c.mood,
-            lessons: c.lessons,
-            roads: roads_mask(c),
-            met_in: c.met_in.clone(),
-        }
-    }
-
-    fn matches(&self, c: &Companion) -> bool {
-        self.species_id == c.species_id
-            && self.level == c.level
-            && self.bond_xp == c.bond_xp
-            && self.hp == c.hp
-            && self.max_hp == c.max_hp
-            && self.mood == c.mood
-            && self.lessons == c.lessons
-            && self.roads == roads_mask(c)
-            && self.met_in == c.met_in
-    }
-}
-
-fn companions_match(cached: Option<&[CompanionKey]>, live: &[Companion]) -> bool {
-    cached.is_some_and(|k| k.len() == live.len() && k.iter().zip(live).all(|(a, b)| a.matches(b)))
-}
-
-struct EntitiesKey {
-    seed: u64,
-    pebbles: u32,
-    fights: u32,
-    chimes: u8,
-    keys: u16,
-    tallies: [i32; 5],
-    kith: Vec<u8>,
-    echo: Option<String>,
-    closed: Vec<String>,
-    standing: Vec<(String, i32)>,
-    marks: Vec<MarkState>,
-    scene: (Option<folk::Now>, u8, Option<(i32, i32)>),
-}
-
-impl EntitiesKey {
-    fn chimes_mask(state: &GameState) -> u8 {
-        let mut m = 0u8;
-        for &c in &state.player.chimes {
-            m |= 1u8 << (c as u8);
-        }
-        m
-    }
-
-    fn keys_mask(state: &GameState) -> u16 {
-        let mut m = 0u16;
-        for &k in &state.player.key_items {
-            m |= 1u16 << (k as u16);
-        }
-        m
-    }
-
-    fn tallies(state: &GameState) -> [i32; 5] {
-        graph::Lean::ALL.map(|l| graph::tally(state, l))
-    }
-
-    fn from(state: &GameState) -> Self {
-        Self {
-            seed: state.seed,
-            pebbles: state.player.pebbles,
-            fights: state.battles_won_fight,
-            chimes: Self::chimes_mask(state),
-            keys: Self::keys_mask(state),
-            tallies: Self::tallies(state),
-            kith: state.run.kith.clone(),
-            echo: state.run.echo.clone(),
-            closed: state.run.closed.iter().cloned().collect(),
-            standing: state
-                .run
-                .standing
-                .iter()
-                .map(|(k, &v)| (k.clone(), v))
-                .collect(),
-            marks: state.run.marks.clone(),
-            scene: folk::scene(state),
-        }
-    }
-
-    fn matches(&self, state: &GameState) -> bool {
-        self.seed == state.seed
-            && self.pebbles == state.player.pebbles
-            && self.fights == state.battles_won_fight
-            && self.chimes == Self::chimes_mask(state)
-            && self.keys == Self::keys_mask(state)
-            && self.tallies == Self::tallies(state)
-            && self.kith == state.run.kith
-            && self.echo == state.run.echo
-            && self.closed.len() == state.run.closed.len()
-            && self.closed.iter().eq(state.run.closed.iter())
-            && self.standing.len() == state.run.standing.len()
-            && self
-                .standing
-                .iter()
-                .zip(state.run.standing.iter())
-                .all(|((ak, av), (bk, bv))| ak == bk && av == bv)
-            && self.marks == state.run.marks
-            && self.scene == folk::scene(state)
-    }
-}
-
-/// Writes the view's JSON for the browser, which asks for it after every step.
-/// Most of it (the Bestiary, Sanctuary, journal decisions, beats, map tiles and
-/// entities, party, flags, items) changes rarely, so each section's JSON is kept
-/// by value and spliced into the live frame's skeleton.
-#[derive(Default)]
-pub struct ViewWriter {
-    tiles_key: Option<(String, usize, usize, u8)>,
-    tiles_json: String,
-    entities_key: Option<EntitiesKey>,
-    entities_json: String,
-    party_key: Option<Vec<CompanionKey>>,
-    party_json: String,
-    sanctuary_key: Option<Vec<CompanionKey>>,
-    sanctuary_json: String,
-    items_key: Option<[u32; 4]>,
-    items_json: String,
-    beats_key: Option<(u8, u16, &'static str)>,
-    beats_json: String,
-    bestiary_key: Option<[u8; 64]>,
-    bestiary_json: String,
-    flags_key: Option<Vec<String>>,
-    flags_json: String,
-    decisions_key: Option<Vec<Decision>>,
-    decisions_json: String,
-    threads_key: Option<(u64, alloc::collections::BTreeSet<String>, Vec<Heard>, u8)>,
-    threads_json: String,
-}
-
-/// Holds each kept section's place. JSON leaves DEL as it is, so it can be found by its byte.
-const PLACE: &str = "\u{7f}";
-
-impl ViewWriter {
-    /// Exactly what `Game::view_json` returns, written into a reused buffer.
-    pub fn write_json(&mut self, state: &GameState, world: &World, out: &mut String) {
-        let map = world.map(&state.player.map_id);
-        let tptr = map.tiles.as_ptr() as usize;
-        let tlen = map.tiles.len();
-        let tiles_dirty = self
-            .tiles_key
-            .as_ref()
-            .is_none_or(|(id, p, l, laid)| id != &map.id || *p != tptr || *l != tlen || *laid != state.run.planks);
-        if tiles_dirty {
-            self.tiles_key = Some((map.id.clone(), tptr, tlen, state.run.planks));
-            self.tiles_json = to_json(&tile_rows(state, map));
-        }
-
-        let party_dirty = !companions_match(self.party_key.as_deref(), &state.party);
-        if party_dirty {
-            self.party_key = Some(state.party.iter().map(CompanionKey::from).collect());
-            self.party_json = to_json(&companion_views(&state.party));
-        }
-
-        if !companions_match(self.sanctuary_key.as_deref(), &state.sanctuary) {
-            self.sanctuary_key = Some(state.sanctuary.iter().map(CompanionKey::from).collect());
-            self.sanctuary_json = to_json(&companion_views(&state.sanctuary));
-        }
-
-        let counts = [
-            state.item_count(ItemKind::SaltBiscuit),
-            state.item_count(ItemKind::PrismBiscuit),
-            state.item_count(ItemKind::Tidestone),
-            state.item_count(ItemKind::StrataTonic),
-        ];
-        let items_dirty = self.items_key != Some(counts);
-        if items_dirty {
-            self.items_key = Some(counts);
-            self.items_json = to_json(&item_views(state));
-        }
-
-        let mut beat_mask = 0u16;
-        for &b in &state.visited_beats {
-            beat_mask |= 1u16 << b.index();
-        }
-        let bkey = (state.current_beat.index(), beat_mask, beat_line(state));
-        if self.beats_key != Some(bkey) {
-            self.beats_key = Some(bkey);
-            self.beats_json = to_json(&beat_views(state));
-        }
-
-        let mut marks = [0u8; 64];
-        for (&id, e) in &state.bestiary {
-            if let Some(slot) = marks.get_mut(id as usize) {
-                *slot = e.seen as u8 | (e.befriended as u8) << 1 | (e.defeated as u8) << 2;
-            }
-        }
-        let bestiary_dirty = self.bestiary_key != Some(marks);
-        if bestiary_dirty {
-            self.bestiary_key = Some(marks);
-            self.bestiary_json = to_json(&bestiary_items(state));
-        }
-
-        let flags_dirty = self
-            .flags_key
-            .as_deref()
-            .is_none_or(|k| k.len() != state.flags.len() || !k.iter().eq(state.flags.iter()));
-        if flags_dirty {
-            let flags: Vec<String> = state.flags.iter().cloned().collect();
-            self.flags_json = to_json(&flags);
-            self.flags_key = Some(flags);
-        }
-
-        if tiles_dirty
-            || party_dirty
-            || items_dirty
-            || bestiary_dirty
-            || flags_dirty
-            || self.entities_key.as_ref().is_none_or(|k| !k.matches(state))
-        {
-            self.entities_key = Some(EntitiesKey::from(state));
-            self.entities_json = to_json(&entity_views(state, world, map));
-        }
-
-        let changed = self.decisions_key.as_deref() != Some(state.run.decisions.as_slice());
-        if changed {
-            self.decisions_key = Some(state.run.decisions.clone());
-            self.decisions_json = to_json(&decision_views(state));
-        }
-
-        // Threads share the decisions key. A closed keeper, a different deal,
-        // something said, or the stair opening (which gathers the threads) can
-        // also change the page without a single decision.
-        if changed || self.threads_key.as_ref().is_none_or(|(seed, closed, heard, act)| {
-            *seed != state.seed
-                || *closed != state.run.closed
-                || *heard != state.run.heard
-                || *act != state.current_beat.act_number()
-        }) {
-            self.threads_key = Some((
-                state.seed,
-                state.run.closed.clone(),
-                state.run.heard.clone(),
-                state.current_beat.act_number(),
-            ));
-            self.threads_json = to_json(&thread_views(state, world));
-        }
-
-        let json = to_json(&view_with(
-            state, world, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE, PLACE,
-        ));
-
-        let slots = [
-            ("\"tiles\":\"", self.tiles_json.as_str()),
-            ("\"entities\":\"", self.entities_json.as_str()),
-            ("\"party\":\"", self.party_json.as_str()),
-            ("\"sanctuary\":\"", self.sanctuary_json.as_str()),
-            ("\"items\":\"", self.items_json.as_str()),
-            ("\"beats\":\"", self.beats_json.as_str()),
-            ("\"bestiary\":\"", self.bestiary_json.as_str()),
-            ("\"flags\":\"", self.flags_json.as_str()),
-            ("\"decisions\":\"", self.decisions_json.as_str()),
-            ("\"threads\":\"", self.threads_json.as_str()),
-        ];
-
-        let total: usize = json.len() + slots.iter().map(|(_, v)| v.len()).sum::<usize>();
-        out.clear();
-        if out.capacity() < total {
-            out.reserve(total - out.len());
-        }
-        let bytes = json.as_bytes();
-        let mut pos = 0;
-        for (key, value) in slots {
-            // A save can carry any text, but never this key: its quotes would be escaped.
-            let mut scan = pos;
-            let at = loop {
-                let off = bytes[scan..]
-                    .iter()
-                    .position(|&b| b == 0x7f)
-                    .expect("a view has every kept section");
-                let hit = scan + off;
-                if bytes[pos..hit].ends_with(key.as_bytes()) {
-                    break hit;
-                }
-                scan = hit + 1;
-            };
-            // Plain copies: replace_range goes byte by byte when built for size.
-            out.push_str(&json[pos..at - 1]);
-            out.push_str(value);
-            pos = at + 2;
-        }
-        out.push_str(&json[pos..]);
-    }
-
-    /// Exactly what `Game::view_json` returns.
-    pub fn json(&mut self, state: &GameState, world: &World) -> String {
-        let mut whole = String::new();
-        self.write_json(state, world, &mut whole);
-        whole
-    }
-}
-
-fn to_json(value: &impl Serialize) -> String {
-    serde_json::to_string(value).expect("a view is always JSON")
-}
-
 #[allow(clippy::too_many_arguments)]
-fn view_with<T, E, C, I, Bt, Bs, F, D, Th>(
+pub(crate) fn view_with<T, E, C, I, Bt, Bs, F, D, Th>(
     state: &GameState,
     world: &World,
     tiles: T,
@@ -1099,43 +772,4 @@ fn view_with<T, E, C, I, Bt, Bs, F, D, Th>(
 /// Asks the real conversation code, without mutating `state`, whether it would offer more.
 pub fn beckons(state: &GameState, npc_id: &str) -> bool {
     preview_npc_dialogue(state, npc_id).is_some_and(|(_, active)| active.is_some())
-}
-
-pub fn render_ascii(state: &GameState, world: &World) -> String {
-    let map = world.map(&state.player.map_id);
-    let mut out = String::new();
-    out.push_str(&format!(
-        "[{} — {}] HP {}/{} SP {}/{} Lv {} | Beat {}{}: {}\n",
-        map.region,
-        map.name,
-        state.player.hp,
-        state.player.max_hp,
-        state.player.sp,
-        state.player.max_sp,
-        state.player.level,
-        state.current_beat.index(),
-        if state.current_beat.act_number() == 3 { "/12" } else { "" },
-        beat_line(state)
-    ));
-    for y in 0..map.height {
-        for x in 0..map.width {
-            if x == state.player.x && y == state.player.y {
-                out.push('@');
-            } else if folk::person_at(state, map, x, y).is_some() {
-                out.push('N');
-            } else if graph::mark_at(state, x, y).is_some() {
-                out.push('?');
-            } else if let Some(c) = map.chest_at(x, y) {
-                if !state.has_flag(&c.id) {
-                    out.push('C');
-                } else {
-                    out.push(map.tile(x, y).to_char());
-                }
-            } else {
-                out.push(folk::tile(state, map, x, y).to_char());
-            }
-        }
-        out.push('\n');
-    }
-    out
 }

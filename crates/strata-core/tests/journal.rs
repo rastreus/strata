@@ -1,6 +1,6 @@
 use strata_core::graph::{graph, seed};
 use strata_core::state::Decision;
-use strata_core::view::ViewWriter;
+use strata_core::json::ViewWriter;
 use strata_core::{Game, StoryBeat};
 
 #[test]

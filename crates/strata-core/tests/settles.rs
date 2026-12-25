@@ -69,7 +69,7 @@ fn the_threads_gather_only_on_the_stair() {
 fn the_kept_page_turns_over_when_the_stair_opens() {
     let mut g = with_tied_letter();
     let kept = g.to_save_json(); // a save made before the stair
-    let mut writer = strata_core::view::ViewWriter::default();
+    let mut writer = strata_core::json::ViewWriter::default();
     let mut before = String::new();
     writer.write_json(&g.state, g.world, &mut before);
     assert!(!before.contains("gather"));

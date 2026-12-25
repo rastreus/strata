@@ -9,7 +9,7 @@ use strata_core::folk::{self, HOUR};
 use strata_core::graph::{self, graph, Anchor, Effect, Target, Thread, ThreadStatus};
 use strata_core::raising;
 use strata_core::state::{Companion, Heard};
-use strata_core::view::ViewWriter;
+use strata_core::json::ViewWriter;
 use strata_core::{Chime, Distinctive, Game, GameState, ALL_SPECIES};
 
 fn mark_map(hub: &str) -> &'static str {

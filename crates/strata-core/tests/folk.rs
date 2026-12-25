@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use strata_core::folk::{self, HOUR, PLANKS};
 use strata_core::graph::seed::mark_ground;
-use strata_core::view::ViewWriter;
+use strata_core::json::ViewWriter;
 use strata_core::{species_by_slug, Ability, Command, Dir, Event, Game, Mode, TileKind, World};
 
 const WEDDING: u32 = HOUR;

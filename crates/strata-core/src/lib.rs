@@ -15,12 +15,15 @@ pub mod distinctive;
 pub mod doorstep;
 pub mod folk;
 pub mod graph;
+pub mod json;
+mod kept;
 mod once;
 pub mod pilot;
 pub mod raising;
 pub mod rng;
 mod roads;
 mod save;
+pub mod seam;
 pub mod species;
 pub mod state;
 pub mod step;
@@ -37,7 +40,7 @@ pub use state::{
 };
 pub use step::{step_game, Command};
 pub use told::{Cue, Event, StepResult};
-pub use view::{build_view, render_ascii, GameView};
+pub use view::{build_view, GameView};
 pub use world::{TileKind, World};
 
 pub struct Game {
@@ -68,14 +71,6 @@ impl Game {
 
     pub fn view(&self) -> GameView {
         build_view(&self.state, self.world)
-    }
-
-    pub fn view_json(&self) -> String {
-        serde_json::to_string(&self.view()).unwrap_or_else(|_| "{}".to_string())
-    }
-
-    pub fn render_ascii(&self) -> String {
-        render_ascii(&self.state, self.world)
     }
 
     pub fn to_save_json(&self) -> String {
@@ -366,7 +361,7 @@ mod tests {
     /// one says, on a run and when another game takes its place.
     #[test]
     fn the_kept_view_is_the_fresh_view() {
-        let mut writer = view::ViewWriter::default();
+        let mut writer = json::ViewWriter::default();
         let mut same = |g: &Game| assert_eq!(writer.json(&g.state, &g.world), g.view_json());
         let mut pilot = pilot::Pilot::new(7, pilot::Profile::Befriend);
         pilot.run().unwrap();
