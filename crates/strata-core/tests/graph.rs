@@ -198,11 +198,14 @@ fn text_fits_the_box_and_the_house_style() {
             fits(&p.line, 215, &format!("{}:part:{}", t.id, p.nature.name()));
         }
     }
+    for g in &graph().gathers {
+        fits(&g.line, 215, &format!("gather:{}", g.id));
+    }
     for (h, n, i, c) in choices() {
         fits(&c.label, 56, &at(h, n, i));
     }
     for e in &graph().endings {
-        for l in e.homecoming.iter().chain(&e.close).chain([&e.hum]) {
+        for l in e.homecoming.iter().chain(&e.close).chain([&e.hum, &e.takes]) {
             fits(l, 215, &e.id);
         }
     }

@@ -393,6 +393,7 @@ fn parse_block(graph: &mut Graph, block: &[(usize, &str)]) -> Result<(), (usize,
                 hum: String::new(),
                 homecoming: Vec::new(),
                 close: Vec::new(),
+                takes: String::new(),
                 echo: String::new(),
             };
             for &(n, line) in body {
@@ -405,9 +406,13 @@ fn parse_block(graph: &mut Graph, block: &[(usize, &str)]) -> Result<(), (usize,
                     "hum" => e.hum = v.to_string(),
                     "home" => e.homecoming.push(v.to_string()),
                     "close" => e.close.push(v.to_string()),
+                    "takes" if e.takes.is_empty() => e.takes = v.to_string(),
                     "echo" => e.echo = v.to_string(),
                     _ => return Err((n, format!("unknown ending line '{k}'"))),
                 }
+            }
+            if e.takes.chars().count() > 215 || e.takes.ends_with('?') {
+                return Err((n0, format!("the ending {} takes up too much", e.id)));
             }
             graph.endings.push(e);
         }

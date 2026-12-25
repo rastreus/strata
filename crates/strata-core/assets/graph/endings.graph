@@ -10,6 +10,7 @@ home "Somebody has to do the sleeping," she tells the village. "They offered. It
 close She wears your scarf now, and walks the pier each morning asking after everyone's knees.
 close You sleep in the Crown Basin, warm to the ears. The tide comes in when you breathe out.
 close Any night you like, you can trade back. Neither of you has mentioned it.
+takes Everything you found out on the way is tucked in at the foot of the bed.
 echo 'Day 412: slept wonderfully. Somebody has been wearing my boots.'
 
 @ending bell
@@ -22,6 +23,7 @@ home Mola Strata is awake. She has been awake since you hit the Chord, and she i
 close She woke because you would not let her sleep. The layers move again, a little faster than before.
 close Nobody in Tide Village naps at noon now. The boats go out early. The bell never quite stops.
 close Some mornings she surfaces off the pier and looks at you, and you look back, and neither of you is sorry.
+takes Everything you tied down on the way came up ringing.
 echo 'Day 9: my hand still rings.'
 
 @ending quiet
@@ -34,6 +36,7 @@ home Out past the pier one great eye is open. She is awake. She is only listenin
 close She woke and said nothing, and nothing turned out to be what the layers had been waiting to hear.
 close The waves break in Tide Village without a sound now. Children have learned to hear them anyway.
 close You are asked, sometimes, what you did up there. You leave the question where it is.
+takes Everything you found out is keeping, quietly, with the rest of what is here.
 echo 'Day    :                                   .'
 
 @ending loan
@@ -46,6 +49,7 @@ home "Half of each day," says Mola Strata from the deep water. "That was the bar
 close You promised something to everyone, and she has agreed to pay it for you, in water, a little at a time.
 close So the sea goes out twice a day to settle your accounts, and twice a day it comes home with the change.
 close The village had never seen a low tide before. They have found the most remarkable things down there.
+takes Everything you found out went into the tide's ledger, on your side of the line.
 echo 'Day 30: low tide again at noon. I believe we are nearly paid up with the crabs.'
 
 @ending chord
@@ -57,4 +61,5 @@ home Mola Strata watches calmly from the deep water. The strata are awake.
 close You listened until she had something to wake for. All four chimes hold, and she hums the fifth part.
 close The tide returns to Tide Village, carrying light, salt, and every friend you met.
 close Thank you for listening to the quiet.
+takes Everything you found out came home with you, and it hums.
 echo 'Day 1, again: drew a sunfish. This time it hummed.'

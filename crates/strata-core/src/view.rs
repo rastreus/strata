@@ -1062,11 +1062,21 @@ fn view_with<T, E, C, I, Bt, Bs, F, D, Th>(
             .ending
             .as_deref()
             .and_then(|id| graph::graph().ending(id))
-            .map(|e| EndingView {
-                id: &e.id,
-                title: &e.title,
-                lines: e.close.clone(),
-                total: graph::graph().endings.len(),
+            .map(|e| {
+                let mut lines = e.close.clone();
+                // Each ending takes up what was tied, and leaves out, kindly,
+                // what was not. Nothing is summed, and an empty page stays empty.
+                if graph::threads(state).iter().any(|f| f.tied.is_some()) {
+                    if !e.takes.is_empty() {
+                        lines.push(e.takes.clone());
+                    }
+                }
+                EndingView {
+                    id: &e.id,
+                    title: &e.title,
+                    lines,
+                    total: graph::graph().endings.len(),
+                }
             }),
     }
 }

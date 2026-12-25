@@ -272,6 +272,9 @@ pub struct Ending {
     pub homecoming: Vec<String>,
     /// The closing text on the ending screen.
     pub close: Vec<String>,
+    /// Taking up what was tied, in the ending's own voice. Shown when the run
+    /// tied a thread, and never a count, and never the ones that went by.
+    pub takes: String,
     /// What the Tide Journal says at the start of the next run.
     pub echo: String,
 }
