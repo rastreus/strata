@@ -2,7 +2,6 @@
 resolver = "2"
 members = [
     "crates/strata-core",
-    "crates/strata-wasm",
     "crates/strata-cli",
 ]
 
@@ -16,7 +15,7 @@ strip = true
 [profile.dev]
 opt-level = 2
 
-# Native pilots and CLI benchmarks favour speed. Keep browser release small.
+# Native pilots and CLI benchmarks favour speed.
 [profile.speed]
 inherits = "release"
 opt-level = 3

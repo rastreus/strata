@@ -39,7 +39,7 @@ The Rust CLI and core supply the reference runs and the source tables.
 
 - `blood/browser/` holds a session behind `web/strata-wasm.js`. The build puts
   the whole engine in `web/strata.wasm`.
-- `Cargo.toml` and `Cargo.lock` govern `crates/strata-core`, `crates/strata-cli` and `crates/strata-wasm`.
+- `Cargo.toml` and `Cargo.lock` govern `crates/strata-core` and `crates/strata-cli`.
 - `index.html` loads the shell in `web/`, including `web/strata.css` and `web/strata.wasm`.
   The eighty SVGs stay at the root, one copy each: their filenames are the names the engine
   returns, and both Bestiaries, the country page and the views read the same files.
