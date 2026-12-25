@@ -43,7 +43,7 @@ title The Stair That Goes On Down
 * Tap the rail to keep your place -> count_check
 * Pause halfway through the breath -> count_check
 :count_check
-> The extra step settles sheepishly back into the shadow behind your boots.
+> The extra step settles back, sheepishly, behind your boots. Far overhead a well says "HELLO?" The sound of you has got there already, with the rest of you still on the way down.
 * Say forty-two, to get ahead of it -> end {strike+1, xp+18}
 * Wish it goodnight -> end {rest+1, xp+12}
 :back
@@ -397,7 +397,7 @@ keep Let it sleep
 * Let your shoulders settle heavy -> lie_check
 * Hold on to one pine scent -> lie_check
 :lie_check
-> Nothing hurries anywhere in the moss; even the rocks below seem glad of the warmth.
+> Nothing hurries anywhere in the moss. The rocks underneath are as warm as a kettle, and warmer the further down you lean.
 * Go deeper -> deeper {rest+1}
 * Wake up gently -> end {heal, xp+16}
 :deeper

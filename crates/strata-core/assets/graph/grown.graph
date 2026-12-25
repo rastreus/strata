@@ -454,7 +454,7 @@ keep Sip and go
 * Stir once clockwise with a twig -> recipe_check
 * Smell the bitter steam politely -> recipe_check
 :recipe_check
-> The young caps crowd round your bootlaces, watching whether the lid rattles twice before settling.
+> The steam comes up as far as your face, and so do a few loose spores. "They like to see who it is," says Agaricus Jasper, and lets them.
 * Lend it some of yours -> end {rest+1, item:prism_biscuit+1}
 * Say you are out too -> end {bargain+1, item:salt_biscuit+2}
 :jam

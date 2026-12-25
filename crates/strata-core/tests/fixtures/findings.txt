@@ -1,0 +1,59 @@
+# Where each thread is tied, and the words of that scene which show its finding.
+# thread | hub/node/answers | words | words ...
+# The suite looks for every phrase in what the player is reading at that moment: the
+# conversation the answer belongs to, the answer, and what is said back to it.
+# A thread whose tying scene has no such words is not found there. Tie it to a scene
+# that does, write the finding into that scene, or cut it.
+letter | writing_desk/start/0,1,2 | a pen that is still wet | A desk stands
+minnow | minnow_grown/start/0,1,2 | A fish the size of a barn
+net | ordeal_knot/start/1 | Six eyes come round | The harbour net | the other side of this
+bell | bell_answer/start/0,1,2,3 | A bell rope hangs out of the clouds | worn to the shape of a hand
+window | vigil_eyes/start/2 | That's my sister | She reads. I look.
+cup | walker/start/5 | the house was just being nice to me
+floor | baiulus_strap/start/2,3 | The Man Under the Village
+floor | waking/start/1 | something enormous stops breathing out
+floor | waking/start/5 | It is the same breath. It was never the house
+stone | mentor_lesson/start/3 | Give back the fourth stone | puts it on the shelf
+stone | mentor_leave/start/0 | All three stones are already packed
+name | wind_toll/start/0,1,2 | the wind puts a hand on your chest | Any word. I haven't had a new one in ages.
+ink | stray_name/found/0,1 | Raft. The name of the village before the first house.
+roots | root_grove/start/0,1,2 | an orchard hanging from the roof of the sea, all of it in flower
+draught | cetus_parley/start/4 | says Cetus Marl | I put my eye to it. It was green
+draught | cetus_parley/start/6 | says Cetus Marl | There was one green light
+vote | verdict/start/0,1,2 | One spore has drifted all the way up here | The ring has counted again
+coat | walker/start/4 | the same missing button. They have the button.
+credit | bloom_due/start/0,1,2 | Everything you planted has flowered | with the leaf. It has your name on
+fruit | kettle/start/2,3,4 | It makes a jam so good that both halves
+weather | cervus_glass/start/1 | The tips of the antlers are still going, faintly, from a storm
+seventh | seventh/home/0,1 | Either end leads home
+giant | statue_turned/start/0,1,2,3 | There are two long grooves in the ground | facing the sea
+quarry | her_eye/start/0 | Like being the bottom of something | People kept putting things down on me. It was mostly very kind.
+clock | hour_late/start/0,1,2,3 | The sun is standing on one leg | the other hand off that clock
+ribs | cetus_parley/start/1 | Sing the song from the ribs | He joins in on the fourth note
+ribs | cetus_parley/start/2 | you kept quiet among the ribs | says Cetus Marl. "I heard you doing it.
+ribs | cetus_parley/start/3 | That was the high note | I wondered where that had gone
+afternoon | memory_stall/start/0,1,2,3 | A stall in the clouds, with jars. In one of them there is a summer lawn
+star | grus_wing/start/1 | there is one star fewer on the dark wing
+star | custos_parley/start/2 | takes the little sun down off its thread
+star | custos_parley/start/3 | I have been minding one small sun
+cradle | spare_rib/rock/0,1 | The hollow is worn smooth from end to end. A cradle
+bucket | full_bucket/legs/0,1 | says a crab, from underneath | down to the water, and walks it back up again
+gate | loose_gate/steps/0,1 | across a very small path | A snail goes through
+milestone | milestone/scrape/0,1 | It goes down toward the stalls and stops behind the last one | The milestone says TWO
+rock | tucked_rock/sitting/0,1 | An old shrimp moves over | reading aloud from a table of the tides
+ladder | lone_ladder/steady/0,1 | A spider in an apron goes up past you | At the top she breathes on the sky, and rubs
+glasses | rain_glasses/hum/0,1 | It is a note you know. It had gone flat, and you were there when it came right.
+spore_rain | kettle/recipe/0,1 | as far as your face, and so do a few loose spores | They like to see who it is
+echo_first | drowned_stair/count/0,1 | The sound of you has got there already, with the rest of you still on the way down
+cairn_height | mentor_leave/come/0,1 | Each of them is taller than the other. It depends which one you stand by.
+loose_stitch | textrix_unpick/start/1 | Ask what she is weaving | It is you, from the pier to about here
+shy_lights | road_shadow/start/0 | You came round the corner with that thing all lit up
+warm_loaf | cervus_glass/light/0,1 | Warm enough for a lantern wick, never sharp enough to sting a knuckle
+crow_hoard | cetus_parley/start/7 | Everything down here was dropped by somebody | tell me what it was for
+kettle_stone | sopor_dream/lie/0,1 | The rocks underneath are as warm as a kettle, and warmer the further down
+bare_loom | nidus_brood/start/0 | It's only got the one end | and you're holding it
+hill_turn | her_eye/start/4 | We take it in turns, you see. Somebody has to be under, or it all floats off.
+small_key | excubitor_door/password/0,1 | The box has a keyhole no bigger than a lentil | It came without a key
+wind_word | custos_parley/start/4 | a very large thing being careful not to wake anyone
+parcel_trail | excubitor_door/start/0,1,2 | Claviger's key turns of its own accord
+owl_quiet | vigil_eyes/hour/0,1 | closes three eyes for the first time in an age | all three lids drop evenly, heavy and relieved

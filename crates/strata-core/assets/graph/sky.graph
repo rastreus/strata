@@ -567,6 +567,6 @@ keep Climb the stair
 * Spell it out carefully -> password_check
 * Watch it tuck the pencil away -> password_check
 :password_check
-> Underneath it draws a small door ajar so nobody forgets why it mattered.
+> It puts the pencil away in a box, and tries the lid. The box has a keyhole no bigger than a lentil. "It came without a key," it says.
 * Insist that it was right -> end {bargain+1, xp+26}
 * Tell it yours, for next time -> end {listen+1, item:prism_biscuit+1}

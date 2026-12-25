@@ -74,8 +74,8 @@ question Who moves when the floorboards rise?
 open under_floor/start/0,1,2
 turn sopor_dream/start/0,1,2
 tie baiulus_strap/start/2,3 waking/start/1,5
-kept There is somebody very large underfoot.
-say There's somebody very large underfoot.
+kept It was never the house. Somebody enormous is under the village, breathing.
+say There's somebody enormous under the village.
 reply "I shall take these off." A small struggle with a boot.
 
 @thread stone
@@ -84,8 +84,8 @@ away Somebody wrote DO NOT on a stone in chalk. I wonder how long that will hold
 question Why are there four stones for a cairn that stands on three?
 open fourth_stone/start/1,2
 turn cairn_quarrel/start/0,1,2 vigil_eyes/start/0,1
-tie mentor_lesson/start/3 mentor_leave/start/0,2
-kept Three will do for travelling. The fourth is a possibility.
+tie mentor_lesson/start/3 mentor_leave/start/0
+kept Three stones are enough to travel on. The fourth can stay on its shelf.
 say Three for travelling. A fourth in case.
 reply "In case of what?" A pause. "Oh. In case of whom."
 
@@ -96,8 +96,8 @@ question What becomes of a line in the ledger?
 open ledger_name/start/0,1,2
 turn textrix_unpick/start/1
 tie wind_toll/start/0,1,2
-kept Even a blank will serve the wind for a word.
-say Even a blank will do for the wind.
+kept The wind would take any word I had put on that line.
+say The wind will take any word at all.
 reply "And I've been giving it my good words."
 
 @thread ink
@@ -129,7 +129,7 @@ question Who felt the draught through the roots?
 open root_door/start/0,2
 turn radix_parley/news/1
 tie cetus_parley/start/4,6
-kept The other side of the door belongs to Cetus.
+kept The other side of that door is Cetus's. It looks green from there.
 say It's Cetus on the other side of that door.
 reply "I knocked once. The whole door knocked back."
 
@@ -140,7 +140,7 @@ question What happens when the ring counts again?
 open ring_vote/start/0,1,2
 turn radix_parley/news/0
 tie verdict/start/0,1,2
-kept The answer came uphill on a single spore.
+kept The ring counted again, and sent one spore up to say so.
 say The answer came uphill on a spore.
 reply "I held my breath all the way through the count."
 
@@ -182,10 +182,10 @@ local A storm took up a corner of the glasshouse. Years it stayed there.
 away A storm took up a corner of the glasshouse. Weeks it stayed there.
 question How long can a storm stay in one place?
 open glass_weather/start/0,1,2
-turn weighing_cloud/start/0,1,2
-tie iron_rain/start/2,3,4 cervus_glass/start/1
-kept Weather can outlast its first flash by years.
-say A flash can last for years.
+turn iron_rain/start/2,3,4 weighing_cloud/start/0,1,2
+tie cervus_glass/start/1
+kept A storm was still going, faintly, in the tips of some antlers.
+say There's a storm still going in some antlers.
 reply "I shut my eyes for that one. Is it over?"
 
 @thread seventh
@@ -215,9 +215,9 @@ local The stones went on strike. Tired of holding things up.
 away The beams went on strike. Tired of holding things up.
 question Who else knows what it costs to hold things up?
 open worker_tally/start/0
-turn cairn_quarrel/start/0,1,2 vigil_eyes/start/0,1
-tie chorus_parley/start/3 her_eye/start/0
-kept The stones have company.
+turn chorus_parley/start/3 cairn_quarrel/start/0,1,2 vigil_eyes/start/0,1
+tie her_eye/start/0
+kept It is like being the bottom of something. People keep putting things down on you, mostly kindly.
 say The stones have company.
 reply "I do hope they like a long silence."
 
@@ -228,8 +228,8 @@ question Where is the other hand of the clock?
 open slow_clock/start/0,1,2
 turn dark_offer/start/0
 tie hour_late/start/0,1,2,3
-kept The sun had it.
-say The sun had the missing hour.
+kept The sun had the other hand.
+say The sun had the other hand.
 reply "I knew it. There was time for a second shadow."
 
 @thread ribs
@@ -239,7 +239,7 @@ question Who remembers the tune the water plays?
 open whale_fall/start/0,1,2
 turn drowned_stair/start/0,1,2
 tie cetus_parley/start/1,2,3
-kept Cetus knew those ribs.
+kept Cetus knew those ribs, and every note that had gone from them.
 say Cetus knew those ribs.
 reply "I thought I was the only one who recognised them."
 
@@ -261,7 +261,7 @@ question Where could one spare star be kept?
 open star_gap/start/0,1,2
 turn lantern_field/start/0,1,2
 tie grus_wing/start/1 custos_parley/start/2,3
-kept A light in the sky can be carried by hand or wing.
+kept A star can travel on a wing, and a small sun on a thread.
 say A light can travel by hand or wing.
 reply "I saw it change hands. I took it for a blink."
 
@@ -276,39 +276,28 @@ kept The hollow was worn smooth like a cradle.
 say The hollow was smooth as a cradle.
 reply "I used to hum when I passed it. I couldn't tell you why."
 
-// ---------- Phase 8: Act II & III threads and crossings ----------
+// ---------- Acts II and III ----------
+// Each is tied where the scene shows the finding in its own words. The words are listed in
+// tests/fixtures/findings.txt, and the suite reads both.
 
 @thread spore_rain
 local A cloud of spores waits over the path at face height. Very polite.
 away A cloud of spores waits over the bridge at face height. Very polite.
 question Why does a cloud wait at the height of a face?
 open spore_cloud/start/0,1,2
-turn kettle/start/0,1
-tie weighing_cloud/start/0,1,2 her_eye/start/0
-kept Clouds rest low until somebody looks twice.
-say A low cloud was only waiting for company.
+tie kettle/recipe/0,1
+kept The spores come up as far as a face to see who it is.
+say The spores like to see who it is.
 reply "I waved at one last week. It turned pink."
-
-@thread maze_string
-local Damp string keeps folding back on itself inside the glasshouse.
-away Dry string keeps folding back on itself inside the glasshouse.
-question Where does the seventh loop of damp string go?
-open seventh_maze/start/0,1,2
-turn folded_map/start/0,1,2
-tie nidus_brood/start/0,1,2
-kept Even a neat loop keeps one end open for company.
-say A loop only looks shut from outside.
-reply "That explains why my scarf ties itself."
 
 @thread echo_first
 local The stone well says hello before anybody clears a throat.
 away The stone well says goodbye before anybody clears a throat.
 question How does a well know somebody is coming down the road?
 open echo_well/start/0,1
-turn vigil_eyes/start/0,1
-tie drowned_stair/start/0,1
-kept Sound reaches the bottom before footsteps reach the rim.
-say The well heard my boots early.
+tie drowned_stair/count/0,1
+kept The sound of me got there already, with the rest of me still on the way.
+say The sound of me gets to the well first.
 reply "No wonder it always beats me to hello."
 
 @thread cairn_height
@@ -316,219 +305,79 @@ local Two cairns argue over which one sits higher on the slope.
 away Two cairns argue over which one sits lower on the slope.
 question Why do two cairns never agree on the same height?
 open cairn_quarrel/start/0,1,2
-turn vigil_eyes/start/0,1
-tie mentor_leave/start/0,1
-kept One tilted slab changes the answer from either end.
-say Both cairns stood on the same slope.
+tie mentor_leave/come/0,1
+kept Each of them is taller than the other. It depends which one you stand by.
+say It depends which cairn you stand by.
 reply "I always thought one of them was cheating."
-
-@thread map_crease
-local Folded often enough, the paper map smells of salt and cloud at once.
-away Folded often enough, the paper map smells of smoke and cloud at once.
-question What touches when a folded map wears thin at the crease?
-open folded_map/start/0,1,2
-turn drowned_stair/start/0,1
-tie wind_toll/start/3,4
-kept The edges stay nearer than the roads between them.
-say The crease was a shorter road.
-reply "I must stop ironing my maps flat."
 
 @thread loose_stitch
 local Through one dropped stitch the empty room appears in neat order.
 away Through one dropped stitch the empty hall appears in neat order.
-question Who sweeps the room on the far side of the dropped stitch?
+question Who is meant to be in the room on the far side of the stitch?
 open dropped_stitch/start/0,1,2
-turn vigil_eyes/start/0,1
 tie textrix_unpick/start/1
-kept A loose loop only lags a step behind the room.
-say The stitch was just a step behind.
-reply "Good. I feared I'd left the kettle on twice."
+kept She is weaving me. She has got from the pier to about here.
+say It's me. She has got as far as about here.
+reply "You are. She has been generous with the chin."
 
 @thread shy_lights
 local A field of small lamps leans away whenever a bright lantern passes.
 away A field of small lamps leans forward whenever a bright lantern passes.
 question Why do the lamps on the silt lean back from the glare?
 open lantern_field/start/0,1,2
-turn star_gap/start/1,2
-tie cervus_glass/start/0,1
-kept Small flames only keep out of a bigger light's elbow.
-say The small lamps were shy of the glare.
+tie road_shadow/start/0
+kept It is a fright, having somebody come round the corner all lit up.
+say It's how we come round the corner, all lit up.
 reply "I dim mine when I walk past them now."
-
-@thread three_shells
-local Three shells on a rock take turns pretending not to breathe.
-away Three shells on a rock take turns pretending not to blink.
-question Which shell on the flat rock keeps the game honest?
-open pearl_wager/start/0,1,2
-turn claviger_ring/start/0,1
-tie ferry_fare/start/0,1
-kept The two real shells never wobble during the turn.
-say The real shells played their part straight.
-reply "Most folk never thank the plain ones."
 
 @thread warm_loaf
 local A warm piece of sky rests in the high grass without scorching it.
 away A warm piece of sky rests in the high moss without scorching it.
-question How does a fallen star keep the grass beneath it cool?
+question How warm is a star that has been kept a while?
 open fallen_ember/start/0,1,2
-turn sopor_dream/start/0,1,2
-tie cervus_glass/start/0,1
-kept It holds its brightness inward till the frost settles.
-say The fallen star kept its heat inside.
-reply "Better manners than my radiator."
-
-@thread cloud_shape
-local A high cloud practises ordinary shapes whenever nobody watches.
-away A high cloud practises loud shapes whenever nobody watches.
-question Which shape does a nervous cloud pick when left alone?
-open weighing_cloud/start/0,1,2
-turn glass_weather/start/0,1,2
-tie her_eye/start/0,6
-kept Left to itself, it settles like a kettle on a cool stove.
-say The cloud only wanted to be a kettle.
-reply "Fair enough. Kettles rarely get applauded."
-
-@thread daisy_pace
-local A stone ridge takes one step a day to stay clear of a single daisy.
-away A stone ridge takes one hop a day to stay clear of a single daisy.
-question Why does the ridge stop before the same daisy every morning?
-open arcus_daisy/start/0,1
-turn kettle/start/0,1
-tie nidus_brood/start/0,1,2
-kept It likes the patch of shade right beside the stem.
-say The ridge stopped for the daisy's shade.
-reply "Good sense. Noon glare dries the moss out."
-
-@thread awake_tile
-local One slate tile in the floor refuses to sleep with the rest.
-away One slate tile in the floor refuses to sing with the rest.
-question What keeps one loose tile awake in the whole floor?
-open tessera_loose/start/0,1
-turn ferry_fare/start/0,1
-tie walker/start/0,1
-kept It wanted to see a floor that wasn't all asleep.
-say The loose tile wanted to look sideways.
-reply "I gave it a pebble so the gap wouldn't whistle."
-
-@thread two_mittens
-local Beneath warm coal, the hollow holds room for two sleeping moles.
-away Beneath cold coal, the hollow holds room for two sleeping moles.
-question Who kept the second half of the coal hollow warm?
-open talpa_mittens/start/1
-turn sopor_dream/start/0,1,2
-tie her_eye/start/0,6
-kept Even asleep, somebody left room beside the hearth.
-say The coal hollow kept a spare warm half.
-reply "I always tuck the extra edge in too."
-
-@thread plain_wing
-local One crane wing carries stars and the other stays neatly folded.
-away One crane wing carries bells and the other stays neatly folded.
-question What does the plain wing do while the dark one shows off?
-open grus_wing/start/0,2
-turn wind_toll/start/3,4
-tie cervus_glass/start/0,1
-kept It does half the lifting without anyone clapping.
-say The plain wing did half the work.
-reply "Same as my left boot, honestly."
-
-@thread sticky_gloves
-local A sundew practises apologising whenever its amber beads catch dust.
-away A sundew practises singing whenever its amber beads catch dust.
-question Why does a sticky lash keep holding on after it apologises?
-open drosera_lash/start/0,1
-turn puffball_dream/start/0,1
-tie kettle/start/0,1
-kept It only wanted to greet somebody without losing a glove.
-say The sundew was only embarrassed to stick.
-reply "We've all reached out a second too soon."
-
-@thread three_spores
-local Three drifting spores wait beside the puffball like a small team.
-away Three drifting spores wait beside the door like a small team.
-question Where do three waiting spores mean to drift next?
-open puffball_dream/start/0,1
-turn weighing_cloud/start/0,1,2
-tie her_eye/start/0,6
-kept They only lean wherever the damp grass slopes toward water.
-say The spores drifted gently toward the water.
-reply "No hurry when the wind gives you a lift."
+tie cervus_glass/light/0,1
+kept Warm enough for a wick, and not sharp enough to sting a knuckle.
+say Warm enough for a wick. It won't sting.
+reply "Better manners than my stove."
 
 @thread crow_hoard
 local The crow keeps spoons and dropped words sorted by loneliness.
 away The crow keeps buttons and dropped words sorted by loneliness.
-question Why does the crow keep worn spoons sorted beside its trade?
+question Who drops a good spoon and never goes back for it?
 open corvus_terms/start/0,1,2
-turn claviger_ring/start/0,1 drowned_stair/start/0,1
-tie ferry_fare/start/0,1
-kept Everything in the hoard was simply left behind in a hurry.
-say The crow sorted lost spoons by loneliness.
-reply "Mine's under the bench, if it asks."
+tie cetus_parley/start/7
+kept Everything down there was dropped by somebody. Cetus would like to know what it was for.
+say Cetus would like to know what the spoons were for.
+reply "Soup. Has nobody told him?"
 
 @thread kettle_stone
 local Eleven cups sit out behind the kettle though nobody counts eleven.
 away Twelve cups sit out behind the kettle though nobody counts eleven.
-question What heats the kettle beneath its copper base?
+question What keeps the kettle warm after the spark has gone?
 open kettle/start/0,1
-turn sopor_dream/start/0,1,2
-tie her_eye/start/0,6
-kept Warm river stones carry heat up from deeper rooms.
-say Two warm stones sat beneath the kettle.
+tie sopor_dream/lie/0,1
+kept The rocks are as warm as a kettle under there, and warmer the further down.
+say The rocks down there are as warm as a kettle.
 reply "No wonder the tea tastes of moss and patience."
-
-@thread vigil_sister
-local One watcher watches the far road and leaves one eye for the wall.
-away One watcher watches the far boat and leaves one eye for the wall.
-question Why does one eye stay off the bright road all day?
-open vigil_eyes/start/0,1
-turn excubitor_door/start/0,1,2
-tie her_eye/start/0,6
-kept Keeping watch means saving one eye for the dull corner.
-say One eye stayed on the quiet corner.
-reply "Usually where the kettle boils over anyway."
 
 @thread bare_loom
 local Past the woven hem, the loom holds bare warp humming softly.
 away Past the woven hem, the loom holds bare thread humming softly.
 question What waits on the bare warp past the finished cloth?
 open textrix_unpick/start/1
-turn claviger_ring/start/0,1
-tie nidus_brood/start/0,1,2
-kept Bare warp hums simply for whichever turn comes next.
-say The bare warp waits for what comes next.
-reply "Neater than guessing the ending early."
-
-@thread seabed_steps
-local Forty steps lead down from the seabed where no cellar should be.
-away Thirty steps lead down from the seabed where no cellar should be.
-question Where do the steps in the seabed actually go?
-open drowned_stair/start/0,1
-turn excubitor_door/start/0,1,2
-tie walker/start/0,1
-kept Backwards, they only lead to a dry room with clean sills.
-say The seabed steps went down to a dry room.
-reply "Pack dry socks if you take them frontways."
-
-@thread boat_fare
-local Nobody turned away from the ferryman's boat gets left behind.
-away Nobody turned away from the captain's boat gets left behind.
-question What happens to passengers who arrive without fare?
-open ferry_fare/start/0,1
-turn claviger_ring/start/0,1
-tie walker/start/0,1
-kept The boat takes them quietly anyway, oars dry and steady.
-say The ferry carried folks without a fare.
-reply "Good. Don't put that about too loudly."
+tie nidus_brood/start/0
+kept It has the one end, and I am holding it.
+say It has the one end. I'm holding it.
+reply "Then mind how you pull."
 
 @thread hill_turn
 local Pines lean down the slope each time the sleeping hill turns over.
 away Ferns lean down the slope each time the sleeping hill turns over.
-question Who rests beneath the pines to hold the ridge steady?
-open sopor_dream/start/0,1,2
-turn claviger_ring/start/0,1
-tie her_eye/start/0,6
-kept Different sleepers take turns holding up the heavy floor.
-say Sleepers take turns underneath the hill.
+question Who holds things down while the hill is awake?
+open sopor_dream/start/2
+tie her_eye/start/4
+kept They take it in turns to be under. Otherwise it all floats off.
+say They take it in turns to be under the hill.
 reply "Good to know somebody gets a night off."
 
 @thread small_key
@@ -536,54 +385,40 @@ local The smallest key on the ring tries itself against every latch.
 away The largest key on the ring tries itself against every latch.
 question Where does the smallest key on the ring belong?
 open claviger_ring/start/0,1
-turn excubitor_door/start/0,1,2
-tie cervus_glass/start/0,1
-kept It once unlocked nothing grander than a cupboard door.
-say The smallest key had no grand lock.
-reply "Still tries my coat button just in case."
+tie excubitor_door/password/0,1
+kept There is a box with a keyhole no bigger than a lentil, and it came without a key.
+say There's a pencil box that came without a key.
+reply "It has tried my coat button. I was rather hoping."
 
 @thread wind_word
 local The wind at the gap asks passers-by for a single new word.
 away The wind at the bridge asks passers-by for a single new word.
-question Why does the gap wind stop travellers for one word?
+question Why does a wind that size speak so softly?
 open wind_toll/start/3,4
-turn excubitor_door/start/0,1,2
-tie walker/start/0,1
-kept The hills had simply gone quiet enough to miss a voice.
-say The wind just missed hearing a voice.
-reply "I usually tell it good morning twice."
-
-@thread stair_draft
-local Woollen felt is tacked along the jambs of the small stone door.
-away Linen felt is tacked along the jambs of the small stone door.
-question What keeps blowing past the small door at the top?
-open excubitor_door/start/0,1,2
-turn nidus_brood/start/0,1,2
-tie cervus_glass/start/0,1
-kept Mostly ordinary drafts sneaking past the mended felt.
-say Mostly drafts blew past that little door.
-reply "No sense letting warm stair air escape."
+tie custos_parley/start/4
+kept It was a very large thing, being careful not to wake anyone.
+say The wind is being careful not to wake anyone.
+reply "Oh dear. I shout good morning to it."
 
 @thread parcel_trail
 local A spore wrapped in both palms changes shape at every doorway.
 away A seed wrapped in both palms changes shape at every doorway.
-question Why does the parcel change hands across all four countries?
+question What is a spore in both palms on its way to being?
 open carry_dust/start/0,1
 turn carry_fire/start/0,1 carry_bead/start/0,1 carry_cloth/start/0,1 carry_fare/start/0,1 carry_key/start/0,1
 tie excubitor_door/start/0,1,2
-kept Each keeper passes along the half nobody else can carry.
-say Each road passed a different half along.
-reply "Heavy work becomes light when five share it."
+kept It was a key by the end, and it turned of its own accord.
+say It was a key by the end. It turned by itself.
+reply "I had it down as a turnip."
 
 @thread owl_quiet
 local An owl asks for one quiet evening in place of any coin.
 away An owl asks for one noisy evening in place of any coin.
 question Why does the owl trade its watch for plain quiet?
 open strix_watch/start/0,1
-turn vigil_eyes/start/0,1
-tie her_eye/start/0,6
-kept Even the keenest watcher tires of interesting afternoons.
-say The owl traded its watch for quiet.
+tie vigil_eyes/hour/0,1
+kept Three eyes had not shut in an age. The lids came down heavy, and relieved.
+say Watching makes for heavy lids.
 reply "Best pay there is, after a busy week."
 
 // ---------- Phase 9: the shape settles ----------
@@ -594,7 +429,7 @@ reply "Best pay there is, after a busy week."
 
 @gather under
 line Everything held up here is held up from underneath.
-threads floor giant hill_turn two_mittens kettle_stone
+threads floor giant hill_turn kettle_stone
 
 @gather overhead
 line What grows here grows from the other side.
@@ -602,11 +437,11 @@ threads roots draught fruit
 
 @gather lights
 line A light that goes out in one place turns up in another.
-threads star warm_loaf shy_lights plain_wing
+threads star warm_loaf shy_lights
 
 @gather kept_sound
 line What is not heard here is not lost.
-threads bell echo_first owl_quiet wind_word
+threads bell echo_first wind_word
 
 @gather written
 line What is written here is written for somebody.

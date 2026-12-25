@@ -1,7 +1,8 @@
 use strata_core::folk::{self, HOUR};
 use strata_core::graph::{self, graph, Answer, Cond, Graph, Target, Term, ThreadStatus};
 use strata_core::state::{Companion, Heard};
-use strata_core::{species_by_id, Chime, Distinctive, Game, GameState, ALL_SPECIES};
+use strata_core::{species_by_id, Chime, Distinctive, Game, GameState, World, ALL_SPECIES};
+use std::collections::{BTreeMap, BTreeSet};
 
 fn answer(s: &mut GameState, i: usize) {
     let (_, node) = graph::active_node(s).unwrap();
@@ -568,4 +569,195 @@ fn a_place_remembers_people_marks_and_answers_and_an_old_save_catches_up() {
     assert_eq!(back.state.run.seeking_hours, 0);
     let again = Game::from_save_json(&back.to_save_json()).unwrap();
     assert_eq!(again.state.run.familiar, back.state.run.familiar);
+}
+
+// ---------- a finding is found ----------
+
+/// `thread | hub/node/answers | words ...`, as the header of the file explains.
+const FINDINGS: &str = include_str!("fixtures/findings.txt");
+
+/// The plain lines of every conversation a graft can hang on, by its id.
+fn conversations() -> BTreeMap<String, Vec<String>> {
+    let fresh = Game::ashore(42).state;
+    let mut late = fresh.clone();
+    late.player.chimes.extend(ROADS.map(|r| r.0));
+    late.set_flag("trading_complete");
+    let mut out = BTreeMap::new();
+    for s in [fresh, late] {
+        for npc in World::shared().maps.values().flat_map(|m| &m.npcs) {
+            if let Some((d, _)) = strata_core::dialogue::preview_npc_dialogue(&s, &npc.id) {
+                out.insert(d.id, d.lines);
+            }
+        }
+    }
+    out
+}
+
+/// What the player is reading at the moment an answer ties: the title, the conversation
+/// it belongs to, the page the answer is on, the answer, and what is said back to it.
+/// Conditional lines are left out, since not everybody is shown them. A roll has several
+/// scenes, and the finding has to be in each.
+fn scenes(talk: &BTreeMap<String, Vec<String>>, a: &Answer) -> Vec<String> {
+    let h = graph().hub(&a.hub).unwrap();
+    let n = h.node(&a.node).unwrap();
+    let c = &n.choices[a.choice];
+    let mut here = vec![h.title.clone()];
+    if let graph::Anchor::Graft { dialogue, .. } = &h.anchor {
+        here.extend(dialogue.split(',').filter_map(|id| talk.get(id)).flatten().cloned());
+    }
+    here.extend(n.lines.iter().cloned());
+    here.push(c.label.clone());
+    let next: Vec<&str> = match &c.target {
+        Target::Node(id) => vec![id],
+        Target::Roll(ids) => ids.iter().map(String::as_str).collect(),
+        _ => Vec::new(),
+    };
+    if next.is_empty() {
+        return vec![here.join("\n")];
+    }
+    next.into_iter()
+        .map(|id| [&here[..], &h.node(id).unwrap().lines].concat().join("\n"))
+        .collect()
+}
+
+/// The words that carry a sentence, cut to a rough stem.
+fn content(words: &str) -> BTreeSet<String> {
+    const SMALL: &[&str] = &[
+        "the", "and", "for", "that", "this", "with", "was", "were", "had", "has", "have", "been",
+        "but", "not", "you", "your", "she", "her", "his", "him", "they", "them", "their", "its",
+        "are", "who", "what", "which", "when", "would", "could", "can", "will", "any", "all",
+        "out", "off", "from", "into", "there", "here", "over", "some", "very", "than", "then",
+        "somebody", "something", "about", "how", "did", "does", "one", "say", "said", "like",
+    ];
+    words
+        .to_lowercase()
+        .split(|c: char| !c.is_alphabetic() && c != '\'')
+        .map(|w| w.split('\'').next().unwrap_or(w))
+        .filter(|w| w.len() > 2 && !SMALL.contains(w))
+        .map(|w| {
+            let cut = ["ing", "ed", "es", "s"]
+                .iter()
+                .find_map(|end| w.strip_suffix(end).filter(|stem| stem.len() > 2));
+            cut.unwrap_or(w).trim_end_matches('e').to_string()
+        })
+        .collect()
+}
+
+/// A finding is shown when words standing in the scene carry at least two of its own.
+fn shows(scene: &str, words: &[&str], kept: &str) -> Result<(), String> {
+    for w in words {
+        if !scene.contains(w) {
+            return Err(format!("the scene never says '{w}'"));
+        }
+    }
+    let (said, kept) = (content(&words.join(" ")), content(kept));
+    if said.intersection(&kept).count() < 2 {
+        return Err(format!("the scene says {said:?} and the finding is {kept:?}"));
+    }
+    Ok(())
+}
+
+/// Could any words of this scene be put forward for this finding?
+fn could_show(scene: &str, kept: &str) -> bool {
+    shows(scene, &[scene], kept).is_ok()
+}
+
+#[test]
+fn every_tie_is_a_scene_that_shows_the_finding() {
+    let talk = conversations();
+    let mut left: BTreeSet<(String, String)> = graph()
+        .threads
+        .iter()
+        .flat_map(|t| {
+            t.tie.iter().map(|a| (t.id.clone(), format!("{}/{}/{}", a.hub, a.node, a.choice)))
+        })
+        .collect();
+    let mut wrong = Vec::new();
+    for line in FINDINGS.lines().filter(|l| !l.starts_with('#')) {
+        let mut parts = line.split(" | ");
+        let (id, at) = (parts.next().unwrap(), parts.next().unwrap());
+        let words: Vec<&str> = parts.collect();
+        let t = graph().threads.iter().find(|t| t.id == id).unwrap_or_else(|| panic!("no thread {id}"));
+        let (node, answers) = at.rsplit_once('/').unwrap();
+        for i in answers.split(',') {
+            let key = format!("{node}/{i}");
+            assert!(left.remove(&(id.to_string(), key.clone())), "{id} is not tied at {key}");
+            let a = t.tie.iter().find(|a| format!("{}/{}/{}", a.hub, a.node, a.choice) == key).unwrap();
+            for scene in scenes(&talk, a) {
+                if let Err(why) = shows(&scene, &words, &t.kept) {
+                    wrong.push(format!("{id} at {key}: {why}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert!(left.is_empty(), "nothing says where these are shown: {left:?}");
+}
+
+/// Ten of the ties the review of the arc found wanting, with what each claimed to have
+/// found there. If one of these passes, the test above has stopped testing.
+#[test]
+fn a_tie_to_an_unrelated_scene_is_caught() {
+    let talk = conversations();
+    let at = |hub: &str, node: &str, choice| Answer { hub: hub.into(), node: node.into(), choice };
+    for (a, kept) in [
+        (at("her_eye", "start", 0), "Even the keenest watcher tires of interesting afternoons."),
+        (at("her_eye", "start", 0), "Left to itself, it settles like a kettle on a cool stove."),
+        (at("her_eye", "start", 0), "Warm river stones carry heat up from deeper rooms."),
+        (at("her_eye", "start", 0), "Clouds rest low until somebody looks twice."),
+        (at("cervus_glass", "start", 0), "Small flames only keep out of a bigger light's elbow."),
+        (at("cervus_glass", "start", 0), "It once unlocked nothing grander than a cupboard door."),
+        (at("cervus_glass", "start", 0), "Mostly ordinary drafts sneaking past the mended felt."),
+        (at("walker", "start", 0), "The boat takes them quietly anyway, oars dry and steady."),
+        (at("nidus_brood", "start", 0), "It likes the patch of shade right beside the stem."),
+        (at("ferry_fare", "start", 0), "The two real shells never wobble during the turn."),
+    ] {
+        for scene in scenes(&talk, &a) {
+            assert!(!could_show(&scene, kept), "{a:?} passes for '{kept}'");
+        }
+    }
+    // And words that are not in the scene are no evidence, however well they fit.
+    assert!(shows("A desk by the sea.", &["a wet pen on a desk"], "I had a wet pen at the desk.").is_err());
+}
+
+/// How many threads each answer ties.
+fn ties<'a>(threads: impl Iterator<Item = &'a graph::Thread>) -> BTreeMap<String, Vec<&'a str>> {
+    let mut out: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for t in threads {
+        for a in &t.tie {
+            out.entry(format!("{}/{}/{}", a.hub, a.node, a.choice)).or_default().push(&t.id);
+        }
+    }
+    out
+}
+
+const MOST: usize = 2;
+
+#[test]
+fn no_answer_settles_a_handful_at_once() {
+    let now = ties(graph().threads.iter());
+    for (at, ids) in &now {
+        assert!(ids.len() <= MOST, "{at} ties {ids:?}");
+    }
+    // One is the norm.
+    let twice: Vec<_> = now.iter().filter(|(_, ids)| ids.len() == 2).collect();
+    assert!(twice.len() * 10 <= now.len(), "too many answers tie two: {twice:?}");
+
+    // The shape the review found: one question to her that tied nine.
+    let mut heap: Vec<graph::Thread> = graph().threads.iter().take(3).cloned().collect();
+    for t in &mut heap {
+        t.tie = vec![Answer { hub: "her_eye".into(), node: "start".into(), choice: 0 }];
+    }
+    assert!(ties(heap.iter()).values().any(|ids| ids.len() > MOST), "the cap cannot fail");
+}
+
+#[test]
+fn a_save_that_tied_a_thread_since_cut_still_opens() {
+    let mut s = Game::ashore(42).state;
+    s.run.rewarded.insert("three_shells".into());
+    s.run.familiar.entry("deep".into()).or_default().insert("tied:three_shells".into());
+    let g = Game { state: s, world: World::shared() };
+    let back = Game::from_save_json(&g.to_save_json()).unwrap();
+    assert!(back.state.run.rewarded.contains("three_shells"));
+    assert!(back.view().threads.is_empty());
 }

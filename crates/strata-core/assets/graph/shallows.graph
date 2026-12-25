@@ -386,7 +386,7 @@ keep Head for the Sky
 * Check the neat hemp strap -> come_check
 * Give the shell a clear shoulder -> come_check
 :come_check
-> The middle river stone clicks once softly, eager to see past the study sill.
+> "I have two cousins in Stone Country," it says. "Each of them is taller than the other. It depends which one you stand by."
 * Carry the middle stone -> end {join:nautilus-cairn, rest+1}
 * Tell it someone should keep the lamp lit -> end {hush+1, item:prism_biscuit+1}
 :level
