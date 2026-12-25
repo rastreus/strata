@@ -1,123 +1,102 @@
-Review of Neon's Strata work — phases 14, 15, 16, 21 and 22
-25 December 2026 · main · from 5d3511c · not pushed
+Phase 23 — Playdate Blood shell II
+25 December 2026 · main · from 82da118 · not pushed
 
-The fixes landed in source, in 7 commits, with the records in an 8th. The ports
-hold: no pixel, look or save differed from Rust, and every budget table came out
-again as written. What failed was mostly the checks around them and some labels.
-Neither renderer meets 20 ms on the console, and Decision 18 stays Russell's.
-
-
-THE CONSOLE (PDU1-Y011515, ms, render = mix to figures and the present)
-
-                         First run, 07:06     Reviewed build
-Rest median / worst      62.813 / 117.619     56.486 / 97.608
-All 213 poses            61.618 / 117.619     55.978 / 97.662
-Moving Doorstep sweep    not like for like    57.524 / 79.773
-                                              Rust 44.795 / 62.016
-bench_rest, _step, _turn not like for like    42.383, 47.300, 48.082
-                                              Rust 36.103, 39.070, 38.589
-Frames held to a hash    213 of 311           311 of 311, all right
-
-Russell's headline all comes out of the first file again: 61.47 / 116.99 and
-53.05 at rest without the present, stands 21.382 and ground 17.176 at rest.
-That run's worst frame is in the sweep, 118.79 without the present.
-
-Blood takes 1.17 to 1.29 times what Rust takes from the same places. 53.05
-against 49.026 is not that comparison: 49.026 is a median over other frames.
-
-The two builds have the same renderer source. Each was run twice and comes
-within 1% of itself at the median and the worst. In the slower one four small
-helpers are called from the inner loops, and in the faster they are inlined.
+The whole game now plays in Blood on the Playdate, in one frame, and is installed
+on the console as StrataPlay.pdx. PHASE 23 IS NOT CLOSED: its rehearsal has not
+run on the hardware, two test files need one more run in Chrome, and the crank
+and the dither wait for Russell's hands. In the emulator, the console's own code
+plays the whole journey and writes the Rust's saves, byte for byte.
 
 
-FIXED
+NEEDED FROM RUSSELL
 
-67d3c72  Guards. The probe's MOVW/MOVT guard had no relocations to read and
-         could only pass. Its stack check never reached the live path: 638
-         functions then, 1,821 now, deepest chain 5,968 B of 6,144.
-e4091a8  The live path (picture.land.prepare, which phase 23 will use) had been
-         compared with nothing. Its heading was 0.99984 for a quarter turn, and
-         is now exact. 213 + 98 poses go from a save through the seam.
-81307be  "Every row's hash_ok = 1": 98 sweep rows and 13 map rows wrote 1 and
-         had been held to nothing. The sweep also began from another save than
-         phase 15's, and render left out the present.
-cc3cb58  profile.py. copy2 brings the console disk's "arch" flag, which macOS
-         does not let one set. Shown failing on the file it had failed on, then
-         fixed: it fetched that file, and three whole runs since ended clean.
-a7c0b8a  Rust shell: Lophius was drawn at (9,13) after moving to (11,15).
-63ebc33  Rust shell: power lost between the two renames of a save lost the
-         journey. 12 cuts on two kinds of disk: 1 lost before, 0 after.
-70dd580  The live check compares every byte staged, not only what shows.
-
-The two Rust fixes are in the shell. The core, the renderer and the browser
-binary are untouched. Evidence is in each commit.
+1  Eject PLAYDATE in Finder. The console was left as a disk, since this session
+   could no longer eject it. Then unlock the console.
+2  python3 blood/play/console.py play      the rehearsal, some ten minutes
+   python3 blood/play/console.py fetch     takes its log off, and takes the
+                                           rehearsal and its data away again
+3  node --test --test-concurrency=1 tests/eye.test.js tests/sound.test.js
+4  Play "Strata Blood". Sign-off on CRANK FEEL and LCD DITHER CRAWL is
+   outstanding. Neither is claimed here.
 
 
-RECORDS PUT RIGHT
+WHAT LANDED
 
-- PLAN.md, perf/LEDGER.md, PLAYDATE.md and blood/README.md have the hardware
-  numbers and this review. Both runs are kept, as perf/console-phase22*.tsv.
-- Phase 15's moving frames are 24.9 to 62.0 ms, 16 to 40 frames a second. The
-  records had 36 to 62.
-- Phase 21's totals already contain its walkthrough.
-- 1,816 B was the largest frame compiled, not the largest reached (1,408 B).
-- The SDK's notes say rename overwrites. The console does not.
+ac5edb1  Opening a save takes 4,356 B of stack in the core gate, not 5,992.
+5a1cdc3  The shell (blood/play) and the cartridge.
+b89f587  The rehearsal: the journey by the buttons, held to the Rust.
+7e05fba  The same, in the console's own code in the emulator.
+730b039  A notice 722 pixels wide is set in lines. Random presses found it.
+834582d  The gate turns talk's pages back. A seeded mistake had got past it.
+d955abb  AGENTS.md, PLAYDATE.md and blood/README.md.
+89734d0  PLAN.md's record and the ledger's.
 
-
-DERIVED AGAIN, AND THE SAME
-
-Phase 17   73,808 at its own commit.
-Phase 21   312,522 cases, 76,550 seen, 80,481 heeded, nine budgets, all sizes.
-Phase 22   213 + 213 poses exact, the instruction table.
-Phase 14   66 MOVW/MOVT pairs at its commit, code where the crash log has it.
-Phase 15   Frame, pass, boot and heap numbers from its raw log. Its save is
-           still on the console and still the browser's, byte for byte.
-
-
-PHASE 21, BY ENGINE
-
-The records name none. The job's log has Claude from 01:46 to 02:05: first drafts
-of the views, Kept, the seam, the writer, the Blood shell, the oracle's watch and
-the budget runner. Neon had the rest until 02:50: the tuning that met the
-budgets, strata-pilot, laws.mjs, the mutations, the records and all 4 commits.
-Commits alone cannot say who wrote a line.
+One frame   The country stays up while anyone talks, with the box seated beneath
+            it. A battle has its stage, a log that turns, and one strip.
+Book        Journal, Company, Bag, Bestiary. The crank turns the sections.
+Font        Three glyphs were missing, not four: the font already had the dash.
+Saves       The browser's bytes, with old.tmp kept as phase 15 has it.
+Menu, card  Save, Sound, Still. Phase 16's card, without the wordmark.
+Sound       The 11 cues, then the score. The web's bed of tide noise is left out.
 
 
-BATTERY, AFTER THE FIXES
+THE GATE, BY KIND OF EVIDENCE
 
-blood/gate.sh          passed: 312,522 cases, 0 differ, 9 budgets met
-blood/playdate/gate.sh passed: 213 + 213 poses, 213 + 98 by the live path
-blood test             41 of 41. check ok, lint 0 errors
-blood/diff.sh          544 tile pairs, and with paths 258,404 searches, matched
-cargo test --locked    153 of 153
-node --test            234 of 234, one after another on a quiet machine. Before
-                       that two loaded runs had 4 and 2 timing failures in the
-                       depth, eye and sound files, all of which passed again.
-                       eye.test.js failed once in three alone, and not in three
-                       at the parent. web/, tests/ and crates/ are the parent's.
-build-wasm.sh          web/strata.wasm byte-identical
-Seed 42                1,126 turns, 12 beats, victory. Both matrices reach all
-                       five endings.
-Rust shell             device, measure and smoke build. The Simulator's save is
-                       the browser's (check.mjs). save test 0 lost of 12 cuts.
-Console                left with its own Strata.pdx and save, and nothing of mine.
+                     Mac, no window   Emulator       Simulator      Console
+Commands             4,315            4,315          4,315          NOT RUN
+Saves as the Rust's  142 of 142       142 of 142     142 of 142     -
+Other sums           43 of 43         43 of 43       43 of 43       -
+Maps, sweep rounds   12, 15           12, 15         12, 15         -
+Left on the heap     0                0 B            0              -
+Deepest stack seen   -                5,744 B        -              -
+
+Simulator   One complete run, but other Simulators of mine were open and share
+            its data folder, and it came before 730b039. It wants a run alone.
+Console     Only the copying is checked: every file reads back the same. The
+            Rust Strata.pdx and its save are as they were.
+            There are no times from the console for this shell.
+Power       12 cuts on two kinds of disk, 0 saves lost.
+At random   144,000 presses from 6 browser saves. All 24 reopened the same.
+Build       pdex.bin 633,116 B, 0 MOVW/MOVT, 0 doubles, deepest chain 6,384 B.
+
+
+SEEDED MISTAKES
+
+22 in scratch copies. 3 got past the gate as first written: the head not settling,
+A reaching the way of the last step, and talk's pages not turning back. The gate
+was strengthened for each, and now catches 22 of 22.
+
+
+BATTERY
+
+blood/play/gate.sh      passed, on the final build
+blood/gate.sh           passed, on the changed core
+blood/playdate/gate.sh  passed
+blood/diff.sh           544 tile pairs, and with paths 258,404 searches, matched
+blood test              51 of 51
+cargo test --locked     153 of 153
+build-wasm.sh           web/strata.wasm byte-identical
+Seed 42                 1,126 turns, 12 beats, victory. Both matrices reach all
+                        five endings.
+node --test             NOT A CLEAN PASS: 229 of 234, with four Simulators
+                        running. The two cancelled HUD tests passed again alone,
+                        20 of 20 in that file. Two in eye.test.js and one in
+                        sound.test.js have not been run again, as Chrome cannot
+                        start from this session. web/, tests/, crates/ and
+                        playdate/ are the parent's, unchanged.
 No page has changed, so there are no page screenshots.
 
 
-NOT DERIVED AGAIN
+THE MAC'S DESKTOP SESSION ENDED AT 08:24:50
 
-- Phase 21's 47 and phase 22's 26 mutations: neither harness was kept. I ran 11
-  of my own: 10 caught, 1 changes nothing that can be seen.
-- Phase 15's 234 double-precision instructions, from a build between commits
-  that I did not make again. Phase 14's has 37.
-- Turn times of the core rest on the emulator alone.
+It logged out while four of my Simulators and an emulator run were loading it. I
+found no crash report and do not know the cause; the load may have had a part.
+Anything unsaved in open apps may be lost. From then on this session could start
+no Simulator and no Chrome, and could not eject the console.
 
 
-STILL OWED, RUSSELL'S
+NOT DONE
 
-- Decision 18: is less than 30 frames a second good enough while moving?
-- README.md's first line says the game is written in Blood. llms.txt and the
-  README's own later text say Rust, and Rust is what ships.
-- The console still has phase 15's Strata.pdx, without the two shell fixes. The
-  new one is in target/playdate/device. I did not install it.
-- Crank feel and dither crawl on the real screen, from phase 15.
+- The bar does not name what lies past a gate ("→ name"), as the web's does.
+- A step draws one picture and does not glide. Decision 18 stays Russell's, and
+  no moving-frame tradeoff is adopted.
