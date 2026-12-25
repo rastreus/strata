@@ -282,3 +282,19 @@ could be worth it. This shell is mostly a renderer that wants the core's types a
 What is worth taking from `playdate-blood` is its habits: the 2,000-byte mark, a state of known
 size, and an `update` that says when nothing was drawn. Its Bone Marrow is turn-based, and the
 closest thing to a model.
+
+## Phase 14 · From source to a cartridge
+
+On 24 December 2026 the active SDK at `~/Developer/PlaydateSDK` is 3.1.2.
+It ships no GCC. Both the old compiler in /usr/local/playdate and the one
+on PATH in /usr/local/bin were x86_64. On Apple silicon
+`brew install arm-none-eabi-gcc` installed arm64 GCC 16.2.0, binutils 2.47,
+isl 0.28, mpfr 4.2.2 and libmpc 1.4.1. The bottle has no newlib.
+We take only headers and target archives from the existing
+gcc-arm-none-eabi-9-2019-q4-major tree (override with NEWLIB).
+
+Run `sh playdate/proof.sh` from the root. With the SDK's setup.c and
+link_map.ld and GNU ld retaining relocations, the little C entry took
+63 bytes of text and 5 of BSS. ld warns about a writable executable LOAD
+segment in that layout. SDK 3.1.2 pdc packed it into a 125-byte pdex.bin
+in target/proof/Proof.pdx. No change to the SDK or the game.
