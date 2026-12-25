@@ -525,3 +525,4 @@ time and says nothing of the console's.
 | Power cut at each step of a save, on two kinds of disk | 12 cuts, 0 lost |
 | Presses at random, from 6 browser saves | 144,000, each action met, 24 of 24 opened as put away |
 | Mistakes seeded | 22, of which 3 got past the first form of the gate and 0 the last |
+| [p24-rust](p24-rust.json) | release | 850617 | 299145 | 8.713 | 9.723 | 9.121 | 1126 | 0.127 | 0.132 | 527.9 (524.7 + 14 µs) | browser step 11.3 µs, opening 15 | 1455 → 156 |
