@@ -34,10 +34,11 @@ The static bundle is checked in. No package manager or build runs on page load.
 
 ## Project map
 
-The shipping engine at the split is still Rust. The [Blood workspace](blood/README.md)
-contains the core as far as it has moved, the walkability and pathfinding ports, and
-their comparisons with Rust. Nothing there replaces the engine yet.
+The browser and the Playdate cartridge play the same [Blood core](blood/README.md).
+The Rust CLI and core supply the reference runs and the source tables.
 
+- `blood/browser/` holds a session behind `web/strata-wasm.js`. The build puts
+  the whole engine in `web/strata.wasm`.
 - `Cargo.toml` and `Cargo.lock` govern `crates/strata-core`, `crates/strata-cli` and `crates/strata-wasm`.
 - `index.html` loads the shell in `web/`, including `web/strata.css` and `web/strata.wasm`.
   The eighty SVGs stay at the root, one copy each: their filenames are the names the engine
@@ -56,8 +57,8 @@ their comparisons with Rust. Nothing there replaces the engine yet.
 
 ## Verify
 
-Use Node 24 and Chrome (set `CHROME` if needed), Rust with the
-`wasm32-unknown-unknown` target, and Blood 0.0.22 for the experimental workspace.
+Use Node 24 and Chrome (set `CHROME` if needed), Rust, Blood 0.0.22, Clang
+with the Wasm target and `wasm-ld` (the build finds Rust’s bundled linker).
 
 ```sh
 cargo test --locked
@@ -83,7 +84,7 @@ The game's decisions are data: `crates/strata-core/assets/graph/*.graph`, one fi
 1. Edit a `.graph` file. Each hub is a floor mark, extra answers on an existing conversation, or a creature's Speak conversation.
 2. Run `cargo test`. It proves everything in the graph can be reached, that no state is a dead end, and that the seed-42 walkthrough takes 1126 turns.
 3. Look at the result: `cargo run -p strata-cli -- --census` counts the graph, `--graph` prints it for Graphviz, `--matrix 42 7 1234` plays every profile on each seed (add `--heed` for a player who swaps leads, rests, and trains), and `--world --seed N` lists what a seed decided.
-4. Rebuild the browser copy with `sh build-wasm.sh` and commit `web/strata.wasm` with the change.
+4. Refresh the Blood tables with `sh blood/gate.sh cut`. Rebuild the browser copy with `sh build-wasm.sh` and commit `web/strata.wasm` with the change.
 
 Outdoor roads live in `crates/strata-core/assets/maps/*.map`. Check the landing tile on the other side of every crossing. When coordinates become incompatible with published saves, increment `MAP_REVISION` in `crates/strata-core/src/graph/seed.rs`. Older outdoor saves resume at that map’s spawn and replant marks from the seed. Decisions stay with their hubs.
 
@@ -125,7 +126,7 @@ Anything random about a run must come from `mix(seed, name)` in `crates/strata-c
 
 The set is eighty: the game's cast of sixty-four (`ALL_SPECIES`), then sixteen the game has not met (`GALLERY_ONLY`). The tests, the tool in `webmcp.js`, and the words on the pages count on that number, and the board on whole rows of eight. The kin is made of the first sixty-four and stays so. Moving a piece into the cast changes the game: its maps, its tests, and the seeded walkthrough.
 
-`species.rs` is the only place a piece is described. After any change to it run `node pieces.mjs` and `sh build-wasm.sh`. `tests/pieces.test.js` fails if a page, a list, or the compiled game is behind.
+`species.rs` is the only place a piece is described. After any change to it run `node pieces.mjs`, `sh blood/gate.sh cut` and `sh build-wasm.sh`. `tests/pieces.test.js` fails if a page, a list, or the compiled game is behind.
 
 ### Change the Bestiary
 

@@ -9,9 +9,10 @@ shell in plain HTML, CSS and JavaScript.
 ## Where to work
 
 - The Cargo workspace is at the root. Keep decisions in the graph assets in
-  `crates/strata-core`. The CLI and Wasm share this engine. Rebuild with
-  `sh build-wasm.sh` and include the browser binary when it changes.
-- A shell reaches the core through `strata_core::seam` and nothing else. The laws, the
+  `crates/strata-core`. The CLI is the Rust reference. The browser and Blood
+  cartridge share `blood/core`. Refresh tables with `sh blood/gate.sh cut` after data
+  changes. Rebuild with `sh build-wasm.sh` and include the browser binary when it changes.
+- A shell reaches the core through `strata_core::seam` or Blood’s `strata.seam` alone. The laws, the
   budgets and the known debt are in `PLAYDATE.md`. Read it before changing the seam or
   starting a shell. The core stays `no_std`: no clock, file, print or thread.
 - The Playdate shell lives in `playdate/` (Rust for `thumbv7em-none-eabihf` plus

@@ -1,9 +1,8 @@
 # Strata in Blood
 
-The game's core is moving here from Rust a phase at a time (PLAN.md, the Blood arc). `core/`
-is what has moved. `picture/`, `picprobe/`, and `playdate/` are the Playdate country renderer
+The browser and the Playdate cartridge share `core/` (PLAN.md, the Blood arc). `picture/`, `picprobe/`, and `playdate/` are the Playdate country renderer
 and all-map streaming shell (phase 22). `walkable/` and `paths/` are earlier experiments.
-Everything is held to the live Rust, which stays the reference, and nothing here ships yet.
+Everything is held to the live Rust core and CLI, which stay the reference.
 
 From blood with ~/.blood/bin on PATH run `blood test`, then at the finish gate
 `blood check && blood lint && sh gate.sh && sh diff.sh && sh diff.sh paths`. Requires Blood
@@ -14,6 +13,27 @@ The scripts build in target/blood and target/oracle.
 Each member is a package because a Wasm build exports everything its package does. The
 blood-anything CLI was unavailable, so these are direct differential tests, without a
 blood-anything gate or confidence verdict.
+
+## browser
+
+From the root, `sh build-wasm.sh` builds `browser/` and `core/` for
+`wasm32-unknown-unknown`. The build uses a fresh workspace because the Blood cache
+does not track the extra object passed to the linker. No Playdate dependencies
+are needed. Set `BLOOD_WASM_LD` to select a linker.
+
+`browser.blood` holds the session, writer and buffers between calls. The seam reads
+the command with the save reader’s JSON primitives. `abi.c` keeps the handle and
+the addresses of the buffers and pairs the loader’s allocations with Blood’s frees.
+The module imports nothing. The loader reads the view and events before the next
+step, init or successful load, and a save before the next save.
+
+To compare a build with the last shipped Rust Wasm, from the root:
+
+```sh
+git show aa6330d:web/strata.wasm > target/rust.wasm
+STRATA_ORACLE=target/rust.wasm node --test tests/wasm.test.js
+node perf/view.mjs web/strata.wasm tests/journey.json target/rust.wasm
+```
 
 ## core
 
