@@ -384,3 +384,35 @@ SDK 3.1.2 `pdc`.
 There is no Playdate console here to run `pdex.bin`. Hardware execution of the
 device bundle—including the 66 `MOVW`/`MOVT` relocation pairs, `pdex.bin` load
 and heap headroom, frame rate, and screen crawl—remains untested.
+
+## Phase 15 · On the console
+
+Real hardware runs on 24 December 2026 against `39a16eb`. Hardware numbers are
+a third kind of evidence, kept strictly separate from Unicorn instruction
+counts and Simulator host wall times.
+
+### Device as found
+
+| Field | Value |
+| --- | --- |
+| Serial port | `/dev/cu.usbmodemPDU1_Y0115151` |
+| Serial number (`serial#` / `serialread`) | `PDU1-Y011515` |
+| Target / PCB revision | `dvt1` / `0x01` |
+| OS build | `1a63be33-3.1.2-release.213590-gitlab-runner-260916` |
+| SDK / `pdxversion` | `3.1.2` / `30101` |
+| Battery (`batpct`) | `46.67%` (`RAWPCT=48.56%`) |
+| Launcher idle memory (`stats`) | `mem alloced` 3,983,816 B, `mem reserved` 4,101,504 B, `mem total` 16,416,308 B (before mounting; earlier read 1,857,456 B alloced) |
+| Data partition (`/dev/disk14s1`) | `3.4 Gi` total (3,570,864 KiB), `1.1 Gi` used (1,114,428 KiB), `2.3 Gi` free (2,456,436 KiB, 32% used) |
+| Pre-existing logs | `crashlog.txt` (1,463 B, 14 Jan 2024), `errorlog.txt` (1,775 B, 11 Mar 2023) |
+| Existing Strata data | `/Data/com.rastreus.strata` absent |
+
+### Install
+
+`sh playdate/build.sh device` rebuilt `target/playdate/device/Strata.pdx`
+cleanly at `39a16eb` with identical sizes to phase 14: `pdex.elf` `.text`
+921,624 B, `.data` 2,989,816 B, `.bss` 157,176 B (4,068,616 B total);
+`pdex.bin` 885,838 B; `Roobert-10-Bold.pft` 9,990 B; `pdxinfo` 126 B
+(895,954 B total). Using `playdate/device.py` (`pdutil <dev> datadisk`), the
+bundle was copied to `/Games/Strata.pdx` with macOS AppleDouble `._*` files
+removed, and `/Volumes/PLAYDATE` was ejected cleanly (`diskutil eject`). The
+unit re-enumerated on `/dev/cu.usbmodemPDU1_Y0115151` and answered `version`.
