@@ -41,12 +41,10 @@ def timed(*cmd):
 
 
 def measure(target):
-    build = ["cargo", "build", "--locked", "--target-dir", target / "wasm"]
-    triple = "wasm32-unknown-unknown"
-    wasm_s, _ = timed(*build, "--release", "-p", "strata-wasm", "--target", triple)
-    wasm = (target / "wasm" / triple / "release/strata_wasm.wasm").read_bytes()
-    # A directory of its own. Sharing one lets release reuse the Wasm build's proc macros.
-    build[-1] = target / "cli"
+    bundle = target / "wasm" / "strata.wasm"
+    wasm_s, _ = timed("sh", "blood/browser/build.sh", bundle.parent)
+    wasm = bundle.read_bytes()
+    build = ["cargo", "build", "--locked", "--target-dir", target / "cli"]
     native = [*build, "-p", "strata-cli", "--profile", args.native]
     cli_s, _ = timed(*native)
     cli = target / "cli" / args.native / "strata-cli"
@@ -83,7 +81,6 @@ def measure(target):
     # What a browser waits for after each command: the step, the view and its JSON.
     trace = target / "trace.json"
     read(cli, "--run", "befriend", "--seed", "42", "--trace", trace)
-    bundle = target / "wasm" / triple / "release/strata_wasm.wasm"
     rounds = [json.loads(read("node", "perf/view.mjs", bundle, trace)) for _ in range(3)]
     data["browser_us"] = {k: [r[k]["median"] for r in rounds] for k in ("init", "step")}
     # Compare the same mainland map, including the prompt, without interactive input.
@@ -101,7 +98,7 @@ if not __debug__:
 with tempfile.TemporaryDirectory() as tmp:
     d = measure(Path(tmp))
 d.update(label=args.label, revision=read("git", "rev-parse", "HEAD"),
-         host=platform.platform(), rust=read("rustc", "-V"), native=args.native,
+         host=platform.platform(), blood=read("blood", "--version"), rust=read("rustc", "-V"), native=args.native,
          python=platform.python_version(), cargo=Path("Cargo.toml").read_text())
 slice_result = "—"
 if args.slice:
