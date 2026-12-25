@@ -511,3 +511,40 @@ Each has a recommendation. Phase 2 can start without any of them.
 | 14 | Is the longest thread ever explained? | No. | 9 |
 | 15 | Should there be a map of a country you are standing in? | No. The bends are remembered by walking. | none |
 | 16 | Does this file fall outside the public secrecy rule, as DESIGN.md does? | Yes, since it holds no answers. Nothing public should link to it. | none |
+
+## Review of the arc
+
+**Reviewed 2026-12-24** at `5975068`, after phase 9, by a fresh reader who changed no game code.
+**Not ready for the three fresh players yet.**
+
+**What held.** Cargo 135 and Node 232, all passing, with the 67 rest views. Seed 42 is 1,126 turns,
+12 beats and victory. Both matrices reach all five endings. The fog laws hold in play, nothing
+seeking earns is read by a gate, and no public page names the stair or an ending. All 59 pairs of
+accounts differ in exactly one word. Nine repaired creatures match their drawings. `seventh` and
+`stray_name` stand in all 10,000 seeds tried.
+
+**Blocking.**
+
+- **Findings that are not found.** Of the 28 threads phase 8 added (`threads.graph`, `spore_rain` to
+  `owl_quiet`), 27 are tied by an answer whose scene does not show the finding. One answer in
+  `her_eye` ties nine threads, and one in `cervus_glass` ties five.
+- **The crescendo is in the counting.** Phase 8's figures reproduce, but the measure
+  (`crates/strata-cli/src/threads.rs:44-90`) counts every thread an answer touches. Counted by answer,
+  hooks fall across the acts: 1.25, 0.97, 0.70 per 100 turns. Without the 208 forks that change
+  nothing, decisions are 4.18, 3.30, 3.28, which is no better than phase 2's baseline.
+- **The callbacks go unseen.** Both boards (`quiet_rim.map:49` and `:52`) are on gate tiles. Nothing
+  shows or says they are there, and walking on crosses the gate. No pilot read one in 48 runs.
+
+**Worth fixing.**
+
+- 45 half-found asides end by saying what to wait for, such as `stone.graph:267` and `sky.graph:7`.
+- Three lines contradict the game: `sky.graph:110`, `stone.graph:186` and `rim.graph:88`.
+- Three lean toward explaining what should stay open: `grown.graph:147`, `grown.graph:417` and
+  `deep.graph:38`.
+- The front page's description (`index.html:25`) gives away what decision 6 holds back.
+- The check for decision 12 (`crescendo.rs:145`) can never fail. The last crossing does ask for two
+  things, as it did before the arc.
+
+**Before the playtest:** tie each phase 8 thread where its finding is shown, or cut it; count answers
+and real choices, and let Russell judge the honest figure; make both callbacks noticeable to eye and
+ear without moving the pinned walk; and mend the lines above. The rest can wait.
