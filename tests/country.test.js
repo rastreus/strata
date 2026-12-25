@@ -147,7 +147,7 @@ test('whatever shares its tile with furniture stands on it, and is not drawn thr
   assert.ok(desk.y - 0.26 >= 3, 'which is clear of the bookcase');
   // A square of ink as wide as the drawing, from each side the desk is reached by: all but an
   // edge of it is seen, and it has the desk under it
-  const n = 16, drawn = { n, cells: new Uint8Array(n * n).map((_, i) => i % n && i % n < n - 1 ? 2 : 0), bare: 0 }, colours = { paper: 1, ink: 2, warm: 3 };
+  const n = 16, drawn = Country.drawing(n, new Uint8Array(n * n).map((_, i) => i % n && i % n < n - 1 ? 2 : 0), 0), colours = { paper: 1, ink: 2, warm: 3 };
   for (const [x, y, way] of [[8, 3, 'Right'], [9, 4, 'Up'], [10, 3, 'Left']]) {
     const { eye, kind } = look(cottage, x, y, way), px = new Uint32Array(4 * WIDE * HIGH);
     const box = Country.figure(eye, drawn, on.x, on.y, on.up, [0, 0], px, 2 * WIDE, colours);
@@ -200,7 +200,7 @@ test('a way that is shut is barred over what is behind it, and a creature stands
   assert.notEqual(cons.skin[cons.index(4, 6)], study.skin[study.index(3, 6)], 'Conservatory planters do not wear bookcase shelves');
 
   // A square of ink, in front of a wall and behind it
-  const n = 16, drawn = { n, cells: new Uint8Array(n * n).fill(2), bare: 0 }, colours = { paper: 1, ink: 2, warm: 3 };
+  const n = 16, drawn = Country.drawing(n, new Uint8Array(n * n).fill(2), 0), colours = { paper: 1, ink: 2, warm: 3 };
   const inked = (x, y) => {
     const { eye } = look(field({ '7,5': '#' }), 7, 8, 'Up');
     const px = new Uint32Array(4 * WIDE * HIGH);
@@ -259,7 +259,7 @@ test('every place in the game can be stood in and looked round', () => {
   }
 });
 
-test('a packed drawing keeps the air, enclosed paper and ink at each scale', () => {
+test('a drawing keeps its air, paper and ink, and each pixel of it far off is the weight of its cells', () => {
   const n = 65, cells = new Uint8Array(n * n);
   for (let y = 3; y < n - 3; y++) for (let x = 3; x < n - 3; x++) {
     const edge = x === 3 || y === 3 || x === n - 4 || y === n - 4;
@@ -267,17 +267,61 @@ test('a packed drawing keeps the air, enclosed paper and ink at each scale', () 
   }
   const rgba = new Uint8Array(4 * cells.length).fill(255);
   cells.forEach((c, i) => { if (c === 2) rgba[4 * i] = 0; });
-  const packed = Country.cutOut(rgba, n);
-  assert.deepEqual(packed.cells, cells);
-  assert.equal(packed.bare, 3 / n);
+  const drawn = Country.cutOut(rgba, n);
+  assert.deepEqual(drawn.cells, cells);
+  assert.equal(drawn.bare, 3 / n);
   const { eye } = look(field(), 7, 12, 'Up');
   for (const y of [11, 9, 7, 3]) {
-    const render = drawn => {
-      const pixels = new Uint32Array(4 * WIDE * HIGH);
-      Country.figure(eye, drawn, 7.5, y + 0.5, 0, [0, 0], pixels, 2 * WIDE, { ink: 1, paper: 2 });
-      assert.ok(pixels.some(Boolean));
-      return pixels;
-    };
-    assert.deepEqual(render(packed), render({ n, cells, bare: 3 / n }));
+    const pixels = new Uint32Array(4 * WIDE * HIGH);
+    const box = Country.figure(eye, drawn, 7.5, y + 0.5, 0, [0, 0], pixels, 2 * WIDE, { ink: 1, paper: 2 });
+    // Every cell counted here one by one, by the plane and not by how it is kept
+    let shown = 0;
+    for (let v = 0; v < box.size; v++) for (let u = 0; u < box.size; u++) {
+      const px = box.left + u, py = box.top + v, got = pixels[py * 2 * WIDE + px];
+      if (Country.deep[(py >> 1) * WIDE + (px >> 1)] < box.depth - 0.05) { assert.equal(got, 0, 'behind something'); continue; }
+      const over = (at, last) => { const from = Math.floor(at * n / box.size); return [from, Math.max(from + 1, Math.floor(last * n / box.size))]; };
+      const [x0, x1] = over(u, u + 1), [y0, y1] = over(v, v + 1), met = [];
+      for (let b = y0; b < y1; b++) for (let a = x0; a < x1; a++) met.push(cells[b * n + a]);
+      const solid = met.filter(Boolean).length * 2 >= met.length, ink = met.filter(c => c === 2).length * 2 >= met.length;
+      const thin = Lens.bandOf(box.depth) > 1;
+      if (!solid) assert.equal(got, 0, 'air stays air');
+      else if (!ink) assert.equal(got, 2, 'paper');
+      else assert.ok(got === 1 || thin && got === 2, 'ink');
+      shown += Boolean(got);
+    }
+    assert.ok(shown > 20 && shown === count(Array.from(pixels)), 'and nothing past it: ' + shown);
   }
+});
+
+test('what is kept to hand has a limit, and what goes past it comes back the same', () => {
+  const shelf = Country.shelf(10);
+  for (const key of ['a', 'b', 'c']) shelf.put(key, key, 4);
+  assert.deepEqual(shelf.things(), ['b', 'c'], 'the oldest goes');
+  assert.equal(shelf.get('a'), null);
+  shelf.get('b');
+  shelf.put('d', 'd', 4);
+  assert.deepEqual(shelf.things(), ['b', 'd'], 'and what was just used does not');
+
+  const weigh = () => Country.held().cuts.flat().reduce((sum, level) => sum + level.tone.byteLength + level.depths.byteLength + level.offsets.byteLength, 0);
+  const hash = level => [level.tone, new Uint8Array(level.near.buffer)].reduce((h, b) => b.reduce((g, c) => Math.imul(g ^ c, 16777619), h), 7);
+  const first = new Map(), names = Object.keys(Country.MODELS);
+  let most = 0;
+  for (let again = 0; again < 2; again++) for (const name of names) for (let side = 0; side < 16; side++) {
+    const key = name + side, cut = Country.cutOf(name, side).map(hash).join();
+    most = Math.max(most, weigh());
+    if (again) assert.equal(cut, first.get(key), key); else first.set(key, cut);
+  }
+  assert.ok(Country.held().cuts.length < first.size, 'some were let go');
+  // A row has depths from its first solid cell to its last, straight after the row before it
+  for (const { wide, high, tone, offsets, depths } of Country.held().cuts.flat()) {
+    let next = 0;
+    for (let y = 0; y < high; y++) {
+      const solid = Array.from({ length: wide }, (_, x) => y * wide + x).filter(i => tone[i] !== Country.NONE);
+      if (!solid.length) continue;
+      assert.equal(solid[0] + offsets[y], next);
+      next = solid.at(-1) + offsets[y] + 1;
+    }
+    assert.equal(depths.length, next);
+  }
+  assert.ok(most <= 5 * 1024 * 1024, most + ' B of cuts');
 });

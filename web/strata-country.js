@@ -554,32 +554,43 @@
     return levels;
   }
 
-  // Keep the whole wood warm. Across crossings retire the least recently
-  // used angles first, so past countries cannot fill the heap.
-  var cuts = new Map(), cutBytes = 0;
-  var CUT_LIMIT = 5 * 1024 * 1024;
+  // What can be made again is kept only up to so many bytes. What was used longest ago goes first,
+  // so past countries cannot fill the heap.
+  function shelf(limit) {
+    var kept = new Map(), bytes = 0; // in the order they were last used
+    return {
+      get: function (key) {
+        var one = kept.get(key);
+        if (!one) return null;
+        kept.delete(key);
+        kept.set(key, one);
+        return one.thing;
+      },
+      put: function (key, thing, size) {
+        kept.set(key, { thing: thing, size: size });
+        bytes += size;
+        while (bytes > limit) {
+          var oldest = kept.keys().next().value;
+          bytes -= kept.get(oldest).size;
+          kept.delete(oldest);
+        }
+        return thing;
+      },
+      things: function () { return Array.from(kept.values(), function (one) { return one.thing; }); }
+    };
+  }
+
+  var cuts = shelf(5 * 1024 * 1024); // all of the heaviest wood, from every side
   function cutOf(name, side) {
     var key = name + ':' + side, made = cuts.get(key);
-    if (made) {
-      cuts.delete(key);
-      cuts.set(key, made);
-      return made;
-    }
+    if (made) return made;
     var model = MODELS[name], first = model.beads ? cutStems(model, side) : carve(model, side);
     var second = halved(first);
     made = [first, second, halved(second)].map(packDepth);
     made.thin = Boolean(model.thin);
-    made.bytes = made.reduce(function (n, level) {
+    return cuts.put(key, made, made.reduce(function (n, level) {
       return n + level.tone.byteLength + level.depths.byteLength + level.offsets.byteLength;
-    }, 0);
-    cuts.set(key, made);
-    cutBytes += made.bytes;
-    while (cutBytes > CUT_LIMIT) {
-      var oldest = cuts.keys().next().value;
-      cutBytes -= cuts.get(oldest).bytes;
-      cuts.delete(oldest);
-    }
-    return made;
+    }, 0));
   }
 
   // A wood seen for the first time wants all its trees at once. Cut them beforehand, a few
@@ -1111,11 +1122,13 @@
      laid at the game's full grain: whole at one tile off, which is where it is spoken to, and
      further away each pixel is the weight of all that fall in it. */
   var FIGURE = 128 / (2 * REACH) * (1 + Lens.BACK); // how much of a tile a drawing's square is
-  // Four cells per byte. The cutters still read a flat plane, on demand.
-  function unpackCells() {
-    var cells = new Uint8Array(this.n * this.n);
-    for (var i = 0; i < cells.length; i++) cells[i] = this.packed[i >> 2] >> (2 * (i & 3)) & 3;
-    return cells;
+  // It is kept with four cells to a byte. The art cutters still read a flat plane, made when asked for.
+  function drawing(n, cells, bare) {
+    var packed = new Uint8Array(Math.ceil(cells.length / 4));
+    for (var i = 0; i < cells.length; i++) packed[i >> 2] |= cells[i] << (2 * (i & 3));
+    return Object.defineProperty({ n: n, packed: packed, bare: bare }, 'cells', { get: function () {
+      return Uint8Array.from({ length: n * n }, function (_, i) { return packed[i >> 2] >> (2 * (i & 3)) & 3; });
+    } });
   }
   // Paper round a drawing is not part of it. `data` is its pixels, four numbers to each.
   function cutOut(data, n) {
@@ -1133,10 +1146,7 @@
     }
     // It stands on its lowest mark, not on the edge of its square
     for (i = n * n - 1; i > 0 && !cells[i]; i--);
-    var packed = new Uint8Array(Math.ceil(cells.length / 4));
-    for (var j = 0; j < cells.length; j++) packed[j >> 2] |= cells[j] << (2 * (j & 3));
-    var drawn = { n: n, packed: packed, bare: (n - 1 - (i / n | 0)) / n };
-    return Object.defineProperty(drawn, 'cells', { get: unpackCells });
+    return drawing(n, cells, (n - 1 - (i / n | 0)) / n);
   }
   // `up` is what it stands on, and `at` where its own breath has it, in pixels
   function figure(eye, drawn, x, y, up, at, px, wide, colours) {
@@ -1146,9 +1156,8 @@
     var left = Math.round(2 * Lens.column(Lens.aside(eye, x, y), depth) - size / 2) + at[0];
     var top = Math.round(2 * Lens.row(eye, up, depth) + drawn.bare * size) - size + at[1];
     if (left >= wide || left + size <= 0) return null;
-    // The reduction rectangles partition the source. Count each cell
-    // on the spot instead of retaining two summed-area tables per side.
-    var packed = drawn.packed, cells = packed ? null : drawn.cells;
+    // No two pixels weigh the same cell, so each is counted here and no sums are kept
+    var packed = drawn.packed;
     var high = 2 * HIGH, faint = Lens.bandOf(depth) > 1;
     for (var v = Math.max(0, -top); v < size && top + v < high; v++) {
       var y0 = v * n / size | 0, y1 = Math.max(y0 + 1, (v + 1) * n / size | 0);
@@ -1158,7 +1167,7 @@
         var area = (y1 - y0) * (x1 - x0), all = 0, ink = 0;
         for (var row = y0; row < y1; row++) {
           for (var i = row * n + x0, end = row * n + x1; i < end; i++) {
-            var cell = packed ? packed[i >> 2] >> (2 * (i & 3)) & 3 : cells[i];
+            var cell = packed[i >> 2] >> (2 * (i & 3)) & 3;
             if (cell) all++;
             if (cell === 2) ink++;
           }
@@ -1271,7 +1280,8 @@
   var api = {
     around: around,
     LANDS: LANDS, MODELS: MODELS, PAPER: PAPER, INK: INK, WARM: WARM, NONE: NONE, FIGURE: FIGURE,
-    perch: perch, prepare: prepare, look: look, develop: develop, figure: figure, cutOut: cutOut, landing: landing, shut: shut, rock: rock, survey: survey, cutOf: fullCut, tone: tone, deep: deep, kind: kind
+    perch: perch, prepare: prepare, look: look, develop: develop, figure: figure, cutOut: cutOut, drawing: drawing, shelf: shelf, landing: landing, shut: shut, rock: rock, survey: survey, cutOf: fullCut, tone: tone, deep: deep, kind: kind,
+    held: function () { return { cuts: cuts.things(), skins: skins, plots: plots }; } // for the budgets
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.StrataCountry = api;

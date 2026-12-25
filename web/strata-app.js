@@ -983,7 +983,7 @@
   }
 
   // Of all that, what the eye could see from here by looking all the way round
-  var UNDRAWN = { n: 1, cells: new Uint8Array([2]), bare: 0 }; // a creature whose drawing has not come yet
+  var UNDRAWN = Country.drawing(1, new Uint8Array([2]), 0); // a creature whose drawing has not come yet
   function inSight() {
     var map = view.map, staged = stage(map);
     var found = nearby().filter(function (f) { return Math.abs(f.dx) <= Lens.FAR && Math.abs(f.dy) <= Lens.FAR; });
@@ -1363,9 +1363,9 @@
   // Creatures are seen from where you stand: their own forty-eight views, and from the front the
   // drawing itself. A strip is asked for when its creature first shows a side.
   var figures = {}; // by drawing: { home, strip }
-  // Sides can always be sampled again from the loaded strip. Keep the
-  // fronts separately so a cache miss never changes which drawing shows.
-  var sides = new Map();
+  // A side can be read again from its strip. The fronts are always kept: they are what shows until
+  // a strip has loaded. All eighty and these come to 960 KiB.
+  var sides = Country.shelf(640 * 1024);
   function figureOf(svgFile, side) {
     var kept = figures[svgFile] || (figures[svgFile] = { home: null, strip: null });
     function cellsOf(image, n, top) {
@@ -1392,9 +1392,7 @@
     if (drawn) return drawn;
     drawn = cellsOf(kept.strip, kept.strip.naturalWidth, -side * kept.strip.naturalWidth);
     drawn.bare = kept.home.bare; // it does not bob as it turns
-    if (sides.size >= 160) sides.delete(sides.keys().next().value);
-    sides.set(key, drawn);
-    return drawn;
+    return sides.put(key, drawn, drawn.packed.byteLength);
   }
 
   // Which way each creature looks: along the road it keeps, until you are near, and then at you
