@@ -1,60 +1,60 @@
-Phase 19 — Blood core III: step, movement, dialogue and raising
-25 December 2026 · main · from 20e61b5 · not pushed
+Phase 20 — Blood core IV: battles
+25 December 2026 · main · from 1917ac3 · not pushed
 
-The gate passes. A command goes into the Blood core, and what was heard, what
-happened and the changed game come out, the same as Rust's in 377,319 commands
-with none that differ. The worst turn takes 2.94 ms of the console's 5. The
-game has not changed.
+The gate passes. Every battle turn that Rust used to take in the replay is now
+Blood's, and matches: 63,507 turns, with what was heard, what happened and the
+whole save the same after each. The worst of those counted takes 0.54 ms of
+the console's 5. The game has not changed.
 
 
 WHAT LANDED
 
-1414a4b  blood/core/. step, dialogue, doorstep, raising, told and the rest of
-         the graph engine. Taking an answer is in choosing.blood. The story's
-         lines, and four indexes, are cut from the Rust, not typed. 28 unit
-         tests.
-8c7f87f  The gate plays whole games a command at a time, and compares what was
-         told and the whole save after each. It also plays the console's build
-         in an emulator, and holds a turn and a step to their budgets.
-(this)   PLAN.md's record of phase 19, with four more findings on Blood's
+f29b72c  blood/core/turn.blood: Fight, the five acts, Befriend, the skills, the
+         bag, swapping, Flee, and what the creature does back. battle.blood has
+         the win by blows. 32 unit tests, 4 of them new.
+fd81dba  The gate plays battles through. Two new parts have battles few
+         journeys come to. A battle's turn is held to a step's allocations as
+         well as to 5 ms.
+(this)   PLAN.md's record of phase 20, with two more findings on Blood's
          shape; a section in perf/LEDGER.md; this file.
-
-Phase 18's note was right: reading the threads afresh did matter. The longest
-talk took 44.1 ms. Laying the marks of a new journey was worse, at 474 ms.
-Both now use tables cut from the Rust, and take 2.9 and 2.6 ms.
 
 
 THE GATE
 
-Cases              308,431, of which phases 17 and 18 have 251,717.
-Games              The journey, and all 36 runs of both matrices, whole.
-Answers            All 2,014 of the graph's, each given at least once.
-Asides             Every line that hangs on two things, with both so, and 620
-                   times with only one.
-Ground             A step and a reach from every tile, each way.
-People             Every opening and ending, the crossing and the Doorstep,
-                   lessons, and battles met and left.
-Act I              773 lines Blood shows on the shore and the crossing, with
-                   nothing in them that the Rust's own tests withhold.
-Prose              556 lines, the same in both sources.
-Turn               2.94 ms at worst of 5, over 37,706 turns.
+Cases              311,940, with 445,622 commands. None differs.
+Journeys           tests/journey.json and all 36 runs of both matrices, with
+                   their battles: 8,888 battle turns, 2,751 battles ended.
+New battles        6,622 cases, 48,203 turns: every creature against every
+                   kind of companion, battles played by chance, and battles at
+                   27 edges. Every line a battle's log can have is said.
+Prose              591 lines, the same in both sources.
+Battle turn        0.54 ms at worst of 5; 26 allocations of 64; 4,744 B of
+                   16,384. Over 57,091 turns.
+Any turn           2.84 ms at worst of 5, over the gate's 44,840.
 Step               5 allocations of 64, and 1,512 B of 16,384.
 Memory             1,507,328 B, tables included, of 2 MiB.
-Stack              Deepest chain 5,824 B, of 6,144. Largest frame 1,912 B, of
-                   2,000, in the gate itself; 1,808 B in the library; 1,368 B
-                   of ours in play. No recursion.
-Does it catch?     62 small mistakes in scratch copies. 59 were caught at
-                   first. Two were no mistakes and were replaced; one showed a
-                   missing case, which was added. All 62 are caught.
-Time               72 seconds.
+Stack              Deepest chain 5,824 B, of 6,144, still a talk; a battle's
+                   deepest is 4,832 B. Largest frame 1,976 B, of 2,000, in a
+                   parser no console runs; 1,368 B of ours in play. No
+                   recursion.
+Does it catch?     80 small mistakes in scratch copies, 6 of them against the
+                   budgets. All 80 are caught. A copy with none passes.
+Time               45 to 77 seconds.
 
 
 WHAT ELSE WAS CHECKED
 
-Blood              check and lint clean, 28 tests pass. Tile differential
+Blood              check and lint clean, 32 tests pass. Tile differential
                    544 matched, path differential 258,404 matched.
 Cargo              153 passed (--locked).
-Node / Chrome      234 passed at the first run, two files at a time.
+Node / Chrome      234 passed, one file at a time. Two at a time it passed once
+                   in three, with one or two browser tests in eye.test.js or
+                   bestiary-page.test.js failing in the others. Those two files
+                   run again and again fail now and then at 1917ac3 as well, in
+                   the same test, "rapid open and close": it clicks on the
+                   Bestiary as soon as its address shows, before the page is
+                   there. Nothing they load has changed, and the tests were
+                   left as they are.
 Browser build      build-wasm.sh gives a byte-identical web/strata.wasm.
 Seed 42            1,126 turns, 12 beats, victory.
 Matrices           Plain and --heed both reach all five endings.
@@ -68,14 +68,13 @@ Nothing new. The lists of phases 17 and 18 stand (PLAN.md).
 
 NOT DONE
 
-- The turns of a battle are phase 20's. In Blood a battle can begin, be
-  spoken in, be settled by an answer and be closed. The replay lets Rust take
-  the other battle turns, 13,194 of them, and goes on from the save.
 - Nothing ran on the console or in the Simulator. The times are instructions
   counted in an emulator, at two cycles to each, as the Rust's budgets are.
-- The turn budget is judged on one case in 7 to 29 of the replay, and on the
-  journey whole. Every case is checked for what it says.
-- The new tables have no maker in Blood yet. Something has to cut them when
-  the Rust is retired.
+- The gate counts what one new battle in 11 or 13 costs. All of them, and all
+  of the 36 runs, were counted once by hand, which takes four minutes. Every
+  case is checked for what it says.
+- The largest frame, strata.parse.thread, is 24 B under the limit. It was so
+  at 1917ac3 too, though the records of phases 18 and 19 give 1,912 B.
+- Nothing a shell is shown is ported. That is phase 21's.
 - No page screenshots: no page has changed.
 - Nothing was pushed.

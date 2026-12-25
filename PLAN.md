@@ -1165,6 +1165,73 @@ Skill, Item, SwapCompanion, Speak, Flee, outcomes, and logs).
 **Oracle gate.** Every battle across `tests/journey.json` and all 36 matrix
 runs matches Rust turn-by-turn HP, SP, trust, outcomes, logs, `Cue`s, and saves.
 
+**Done, 25 December 2026.** `sh blood/gate.sh` passes with the cases of phases 17 to 19 and the
+new ones. It takes 45 to 77 seconds. The game, the Rust and its shells are unchanged.
+
+*What moved.* The turns: Fight, the five acts, Befriend, the skills, the bag, whoever steps
+forward, Flee, and what the creature does back. They are in `turn.blood`. `battle.blood` had how a
+battle begins and is settled, and now also has the win by blows. No part of a command is
+Rust's any longer: `strata.step.game` plays a whole journey by itself.
+
+*The evidence.* 311,940 cases and 445,622 commands, with no answer that differs. After every
+command Blood gives the `StepResult` and the whole save, which has the HP, the SP, the Trust, the
+outcome, the log and the dice in it, and both have to be Rust's bytes. 63,507 of the commands are
+turns of a battle. The replay used to break off wherever Rust took one, so the same games now make
+fewer and longer cases.
+
+| Turns of a battle | Count |
+|---|---|
+| `tests/journey.json`, with its beginnings and endings, and all 36 runs of the two matrices: 2,751 battles ended | 8,888 |
+| Every creature met by every kind of companion, that is each distinctive with each skill it comes with, and by nobody, with everything there is to do done in turn until it ends. Battles played by chance to whatever end they come to. Battles stood at 27 edges, with everything done there | 48,203 |
+| The rest of phase 19's games, which had battles in them already | 6,416 |
+
+The edges are where the next turn decides something: one HP, Trust one short and just enough, the
+last four SP, the last turn of a ward, a full party, a lead who will fall. Three are what only a
+save tampered with could hold, numbers at the ends of what 32 bits can. Every line in `battle.rs`
+that a log can have is said in each half of the new cases, and each of the ten reasons is given
+both ways, or the oracle stops. All 591 lines of the ported files are the same in both sources.
+
+| Budget | Limit | Measured |
+|---|---|---|
+| A turn of a battle, worst of 57,091 | 5 ms | 0.54 ms, which is Speak. 0.02 to 0.03 ms at the median |
+| A turn of a battle, allocations | 64 | 26 |
+| A turn of a battle, bytes | 16,384 B | 4,744 B |
+| Any turn, worst of the gate's 44,840 in 4,056 cases | 5 ms | 2.84 ms |
+| A step, allocations and bytes | 64 and 16,384 B | 5 and 1,512 B |
+| Core memory, its tables included | 2 MiB | 1,507,328 B |
+| Deepest chain of calls | 6 KB | 5,824 B, still a talk, with 656 B of it the gate's own. A battle's deepest is 4,832 B |
+| Largest frame reached | 2,000 B | 1,976 B (`parse.thread`, at the desk alone); the library's UTF-8 check 1,808 B; ours in play 1,368 B, as before; in a battle 880 B (`battle.skill`) |
+| Recursion | none | none |
+
+The gate now holds a battle's turn to a step's 64 allocations and 16 KB. It counts one case in 11
+or 13 of the new ones. The 57,091 were counted once, apart from it: the journey, all 36 runs and
+both new parts, whole.
+
+*Does it catch?* 80 small mistakes were put into scratch copies, one at a time: 74 in what the
+turns say or do, and six against the budgets (a slow turn of a battle, one that asks too often and
+one that asks too much, a wide frame, a pair that call each other, a chain too deep). All 80 are
+caught. Three of the six had to be written again first, since they did not build or tripped some
+other check than the one they were for. A copy with only a remark changed passes, in both ways of
+trying them.
+
+*What did not fit Blood's shape*, after phase 19's twenty-one:
+
+22. **`@overflow(wrap)` covers the function it is on and nothing that function calls.** A blow's
+    force is worked out in `distinctive.blood`, and trapped where Rust's wraps, though everybody
+    who asked for it was marked.
+23. **A fixed array has no `contains`,** though a `Vec` has.
+
+Otherwise the battle fitted. Rust takes it out of the state for the length of a turn and puts it
+back. Blood writes it where it lies, through `s.battle[0]`, and the findings of the earlier
+phases held.
+
+*Where it is not the same.* Nothing new.
+
+*For the phases after.* Phase 21 has the whole game to show, and `battle.trust_needed` for the
+view. The deepest chain still has 320 B to spare, and it is a talk's. The records of phases 18 and
+19 give 1,912 B as the largest frame. Phase 19's commit, built again here, already has
+`parse.thread` at 1,976 B. No console runs it, but it is 24 B from shutting the gate.
+
 ### 21. Blood core V: Seam, views, `Kept`, and whole-journey proof
 
 Port `view`, `kept`, `json`, and `seam` (plus a Blood pilot/CLI test

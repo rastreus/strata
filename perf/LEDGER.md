@@ -324,3 +324,22 @@ journey's dearest one in a hundred are new runs, which its cases begin 43 times.
 | step, dialogue, Doorstep and raising as well | 308,431 | 377,319 | 0 | 1,554 | 1,912 B (`gate.put_hub`); 1,808 B (`std.validate_utf8_nonascii`) | 1,368 B (`strata.step.on_the_ground`, `strata.save.read_run`) | 5,824 B, 656 B of it the gate's | 0 | 1,653,203 B | 1,507,328 B, 979,451 B of it constants |
 
 The whole gate takes 72 s, warm.
+
+### Phase 20 · Blood core IV (25 December 2026)
+
+`sh blood/gate.sh`, measured as in phase 19. A turn of a battle is now held to a step's 64
+allocations and 16 KB as well as to 5 ms. The turns below were counted once, whole; the gate
+itself counts a sample of them. No console was used.
+
+| Turns of a battle | Counted | Median | p99 | Worst | Asks, median / most | Bytes, median / most |
+|---|---|---|---|---|---|---|
+| the journey | 187 | 2,984 instructions, 0.036 ms | 11,831, 0.14 ms | 12,082, 0.14 ms | 4 / 10 | 296 / 2,320 B |
+| the 36 runs, by quarters | 8,701 | 4,119 to 4,566, 0.05 ms | 42,190, 0.50 ms | 44,430, 0.53 ms | 5 to 6 / 18 | 408 to 416 / 4,744 B |
+| the new cases, by halves | 48,203 | 2,478 to 2,551, 0.03 ms | 40,284, 0.48 ms | 45,124, 0.54 ms | 3 / 26 | 184 / 2,864 B |
+
+| Blood core | Cases | Commands | Turns of a battle | Differ | Functions reached | Largest frame | Largest of ours in play | Deepest chain | Deepest in a battle | Recursion | Gate Wasm | Core memory, tables included |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| battles as well | 311,940 | 445,622 | 63,507 | 0 | 1,630 | 1,976 B (`strata.parse.thread`, at the desk) | 1,368 B (`strata.step.on_the_ground`, `strata.save.read_run`) | 5,824 B, 656 B of it the gate's | 4,832 B, 656 B of it the gate's | 0 | 1,688,442 B | 1,507,328 B |
+
+The worst turn of any kind was 2.84 ms, on the gate's sample. The whole gate took 45 s and
+77 s, warm. Phase 19's took 45 s on the same day, where its own record has 72 s.
