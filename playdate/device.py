@@ -372,6 +372,90 @@ def cmd_measure(args):
     print(json.dumps(summary, indent=2))
 
 
+def press_btn(fd, name, hold=0.08, settle=0.25):
+    os.write(fd, f"btn +{name}\n".encode("ascii"))
+    time.sleep(hold)
+    os.write(fd, f"btn -{name}\n".encode("ascii"))
+    time.sleep(settle)
+    # Drain echoed serial output
+    while True:
+        r, _, _ = select.select([fd], [], [], 0.01)
+        if not r:
+            break
+        try:
+            if not os.read(fd, 4096):
+                break
+        except BlockingIOError:
+            break
+
+
+def press_seq(fd, seq, settle=0.28):
+    names = {"A": "a", "B": "b", "U": "up", "D": "down", "L": "left", "R": "right"}
+    for ch in seq:
+        press_btn(fd, names[ch], hold=0.08, settle=settle)
+
+
+def cmd_play_opening(args):
+    out_dir = Path(args.outdir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fd = open_serial()
+    try:
+        shots = []
+
+        def snap(fname):
+            path = out_dir / fname
+            ink, digest = capture_screen(fd, path)
+            print(f"{fname}: {ink} ink px, sha256={digest[:16]}")
+            shots.append((fname, ink, digest))
+
+        snap("01-title.png")
+        press_seq(fd, "A", settle=0.45)
+        snap("02-crossing.png")
+        press_seq(fd, "A" * 10, settle=0.35)
+        snap("03-doorstep.png")
+        press_seq(fd, "UUURUUUULU", settle=0.35)
+        snap("04-walked.png")
+        press_seq(fd, "A", settle=0.30)
+        snap("05-dialogue.png")
+        press_seq(fd, "AAA", settle=0.30)
+        press_seq(fd, "UUUUU", settle=0.35)
+        press_seq(fd, "AA", settle=0.35)
+        snap("06-battle.png")
+        press_seq(fd, "DDDDA", settle=0.25)
+        press_seq(fd, "DDDDDA", settle=0.25)
+        press_seq(fd, "DDDDA", settle=0.25)
+        press_seq(fd, "DDDDDDA", settle=0.25)
+        press_seq(fd, "A", settle=0.55)  # victory confirm -> auto-save overwrites journey.json
+        snap("07-post-battle.png")
+        press_seq(fd, "B", settle=0.30)
+        snap("08-journal.png")
+        press_seq(fd, "R", settle=0.30)
+        snap("09-company.png")
+        press_seq(fd, "R", settle=0.30)
+        snap("10-bestiary.png")
+        press_seq(fd, "B", settle=0.35)
+        stats_raw = send_cmd(fd, "stats", wait=0.4)
+        print("=== stats after opening ===")
+        print(stats_raw.decode("utf-8", errors="replace").strip())
+    finally:
+        os.close(fd)
+
+
+def cmd_verify_continue(args):
+    out_dir = Path(args.outdir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fd = open_serial()
+    try:
+        for fname in ("11-title-continue.png",):
+            ink, digest = capture_screen(fd, out_dir / fname)
+            print(f"{fname}: {ink} ink px, sha256={digest[:16]}")
+        press_seq(fd, "A", settle=0.55)
+        ink, digest = capture_screen(fd, out_dir / "12-resumed.png")
+        print(f"12-resumed.png: {ink} ink px, sha256={digest[:16]}")
+    finally:
+        os.close(fd)
+
+
 def cmd_eject(_args):
     subprocess.run(["sync"], check=True)
     diskutil = "/usr/sbin/diskutil" if Path("/usr/sbin/diskutil").exists() else "diskutil"
@@ -408,6 +492,12 @@ def main():
     pm = sub.add_parser("measure")
     pm.add_argument("outdir")
     pm.set_defaults(func=cmd_measure)
+    pp = sub.add_parser("play-opening")
+    pp.add_argument("outdir")
+    pp.set_defaults(func=cmd_play_opening)
+    pv = sub.add_parser("verify-continue")
+    pv.add_argument("outdir")
+    pv.set_defaults(func=cmd_verify_continue)
     sub.add_parser("eject").set_defaults(func=cmd_eject)
 
     args = p.parse_args()

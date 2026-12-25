@@ -585,3 +585,49 @@ The full 35-command overwrite save and `Continue` reload are verified below on
 
 `StrataMeasure.pdx` and `/Data/com.rastreus.strata.measure` were removed from
 the console after pulling the save.
+
+### Opening on the console
+
+The final unmodified `/Games/Strata.pdx` (`pdex.bin` 881,485 B, 0 `MOVW`/`MOVT`,
+0 `.f64`/`d16..d31`, backup-and-rename `store()`) was installed cleanly with no
+prior `/Data/com.rastreus.strata` directory, launched via `pdutil run`, and
+played over Playdate OS serial `btn` commands through the first 35 commands of
+`tests/journey.json` plus Journal, Company, and Bestiary inspection
+(`python3 playdate/device.py play-opening target/playdate/hw`).
+
+All 12 captured hardware screenshots (`target/playdate/hw/01-title.png` through
+`12-resumed.png`, 400×240 1-bit framebuffer dumps) were inspected visually:
+
+- `01-title.png` (5,159 ink px): `Strata`, rule, Lophius Geode, `> Begin`.
+- `02-crossing.png` (3,208 ink px): Portitor Lignite crossing line 1.
+- `03-doorstep.png` (16,933 ink px): Doorstep country view at arrival.
+- `04-walked.png` (4,129 ink px): Lophius Geode opening line after walk/turn.
+- `05-dialogue.png` (4,280 ink px): Lophius Geode dialogue after meeting.
+- `06-battle.png` (9,132 ink px): Hippocampus Fern battle (`HP 26 / 26`,
+  `Trust 0 / 100`, actions and portrait).
+- `07-post-battle.png` (36,960 ink px, sha256 `ff2ae0f921ac1824`): Doorstep
+  overworld after befriending Hippocampus Fern (auto-save overwrote
+  `journey.json`; no `Save failed` banner).
+- `08-journal.png` (1,412 ink px): Journal (`The Doorstep`, `< 1 / 3 >`).
+- `09-company.png` (5,626 ink px): Company (`Hippocampus Fern`, `Silentium`,
+  `HP 26 / 26`, portrait).
+- `10-bestiary.png` (3,787 ink px): Bestiary (`Mola Strata` field note).
+- Post-play OS `stats`: `frame count: 1134`, `frame time: 0.000053`,
+  `GC: 0.0%`, `mem alloced: 925,656`, `mem reserved: 5,047,104`,
+  `mem total: 16,416,308`.
+
+**Save overwrite and `Continue` round-trip:** Pulled off the data disk,
+`/Data/com.rastreus.strata/` contained only `journey.json` (no leftover
+`new.tmp` or `old.tmp`). All **3,512 bytes** matched `web/strata.wasm` after
+the first 35 commands of `tests/journey.json` byte for byte. Relaunching
+`/Games/Strata.pdx` with `pdutil run` showed `> Continue` above `Begin`
+(`11-title-continue.png`, 5,445 ink px), and pressing `A` resumed directly to
+the post-battle Doorstep (`12-resumed.png`, 36,960 ink px, sha256
+`ff2ae0f921ac1824` — pixel-exact with `07-post-battle.png`).
+
+**Left for Russell's hands (no tool can judge these):**
+
+1. **Crank feel** — physical resistance, free turning, and the 4-frame settle
+   back to the nearest cardinal on the real crank.
+2. **Dither crawl on the real screen** — how the fixed ordered screen reads
+   during turns and glides on the reflective LCD at ~16–27 fps.
