@@ -1067,6 +1067,96 @@ dialogue trees (including Act I spoiler guard and paired-condition asides), and
 companion raising matches Rust `StepResult` (`Cue`/`Event`) and post-step saves
 byte-for-byte; turn ≤ 5 ms, step ≤ 64 allocs / 16 KB.
 
+**Done, 25 December 2026.** `sh blood/gate.sh` passes with the cases of phases 17 and 18 and the
+new ones, and now judges the turn as well as the stack. It takes 72 seconds. The game, the Rust
+and its shells are unchanged.
+
+*What moved.* `strata.step.game` takes a command and hands back a `StepResult`. `step`,
+`dialogue`, `doorstep`, `raising` and `told` are all there. `graph/engine` is in two files:
+`engine.blood` reads, and `choosing.blood` takes an answer and does what it says. The story's
+lines are cut from `dialogue.rs` into `prose.blood` as the folk's were. Of `battle` there is what
+answers and conversations need: how one begins, Speak, how it is settled by agreement, and how it
+closes. The turns are phase 20's, and until then `battle.act` does nothing with them.
+
+*The evidence.* 308,431 cases, with no answer that differs. The 251,717 of phases 17 and 18 are
+among them. A new case is a save and up to 48 commands. After every command Blood gives the
+`StepResult` and the whole save, and both have to be Rust's bytes. There are 377,319 commands.
+
+| Cases | Count |
+|---|---|
+| The journey of `tests/journey.json`, and beginnings and endings: the crossing, the Doorstep, new runs with each echo | 175 |
+| All 36 runs of the two matrices, whole | 5,068 |
+| Every answer of the graph, given: 2,014 of 2,014 | 6,603 |
+| Every line and answer that hangs on more than one thing, with all of it so, and 620 times with one half and not the other | 1,144 |
+| A step and a reach from every tile of the maps, each way | 28,086 |
+| Every opening and ending the story has, and every answer that is not the graph's | 4,507 |
+| What the first act may not give away | 77 |
+| Lessons, and battles met and left | 7,961 |
+| Commands at random, from states at random | 3,093 |
+
+The spoiler guard is `tests/answers.rs` and `tests/doorstep.rs` over again: 773 lines that Blood
+shows on the shore and on the crossing are searched for what those tests withhold. 13,194 battle
+turns are taken by Rust alone, and Blood goes on from the save they leave. All 556 lines said in
+the ported files are the same in both sources, whether or not a game reaches them.
+
+*The turn, profiled first.* The console's build is linked with a counting heap and played in the
+emulator that `perf/playdate.py` uses, with the same two cycles to an instruction. The first
+measure was a long way out, and the threads were not the worst of it.
+
+| | As first ported | Now | Budget |
+|---|---:|---:|---:|
+| A new journey | 474 ms | 2.6 ms | 5 ms |
+| The longest talk found | 44.1 ms | 2.9 ms | 5 ms |
+| A turn, at the median of the journey | 0.07 ms | 0.07 ms | 5 ms |
+
+Laying the marks asked 137,260 times what tile was near, and each time copied a whole map to ask
+it (finding 18). The ground by the terrain that a mark speaks of is now a table cut from the
+Rust. As for phase 18's note, it did matter. Each question about one thread went through every
+decision, and each decision through 149 hubs by name. Rust's index is made when it starts. Blood's
+is three more cut tables: where to look for a hub's name, the marks of each map, and what each
+hub's answers are to the threads. The decisions are now gone through once for a talk, and what
+was found is handed on to whoever asks.
+
+| Budget | Limit | Measured |
+|---|---|---|
+| A turn, worst of 37,706 in 3,823 cases | 5 ms | 2.94 ms |
+| A step, allocations | 64 | 5 |
+| A step, bytes | 16,384 B | 1,512 B |
+| Core memory, its tables included | 2 MiB | 1,507,328 B, of which 979,451 B are tables and other constants |
+| Deepest chain of calls | 6 KB | 5,824 B, of which 656 B are the gate's own |
+| Largest frame reached | 2,000 B | 1,912 B (the gate's `put_hub`); the library's UTF-8 check 1,808 B; ours in play 1,368 B (`step.on_the_ground` and `save.read_run`) |
+| Recursion | none | none |
+
+*Does it catch?* 62 small mistakes were put into scratch copies, one at a time: 56 in what the
+core says or does, and six against the budgets (a slow turn, a step that asks too often and one
+that asks too much, a wide frame, a pair that call each other, a chain too deep). The first time,
+59 were caught. Two of the others were no mistakes: no two caches lie side by side, and a fight
+that is owed changes nothing until it begins. Two more took their places. The third showed a
+missing case, an answer that hurts somebody with one HP. It was added, and all 62 are caught.
+
+*What did not fit Blood's shape*, after phase 18's seventeen:
+
+18. **A method called on a row of a table copies the row, and counts up and down everything in
+    it.** `MAPS[m].tile(x, y)` took about 280 instructions before it looked at the tile. The
+    same function with the row as its first argument reads it where it lies. This is finding 13
+    in time as well as stack.
+19. **What is looked for and what is done about it should be two functions.** `reach` found
+    whoever was there and spoke to them from the same frame, and the chain was 8,016 B. It now
+    hands back what it found, and that frame is gone before anybody speaks.
+20. **There is no index that fills itself at first use.** A `const` cannot be written to, so an
+    index is either cut with the tables or made again each turn. Cut ones cost nothing at boot.
+21. **The right of `??` has to be a plain value**, not another `Option`, and `region` is a
+    keyword.
+
+*Where it is not the same.* Nothing new. `DialogueEffect.warp` is never set in the Rust, so it was
+left out.
+
+*For the phases after.* Phase 20 fills in `battle.act`, and `blood/oracle/src/play.rs` stops
+taking battle turns alone. The deepest chain has 320 B to spare, so a battle's turn has to be kept as
+shallow as a talk is. Phase 21 asks `dialogue.beckons` of everybody in sight. It is cheap
+unless they have been spoken to this hour. When Rust is retired something has to cut the new
+tables: the ground by a terrain, the shelves and the links have no maker in Blood yet.
+
 ### 20. Blood core IV: Battles
 
 Port `battle` (Fight, Act: Inspect/Listen/Offer/Mirror/Soothe, Trust, Befriend,

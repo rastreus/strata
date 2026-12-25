@@ -302,3 +302,25 @@ nothing was timed but the gate.
 
 Phase 17's 3,407,872 B counted the gate's two 1 MiB buffers and the 1 MiB stack that comes with
 a Wasm. Counted as here it was 262,144 B. The whole gate takes 39 s, warm.
+
+### Phase 19 · Blood core III (25 December 2026)
+
+`sh blood/gate.sh`, which now plays the Cortex-M7 build in unicorn 2.1.4 as `perf/playdate.py`
+does: 168 MHz at two cycles to an instruction, and only the step itself counted. No console was
+used.
+
+| Turn | Worst | New journey | Longest talk | Journey, median / p99 | Step, asks / bytes |
+|---|---|---|---|---|---|
+| control: as first ported | 474.5 ms | 39,857,300 instructions, 474.5 ms | 3,701,130, 44.1 ms | 0.069 / 451.9 ms | 5 / 1,512 B |
+| candidate: near ground cut, and a map read where it lies | 44.1 ms | 504,677 (seed 7), 6.0 ms | 44.1 ms | not run whole | 5 / 1,512 B |
+| candidate: hubs, marks and links cut; decisions gone through once a question | 6.3 ms | 2.5 ms (seed 42) | 529,188, 6.3 ms | not run whole | 5 / 1,512 B |
+| **adopted: once a talk** | 2.94 ms | 217,353, 2.59 ms | 246,910, 2.94 ms | 0.068 / 2.4 ms | 5 / 1,512 B |
+
+The candidates were measured on samples, and the last row on the gate's 37,706 turns. Most of the
+journey's dearest one in a hundred are new runs, which its cases begin 43 times.
+
+| Blood core | Cases | Commands | Differ | Functions reached | Largest frame | Largest of ours in play | Deepest chain | Recursion | Gate Wasm | Core memory, tables included |
+|---|---|---|---|---|---|---|---|---|---|---|
+| step, dialogue, Doorstep and raising as well | 308,431 | 377,319 | 0 | 1,554 | 1,912 B (`gate.put_hub`); 1,808 B (`std.validate_utf8_nonascii`) | 1,368 B (`strata.step.on_the_ground`, `strata.save.read_run`) | 5,824 B, 656 B of it the gate's | 0 | 1,653,203 B | 1,507,328 B, 979,451 B of it constants |
+
+The whole gate takes 72 s, warm.
