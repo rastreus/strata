@@ -1,0 +1,127 @@
+// The browser sends the externally tagged JSON of the original Command.
+// Read the whole command before offering it to a Session.
+namespace strata.seam
+
+priv fn tag(src: str, mut at: u64) -> str fails { strata.json.Bad } {
+    strata.json.take(src, mut at, '{', "an object")?
+    let name = strata.json.text(src, mut at)?
+    strata.json.take(src, mut at, ':', "a colon")?
+    name
+}
+
+priv fn item(src: str, mut at: u64) -> strata.state.ItemKind fails { strata.json.Bad } {
+    strata.state.ITEMS[strata.json.named(src, mut at, strata.state.ITEMS_KEYS)?]
+}
+
+priv fn action(src: str, mut at: u64) -> strata.battle.BattleAction fails { strata.json.Bad } {
+    if strata.json.peek(src, mut at) == '"' {
+        return match strata.json.text(src, mut at)? {
+            "Fight" => .Fight,
+            "Befriend" => .Befriend,
+            "Skill" => .Skill,
+            "Flee" => .Flee,
+            "Speak" => .Speak,
+            _ => fail strata.json.Bad { at, want: "a battle action" },
+        }
+    }
+    let a: strata.battle.BattleAction = match tag(src, mut at)? {
+        "Act" => .Act(strata.state.ACTS[strata.json.named(src, mut at, strata.state.ACTS_KEYS)?]),
+        "Item" => .Item(item(src, mut at)?),
+        "SwapCompanion" => .SwapCompanion(strata.json.count(src, mut at)?),
+        _ => fail strata.json.Bad { at, want: "a battle action" },
+    }
+    strata.json.take(src, mut at, '}', "end of action")?
+    a
+}
+
+const TEND_FIELDS: [str; 2] = ["index", "kind"]
+const SWAP_FIELDS: [str; 2] = ["party_idx", "sanctuary_idx"]
+const RUN_FIELDS: [str; 2] = ["seed", "echo"]
+
+priv fn new_run(src: str, mut at: u64) -> strata.step.Command fails { strata.json.Bad } {
+    strata.json.take(src, mut at, '{', "an object")?
+    let f = strata.json.Fields {}
+    let seed: u64 = 0
+    let echo: Option<str> = .None
+    loop {
+        match strata.json.field(src, mut at, mut f, RUN_FIELDS)? {
+            0 => seed = strata.json.natural(src, mut at, std.u64.MAX)?,
+            1 => echo = strata.json.maybe_text(src, mut at)?,
+            _ => break,
+        }
+    }
+    strata.json.whole(at, f, 1)?
+    .NewRun { seed, echo }
+}
+
+priv fn swap_party(src: str, mut at: u64) -> strata.step.Command fails { strata.json.Bad } {
+    strata.json.take(src, mut at, '{', "an object")?
+    let f = strata.json.Fields {}
+    let party: u32 = 0
+    let sanctuary: u32 = 0
+    loop {
+        match strata.json.field(src, mut at, mut f, SWAP_FIELDS)? {
+            0 => party = strata.json.count(src, mut at)?,
+            1 => sanctuary = strata.json.count(src, mut at)?,
+            _ => break,
+        }
+    }
+    strata.json.whole(at, f, 3)?
+    .SwapParty { party, sanctuary }
+}
+
+priv fn tend(src: str, mut at: u64) -> strata.step.Command fails { strata.json.Bad } {
+    strata.json.take(src, mut at, '{', "an object")?
+    let f = strata.json.Fields {}
+    let index: u32 = 0
+    loop {
+        match strata.json.field(src, mut at, mut f, TEND_FIELDS)? {
+            0 => index = strata.json.count(src, mut at)?,
+            1 => {
+                if strata.json.text(src, mut at)? != "Feed" { fail strata.json.Bad { at, want: "Feed" } }
+            },
+            _ => break,
+        }
+    }
+    strata.json.whole(at, f, 3)?
+    .Tend { index, kind: .Feed }
+}
+
+priv fn read_command(src: str, mut at: u64) -> strata.step.Command fails { strata.json.Bad } {
+    if strata.json.peek(src, mut at) == '"' {
+        return match strata.json.text(src, mut at)? {
+            "NewGame" => .NewGame,
+            "Confirm" => .Confirm,
+            "Cancel" => .Cancel,
+            "OpenMenu" => .OpenMenu,
+            "ContinueAfterVictory" => .ContinueAfterVictory,
+            _ => fail strata.json.Bad { at, want: "a command" },
+        }
+    }
+    let cmd: strata.step.Command = match tag(src, mut at)? {
+        "Move" => .Move(strata.state.DIRS[strata.json.named(src, mut at, strata.state.DIRS_KEYS)?]),
+        "Interact" => .Interact(strata.state.DIRS[strata.json.named(src, mut at, strata.state.DIRS_KEYS)?]),
+        "MenuTab" => .MenuTab(strata.json.count(src, mut at)?),
+        "Select" => .Select(strata.json.count(src, mut at)?),
+        "Lead" => .Lead(strata.json.count(src, mut at)?),
+        "UseFieldItem" => .UseFieldItem(item(src, mut at)?),
+        "BattleAction" => .Battle(action(src, mut at)?),
+        "TendCompanion" => tend(src, mut at)?,
+        "SwapParty" => swap_party(src, mut at)?,
+        "NewRun" => new_run(src, mut at)?,
+        _ => fail strata.json.Bad { at, want: "a command" },
+    }
+    strata.json.take(src, mut at, '}', "end of command")?
+    cmd
+}
+
+priv fn parse_command(src: str) -> strata.step.Command fails { strata.json.Bad } {
+    let at: u64 = 0
+    let cmd = read_command(src, mut at)?
+    strata.json.finish(src, mut at)?
+    cmd
+}
+
+pub fn command(src: str) -> strata.step.Command fails { Refused } {
+    parse_command(src) catch { strata.json.Bad { want, .. } => fail Refused { why: want } }
+}
