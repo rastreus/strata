@@ -1,0 +1,5 @@
+Package {
+    name: "browser"
+    deps: [Dep { name: "strata", source: .Path { path: "../core" } }]
+    ffi: Ffi { symbols: ["game_*", "web_*"] }
+}

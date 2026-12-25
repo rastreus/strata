@@ -24,7 +24,7 @@ for table in "$out"/cut/*; do
     cmp "$table" "core/$(basename "$table")" || { echo "run: sh gate.sh cut" >&2; exit 1; }
 done
 "$oracle" prose core
-node laws.mjs shell
+node laws.mjs shell browser
 
 blood build gate --target wasm32-unknown-unknown --emit cdylib -o "$out/gate.wasm" >&2
 blood build shell --target wasm32-unknown-unknown --emit cdylib -o "$out/shell.wasm" >&2

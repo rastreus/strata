@@ -1,0 +1,98 @@
+// One game per Wasm instance. As on the Playdate, std.hot keeps the box between calls.
+namespace browser
+
+extern service Web {
+    fn handle() -> u64 = "web_handle"
+    fn keep(id: u64) = "web_keep"
+    fn show(view: [u8], events: [u8]) = "web_show"
+    fn save(bytes: [u8]) = "web_save"
+}
+
+priv struct Host {
+    game: strata.seam.Session
+    ready: bool = false
+    writer: strata.seam.ViewWriter = strata.seam.ViewWriter.new()
+    view: std.bytes.Bytes = std.bytes.Bytes.new()
+    events: std.bytes.Bytes = std.bytes.Bytes.new()
+    save: std.bytes.Bytes = std.bytes.Bytes.new()
+}
+
+priv fn handle() -> u64 needs { Web } {
+    let id = Web.handle()
+    if id != 0 { return id }
+    let made = std.hot.box_new(Box.new(Host { game: strata.seam.Session.new(0) }))
+    Web.keep(made)
+    made
+}
+
+priv fn show(mut h: Host) needs { Web } {
+    h.ready = true
+    let _ = h.writer.write(h.game, mut h.view)
+    Web.show(h.view, h.events)
+}
+
+@export("game_init")
+pub fn init(lo: u32, hi: u32) {
+    provide { Web } {
+        let id = handle()
+        let b: Box<Host> = std.hot.box_take(id)
+        let h = b.view_of_mut()
+        h[0].game.begin(lo.to_u64() | (hi.to_u64() << 32))
+        h[0].events.clear()
+        h[0].events.push_str("{\"sounds\":[],\"events\":[]}")
+        show(mut h[0])
+        std.hot.box_put(id, move b)
+    }
+}
+
+priv fn accept(mut h: Host, raw: [u8], load: bool) -> i32 needs { Web } {
+    let src = std.text.from_utf8_slice(raw) catch { std.Malformed { .. } => return -1 }
+    if load {
+        h.game.open(src) catch { strata.seam.Refused { .. } => return -2 }
+        h.events.clear()
+        h.events.push_str("{\"sounds\":[],\"events\":[\"loaded\"]}")
+    } else {
+        let cmd = strata.seam.command(src) catch { strata.seam.Refused { .. } => return -2 }
+        if !h.ready { return -3 }
+        let said = h.game.tell(cmd)
+        h.events.clear()
+        said.write(mut h.events)
+    }
+    show(mut h)
+    0
+}
+
+priv fn receive(raw: [u8], load: bool) -> i32 needs { Web } {
+    let id = handle()
+    let b: Box<Host> = std.hot.box_take(id)
+    let h = b.view_of_mut()
+    let rc = accept(mut h[0], raw, load)
+    std.hot.box_put(id, move b)
+    rc
+}
+
+@export("game_step")
+pub fn step(raw: [u8]) -> i32 { provide { Web } { receive(raw, false) } }
+
+@export("game_load")
+pub fn load(raw: [u8]) -> i32 { provide { Web } { receive(raw, true) } }
+
+priv fn write_save(mut h: Host) -> u32 needs { Web } {
+    h.save.clear()
+    if h.ready { h.game.save(mut h.save) }
+    let len = h.save.len().to_u32()
+    Web.save(h.save)
+    len
+}
+
+@export("game_save_prepare")
+pub fn prepare() -> u32 {
+    provide { Web } {
+        let id = handle()
+        let b: Box<Host> = std.hot.box_take(id)
+        let h = b.view_of_mut()
+        let len = write_save(mut h[0])
+        std.hot.box_put(id, move b)
+        len
+    }
+}
