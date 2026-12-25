@@ -206,8 +206,13 @@ async function replayByTools(trace, expectedTitle, expectedTurns) {
     const ids = Object.keys(state.choices);
     if (cmd.Move) return 'move-' + cmd.Move.toLowerCase();
     if (cmd.Select !== undefined) return ids[cmd.Select];
-    if (cmd.Lead !== undefined) return 'lead-' + view.party[cmd.Lead].slug;
-    if (cmd.UseFieldItem) return 'use-' + kebab(cmd.UseFieldItem);
+    // The trace can act on the road. The same action lives in the
+    // book for an agent. Opening and closing it cost no extra turns.
+    if (cmd.Lead !== undefined || cmd.UseFieldItem) {
+      const lead = cmd.Lead !== undefined;
+      const id = lead ? 'lead-' + view.party[cmd.Lead].slug : 'use-' + kebab(cmd.UseFieldItem);
+      return state.scene === 'overworld' ? [lead ? 'party' : 'bag', id, 'close'] : id;
+    }
     if (cmd === 'Confirm') {
       if (state.scene === 'overworld') return 'interact';
       return ids[view.dialogue && view.dialogue.choices.length ? view.dialogue.choice_idx : 0];
