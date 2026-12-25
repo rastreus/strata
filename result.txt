@@ -20,10 +20,10 @@ B1. Findings are found.
                        awake_tile two_mittens plain_wing sticky_gloves three_spores
                        vigil_sister seabed_steps boat_fare stair_draft
       The cut ones had no scene that showed their finding. There were 59 threads and
-      there are 45. For four of the kept ones the finding is now written into the
+      there are 45. For five of the kept ones the finding is now written into the
       scene the question belongs to. Older threads with the same fault were mended
       too, among them the weather, the quarry and the fourth stone.
-      No answer ties more than two threads, and few tie two.
+      No answer now ties more than one thread. The test allows two, and only rarely.
       Tests, in crates/strata-core/tests/threads.rs:
         every tie is read against its scene, by tests/fixtures/findings.txt
         ten of the old ties are kept, and must be refused

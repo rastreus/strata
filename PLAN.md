@@ -500,7 +500,7 @@ file.
 - **Findings are found.** Each thread is tied by an answer whose scene shows what the Journal keeps.
   Of the twenty-eight threads phase 8 added, fourteen are tied anew and fourteen are cut, because
   nothing in the game showed their finding. That leaves forty-five. Older threads with the same fault
-  were put right too. No answer ties more than two. `crates/strata-core/tests/threads.rs` reads every
+  were put right too. No answer now ties more than one, and the test allows two. `crates/strata-core/tests/threads.rs` reads every
   tie against `tests/fixtures/findings.txt`, and ten of the old ties are kept there to be refused.
 - **Honest counting.** `--threads` counts an answer once however many threads it touches, and
   leaves out forks whose ways do not differ. It prints the old count beside the new. Nothing was
