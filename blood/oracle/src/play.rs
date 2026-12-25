@@ -18,6 +18,7 @@ use strata_core::{
 
 use crate::corpus::{Corpus, PLAY};
 use crate::said::{actions, flags, replies};
+use crate::watch;
 
 const DIRS: [Dir; 4] = [Dir::Up, Dir::Down, Dir::Left, Dir::Right];
 const CHIMES: [Chime; 4] = [Chime::Growth, Chime::Stone, Chime::Deep, Chime::Sky];
@@ -30,7 +31,7 @@ pub const TAGS: [&str; 9] = [
 ];
 
 /// As `gate/steps.blood` reads one.
-fn spelled(cmd: &Command) -> String {
+pub fn spelled(cmd: &Command) -> String {
     match cmd {
         Command::NewGame => "NewGame".into(),
         Command::Move(d) => format!("Move|{d:?}"),
@@ -78,6 +79,7 @@ pub struct Player {
     /// The save the case begins from, the commands since, and what Rust said to them.
     from: String,
     took: Vec<String>,
+    cmds: Vec<Command>,
     said: String,
 }
 
@@ -86,13 +88,17 @@ impl Player {
         let mut game = Game::new(0);
         game.state = s;
         let from = game.to_save_json();
-        Self { label, game, from, took: Vec::new(), said: String::new() }
+        Self { label, game, from, took: Vec::new(), cmds: Vec::new(), said: String::new() }
     }
 
     pub fn end(&mut self, c: &mut Corpus) {
         if !self.took.is_empty() {
             let input = format!("{}\0{}", self.took.join("\n"), self.from);
             c.steps += self.took.len() as u32;
+            let cmds = std::mem::take(&mut self.cmds);
+            if c.watching > 0 {
+                watch::wait(c, || watch::shown(&self.from, &cmds));
+            }
             c.case(self.label, PLAY, 0, input.as_bytes(), &[Ok(std::mem::take(&mut self.said).into_bytes())]);
             self.took.clear();
         }
@@ -103,8 +109,10 @@ impl Player {
     pub fn take(&mut self, c: &mut Corpus, cmd: Command) -> bool {
         let turn = turn(&self.game.state, &cmd);
         let word = spelled(&cmd);
+        self.cmds.push(cmd.clone());
         let Ok(told) = catch_unwind(AssertUnwindSafe(|| self.game.step(cmd))) else {
             c.fell += 1;
+            self.cmds.pop();
             self.end(c);
             return false;
         };

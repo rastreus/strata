@@ -339,6 +339,15 @@ fn decisions() -> String {
     let chances: Vec<usize> = g.hubs.iter().enumerate()
         .filter(|(_, h)| h.optional && !matches!(h.anchor, Anchor::Mark { .. })).map(|(i, _)| i).collect();
     writeln!(out, "\n/// The optional hubs that are no marks, by row.\npub const CHANCES: [u64; {}] = {}", chances.len(), list(&chances, usize::to_string)).unwrap();
+    let mut grafts = Vec::new();
+    for (i, h) in g.hubs.iter().enumerate() {
+        if let Anchor::Graft { dialogue, .. } = &h.anchor {
+            for d in dialogue.split(',') {
+                grafts.push(format!("Graft {{ dialogue: {}, hub: {i} }}", text(d)));
+            }
+        }
+    }
+    table(&mut out, "Every conversation name a grafted hub attaches to, in graph order.", "GRAFTS", "Graft", &grafts);
     let mut shelves = vec![Vec::new(); 64];
     for (i, h) in g.hubs.iter().enumerate() {
         shelves[shelf(&h.id)].push(i);

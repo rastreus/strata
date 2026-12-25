@@ -1,0 +1,1 @@
+Package { name: "shell", deps: [Dep { name: "strata", source: .Path { path: "../core" } }], ffi: Ffi { symbols: ["desk_*", "shell_*"], common: Link { ld_flags: ["--allow-undefined"] } } }

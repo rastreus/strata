@@ -64,7 +64,7 @@ pub fn act(raw: [u8], mut out: [u8]) -> i32 {
 /// Makes a decision, and tells only what the threads make of it. The whole of an answer is asked
 /// for in steps.blood.
 priv fn pay(mut s: strata.state.GameState, words: [str], mut out: [u8]) -> i32 {
-    s.run.decisions.push(strata.state.Decision {
+    s.run.decide(strata.state.Decision {
         hub: words[1].clone(), node: words[2].clone(), choice: strata.words.natural(words[3]) ?? 0, unpicked: false,
     })
     strata.threads.reward(mut s)
@@ -76,7 +76,7 @@ priv fn pay(mut s: strata.state.GameState, words: [str], mut out: [u8]) -> i32 {
     place[0].run.seeking_hours = s.run.seeking_hours
     place[0].run.rewarded = s.run.rewarded.clone()
     place[0].run.familiar = s.run.familiar.clone()
-    place[0].run.standing = s.run.standing.clone()
-    place[0].run.heard = s.run.heard.clone()
+    place[0].run.have_standing(s.run.standings().to_owned())
+    place[0].run.have_heard(s.run.accounts().to_vec())
     give_save(place[0], mut out)
 }

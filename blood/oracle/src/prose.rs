@@ -354,8 +354,9 @@ pub fn compare(dir: &Path) {
         rust.extend(lines(src.split("#[cfg(test)]").next().unwrap()));
     }
     rust.extend(lines(BATTLE));
+    rust.extend(lines(include_str!("../../../crates/strata-core/src/view.rs")));
     let mut blood = BTreeSet::new();
-    for file in ["prose", "folk", "talk", "roads", "doorstep", "dialogue", "raising", "step", "engine", "choosing", "battle", "turn"] {
+    for file in ["prose", "folk", "talk", "roads", "doorstep", "dialogue", "raising", "step", "engine", "choosing", "battle", "turn", "view"] {
         blood.extend(lines(&std::fs::read_to_string(dir.join(file).with_extension("blood")).unwrap()));
     }
     let mut apart: BTreeSet<_> = rust.symmetric_difference(&blood).map(String::as_str).collect();

@@ -15,22 +15,17 @@ import ctypes
 import json
 import re
 import struct
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-from unicorn import Uc, UcError, UC_ARCH_ARM, UC_HOOK_BLOCK, UC_HOOK_CODE, UC_MODE_MCLASS, UC_MODE_THUMB
-from unicorn.unicorn_py3.unicorn import uclib
-from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3,
-                               UC_ARM_REG_SP, UC_CPU_ARM_CORTEX_M7)
+from unicorn import UC_HOOK_CODE
+from unicorn.arm_const import UC_ARM_REG_LR
 
-CLOCK, PACE = 168e6, 2
+from arm import BUFFER, END, ROOM, SAME, Elf, Machine, ms, spread
+
 TURN_MS, STEP_ASKS, STEP_BYTES = 5, 64, 16 * 1024
-BASE, STACK, ROOM, STOP = 0x60000000, 0x20000000, 0x70000000, 0x10000000
-STACK_ROOM, BUFFER = 1 << 16, 1 << 20
-PLAY, END, SAME = 15, 6, 0xFFFFFFFF
-COUNT = Path(__file__).resolve().parents[2] / "perf/playdate/count.c"
+PLAY = 15
 
 
 def corpus(stream):
@@ -51,56 +46,13 @@ def corpus(stream):
             yield label, raw, answers[0]
 
 
-class Elf:
-    def __init__(self, raw):
-        head = struct.unpack_from("<16sHHIIIIIHHHHHH", raw)
-        rows = [struct.unpack_from("<10I", raw, head[6] + i * head[11]) for i in range(head[12])]
-        # What is loaded, and how far it reaches with what is only set aside.
-        self.image = [(r[3], raw[r[4]:r[4] + r[5]]) for r in rows if r[2] & 2 and r[1] != 8]
-        self.end = max(r[3] + r[5] for r in rows if r[2] & 2)
-        self.symbols = {}
-        table = next(r for r in rows if r[1] == 2)
-        strings = rows[table[6]][4]
-        for at in range(table[4], table[4] + table[5], 16):
-            name, value = struct.unpack_from("<II", raw, at)
-            text = raw[strings + name:raw.index(b"\0", strings + name)].decode()
-            self.symbols[re.sub(r"\$[0-9a-f]{32}$", "", text)] = value
-
-    def of(self, name):
-        found = [v for n, v in self.symbols.items() if n == name or n.endswith("_" + name)]
-        assert len(found) == 1, f"{len(found)} functions called {name}"
-        return found[0]
-
-
-class Console:
+class Console(Machine):
     def __init__(self, elf, work):
-        self.elf, self.uc = elf, Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
-        uc = self.uc
-        uc.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M7)
-        uc.mem_map(BASE, (elf.end - BASE + 0xFFFF) & ~0xFFFF)
-        uc.mem_map(STACK, STACK_ROOM)
-        uc.mem_map(STOP, 0x1000)
-        uc.mem_map(ROOM, 2 * BUFFER)
-        image = bytearray(max(at + len(b) for at, b in elf.image) - BASE)
-        for at, data in elf.image:
-            image[at - BASE:at - BASE + len(data)] = data
-            uc.mem_write(at, data)
-        library = Path(work) / "count.so"
-        subprocess.run(["cc", "-O2", "-shared", "-fPIC", "-o", library, COUNT], check=True)
-        count = ctypes.CDLL(str(library))
-        self.kept = (ctypes.create_string_buffer(bytes(image), len(image)), (ctypes.c_uint16 * (len(image) // 2 + 1))())
-        count.count_from(self.kept[0], ctypes.c_uint32(BASE), ctypes.c_uint32(len(image)), self.kept[1])
-        self.counted = ctypes.c_uint64.in_dll(count, "counted")
-        hook = ctypes.c_size_t()
-        assert uclib.uc_hook_add(uc._uch, ctypes.byref(hook), ctypes.c_int(UC_HOOK_BLOCK), ctypes.cast(count.count_block, ctypes.c_void_p),
-                                 None, ctypes.c_uint64(1), ctypes.c_uint64(0)) == 0
+        super().__init__(elf, work)
         step = elf.of("strata.step.game") & ~1
-        uc.hook_add(UC_HOOK_CODE, self.enter, begin=step, end=step)
+        self.uc.hook_add(UC_HOOK_CODE, self.enter, begin=step, end=step)
         self.back = None
         self.took = []
-
-    def now(self):
-        return (self.counted.value, *struct.unpack("<4I", self.uc.mem_read(self.elf.of("heap_count"), 16)))
 
     def enter(self, uc, at, size, user):
         back = uc.reg_read(UC_ARM_REG_LR) & ~1
@@ -116,17 +68,10 @@ class Console:
 
     def play(self, raw):
         """One case: what Blood wrote, and what each step of it took."""
-        uc, self.took = self.uc, []
-        uc.mem_write(ROOM, raw)
-        for reg, value in ((UC_ARM_REG_R0, ROOM), (UC_ARM_REG_R1, len(raw)), (UC_ARM_REG_R2, ROOM + BUFFER), (UC_ARM_REG_R3, BUFFER),
-                           (UC_ARM_REG_SP, STACK + STACK_ROOM), (UC_ARM_REG_LR, STOP | 1)):
-            uc.reg_write(reg, value)
-        try:
-            uc.emu_start(self.elf.of("gate_play") | 1, STOP)
-        except UcError as error:
-            sys.exit(f"stopped at {uc.reg_read(UC_ARM_REG_PC):#x}: {error}, after {raw[:raw.index(0)]}")
-        length = ctypes.c_int32(uc.reg_read(UC_ARM_REG_R0)).value
-        return bytes(uc.mem_read(ROOM + BUFFER, max(length, 0)))
+        self.took = []
+        self.uc.mem_write(ROOM, raw)
+        length = ctypes.c_int32(self.run("gate_play", ROOM, len(raw), ROOM + BUFFER, BUFFER)).value
+        return bytes(self.uc.mem_read(ROOM + BUFFER, max(length, 0)))
 
 
 def scene(save):
@@ -136,11 +81,6 @@ def scene(save):
 def fought(word, save):
     """Whether a command is a turn of a battle that is not over."""
     return re.match("Battle|Confirm|Cancel", word) and scene(save)[0] == b"Battle" and json.loads(save)["battle"]["outcome"] == "Ongoing"
-
-
-def spread(values):
-    values = sorted(values)
-    return dict(median=values[len(values) // 2], p99=values[int(len(values) * 0.99)], most=values[-1]) if values else None
 
 
 def main():
@@ -169,7 +109,6 @@ def main():
                 if fought(word, before[i]):
                     blows.append((cost, asks, size))
         held = console.now()[4]
-    ms = lambda n: round(n * PACE / CLOCK * 1000, 3)
     dear.sort(reverse=True)
     worst = dict(turn_ms=ms(max(turns)), step_asks=max((s[1] for s in steps), default=0), step_bytes=max((s[2] for s in steps), default=0),
                  battle_ms=ms(max((b[0] for b in blows), default=0)), battle_asks=max((b[1] for b in blows), default=0),

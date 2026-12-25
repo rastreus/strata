@@ -2,7 +2,7 @@
 //!
 //! `cut DIR` writes the tables Blood does not type out by hand. `prose DIR` holds what the
 //! people say there to what they say here. `corpus PART` pours out one part of the gate's cases
-//! with the answers Rust gives. Only the public face of
+//! with the answers Rust gives, and `trace FILE` what it shows along a journey. Only the public face of
 //! `strata-core` is used.
 extern crate alloc;
 
@@ -15,6 +15,7 @@ mod prose;
 mod said;
 mod seen;
 mod ties;
+mod watch;
 
 // The core keeps its roads to itself. This is the same file, read again, and these are the
 // names it asks for.
@@ -29,8 +30,9 @@ fn main() {
         ["cut", dir] => cut::write(std::path::Path::new(dir)),
         ["prose", dir] => prose::compare(std::path::Path::new(dir)),
         ["corpus", part] if corpus::PARTS.contains(part) => corpus::write(part),
+        ["trace", file] => corpus::trace(file),
         _ => {
-            eprintln!("usage: strata-oracle cut DIR | prose DIR | corpus {}", corpus::PARTS.join("|"));
+            eprintln!("usage: strata-oracle cut DIR | prose DIR | trace FILE | corpus {}", corpus::PARTS.join("|"));
             std::process::exit(2);
         }
     }

@@ -1,0 +1,303 @@
+// A shell for nobody to play. It asks of the game what a console and a browser would, by the
+// seam alone (laws.mjs checks), and hands what it was told across a desk. gate.mjs sits there
+// with Rust's answers, and turns/budgets.py with a count of what each asking cost.
+namespace shell
+
+pub extern service Desk {
+    /// What is about to be done. The count of it ends at the next of these.
+    fn at(what: u32) = "desk_at"
+    fn give(what: u32, bytes: [u8]) = "desk_give"
+}
+
+// What can be about to be done. Reading the script is nobody's: a console has buttons.
+const ASIDE: u32 = 0
+const TELL: u32 = 1
+const CHANGED: u32 = 2
+const GLANCE: u32 = 3
+const ENTITIES: u32 = 4
+const PARTS: u32 = 5
+const BEGIN: u32 = 6
+const SAVE: u32 = 7
+const OPEN: u32 = 8
+
+// What can be handed over.
+const TOLD: u32 = 0
+const NEW: u32 = 1
+const PAGE: u32 = 2
+const WRITTEN: u32 = 3
+const FRESH: u32 = 4
+const GROUND: u32 = 5
+const SAVED: u32 = 6
+const REFUSED: u32 = 7
+
+/// What a shell keeps to hand: the game, what it has shown of it, and what it shows it from. The
+/// console keeps `page`, and asks for a part of it when that part is new. The browser keeps
+/// `writer`, which does the same with text.
+priv struct Shell {
+    game: strata.seam.Session
+    kept: strata.seam.Kept = strata.seam.Kept.new()
+    page: strata.seam.GameView = strata.seam.GameView {}
+    writer: Vec<strata.seam.ViewWriter> = []
+    /// The page's ground and flags are older than the game's.
+    ground_due: bool = false
+    flags_due: bool = false
+}
+
+/// The `n`th word of a line, with bars between.
+priv fn word(line: [u8], n: u64) -> str {
+    let from: u64 = 0
+    let left = n
+    while left > 0 && from < line.len() {
+        if line[from] == '|' { left -= 1 }
+        from += 1
+    }
+    let to = from
+    while to < line.len() && line[to] != '|' { to += 1 }
+    text(line[from..to])
+}
+
+priv fn text(raw: [u8]) -> str { std.text.from_utf8_slice(raw) catch { std.Malformed { .. } => "not UTF-8" } }
+
+priv fn long(line: [u8], n: u64) -> u64 {
+    let all: u64 = 0
+    let digits: [u8] = word(line, n)
+    for d in digits { all = all * 10 + (d - '0').to_u64() }
+    all
+}
+
+priv fn number(line: [u8], n: u64) -> u32 { long(line, n).to_u32() }
+
+priv fn dir(line: [u8]) -> strata.state.Dir {
+    match word(line, 1) {
+        "Up" => .Up,
+        "Down" => .Down,
+        "Left" => .Left,
+        _ => .Right,
+    }
+}
+
+priv fn item(line: [u8], n: u64) -> strata.state.ItemKind {
+    match word(line, n) {
+        "SaltBiscuit" => .SaltBiscuit,
+        "PrismBiscuit" => .PrismBiscuit,
+        "Tidestone" => .Tidestone,
+        _ => .StrataTonic,
+    }
+}
+
+priv fn act(line: [u8]) -> strata.state.ActKind {
+    match word(line, 2) {
+        "Inspect" => .Inspect,
+        "Listen" => .Listen,
+        "Offer" => .Offer,
+        "Mirror" => .Mirror,
+        _ => .Soothe,
+    }
+}
+
+priv fn blow(line: [u8]) -> strata.battle.BattleAction {
+    match word(line, 1) {
+        "Fight" => .Fight,
+        "Act" => .Act(act(line)),
+        "Befriend" => .Befriend,
+        "Skill" => .Skill,
+        "Item" => .Item(item(line, 2)),
+        "SwapCompanion" => .SwapCompanion(number(line, 2)),
+        "Flee" => .Flee,
+        _ => .Speak,
+    }
+}
+
+priv fn echo(line: [u8]) -> Option<str> {
+    let how = word(line, 2)
+    if how == "" { .None } else { .Some(how) }
+}
+
+/// A command, by its name in the Rust and then what it is given.
+priv fn command(line: [u8]) -> strata.step.Command {
+    match word(line, 0) {
+        "NewGame" => .NewGame,
+        "Move" => .Move(dir(line)),
+        "Confirm" => .Confirm,
+        "Interact" => .Interact(dir(line)),
+        "Cancel" => .Cancel,
+        "OpenMenu" => .OpenMenu,
+        "MenuTab" => .MenuTab(number(line, 1)),
+        "Select" => .Select(number(line, 1)),
+        "Tend" => .Tend { index: number(line, 1), kind: .Feed },
+        "SwapParty" => .SwapParty { party: number(line, 1), sanctuary: number(line, 2) },
+        "Lead" => .Lead(number(line, 1)),
+        "UseFieldItem" => .UseFieldItem(item(line, 1)),
+        "ContinueAfterVictory" => .ContinueAfterVictory,
+        "NewRun" => .NewRun { seed: long(line, 1), echo: echo(line) },
+        _ => .Battle(blow(line)),
+    }
+}
+
+@inline(never)
+priv fn tell(mut s: Shell, line: [u8]) needs { Desk } {
+    let cmd = command(line)
+    Desk.at(TELL)
+    let said = s.game.tell(cmd)
+    Desk.at(ASIDE)
+    let out = std.bytes.Bytes.new()
+    said.write(mut out)
+    Desk.give(TOLD, out)
+}
+
+/// Every part that is new. A real shell would leave most of these until a page of them is
+/// opened, so this is the most a turn can ask.
+@inline(never)
+priv fn ask(mut s: Shell, new: strata.seam.Changed) {
+    if new.party { s.page.party = s.game.party() }
+    if new.sanctuary { s.page.sanctuary = s.game.sanctuary() }
+    if new.items { s.page.items = s.game.items() }
+    if new.beats { s.page.beats = s.game.beats() }
+    if new.bestiary { s.page.bestiary = s.game.bestiary() }
+    if new.decisions { s.page.decisions = s.game.decisions() }
+    if new.threads { s.page.threads = s.game.threads() }
+}
+
+/// The ground and the flags, which no console would ask for. It draws the ground from its own
+/// maps and tells by `tile` where they have changed, and it goes by no flag. So these wait until
+/// the page is handed over.
+@inline(never)
+priv fn ask_more(mut s: Shell) {
+    if s.ground_due { s.page.tiles = s.game.tiles() }
+    if s.flags_due { s.page.flags = s.game.flags().to_vec() }
+    s.ground_due = false
+    s.flags_due = false
+}
+
+/// Looks again at what is new, and hands over the whole: `p` as the page has it, `w` as the
+/// writer writes it, and `f` made afresh.
+@inline(never)
+priv fn look(mut s: Shell, how: str) needs { Desk } {
+    Desk.at(CHANGED)
+    let new = s.game.changed(mut s.kept)
+    Desk.at(GLANCE)
+    s.game.glance(mut s.page.glance)
+    Desk.at(ENTITIES)
+    if new.entities { s.page.entities = s.game.entities() }
+    Desk.at(PARTS)
+    ask(mut s, new)
+    Desk.at(ASIDE)
+    s.ground_due = s.ground_due || new.tiles
+    s.flags_due = s.flags_due || new.flags
+    if how != "" { hand_over(mut s, new, how) }
+}
+
+@inline(never)
+priv fn fresh_view(one: strata.seam.Session, mut out: std.bytes.Bytes) {
+    let made = Box.new(strata.seam.GameView {})
+    let v = made.view_of_mut()
+    one.view(mut v[0])
+    v[0].write(mut out)
+}
+
+@inline(never)
+priv fn hand_over(mut s: Shell, new: strata.seam.Changed, how: str) needs { Desk } {
+    ask_more(mut s)
+    let bits: [bool; 10] = [
+        new.tiles, new.entities, new.party, new.sanctuary, new.items, new.beats, new.bestiary, new.flags, new.decisions, new.threads,
+    ]
+    let out = std.bytes.Bytes.with_capacity(32768)
+    for b in bits { out.push_byte(if b { '1' } else { '0' }) }
+    Desk.give(NEW, out)
+    let all: [u8] = how
+    for h in all {
+        out.clear()
+        if h == 'p' {
+            s.page.write(mut out)
+            Desk.give(PAGE, out)
+        } else if h == 'w' {
+            if s.writer.is_empty() { s.writer.push(strata.seam.ViewWriter.new()) }
+            s.writer[0].write(s.game, mut out)
+            Desk.give(WRITTEN, out)
+        } else {
+            fresh_view(s.game, mut out)
+            Desk.give(FRESH, out)
+        }
+    }
+}
+
+/// Every tile, and one past each edge, with whether it can be stood on.
+@inline(never)
+priv fn ground(s: Shell) needs { Desk } {
+    let out = std.bytes.Bytes.new()
+    for y in -1..=s.page.glance.map.height {
+        for x in -1..=s.page.glance.map.width {
+            out.push_byte(s.game.tile(x, y))
+            out.push_byte(if s.game.walkable(x, y) { '1' } else { '0' })
+        }
+        out.push_byte('\n')
+    }
+    Desk.give(GROUND, out)
+}
+
+/// Puts the journey away and goes on from what was put away.
+@inline(never)
+priv fn put_away(mut s: Shell) needs { Desk } {
+    Desk.at(SAVE)
+    let out = std.bytes.Bytes.new()
+    s.game.save(mut out)
+    Desk.at(ASIDE)
+    Desk.give(SAVED, out)
+    let save = text(out)
+    open(mut s, save)
+}
+
+@inline(never)
+priv fn open(mut s: Shell, save: str) needs { Desk } {
+    Desk.at(OPEN)
+    s.game.open(save) catch { strata.seam.Refused { why } => {
+        Desk.at(ASIDE)
+        return Desk.give(REFUSED, why)
+    } }
+    Desk.at(ASIDE)
+}
+
+@inline(never)
+priv fn take(mut s: Shell, line: [u8]) needs { Desk } {
+    match word(line, 0) {
+        "Begin" => {
+            let seed = long(line, 1)
+            Desk.at(BEGIN)
+            s.game.begin(seed)
+            Desk.at(ASIDE)
+        },
+        "Ashore" => s.game.ashore(long(line, 1)),
+        "Open" => open(mut s, text(line[5..])),
+        "PutAway" => put_away(mut s),
+        "Ground" => ground(s),
+        "Look" => look(mut s, word(line, 1)),
+        _ => tell(mut s, line),
+    }
+}
+
+@inline(never)
+priv fn make_shell() -> Box<Shell> { Box.new(Shell { game: strata.seam.Session.new(0) }) }
+
+priv fn read(script: [u8]) needs { Desk } {
+    Desk.at(ASIDE)
+    let kept = make_shell()
+    let s = kept.view_of_mut()
+    let from: u64 = 0
+    while from < script.len() {
+        let to = from
+        while to < script.len() && script[to] != '\n' { to += 1 }
+        take(mut s[0], script[from..to])
+        from = to + 1
+    }
+}
+
+/// Takes a script, a line to each thing to do, with one `Session` from its beginning to its end.
+@export("shell_play")
+pub fn play(script: [u8]) { provide { Desk } { read(script) } }
+
+/// Never run. A device build begins at an entry and leaves out what the entry does not reach.
+pub fn main() -> u8 {
+    let line: [u8; 4] = b"Look"
+    play(line)
+    0
+}

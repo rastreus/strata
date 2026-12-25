@@ -1,4 +1,4 @@
-/* What the core's Arm build asks of a console, for blood/turns.py to run it without one. The
+/* What the core's Arm build asks of a console, for turns.py and budgets.py to run it without one. The
    heap counts as perf/playdate/src/heap.rs does: how often it is asked, for how much with
    eight bytes each for its own label, and what is held. The console's own is slower inside. */
 #include <stddef.h>
@@ -117,6 +117,12 @@ void *realloc(void *block, size_t size) {
 int posix_memalign(void **out, size_t align, size_t size) {
   *out = malloc(size);
   return !*out || align > 16 ? 12 : 0;
+}
+
+/* What a shell's desk would do, which is for budgets.py to watch. */
+__attribute__((noinline)) void desk_at(uint32_t what) { __asm__ volatile("" :: "r"(what)); }
+__attribute__((noinline)) void desk_give(uint32_t what, const uint8_t *bytes, size_t n) {
+  __asm__ volatile("" :: "r"(what), "r"(bytes), "r"(n));
 }
 
 /* turns.py stops here and says so. */

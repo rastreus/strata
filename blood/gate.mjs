@@ -1,10 +1,15 @@
 // Holds the Blood core to the frozen Rust, case by case. Reads one part of the oracle's corpus
-// from a pipe: node gate.mjs GATE.wasm < part. `sh gate.sh` runs them all.
+// from a pipe: node gate.mjs GATE.wasm < part, or SHELL.wasm for the
+// parts that are looked at. `sh gate.sh` runs them all.
 import assert from "node:assert/strict";
 import { readFileSync, readSync } from "node:fs";
 
 const wasm = readFileSync(process.argv[2]);
-const { exports: blood } = (await WebAssembly.instantiate(wasm)).instance;
+// Blood hands these over as it plays a script, and is told at once if Rust had something else.
+let desk;
+const { exports: blood } = (await WebAssembly.instantiate(wasm, {
+  env: { desk_at: () => {}, desk_give: (what, at, n) => desk(what, Buffer.from(blood.memory.buffer, at, n)) },
+})).instance;
 blood.__wasm_call_ctors?.();
 const ROOM = 1 << 20;
 const room = bytes => {
@@ -47,7 +52,7 @@ const run = () => next(u32());
 
 const SAME = 0xffffffff;
 const [SAVE, NEW, DICE, MOVES, CAST, WORDS, END] = [0, 1, 2, 3, 4, 5, 6];
-const [GRAPH, DECISIONS, MAP, MAPS, DEAL, TIES, SIGHT, ACT, PLAY] = [7, 8, 9, 10, 11, 12, 13, 14, 15];
+const [GRAPH, DECISIONS, MAP, MAPS, DEAL, TIES, SIGHT, ACT, PLAY, WATCH] = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 const asks = {
   [SAVE]: [["copy", (n) => blood.gate_copy(input, n, output, ROOM)], ["open", (n) => blood.gate_open(input, n, output, ROOM)]],
   [NEW]: [["new", (n, seed) => blood.gate_new(seed, output, ROOM)]],
@@ -85,6 +90,67 @@ const shown = said => said.toString().split("\n").filter((l, i) => l && i % 2).m
   .flatMap(d => [d.speaker, ...d.lines, ...d.choices.map(c => c.label)]);
 let kept = 0;
 
+// What a shell is shown: shell/shell.blood has these numbers, and oracle/src/watch.rs.
+const [TOLD, NEWS, PAGE, WRITTEN, FRESH, GROUND, SAVED, REFUSED, DONE] = [0, 1, 2, 3, 4, 5, 6, 7, 255];
+const HANDED = ["told", "new", "page", "written", "fresh", "ground", "saved", "refused"];
+const handed = {};
+/** Plays a script through Blood's seam, and holds all that it hands over to Rust's. */
+function watch(label, raw) {
+  const lines = raw.toString().split("\n");
+  let fresh, page, first;
+  let looks = 0, more = 0, turns = 0;
+  const expect = what => {
+    const is = next(1)[0];
+    const said = run();
+    assert.equal(is, what, `${label}: after ${turns} commands Rust has ${HANDED[is] ?? "nothing"} and Blood ${HANDED[what] ?? "nothing"}`);
+    return said;
+  };
+  const kept = what => {
+    const said = expect(what);
+    return said.length ? Buffer.from(said) : fresh;
+  };
+  desk = (what, got) => {
+    handed[HANDED[what]] = (handed[HANDED[what]] ?? 0) + 1;
+    if (what === TOLD) turns++;
+    if (what === NEWS) {
+      // A count may say that something moved when it came back to where it was. It may never
+      // miss anything, which would show below as well.
+      const said = expect(NEWS);
+      for (let i = 0; i < 10; i++) {
+        assert.ok(got[i] >= said[i] && got[i] <= 49, `${label}: part ${i} is new after ${turns} commands, and Blood does not say so`);
+        more += got[i] - said[i];
+      }
+      fresh = Buffer.from(expect(FRESH));
+      page = kept(PAGE);
+      looks++;
+      return;
+    }
+    const said = what === PAGE ? page : what === FRESH ? fresh : what === WRITTEN ? kept(WRITTEN) : expect(what);
+    // A save that is not JSON is refused by both, each in its own words.
+    if (what === REFUSED && said.subarray(0, JSON_ERROR.length).equals(got.subarray(0, JSON_ERROR.length))) return;
+    if (got.equals(said) || first) return;
+    let at = 0;
+    while (at < got.length && got[at] === said[at]) at++;
+    const near = b => b.subarray(Math.max(0, at - 90), at + 90).toString();
+    first = `${label}, ${HANDED[what]} after ${turns} commands:\n  Blood ${near(got)}\n  Rust  ${near(said)}`;
+  };
+  const at = room(raw.length);
+  heap().set(raw, at);
+  blood.shell_play(at, raw.length);
+  blood.blood_free?.(at, raw.length, 16);
+  expect(DONE);
+  if (first) {
+    console.error(first);
+    wrong.push(label);
+  }
+  seen.scripts++;
+  seen.lines += lines.length;
+  seen.commands += turns;
+  seen.looks += looks;
+  seen.over_said += more;
+}
+const seen = { scripts: 0, lines: 0, commands: 0, looks: 0, over_said: 0 };
+
 const tally = {};
 const verdicts = {};
 const wrong = [];
@@ -105,6 +171,10 @@ for (;;) {
   }
   tally[label] = (tally[label] ?? 0) + 1;
   cases++;
+  if (kind === WATCH) {
+    watch(label, raw);
+    continue;
+  }
   assert.equal(answers, asks[kind].length);
   assert.ok(raw.length <= ROOM);
   heap().set(raw, input);
@@ -162,7 +232,8 @@ for (;;) {
 }
 assert.equal(wrong.length, 0, `${wrong.length} answers differ`);
 assert.deepEqual(tally, told.of, "every case that was sent came");
+assert.equal(seen.looks, told.looks, "every look was taken");
 assert.ok(held <= HEAP, `the core holds ${held} bytes, over ${HEAP}`);
 if (marks) assert.equal(marks, 8787, "the marks of seeds 0 to 199");
 const grown = settled ? blood.memory.buffer.byteLength - settled : 0;
-console.log(JSON.stringify({ cases, of: tally, opened: verdicts, marks, tied: told.tied, rust_fell: told.fell, play: told.play, kept, heap: held, grown }));
+console.log(JSON.stringify({ cases, of: tally, opened: verdicts, marks, tied: told.tied, rust_fell: told.fell, play: told.play, kept, seen: { ...seen, rust_stale: told.stale, ...handed }, heap: held, grown }));

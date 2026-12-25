@@ -94,7 +94,7 @@ priv fn put_openings(mut out: std.bytes.Bytes, s: strata.state.GameState) {
 @inline(never)
 priv fn put_journal(mut out: std.bytes.Bytes, s: strata.state.GameState) {
     line(mut out, strata.engine.hum(s))
-    for m in strata.engine.open_marks(s) { line(mut out, "${s.run.marks[m].hub} ${s.run.marks[m].x},${s.run.marks[m].y}") }
+    for m in strata.engine.open_marks(s) { line(mut out, "${strata.graph.HUBS[m.hub].id} ${m.x},${m.y}") }
     for w in strata.engine.journal(s) {
         let c = w.answer.choice.to_u64()
         line(mut out, "${strata.graph.HUBS[w.answer.hub].title} > ${strata.graph.HUBS[w.answer.hub].nodes[w.answer.node].choices[c].label} ${w.unpicked}")

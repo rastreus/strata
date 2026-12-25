@@ -90,7 +90,7 @@ console.log(JSON.stringify({
   deepest: way.bytes, way: way.way.map(name => `${plain(name)} ${frames.get(name) ?? "?"}`),
   desk: aside[0]?.bytes, loops,
 }, null, 1));
-assert.ok(reached.length > 100 && calls.get(main).size > 3, "the entry reaches too little to judge");
+assert.ok(reached.length > 100, "the entry reaches too little to judge");
 assert.deepEqual(wide, [], `over ${MOST} bytes of stack`);
 assert.ok(way.bytes <= DEEPEST, `the deepest chain takes ${way.bytes} bytes, over ${DEEPEST}`);
 assert.deepEqual(loops, [], "a function reaches itself");

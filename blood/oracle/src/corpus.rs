@@ -19,7 +19,7 @@ use strata_core::{
     StoryBeat, World, ALL_SPECIES,
 };
 
-use crate::{asked, fights, play, ties};
+use crate::{asked, fights, play, ties, watch};
 
 const SAVE: u8 = 0;
 const NEW: u8 = 1;
@@ -37,6 +37,7 @@ pub const TIES: u8 = 12;
 pub const SIGHT: u8 = 13;
 pub const ACT: u8 = 14;
 pub const PLAY: u8 = 15;
+pub const WATCH: u8 = 16;
 
 /// In place of a length: the answer is the input, byte for byte.
 const SAME: u32 = u32::MAX;
@@ -62,6 +63,14 @@ pub struct Corpus {
     pub answered: BTreeSet<(usize, usize)>,
     pub unmet: u32,
     pub halves: u32,
+    /// Views shown. The cases of play.rs and fights.rs are only looked at if this says so, and
+    /// then one in so many, a hundred to a script.
+    pub looks: u32,
+    /// Views that Rust itself kept too long: what it has not noticed, Blood need not.
+    pub stale: u32,
+    pub watching: usize,
+    pub waiting: Vec<watch::Line>,
+    pub passed: usize,
 }
 
 impl Corpus {
@@ -69,6 +78,7 @@ impl Corpus {
         Self {
             out: BufWriter::with_capacity(1 << 20, std::io::stdout()), tally: BTreeMap::new(), fell: 0, tied: 0, steps: 0, turns: 0,
             fought: BTreeMap::new(), logs: BTreeSet::new(), events: BTreeMap::new(), answered: BTreeSet::new(), unmet: 0, halves: 0,
+            looks: 0, stale: 0, watching: 0, waiting: Vec::new(), passed: 0,
         }
     }
 
@@ -78,6 +88,13 @@ impl Corpus {
     }
 
     pub fn case(&mut self, label: &str, kind: u8, seed: u64, input: &[u8], answers: &[Result<Vec<u8>, String>]) {
+        if self.watching > 0 && ![WATCH, END].contains(&kind) {
+            // Other parts ask this. Here a state is only a page to look at.
+            if kind == SIGHT {
+                watch::wait(self, || vec![watch::Line::Open(String::from_utf8(input.to_vec()).unwrap()), watch::Line::Look("p")]);
+            }
+            return;
+        }
         *self.tally.entry(label.to_string()).or_default() += 1;
         self.bytes(label.as_bytes());
         self.out.write_all(&[kind]).unwrap();
@@ -92,6 +109,12 @@ impl Corpus {
                 Err(why) => self.bytes(why.as_bytes()),
             }
         }
+    }
+
+    /// Something a script handed over, after the case that has the script.
+    pub fn hand(&mut self, what: u8, said: &[u8]) {
+        self.out.write_all(&[what]).unwrap();
+        self.bytes(said);
     }
 
     /// One save, asked for twice: as it was written, and as the game opens it.
@@ -180,16 +203,29 @@ fn ages(c: &mut Corpus, from: &Value) {
     }
 }
 
-pub const PARTS: [&str; 27] = [
+pub const PARTS: [&str; 53] = [
     "runs", "matrix", "heed", "spoiled0", "spoiled1", "spoiled2", "graph", "days0", "days1", "ties0", "ties1", "ties2", "ties3",
     "journey", "played0", "played1", "played2", "played3", "answers0", "answers1", "ground0", "ground1", "people", "wander0", "wander1",
     "fights0", "fights1",
+    "seen0", "seen1", "seen2", "seen3", "seen4", "seen5", "heeded0", "heeded1", "heeded2", "heeded3", "heeded4", "heeded5", "walked",
+    "looks-days0", "looks-days1", "looks-answers0", "looks-answers1", "looks-ground0", "looks-ground1", "looks-people", "looks-fights0",
+    "looks-fights1", "looks-wander0", "looks-wander1", "console", "consoled",
 ];
 
+/// One part. What `looks-` comes before is only looked at.
 pub fn write(part: &str) {
     let mut c = Corpus::new();
     std::panic::set_hook(Box::new(|_| {}));
+    let part = part.strip_prefix("looks-").inspect(|_| c.watching = 1).unwrap_or(part);
     match part {
+        "walked" => {
+            watch::walked(&mut c);
+            watch::refused(&mut c);
+        }
+        "console" => watch::console(&mut c),
+        "consoled" => watch::consoled(&mut c),
+        _ if part.starts_with("seen") => watch::matrix(&mut c, part[4..].parse().unwrap(), false),
+        _ if part.starts_with("heeded") => watch::matrix(&mut c, part[6..].parse().unwrap(), true),
         "runs" => {
             tables(&mut c);
             new_runs(&mut c);
@@ -227,8 +263,20 @@ pub fn write(part: &str) {
             scenes.iter().skip(third).step_by(3).for_each(|s| spoil(&mut c, s));
         }
     }
-    // The last of it: a case of no kind, that says how many there should have been.
-    let told = json!({ "fell": c.fell, "tied": c.tied, "of": c.tally, "play": play::told(&c) }).to_string();
+    finish(c);
+}
+
+/// A journey that another player took, from a file of its commands.
+pub fn trace(file: &str) {
+    let mut c = Corpus::new();
+    watch::trace(&mut c, 42, &std::fs::read_to_string(file).unwrap());
+    finish(c);
+}
+
+/// The last of it: a case of no kind, that says how many there should have been.
+fn finish(mut c: Corpus) {
+    watch::flush(&mut c);
+    let told = json!({ "fell": c.fell, "tied": c.tied, "of": c.tally, "looks": c.looks, "stale": c.stale, "play": play::told(&c) }).to_string();
     c.case("", END, 0, told.as_bytes(), &[]);
     c.out.flush().unwrap();
 }

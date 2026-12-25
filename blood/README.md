@@ -17,10 +17,10 @@ blood-anything gate or confidence verdict.
 ## core
 
 The distinctives, the species, the dice, the state and the save; the maps and the graph, with
-their parsers; what a seed deals; the threads, the roads and the people; and the game itself:
-`strata.step.game` takes a command and says what was heard and what happened. `battle.blood` has
-how a battle begins and how it is settled, and `turn.blood` the turns between. What a shell is
-shown is still to come.
+their parsers; what a seed deals; the threads, the roads and the people; the game itself
+(`strata.step.game`, `battle.blood`, `turn.blood`); and what a shell is shown: `view.blood`,
+`kept.blood`, `writer.blood` and `seam.blood`. `shell/` is a headless shell over the seam alone,
+and `pilot/` is the Blood pilot and CLI instrument matching `strata-cli`.
 
 Four files are tables, cut from the Rust and never edited: after a change in
 `crates/strata-core` run `sh gate.sh cut`.
@@ -37,13 +37,14 @@ The game plays on the tables. `parse.blood`, `thread_lines.blood` and the readin
 `world.blood` make the same rows from the `.graph` and `.map` files. No shell calls them. The
 gate holds them to the tables and to Rust, so that they can cut the tables when Rust is gone.
 
-`gate.sh` takes over a minute and does four things:
+`gate.sh` checks the cut tables, prose lines and `PLAYDATE.md`'s laws (`laws.mjs`), then does:
 
 1. It cuts the tables again and compares them with the committed ones, and holds every line
-   that can be said to the Rust source, whichever Blood file it is in.
+   that can be said to the Rust source, whichever Blood file it is in. `laws.mjs` holds the core
+   to pure memory (no `extern`, clock, file, print or thread) and `shell/` to `strata.seam` alone.
 2. `oracle/`, a Rust program of its own, pours out cases with what Rust makes of each.
-   `gate.mjs` puts the same bytes through the Blood core in Wasm, by way of `gate/`, and
-   compares every byte that comes back. It also holds the core's memory, tables included, to
+   `gate.mjs` puts the same bytes through the Blood core in Wasm, by way of `gate/` and `shell/`,
+   and compares every byte that comes back. It also holds the core's memory, tables included, to
    2 MiB. The parts of the corpus run side by side:
    - `runs`, `matrix`, `heed`, `spoiled`: saves, each read and written again as it was, and
      opened as the game opens it. Some are also looked at from every side (`gate/sight.blood`)
@@ -65,13 +66,20 @@ gate holds them to the tables and to Rust, so that they can cut the tables when 
    - `days0`, `days1`: six travellers on every map at every hour of eight days.
    - `ties0` to `ties3`: every way a thread can open, followed to its tie on 10,000 seeds. The
      one who follows is the witness in `strata-core`'s own `tests/threads.rs`, included.
-3. It builds the same code for the Cortex-M7. `frames.mjs` holds every function that can be
-   reached to 2,000 bytes of stack and every chain of calls to 6 KB, and allows no recursion.
-   The parsers' chains are measured but not held to 6 KB, since no console runs them.
-4. It links that build with a small heap of its own (`turns/`) and plays some of the same games
-   in an emulator of the processor. No turn may take over 5 ms, at two cycles to an instruction,
-   and no step, or turn of a battle, over 64 allocations or 16 KB. It checks what the game told
-   there as well. The first run puts unicorn in target.
+   - `seen0` to `seen5`, `heeded0` to `heeded5`, `walked`, `looks-*`: whole views, kept views,
+     `ViewWriter` JSON, `tile`/`walkable`, saves and refusals through `shell/shell.blood` over
+     `strata.seam` alone.
+   - `pilot/`: compares Blood's `--walkthrough`, `--matrix`, `--matrix --heed`, `--dump-json`
+     and `--run befriend --trace` byte-for-byte with `strata-cli`, and checks every view of the
+     walkthrough trace through `shell.wasm`.
+3. It builds the same code for the Cortex-M7 (`gate.main` and `shell.main`). `frames.mjs` holds
+   every function that can be reached to 2,000 bytes of stack and every chain of calls to 6 KB,
+   and allows no recursion. The parsers' chains are measured but not held to 6 KB, since no
+   console runs them.
+4. It links those builds with a small heap of their own (`turns/`) and plays them in an emulator
+   of the processor (`turns.py` on `turns.elf`, `budgets.py` on `shell.elf`). All ten non-picture
+   budgets in `PLAYDATE.md` are checked across the full 4,315-command journey, and `consoled`
+   checks the Arm shell's outputs against Rust. The first run puts unicorn in target.
 
 The oracle uses only the public face of `strata-core`, but for `roads.rs`, which is private: it
 compiles that same file again.
