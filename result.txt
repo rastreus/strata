@@ -1,53 +1,64 @@
-Phase 17 — Blood core I: tables, dice, state and save
-24 December 2026 · main · from 5899859 · not pushed
+Phase 18 — Blood core II: maps, graph, seeding and threads
+25 December 2026 · main · from 802afe7 · not pushed
 
-The gate passes. Blood writes and opens saves byte for byte as Rust does, in
-73,808 cases with none that differ. The game has not changed.
+The gate passes. The twelve maps, the graph, its parser, seeding, the threads,
+the roads and the people are in Blood, and agree with Rust in 251,717 cases
+with none that differ. A save now opens on the real maps and graph. The game
+has not changed.
 
 
 WHAT LANDED
 
-fc8974b  blood/core/. The distinctives, the species (64 and 16), the dice,
-         the state, and the save with all its migrations and MAP_REVISION.
-         cast.blood and country.blood are cut from the Rust, not typed.
-         Six unit tests.
-f2f1fbe  blood/gate.sh, the gate, for later phases to run again. It cuts the
-         tables afresh and compares them, puts Rust's saves through the Blood
-         core in Wasm (blood/oracle, blood/gate, gate.mjs), and judges the
-         Cortex-M7 build's stack (frames.mjs). blood/README.md says how to
-         add to it.
-(this)   PLAN.md's record of phase 17, with twelve findings on Blood's shape;
-         a row in perf/LEDGER.md; this file.
+19b98c7  blood/core/. world, graph, parse, seed, threads, roads and folk.
+         maps.blood, decisions.blood and prose.blood are cut from the Rust,
+         not typed. country.blood and land.blood are gone. 20 unit tests.
+53b243b  The gate asks about all of it. Seven new parts to the corpus, the
+         console's 2 MiB of memory and 6 KB of stack now enforced, and every
+         line the folk can say held to the Rust source.
+(this)   PLAN.md's record of phase 18, with five more findings on Blood's
+         shape; a row in perf/LEDGER.md; this file.
 
-Opening an old save lays its marks, asks what ground can be stood on, and
-looks up decisions and threads. That much of phase 18 came early, on tables
-cut from the Rust. Phase 18 replaces it with the real maps and graph.
+The game plays on the cut tables, which need no parsing and no heap. The
+parsers make the same rows from the .map and .graph files. No shell calls
+them; they will cut the tables when the Rust is retired.
+
+Some of phase 19 came early, because the threads and the folk ask for it: the
+half of the graph engine that reads, the lead and what it can study, the
+sounds, and what the Doorstep's people say. Taking an answer is not ported.
 
 
 THE GATE
 
-Required saves     All 18 matrix finals, and the 18 of --heed. The journey's
-                   4,316 saves, one per command. 520 saves made old in each
-                   of ten ways, among them before the graph and before
-                   `heard`. phase1.json.
-Beyond those       3,941 saves along the matrix runs; 204 new runs; the walker
-                   put on tiles of every map; 48,767 spoiled or cut-short
-                   saves, refused in the same words; dice; every species row.
-Stack              487 functions reached. Largest frame 1,808 B, of 2,000 (the
-                   library's UTF-8 check); largest of ours 1,416 B. Deepest
-                   chain 4,672 B. No recursion, no frame of unfixed size.
-Does it catch?     Nine small mistakes put into scratch copies, a wide frame
-                   and a recursive pair: all eleven caught.
-Time               16 seconds.
+Maps               All 12, every tile, portal, person, cache and board, and
+                   one tile past the edge.
+Marks              Seeds 0 to 199, 8,787 marks, byte for byte.
+Threads            976,965 journeys, from each opening to a tie, on every one
+                   of 10,000 seeds that has it.
+Deals              10,003 seeds: hubs, appetites, tells, visitors, gambles.
+States             5,473 looked at from every side, and 126,874 acts with the
+                   save after each.
+Spoiled files      24,843 graphs and 5,482 maps, refused in the same words.
+Phase 17           Its 73,808 cases still pass.
+Memory             1,441,792 B, tables included, of 2 MiB.
+Stack              Deepest chain 5,656 B, of 6,144. Largest frame 1,912 B, of
+                   2,000, in the gate itself; 1,808 B in the library; 1,752 B
+                   of ours. No recursion.
+Does it catch?     49 small mistakes in scratch copies. 45 were caught at
+                   first. One was no mistake and was replaced; three showed
+                   cases that were missing. Those were added, and all 49 are
+                   caught.
+Time               39 seconds.
 
 
 WHAT ELSE WAS CHECKED
 
-Blood              check and lint clean, 12 tests pass. Tile differential
+Blood              check and lint clean, 20 tests pass. Tile differential
                    544 matched, path differential 258,404 matched.
 Cargo              153 passed across 21 suites (--locked).
-Node / Chrome      234 passed: 209 in one run, then eye 12 and sound 13 in
-                   runs of their own. No failures, no retries.
+Node / Chrome      234 passed, two files at a time. The first run, with every
+                   file at once, ran past the suites' own time limits: 7
+                   failed and 23 were cancelled, in six files. Each of the
+                   six then passed alone, before the clean run.
 Browser build      build-wasm.sh gives a byte-identical web/strata.wasm.
 Seed 42            1,126 turns, 12 beats, victory.
 Matrices           Plain and --heed both reach all five endings.
@@ -56,20 +67,19 @@ Untouched          crates/, playdate/ and web/ have no changes.
 
 WHERE BLOOD DIFFERS
 
-None of these shows in a save any game wrote. The gate leaves them out.
-- serde also takes a record spelled as a list and an enum spelled as an
-  object. Blood refuses them.
-- Fields that are usize in Rust hold 32 bits, as in the browser.
-- For text that is not JSON, the words after "invalid save json: " are
-  Blood's own, so only that opening is compared.
-- Ten spoiled saves, with creatures of a level near two thousand million,
-  make Rust panic. Blood traps on them too. That was seen once by hand; the
-  gate only counts them.
+Phase 17's list stands (PLAN.md). Two more, neither in any file of the game:
+- An entity line of a map that is cut short makes Rust panic. Blood refuses
+  it. The gate counts 57 and passes over them.
+- The parsers take only ASCII space for space.
 
 
 NOT DONE
 
 - Nothing ran on the console or in the Simulator, and no speed was measured.
-  The stack figures come from the compiler.
+  The stack figures come from the compiler. The memory is the Wasm's.
+- The parsers' own deepest chain is 10,088 B. It is over the console's 6 KB
+  and is left out of that limit, since no console runs them.
+- Threads are read afresh for each person asked, where Rust keeps an index.
+  Phase 19 has the turn budget and should profile it first.
 - No page screenshots: no page has changed.
 - Nothing was pushed.

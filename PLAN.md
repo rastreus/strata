@@ -987,6 +987,76 @@ Port `world` (all 12 maps), `graph/{model,parse,seed,threads}`, `roads`, and
 byte-for-byte across seeds 0–199 (8,787 marks); 10,000-seed thread-tie
 reachability matches; core heap ≤ 2 MB, core stack ≤ 6 KB, per-fn ≤ 2,000 B.
 
+**Done, 25 December 2026.** `sh blood/gate.sh` passes with phase 17's cases and the new ones.
+It takes about 40 seconds. The game, the Rust and its shells are unchanged.
+
+*What moved.* `blood/core/` now has `world`, `graph`, `parse`, `seed`, `threads`, `roads` and
+`folk`, all of each. The stand-ins `country.blood` and `land.blood` are gone, and a save opens
+on the real maps and graph. Some of phase 19 came early, because the threads, the roads and the
+people ask for it: the half of `graph/engine` that reads (what is open, which answers can be
+given, the leaning, the ending, standing the player at a node), `raising`'s `lead` and
+`can_study`, `told`'s `Cue`, and `doorstep`'s `talk` and `land`. Phase 19 still has everything
+that takes an answer or a step.
+
+*Tables or a parser (finding 12): both, for different work.* The game plays on tables cut from
+the Rust: `maps.blood`, `decisions.blood` and `prose.blood`. They need no parsing at boot and no
+heap. The parsers are ported too, and make the same rows from the `.map` and `.graph` files.
+No shell calls them. They are there to cut the tables when the Rust is retired.
+
+*The evidence.* 251,717 cases, with no answer that differs. Phase 17's 73,808 are among them.
+The new ones:
+
+| Cases | Count |
+|---|---|
+| Deals of a seed: every hub present or absent, every appetite and tell, every visitor, every gamble. Seeds 0 to 9,999 and three large ones | 10,003 |
+| Threads followed from each opening to a tie, on every one of 10,000 seeds that has it: 976,965 journeys, which come to this many distinct saves | 5,150 |
+| The graph and the maps as tables, and their files, whole and in part | 84 |
+| Graph files with one line spoiled, and map files | 24,843 and 5,482 |
+| States looked at from every side: threads, hubs, answers, people, talk, gossip, gates, desk, ground | 5,473 |
+| One thing done to a state: an hour turned, a crossing, an answer to the folk, a gate, a trace, a wild meeting, a node opened, a tie paid | 126,874 |
+
+Every portal, door, person, cache and board is asked for at every tile of the twelve maps, and
+one tile past the edge. The marks of seeds 0 to 199 come to 8,787. A spoiled file that is
+refused is refused in Rust's words, line number included. Every line the folk can say is
+reached except `Nobody you know, and busy.`, which the Rust cannot reach either.
+
+| Budget | Limit | Measured |
+|---|---|---|
+| Core memory, its tables included | 2 MiB | 1,441,792 B, of which 912,122 B are tables and other constants |
+| Deepest chain of calls | 6 KB | 5,656 B, of which 1,552 B are the gate's own |
+| Largest frame reached | 2,000 B | 1,912 B (the gate's `put_hub`); the library's UTF-8 check 1,808 B; ours 1,752 B (`world.read`), and in play 1,376 B (`read_run`) |
+| Recursion | none | none |
+
+*Does it catch?* 49 small mistakes were put into scratch copies, one at a time: 44 in what the
+core says or does, one that kept too much memory, one in a spoken line, a wide frame, a pair that
+call each other, and a chain too deep. The first time, 45 were caught. One of the four others
+was no mistake, since no two threads share an opening, and another took its place. Three showed
+what the cases did not reach: ground past Limen's water, a way to the Rim with no chime from the Sky, and a walker
+standing where somebody else would be. The cases were added, and all 49 are caught.
+
+*What did not fit Blood's shape*, after phase 17's twelve:
+
+13. **A row of a `const` array is read where it lies. A row of a `Vec` inside one is copied to
+    the stack first**, and so is a field that a method is called on. With the graph as one
+    `const`, a function that read a few threads had a frame of 4,584 B. As five arrays, with
+    parts passed on to small functions, the same work takes 664 B.
+14. **A `const` can hold nested lists as `Vec`, at no cost in heap,** but not as slices.
+15. **Views do not travel well.** A piece of a line cannot be handed on from a function that was
+    itself lent the line. The parsers clone, which is no loss in work done at the desk.
+16. **Results as large as a conversation cost a frame each time they pass through a function.**
+    `folk.answer` opens the reply itself and hands back only the cue.
+17. **clang's outliner gives different functions the same name in different files,** which looked
+    like recursion. The gate builds with `-mno-outline`. Phase 22's build should too, or its
+    stack will not be the one measured here.
+
+*Where it is not the same.* The parsers take only ASCII space for space, and the files have no
+other. An entity line of a map that is cut short makes Rust panic, and Blood refuses it: the
+gate counts 57 such maps and passes over them.
+
+*For the phases after.* Reading the threads is worked out afresh for each person who is asked,
+where Rust keeps an index. Phase 19 has the turn budget, and should profile that first. The
+parsers' deepest chain is 10,088 B, which only matters if a console is ever to run them.
+
 ### 19. Blood core III: Step, movement, dialogue, and raising
 
 Port `step`, `dialogue`, `doorstep`, `graph/engine`, `raising`, and `told`

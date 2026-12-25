@@ -290,3 +290,15 @@ Cortex-M7 through playdate-blood's `retarget.awk`. No console was used, and noth
 | tables, dice, state, save | 73,808 | 0 | 487 | 1,808 B (`std.validate_utf8_nonascii`) | 1,416 B (`strata.save.read_run`) | 4,672 B | 0 | 372,304 B | 3,407,872 B, with 2 MiB of the gate's own buffers |
 
 The whole gate takes 16 s, warm.
+
+### Phase 18 · Blood core II (25 December 2026)
+
+`sh blood/gate.sh`, measured as in phase 17, now with `-mno-outline`. No console was used, and
+nothing was timed but the gate.
+
+| Blood core | Cases | Differ | Functions reached | Largest frame | Largest of ours in play | Deepest chain | Recursion | Gate Wasm | Core memory, tables included |
+|---|---|---|---|---|---|---|---|---|---|
+| maps, graph, seeding, threads, roads and folk as well | 251,717 | 0 | 1,202 | 1,912 B (`gate.put_hub`); 1,808 B (`std.validate_utf8_nonascii`) | 1,376 B (`strata.save.read_run`) | 5,656 B, 1,552 B of it the gate's | 0 | 1,439,725 B | 1,441,792 B, 912,122 B of it constants |
+
+Phase 17's 3,407,872 B counted the gate's two 1 MiB buffers and the 1 MiB stack that comes with
+a Wasm. Counted as here it was 262,144 B. The whole gate takes 39 s, warm.
