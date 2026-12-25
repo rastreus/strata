@@ -73,6 +73,19 @@ test('the README and both files for agents keep the game’s secrets', () => {
   }
 });
 
+// Nor what a search engine, a shared link or an open tab says of a page before it is opened
+test('no page’s own description gives away who is asleep, or where the roads lead', () => {
+  let read = 0;
+  for (const dir of Object.values(PAGES)) {
+    const html = fs.readFileSync(path.join(ROOT, dir, 'index.html'), 'utf8');
+    const told = [...html.matchAll(/<meta\b[^>]*\bcontent="([^"]*)"|<title>([^<]*)</g)].map(m => m[1] || m[2]);
+    read += told.length;
+    assert.ok(told.some(words => /Strata/.test(words)), dir);
+    for (const words of told) assert.doesNotMatch(words, /\bmola\b|asleep|sleep|dream|chime|\bstairs?\b|\brim\b|roundel|ending/i, dir + 'index.html');
+  }
+  assert.ok(read >= 6);
+});
+
 describe('the site in a browser, under its directory', { skip: missing, concurrency: 4, timeout: 60000 }, () => {
 let chrome;
 before(async () => { chrome = await launch(); });
