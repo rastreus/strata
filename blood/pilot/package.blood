@@ -1,0 +1,1 @@
+Package { name: "pilot", entry: "pilot.main", deps: [Dep { name: "strata", source: .Path { path: "../core" } }] }

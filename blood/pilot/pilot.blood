@@ -1,0 +1,863 @@
+// Headless players, matching crates/strata-core/src/pilot.rs. Each profile walks the real
+// maps, one command at a time, from the title to an ending. This is an instrument (Law 11),
+// not a shell: it opens the game state directly.
+namespace pilot
+
+@derive(Copy, Eq)
+pub enum Profile { Befriend, Fight, Opportunist, Quiet, Idler, Random }
+
+pub const PROFILES: [Profile; 6] = [.Befriend, .Fight, .Opportunist, .Quiet, .Idler, .Random]
+
+pub const PROFILE_KEYS: [str; 6] = ["befriend", "fight", "opportunist", "quiet", "idler", "random"]
+
+pub fn Profile.key(p: Profile) -> str { PROFILE_KEYS[strata.state.place(PROFILES, p)].clone() }
+
+pub fn profile_from_key(s: str) -> Option<Profile> {
+    for i in 0..PROFILES.len() {
+        if PROFILE_KEYS[i] == s { return .Some(PROFILES[i]) }
+    }
+    .None
+}
+
+priv fn weight(p: Profile, lean: strata.graph.Lean) -> i32 {
+    let fav: strata.graph.Lean = match p {
+        .Befriend => .Listen,
+        .Fight => .Strike,
+        .Opportunist => .Bargain,
+        .Quiet => .Hush,
+        .Idler => .Rest,
+        .Random => return 0,
+    }
+    if lean == fav { 6 } else { -1 }
+}
+
+pub struct Report {
+    pub profile: str
+    pub seed: u64
+    pub turns: u64
+    pub ending: str
+    pub title: str
+    pub beats: u64
+    pub level: u32
+    pub decisions: u64
+    pub befriended: u32
+    pub fought: u32
+    pub left_free: u64
+    pub defeats: u32
+    pub close_calls: u32
+    pub lowest: i32
+    pub lessons: u32
+    pub worn_out: u32
+    pub tallies: strata.sorted.Table<str, u32>
+}
+
+pub fn Report.write_json(r: Report, mut out: std.bytes.Bytes) {
+    out.push_str("{\"profile\":")
+    strata.json.put_text(mut out, r.profile)
+    out.push_str(",\"seed\":")
+    out.push_u64(r.seed)
+    out.push_str(",\"turns\":")
+    out.push_u64(r.turns)
+    out.push_str(",\"ending\":")
+    strata.json.put_text(mut out, r.ending)
+    out.push_str(",\"title\":")
+    strata.json.put_text(mut out, r.title)
+    out.push_str(",\"beats\":")
+    out.push_u64(r.beats)
+    out.push_str(",\"level\":")
+    out.push_u64(r.level.to_u64())
+    out.push_str(",\"decisions\":")
+    out.push_u64(r.decisions)
+    out.push_str(",\"befriended\":")
+    out.push_u64(r.befriended.to_u64())
+    out.push_str(",\"fought\":")
+    out.push_u64(r.fought.to_u64())
+    out.push_str(",\"left_free\":")
+    out.push_u64(r.left_free)
+    out.push_str(",\"defeats\":")
+    out.push_u64(r.defeats.to_u64())
+    out.push_str(",\"close_calls\":")
+    out.push_u64(r.close_calls.to_u64())
+    out.push_str(",\"lowest\":")
+    out.push_i64(r.lowest.to_i64())
+    out.push_str(",\"lessons\":")
+    out.push_u64(r.lessons.to_u64())
+    out.push_str(",\"worn_out\":")
+    out.push_u64(r.worn_out.to_u64())
+    out.push_str(",\"tallies\":{")
+    for i in 0..r.tallies.keys.len() {
+        strata.json.put_comma(mut out, i)
+        strata.json.put_text(mut out, r.tallies.keys[i])
+        out.push_byte(':')
+        out.push_u64(r.tallies.values[i].to_u64())
+    }
+    out.push_str("}}")
+}
+
+pub struct Failed { pub why: str }
+
+priv fn abs_i32(x: i32) -> i32 { if x < 0 { 0 - x } else { x } }
+
+priv struct BfsScratch {
+    seen: Vec<u32> = []
+    gen: u32 = 0
+    parent: Vec<u16> = []
+    via: Vec<strata.state.Dir> = []
+    queue: Vec<u16> = []
+}
+
+pub struct Pilot {
+    pub game: Box<strata.state.GameState>
+    pub profile: Profile
+    pub trace: Vec<strata.step.Command> = []
+    dice: strata.rng.Rng
+    heard: Vec<str> = []
+    skipped: Vec<str> = []
+    defeats: u32 = 0
+    close_calls: u32 = 0
+    lowest: i32 = std.i32.MAX
+    worn_out: u32 = 0
+    pub heeds: bool = false
+    pub direct: bool = false
+    limit: u64 = 12000
+    bfs: BfsScratch = BfsScratch {}
+}
+
+pub fn Pilot.new(seed: u64, profile: Profile) -> Pilot {
+    let game = strata.state.GameState.blank()
+    let s = game.view_of_mut()
+    s[0].begin(seed)
+    strata.seed.plant(mut s[0].run, seed)
+    let p_idx = strata.state.place(PROFILES, profile)
+    Pilot { game: move game, profile, dice: strata.rng.Rng.new(seed ^ 0x57A7_A000 ^ p_idx) }
+}
+
+priv fn Pilot.stuck(p: Pilot, why: str) -> Failed {
+    let s = p.game.view_of()
+    Failed {
+        why: "$why: ${p.profile.key()} seed ${s[0].seed} at ${s[0].player.map_id} (${s[0].player.x},${s[0].player.y}) beat ${s[0].current_beat.label()}",
+    }
+}
+
+priv fn Pilot.step(mut p: Pilot, move cmd: strata.step.Command) fails { Failed } {
+    if p.trace.len() >= p.limit { fail p.stuck("ran out of patience") }
+    let copy = cmd.clone()
+    p.trace.push(move copy)
+    let s = p.game.view_of_mut()
+    let _ = strata.step.game(mut s[0], cmd)
+}
+
+pub fn Pilot.run(mut p: Pilot) -> Report fails { Failed } {
+    let seed = p.game.view_of()[0].seed
+    p.step(.NewRun { seed, echo: .None })?
+    p.carry_on()?
+}
+
+priv fn Pilot.carry_on(mut p: Pilot) -> Report fails { Failed } {
+    p.settle()?
+    if p.game.view_of()[0].mode == .Victory { return p.report()? }
+    p.doorstep()?
+    p.story("called_to_adventure", "shallows", "roundel_shrine")?
+    p.story("refusal_seen", "cottage", "cottage_bed")?
+    p.explore()?
+    p.story("mentor_met", "cairn_study", "nautilus_mentor")?
+    p.explore()?
+    p.visit("shallows")?
+    p.story("threshold_crossed", "shallows", "limen_npc")?
+
+    let order: Vec<str> = ["grown", "stone", "deep", "sky"]
+    let i: u64 = 4
+    while i > 1 {
+        i -= 1
+        let j = p.dice.range(0, i.to_u32()).to_u64()
+        order.swap(i, j)
+    }
+    for map in order {
+        p.visit(map)?
+        let (flag, npc) = match map {
+            "grown" => ("chime_growth", "radix_boss"),
+            "stone" => ("chime_stone", "chorus_boss"),
+            "deep" => ("chime_deep", "cetus_boss"),
+            _ => ("chime_sky", "custos_boss"),
+        }
+        p.story(flag, map, npc)?
+        p.explore()?
+    }
+    if !p.direct && (p.profile != .Random || p.dice.chance(60)) {
+        let laps: [str; 5] = ["shallows", "grown", "stone", "deep", "sky"]
+        for _ in 0..2u32 {
+            for map in laps { p.visit(map)? }
+        }
+    }
+    let flags: [str; 6] = ["spore_taken", "trade_1_done", "trade_2_done", "trade_3_done", "trade_4_done", "trading_complete"]
+    let maps: [str; 6] = ["conservatory", "shallows", "grown", "loom_vault", "deep", "sky"]
+    let npcs: [str; 6] = ["spore_pickup", "corvus_npc", "agaricus_npc", "textrix_npc", "portitor_deep", "claviger_npc"]
+    for k in 0..6u64 { p.story(flags[k], maps[k], npcs[k])? }
+    p.story("excubitor_open", "sky", "excubitor_npc")?
+    p.visit("quiet_rim")?
+    p.story("ordeal_won", "quiet_rim", "reticulum_boss")?
+    p.story("road_back_cleared", "quiet_rim", "cervus_npc")?
+    p.explore()?
+    p.story("mola_awake", "quiet_rim", "mola_crown")?
+    p.explore()?
+    p.story("elixir_returned", "shallows", "roundel_shrine")?
+    p.report()?
+}
+
+priv fn Pilot.doorstep(mut p: Pilot) fails { Failed } {
+    if p.game.view_of()[0].player.map_id == "doorstep" {
+        p.story("door_met", "doorstep", "door_lophius")?
+        p.story("door_fern", "doorstep", "door_fern")?
+        p.story("door_note", "doorstep", "door_furca")?
+        p.travel("doorstep_pier")?
+    }
+    if strata.folk.on_doorstep(p.game.view_of()[0]) {
+        p.story("door_journal", "doorstep_pier", "door_portitor")?
+        p.travel("shallows")?
+        p.settle()?
+    }
+}
+
+pub fn Pilot.report(p: Pilot) -> Report fails { Failed } {
+    let s = p.game.view_of()[0]
+    let .Some(ending_id) = s.run.ending else { fail p.stuck("no ending") }
+    let idx: u64 = 0
+    while idx < strata.graph.ENDINGS.len() && strata.graph.ENDINGS[idx].id != ending_id { idx += 1 }
+    if idx == strata.graph.ENDINGS.len() { fail p.stuck("no ending") }
+    if s.mode != .Victory { fail p.stuck("not at the ending screen") }
+    let lessons: u32 = 0
+    for c in s.party { lessons += c.lessons_taken() }
+    for c in s.sanctuary_list() { lessons += c.lessons_taken() }
+    Report {
+        profile: p.profile.key()
+        seed: s.seed
+        turns: s.turn
+        ending: strata.graph.ENDINGS[idx].id.clone()
+        title: strata.graph.ENDINGS[idx].title.clone()
+        beats: s.visited_beats.len().to_u64()
+        level: s.player.level
+        decisions: strata.engine.journal(s).len()
+        befriended: s.battles_won_befriend
+        fought: s.battles_won_fight
+        left_free: s.run.kith_count()
+        defeats: p.defeats
+        close_calls: p.close_calls
+        lowest: p.lowest
+        lessons
+        worn_out: p.worn_out
+        tallies: s.run.tallies.clone()
+    }
+}
+
+priv fn Pilot.story(mut p: Pilot, flag: str, map: str, npc: str) fails { Failed } {
+    for _ in 0..40u32 {
+        if p.game.view_of()[0].has_flag(flag) { return }
+        p.travel(map)?
+        if p.heeds { p.rest()? }
+        p.talk(npc)?
+    }
+    fail p.stuck("story never reached $flag")
+}
+
+priv fn Pilot.visit(mut p: Pilot, map: str) fails { Failed } {
+    p.travel(map)?
+    if p.direct { return }
+    p.explore()?
+    if map == "shallows" {
+        p.travel("cottage")?
+        p.explore()?
+        p.travel("cairn_study")?
+        p.explore()?
+    } else if map == "grown" {
+        p.travel("conservatory")?
+        p.explore()?
+    } else if map == "stone" {
+        p.travel("loom_vault")?
+        p.explore()?
+    }
+    p.travel(map)?
+}
+
+priv struct Errand {
+    name: str
+    x: i32
+    y: i32
+    on: bool
+}
+
+priv fn Pilot.explore(mut p: Pilot) fails { Failed } {
+    if p.direct { return }
+    for _ in 0..80u32 {
+        let .Some(e) = p.next_errand() else { return }
+        let map = p.game.view_of()[0].player.map_id.clone()
+        let arrived = p.walk(e.x, e.y, !e.on)?
+        if p.game.view_of()[0].player.map_id != map {
+            p.travel(map)?
+            continue
+        }
+        if !arrived {
+            let _ = strata.sorted.add(mut p.skipped, e.name.clone())
+            continue
+        }
+        if e.on {
+            p.step(.Confirm)?
+            let _ = strata.sorted.add(mut p.skipped, e.name.clone())
+        } else {
+            p.face(e.x, e.y)?
+        }
+        p.settle()?
+    }
+    fail p.stuck("never finished exploring")
+}
+
+priv fn is_unsolicited(found: [strata.threads.Found], hub: u64) -> bool {
+    for t in 0..strata.graph.THREADS.len() {
+        let ties = false
+        for a in strata.graph.THREADS[t].tie {
+            if a.hub == hub { ties = true }
+        }
+        if !ties { continue }
+        let opens = false
+        for a in strata.graph.THREADS[t].open {
+            if a.hub == hub { opens = true }
+        }
+        if opens && strata.threads.read(found, t).is_none() { return true }
+    }
+    false
+}
+
+priv fn Pilot.next_errand(mut p: Pilot) -> Option<Errand> {
+    let s = p.game.view_of()[0]
+    let map = strata.world.map(s.player.map_id)
+    for c in strata.world.MAPS[map].chests {
+        if !s.has_flag(c.id) && !strata.sorted.holds(p.skipped, c.id) {
+            return .Some(Errand { name: c.id.clone(), x: c.x, y: c.y, on: false })
+        }
+    }
+    let found = strata.threads.found(s)
+    for m in strata.engine.open_marks(s) {
+        if is_unsolicited(found, m.hub) { continue }
+        let id = strata.graph.HUBS[m.hub].id.clone()
+        if !strata.sorted.holds(p.skipped, id) {
+            if p.profile == .Random && p.dice.chance(25) {
+                let _ = strata.sorted.add(mut p.skipped, move id)
+                continue
+            }
+            return .Some(Errand { name: move id, x: m.x, y: m.y, on: true })
+        }
+    }
+    for n in strata.folk.people(s, map) {
+        let .Some(d) = strata.dialogue.preview(s, n.id) else { continue }
+        let story_fight = if d.after_action is .Some(a) {
+            a.ends_with("_battle") && a != "start_libra_battle"
+        } else {
+            false
+        }
+        let topic = "${n.id}:${d.id}:${d.choices.len() > 1}"
+        if story_fight || d.id == "roundel_return" || d.id.ends_with("_again") || strata.sorted.holds(p.heard, topic) { continue }
+        let _ = strata.sorted.add(mut p.heard, move topic)
+        return .Some(Errand { name: "", x: n.x, y: n.y, on: false })
+    }
+    .None
+}
+
+priv fn Pilot.talk(mut p: Pilot, npc: str) fails { Failed } {
+    let s = p.game.view_of()[0]
+    let map = strata.world.map(s.player.map_id)
+    let found: Option<(i32, i32)> = .None
+    for n in strata.folk.people(s, map) {
+        if n.id == npc {
+            found = .Some((n.x, n.y))
+            break
+        }
+    }
+    let .Some((x, y)) = found else { fail p.stuck("no $npc here") }
+    if p.walk(x, y, true)? {
+        p.face(x, y)?
+        p.settle()?
+    }
+}
+
+priv fn Pilot.face(mut p: Pilot, x: i32, y: i32) fails { Failed } {
+    let s = p.game.view_of()[0]
+    let dx = x - s.player.x
+    let dy = y - s.player.y
+    let dir: strata.state.Dir = if dx == 1 && dy == 0 {
+        .Right
+    } else if dx == -1 && dy == 0 {
+        .Left
+    } else if dx == 0 && dy == 1 {
+        .Down
+    } else {
+        .Up
+    }
+    p.step(.Move(dir))?
+}
+
+priv fn Pilot.settle(mut p: Pilot) fails { Failed } {
+    loop {
+        match p.game.view_of()[0].mode {
+            .Dialogue => p.converse()?,
+            .Battle => p.fight()?,
+            .Menu => p.step(.Cancel)?,
+            _ => return,
+        }
+    }
+}
+
+priv fn Pilot.travel(mut p: Pilot, target: str) fails { Failed } {
+    for _ in 0..60u32 {
+        let here = p.game.view_of()[0].player.map_id.clone()
+        if here == target { return }
+        let .Some((x, y)) = p.route(here, target) else { fail p.stuck("no way to $target") }
+        let _ = p.walk(x, y, false)?
+    }
+    fail p.stuck("never arrived at $target")
+}
+
+priv struct RouteItem {
+    map: str
+    first: Option<(i32, i32)>
+}
+
+priv fn Pilot.route(p: Pilot, from: str, to: str) -> Option<(i32, i32)> {
+    let s = p.game.view_of()[0]
+    let q: Vec<RouteItem> = [RouteItem { map: from.clone(), first: .None }]
+    let seen: Vec<str> = [from.clone()]
+    let head: u64 = 0
+    while head < q.len() {
+        let cur_map = q[head].map.clone()
+        let cur_first = q[head].first
+        head += 1
+        if cur_map == to { return cur_first }
+        let m = strata.world.map(cur_map)
+        for portal in strata.world.MAPS[m].portals {
+            let open = if portal.req_flag is .Some(f) { s.has_flag(f) } else { true }
+            if open && strata.sorted.add(mut seen, portal.target_map.clone()) {
+                let f: Option<(i32, i32)> = if cur_first.is_some() { cur_first } else { .Some((portal.x, portal.y)) }
+                q.push(RouteItem { map: portal.target_map.clone(), first: f })
+            }
+        }
+    }
+    .None
+}
+
+priv enum Prep {
+    Ready,
+    Cmd(strata.step.Command),
+    Walk(u8),
+}
+
+priv fn prepare_action(s: strata.state.GameState, x: i32, y: i32) -> Prep {
+    let m = strata.world.map(s.player.map_id)
+    let .Some(pi) = strata.world.portal_at(strata.world.MAPS[m], x, y) else { return .Ready }
+    let .Some(gift) = strata.roads.asks(s, strata.world.MAPS[m].portals[pi]) else { return .Ready }
+    for i in 0..s.party.len() {
+        if s.party[i].hp > 0 && s.party[i].roads.has(gift.place()) { return .Cmd(.Lead(i.to_u32())) }
+    }
+    let pupil: u64 = 0
+    for i in 0..s.party.len() {
+        if strata.raising.nature(s.party[i].species_id) == gift {
+            pupil = i
+            break
+        }
+    }
+    let pid = s.party[pupil].species_id
+    if !s.dialogue.is_empty() {
+        let w0 = "lesson:$pid"
+        let w1 = "$w0:road:${gift.name()}"
+        let w2 = "$w0:roads"
+        for i in 0..s.dialogue[0].choices.len() {
+            let nxt = s.dialogue[0].choices[i].next_id
+            if nxt == w0 || nxt == w1 || nxt == w2 { return .Cmd(.Select(i.to_u32())) }
+        }
+    }
+    let has_guide = false
+    for c in s.party {
+        if c.roads.has(gift.place()) { has_guide = true }
+    }
+    let rest = has_guide || s.lesson_due && strata.raising.can_study(s, pupil, gift)
+    let goal: u8 = if rest { 'H' } else { '"' }
+    if rest && strata.world.tile(strata.world.MAPS[m], s.player.x, s.player.y) == goal { return .Cmd(.Confirm) }
+    .Walk(goal)
+}
+
+priv fn find_path_with(mut bfs: BfsScratch, s: strata.state.GameState, tx: i32, ty: i32, beside: bool, tile_goal: u8) -> Option<Vec<strata.state.Dir>> {
+    let map = strata.world.map(s.player.map_id)
+    let w = strata.world.MAPS[map].width
+    let h = strata.world.MAPS[map].height
+    let size = (w * h).to_u64()
+    let limen = s.player.map_id == "shallows" && !s.has_flag("threshold_crossed")
+    let start = (s.player.y * w + s.player.x).to_u64()
+    while bfs.seen.len() < size {
+        bfs.seen.push(0)
+        bfs.parent.push(0)
+        bfs.via.push(.Up)
+    }
+    bfs.gen = bfs.gen.wrapping_add(1)
+    if bfs.gen == 0 {
+        for elem in mut bfs.seen { elem = 0 }
+        bfs.gen = 1
+    }
+    let gen = bfs.gen
+    bfs.seen[start] = gen
+    for n in strata.folk.people(s, map) { bfs.seen[(n.y * w + n.x).to_u64()] = gen }
+    let laid = s.run.planks > 0 && s.player.map_id == "shallows"
+    for c in strata.world.MAPS[map].chests {
+        if !s.has_flag(c.id) { bfs.seen[(c.y * w + c.x).to_u64()] = gen }
+    }
+    bfs.queue.clear()
+    bfs.queue.push(start.to_u16())
+    let head: u64 = 0
+    let dirs: [strata.state.Dir; 4] = [.Up, .Down, .Left, .Right]
+    while head < bfs.queue.len() {
+        let cur = bfs.queue[head].to_u64()
+        head += 1
+        let cx = (cur % w.to_u64()).to_i32()
+        let cy = (cur / w.to_u64()).to_i32()
+        for d in dirs {
+            let (dx, dy) = d.delta()
+            let nx = cx + dx
+            let ny = cy + dy
+            if nx < 0 || ny < 0 || nx >= w || ny >= h { continue }
+            let ni = (ny * w + nx).to_u64()
+            let ground = if laid { strata.folk.tile(s, map, nx, ny) } else { strata.world.tile(strata.world.MAPS[map], nx, ny) }
+            if bfs.seen[ni] == gen || limen && nx >= 28 || !strata.world.walkable(ground, s.player) { continue }
+            bfs.seen[ni] = gen
+            bfs.parent[ni] = cur.to_u16()
+            bfs.via[ni] = d
+            let door = strata.world.portal_at(strata.world.MAPS[map], nx, ny).is_some()
+            let hit = if tile_goal != 0 {
+                !door && strata.world.tile(strata.world.MAPS[map], nx, ny) == tile_goal
+            } else if beside {
+                !door && abs_i32(nx - tx) + abs_i32(ny - ty) == 1
+            } else {
+                nx == tx && ny == ty
+            }
+            if hit {
+                let path: Vec<strata.state.Dir> = []
+                let at = ni
+                while at != start {
+                    path.push(bfs.via[at])
+                    at = bfs.parent[at].to_u64()
+                }
+                return .Some(move path)
+            }
+            if !door { bfs.queue.push(ni.to_u16()) }
+        }
+    }
+    .None
+}
+
+pub fn prepare(s: strata.state.GameState, x: i32, y: i32) -> Option<strata.step.Command> {
+    match prepare_action(s, x, y) {
+        .Ready => .None,
+        .Cmd(cmd) => .Some(move cmd),
+        .Walk(goal) => {
+            let bfs = BfsScratch {}
+            let .Some(path) = find_path_with(mut bfs, s, 0, 0, false, goal) else { return .None }
+            .Some(.Move(path[path.len() - 1]))
+        }
+    }
+}
+
+pub fn find_path(s: strata.state.GameState, tx: i32, ty: i32, beside: bool) -> Option<Vec<strata.state.Dir>> {
+    let bfs = BfsScratch {}
+    find_path_with(mut bfs, s, tx, ty, beside, 0)
+}
+
+priv fn Pilot.walk(mut p: Pilot, x: i32, y: i32, beside: bool) -> bool fails { Failed } {
+    let map = p.game.view_of()[0].player.map_id.clone()
+    let steps: Vec<strata.state.Dir> = []
+    let prep_steps: Vec<strata.state.Dir> = []
+    let prep_goal: u8 = 0
+    loop {
+        let s = p.game.view_of()[0]
+        if s.player.map_id != map { return false }
+        let there = if beside { abs_i32(s.player.x - x) + abs_i32(s.player.y - y) == 1 } else { s.player.x == x && s.player.y == y }
+        if there { return true }
+        if !beside {
+            match prepare_action(s, x, y) {
+                .Ready => {
+                    prep_steps.clear()
+                    prep_goal = 0
+                }
+                .Cmd(cmd) => {
+                    steps.clear()
+                    prep_steps.clear()
+                    prep_goal = 0
+                    p.step(move cmd)?
+                    if p.game.view_of()[0].mode == .Battle { p.fight()? }
+                    continue
+                }
+                .Walk(goal) => {
+                    steps.clear()
+                    if prep_goal != goal || prep_steps.is_empty() {
+                        let .Some(found) = find_path_with(mut p.bfs, s, 0, 0, false, goal) else { fail p.stuck("no prep path") }
+                        prep_steps = move found
+                        prep_goal = goal
+                    }
+                    let dir = prep_steps.pop() catch { NotFound => fail p.stuck("empty prep path") }
+                    let (dx, dy) = dir.delta()
+                    let ex = p.game.view_of()[0].player.x + dx
+                    let ey = p.game.view_of()[0].player.y + dy
+                    p.step(.Move(dir))?
+                    let after = p.game.view_of()[0]
+                    if after.mode != .Overworld || after.player.x != ex || after.player.y != ey { prep_steps.clear() }
+                    if after.mode == .Battle { p.fight()? }
+                    continue
+                }
+            }
+        }
+        if steps.is_empty() {
+            let .Some(found) = find_path_with(mut p.bfs, p.game.view_of()[0], x, y, beside, 0) else { return false }
+            steps = move found
+        }
+        let dir = steps.pop() catch { NotFound => fail p.stuck("empty path") }
+        let (dx, dy) = dir.delta()
+        let ex = p.game.view_of()[0].player.x + dx
+        let ey = p.game.view_of()[0].player.y + dy
+        p.step(.Move(dir))?
+        let after = p.game.view_of()[0]
+        if after.mode != .Overworld || after.player.x != ex || after.player.y != ey { steps.clear() }
+        p.settle()?
+    }
+}
+
+priv fn Pilot.converse(mut p: Pilot) fails { Failed } {
+    while p.game.view_of()[0].mode == .Dialogue {
+        let s = p.game.view_of()[0]
+        if s.dialogue.is_empty() { fail p.stuck("dialogue mode without a dialogue") }
+        let last = s.dialogue[0].line_idx.to_u64() + 1 >= s.dialogue[0].lines.len()
+        if !last || s.dialogue[0].choices.is_empty() {
+            p.step(.Confirm)?
+            continue
+        }
+        let n = s.dialogue[0].choices.len()
+        let pick: u64 = if p.profile == .Random {
+            p.dice.range(0, n.to_u32() - 1).to_u64()
+        } else if s.dialogue[0].id == "road" || s.dialogue[0].id == "cottage_desk" {
+            0
+        } else {
+            p.best(s.dialogue[0].choices)
+        }
+        p.step(.Select(pick.to_u32()))?
+    }
+}
+
+priv fn Pilot.best(p: Pilot, choices: [strata.state.DialogueChoice]) -> u64 {
+    let s = p.game.view_of()[0]
+    let .Some(a) = s.run.active else { return 0 }
+    let .Some(hub) = strata.graph.hub(a.hub) else { return 0 }
+    let .Some(node) = strata.graph.node_in(strata.graph.HUBS[hub].nodes, a.node) else { return 0 }
+    if p.direct {
+        for i in 0..choices.len() {
+            if choices[i].next_id == strata.engine.KEEP { return i }
+        }
+    }
+    let top_s: i32 = std.i32.MIN
+    let top_i: u64 = 0
+    for i in 0..choices.len() {
+        let sc = p.score_id(s, hub, node, choices[i].next_id)
+        if sc > top_s {
+            top_s = sc
+            top_i = i
+        }
+    }
+    top_i
+}
+
+priv fn Pilot.score_id(p: Pilot, s: strata.state.GameState, hub: u64, node: u64, id: str) -> i32 {
+    if id == strata.engine.KEEP {
+        return if p.profile == .Befriend || p.profile == .Fight { 5 } else { -1 }
+    }
+    if !id.starts_with("graph:") { return 0 }
+    let .Some(n) = strata.words.natural(id[6..]) else { return 0 }
+    let c = n.to_u64()
+    if c >= strata.graph.HUBS[hub].nodes[node].choices.len() { return 0 }
+    worth_at(p.profile, s, hub, strata.graph.HUBS[hub].nodes[node].choices, c, 4)
+}
+
+priv fn worth_at(profile: Profile, s: strata.state.GameState, hub: u64, choices: [strata.graph.Choice], c: u64, depth: u32) -> i32 {
+    let own: i32 = 0
+    for e in choices[c].effects {
+        match e {
+            .Tally { lean, n } => own += weight(profile, lean) * n.to_i32(),
+            .Join(_) | .JoinFoe => if profile == .Befriend { own += 4 },
+            .Kith => if profile == .Quiet { own += 2 },
+            .Fight(_) => if profile == .Fight { own += 6 },
+            .Item { n, .. } => if profile == .Opportunist { own += n },
+            _ => {}
+        }
+    }
+    if depth == 0 { return own }
+    let ahead: i32 = 0
+    let any = false
+    match choices[c].target {
+        .Node(name) => {
+            if strata.graph.node_in(strata.graph.HUBS[hub].nodes, name) is .Some(n) {
+                let v = best_in_node(profile, s, hub, strata.graph.HUBS[hub].nodes[n].choices, depth - 1)
+                if !any || v > ahead {
+                    ahead = v
+                    any = true
+                }
+            }
+        }
+        .Roll(names) => {
+            for name in names {
+                if strata.graph.node_in(strata.graph.HUBS[hub].nodes, name) is .Some(n) {
+                    let v = best_in_node(profile, s, hub, strata.graph.HUBS[hub].nodes[n].choices, depth - 1)
+                    if !any || v > ahead {
+                        ahead = v
+                        any = true
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    let leave_pen: i32 = if choices[c].target == .Leave { 1 } else { 0 }
+    own + ahead - leave_pen
+}
+
+priv fn best_in_node(profile: Profile, s: strata.state.GameState, hub: u64, choices: [strata.graph.Choice], depth: u32) -> i32 {
+    let best: i32 = 0
+    let any = false
+    for i in 0..choices.len() {
+        if !strata.engine.holds(s, choices[i].cond) { continue }
+        let v = worth_at(profile, s, hub, choices, i, depth)
+        if !any || v > best {
+            best = v
+            any = true
+        }
+    }
+    if any { best } else { 0 }
+}
+
+priv fn Pilot.fight(mut p: Pilot) fails { Failed } {
+    let rounds: u32 = 0
+    while p.game.view_of()[0].mode == .Battle {
+        rounds += 1
+        let s = p.game.view_of()[0]
+        if s.battle.is_empty() { fail p.stuck("battle mode without a battle") }
+        if s.battle[0].outcome != .Ongoing {
+            if s.battle[0].outcome == .Defeated { p.defeats += 1 }
+            let hp = s.player.hp
+            let max = s.player.max_hp
+            if hp < p.lowest { p.lowest = hp }
+            if hp > 0 && hp * 4 <= max { p.close_calls += 1 }
+            p.step(.Confirm)?
+            if p.heeds { p.mend()? }
+            return
+        }
+        let standing: u32 = 0
+        for c in s.party {
+            if c.hp > 0 { standing += 1 }
+        }
+        let action = p.battle_action(rounds)
+        p.step(.Battle(action))?
+        let left: u32 = 0
+        for c in p.game.view_of()[0].party {
+            if c.hp > 0 { left += 1 }
+        }
+        if standing > left { p.worn_out += standing - left }
+        if p.game.view_of()[0].mode == .Dialogue { p.converse()? }
+    }
+}
+
+priv fn lead_worth(c: strata.state.Companion, them: strata.distinctive.Distinctive) -> i32 {
+    let ours = strata.raising.nature(c.species_id)
+    let pen: i32 = if c.hp * 3 < c.max_hp { 9 } else { 0 }
+    ours.against(them).quarters() - them.against(ours).quarters() - pen
+}
+
+priv fn better_lead(s: strata.state.GameState, them: strata.distinctive.Distinctive) -> Option<u32> {
+    if s.party.is_empty() { return .None }
+    let now = lead_worth(s.party[0], them)
+    let best_i: Option<u64> = .None
+    let best_w: i32 = std.i32.MIN
+    for i in 1..s.party.len() {
+        if s.party[i].hp <= 0 { continue }
+        let w = lead_worth(s.party[i], them)
+        // Rust's max_by_key keeps the last element on a tie.
+        if best_i.is_none() || w >= best_w {
+            best_i = .Some(i)
+            best_w = w
+        }
+    }
+    let .Some(idx) = best_i else { return .None }
+    if best_w >= now + 3 { .Some(idx.to_u32()) } else { .None }
+}
+
+priv fn Pilot.rest(mut p: Pilot) fails { Failed } {
+    let s = p.game.view_of()[0]
+    let hurt = s.player.hp * 5 < s.player.max_hp * 4
+    for c in s.party { hurt = hurt || c.hp * 2 < c.max_hp }
+    let owed = false
+    if s.lesson_due {
+        for c in s.party { owed = owed || c.lessons_taken() < strata.state.LESSONS }
+    }
+    let map = strata.world.map(s.player.map_id)
+    let best: Option<(i32, i32)> = .None
+    let best_d: i32 = std.i32.MAX
+    for y in 0..strata.world.MAPS[map].height {
+        for x in 0..strata.world.MAPS[map].width {
+            if strata.world.tile(strata.world.MAPS[map], x, y) != 'H' { continue }
+            let d = abs_i32(x - s.player.x) + abs_i32(y - s.player.y)
+            if d < best_d {
+                best_d = d
+                best = .Some((x, y))
+            }
+        }
+    }
+    let .Some((bx, by)) = best else { return }
+    if (hurt || owed) && p.walk(bx, by, false)? {
+        p.step(.Confirm)?
+        p.settle()?
+    }
+}
+
+priv fn Pilot.mend(mut p: Pilot) fails { Failed } {
+    while p.game.view_of()[0].mode == .Overworld {
+        let s = p.game.view_of()[0]
+        if s.player.hp * 2 > s.player.max_hp || s.item_count(.SaltBiscuit) == 0 { break }
+        p.step(.UseFieldItem(.SaltBiscuit))?
+    }
+}
+
+priv fn kind_action(s: strata.state.GameState, rounds: u32) -> strata.battle.BattleAction {
+    let b = s.battle[0]
+    if b.trust >= strata.battle.trust_needed(b) { return .Befriend }
+    if b.is_boss && s.item_count(.Tidestone) > 1 && !b.tidestone_used { return .Item(.Tidestone) }
+    let row = strata.species.by_id(b.enemy_id)
+    .Act(strata.species.ALL_SPECIES[row].preferred_acts[(rounds % 2).to_u64()])
+}
+
+priv fn Pilot.battle_action(mut p: Pilot, rounds: u32) -> strata.battle.BattleAction {
+    let s = p.game.view_of()[0]
+    if p.profile == .Random && rounds < 30 {
+        let gentle = kind_action(s, rounds)
+        return match p.dice.range(0, 9) {
+            0 | 1 | 2 => .Fight,
+            3 | 4 => .Speak,
+            5 => .Skill,
+            6 => .Item(strata.state.ITEMS[p.dice.range(0, 3).to_u64()]),
+            7 => .Flee,
+            _ => gentle,
+        }
+    }
+    if p.heeds && rounds == 1 {
+        let them = strata.species.ALL_SPECIES[strata.species.by_id(s.battle[0].enemy_id)].distinctive
+        if better_lead(s, them) is .Some(i) { return .SwapCompanion(i) }
+    }
+    let need = std.num.max(18, s.player.max_hp / 3)
+    if s.player.hp < need {
+        if s.item_count(.PrismBiscuit) > 0 { return .Item(.PrismBiscuit) }
+        if s.item_count(.SaltBiscuit) > 0 { return .Item(.SaltBiscuit) }
+    }
+    match p.profile {
+        .Fight => .Fight,
+        .Befriend => kind_action(s, rounds),
+        _ => if strata.engine.can_speak(s) { .Speak } else { kind_action(s, rounds) },
+    }
+}

@@ -1,0 +1,458 @@
+// Blood pilot and CLI test instrument, matching strata-cli's --walkthrough, --matrix, --run,
+// and --dump-json commands byte-for-byte.
+namespace pilot
+
+// ---------- Command trace JSON (serde_json format) ----------
+
+priv fn write_cmd(cmd: strata.step.Command, mut out: std.bytes.Bytes) {
+    match cmd {
+        .NewGame => out.push_str("\"NewGame\""),
+        .Confirm => out.push_str("\"Confirm\""),
+        .Cancel => out.push_str("\"Cancel\""),
+        .OpenMenu => out.push_str("\"OpenMenu\""),
+        .ContinueAfterVictory => out.push_str("\"ContinueAfterVictory\""),
+        .Move(d) => {
+            out.push_str("{\"Move\":\"")
+            out.push_str(strata.state.DIRS_KEYS[strata.state.place(strata.state.DIRS, d)])
+            out.push_str("\"}")
+        }
+        .Interact(d) => {
+            out.push_str("{\"Interact\":\"")
+            out.push_str(strata.state.DIRS_KEYS[strata.state.place(strata.state.DIRS, d)])
+            out.push_str("\"}")
+        }
+        .MenuTab(n) => {
+            out.push_str("{\"MenuTab\":")
+            out.push_u64(n.to_u64())
+            out.push_byte('}')
+        }
+        .Select(n) => {
+            out.push_str("{\"Select\":")
+            out.push_u64(n.to_u64())
+            out.push_byte('}')
+        }
+        .Tend { index, kind } => {
+            let _ = kind
+            out.push_str("{\"TendCompanion\":{\"index\":")
+            out.push_u64(index.to_u64())
+            out.push_str(",\"kind\":\"Feed\"}}")
+        }
+        .SwapParty { party, sanctuary } => {
+            out.push_str("{\"SwapParty\":{\"party_idx\":")
+            out.push_u64(party.to_u64())
+            out.push_str(",\"sanctuary_idx\":")
+            out.push_u64(sanctuary.to_u64())
+            out.push_str("}}")
+        }
+        .Lead(n) => {
+            out.push_str("{\"Lead\":")
+            out.push_u64(n.to_u64())
+            out.push_byte('}')
+        }
+        .UseFieldItem(it) => {
+            out.push_str("{\"UseFieldItem\":\"")
+            out.push_str(strata.state.ITEMS_KEYS[strata.state.place(strata.state.ITEMS, it)])
+            out.push_str("\"}")
+        }
+        .NewRun { seed, echo } => {
+            out.push_str("{\"NewRun\":{\"seed\":")
+            out.push_u64(seed)
+            out.push_str(",\"echo\":")
+            strata.json.put_maybe(mut out, echo)
+            out.push_str("}}")
+        }
+        .Battle(a) => write_battle_cmd(a, mut out),
+    }
+}
+
+priv fn write_battle_cmd(a: strata.battle.BattleAction, mut out: std.bytes.Bytes) {
+    out.push_str("{\"BattleAction\":")
+    match a {
+        .Fight => out.push_str("\"Fight\""),
+        .Befriend => out.push_str("\"Befriend\""),
+        .Skill => out.push_str("\"Skill\""),
+        .Speak => out.push_str("\"Speak\""),
+        .Flee => out.push_str("\"Flee\""),
+        .Act(k) => {
+            out.push_str("{\"Act\":\"")
+            out.push_str(strata.state.ACTS_KEYS[strata.state.place(strata.state.ACTS, k)])
+            out.push_str("\"}")
+        }
+        .Item(it) => {
+            out.push_str("{\"Item\":\"")
+            out.push_str(strata.state.ITEMS_KEYS[strata.state.place(strata.state.ITEMS, it)])
+            out.push_str("\"}")
+        }
+        .SwapCompanion(n) => {
+            out.push_str("{\"SwapCompanion\":")
+            out.push_u64(n.to_u64())
+            out.push_byte('}')
+        }
+    }
+    out.push_byte('}')
+}
+
+priv fn write_trace(trace: [strata.step.Command], path: str) -> i32 needs { std.sys.Fs, std.sys.Stdio } {
+    let out = std.bytes.Bytes.with_capacity(trace.len() * 24)
+    out.push_byte('[')
+    for i in 0..trace.len() {
+        if i > 0 { out.push_byte(',') }
+        write_cmd(trace[i], mut out)
+    }
+    out.push_byte(']')
+    let text = std.text.from_utf8_slice(out) catch { std.Malformed { .. } => {
+        std.sys.Stdio.eprintln("trace was not UTF-8")
+        return 1
+    } }
+    std.sys.write_text(path, text) catch { std.sys.IoError { .. } => {
+        std.sys.Stdio.eprintln("failed to write trace: $path")
+        return 1
+    } }
+    0
+}
+
+// ---------- Scripted walkthrough (matches strata-cli --walkthrough) ----------
+
+priv struct Walker {
+    game: Box<strata.state.GameState>
+    trace: Vec<strata.step.Command> = []
+    last_beats: u64 = 0
+}
+
+priv fn Walker.step(mut w: Walker, move cmd: strata.step.Command) {
+    let copy = cmd.clone()
+    w.trace.push(move copy)
+    let s = w.game.view_of_mut()
+    let _ = strata.step.game(mut s[0], cmd)
+}
+
+priv fn Walker.finish_dialogue(mut w: Walker, choice: Option<u64>) {
+    while w.game.view_of()[0].mode == .Dialogue {
+        let s = w.game.view_of()[0]
+        let at_last = s.dialogue[0].line_idx.to_u64() + 1 >= s.dialogue[0].lines.len()
+        if at_last && !s.dialogue[0].choices.is_empty() {
+            let pick = std.num.min(choice ?? 0, s.dialogue[0].choices.len() - 1)
+            w.step(.Select(pick.to_u32()))
+        } else {
+            w.step(.Confirm)
+        }
+    }
+}
+
+priv fn Walker.finish_battle(mut w: Walker) {
+    while w.game.view_of()[0].mode == .Battle {
+        let s = w.game.view_of()[0]
+        let b = s.battle[0]
+        if b.outcome != .Ongoing {
+            w.step(.Confirm)
+            break
+        }
+        if s.player.hp < 26 && s.item_count(.PrismBiscuit) > 0 {
+            w.step(.Battle(.Item(.PrismBiscuit)))
+        } else if s.player.hp < 26 && s.item_count(.SaltBiscuit) > 0 {
+            w.step(.Battle(.Item(.SaltBiscuit)))
+        } else if s.player.hp < 26 && s.player.sp >= 4 && !s.party.is_empty() {
+            w.step(.Battle(.Skill))
+        } else if b.trust >= strata.battle.trust_needed(b) {
+            w.step(.Battle(.Befriend))
+        } else if b.is_boss && !b.tidestone_used && s.item_count(.Tidestone) > 0 {
+            w.step(.Battle(.Item(.Tidestone)))
+        } else {
+            let row = strata.species.by_id(b.enemy_id)
+            let act = strata.species.ALL_SPECIES[row].preferred_acts[(b.trust / 10).to_u64() % 2]
+            w.step(.Battle(.Act(act)))
+        }
+    }
+}
+
+priv fn Walker.walk(mut w: Walker, tx: i32, ty: i32, adj: bool) {
+    let steps: Vec<strata.state.Dir> = []
+    loop {
+        let s = w.game.view_of()[0]
+        let cx = s.player.x
+        let cy = s.player.y
+        if adj && abs_i32(cx - tx) + abs_i32(cy - ty) == 1 || !adj && cx == tx && cy == ty { return }
+        if prepare(s, tx, ty) is .Some(cmd) {
+            steps.clear()
+            w.step(move cmd)
+            if w.game.view_of()[0].mode == .Battle { w.finish_battle() }
+            continue
+        }
+        if steps.is_empty() {
+            let .Some(found) = find_path(s, tx, ty, adj) else { return }
+            steps = move found
+        }
+        let dir = steps.pop() catch { NotFound => return }
+        let (dx, dy) = dir.delta()
+        let ex = cx + dx
+        let ey = cy + dy
+        let before = s.player.map_id.clone()
+        w.step(.Move(dir))
+        let after = w.game.view_of()[0]
+        if after.mode != .Overworld || after.player.x != ex || after.player.y != ey { steps.clear() }
+        if after.mode == .Battle {
+            w.finish_battle()
+        } else if after.mode == .Dialogue {
+            w.finish_dialogue(.Some(0))
+        }
+        if w.game.view_of()[0].player.map_id != before { return }
+    }
+}
+
+priv fn Walker.talk(mut w: Walker, npc_id: str, choice: Option<u64>) {
+    loop {
+        let s = w.game.view_of()[0]
+        let map = strata.world.map(s.player.map_id)
+        let x: i32 = 0
+        let y: i32 = 0
+        for n in strata.folk.people(s, map) {
+            if n.id == npc_id {
+                x = n.x
+                y = n.y
+                break
+            }
+        }
+        w.walk(x, y, true)
+        let now = w.game.view_of()[0]
+        let dx = x - now.player.x
+        let dy = y - now.player.y
+        let dir: strata.state.Dir = if dx == 1 && dy == 0 { .Right } else if dx == -1 && dy == 0 { .Left } else if dx == 0 && dy == 1 { .Down } else { .Up }
+        w.step(.Move(dir))
+        if w.game.view_of()[0].mode != .Overworld { break }
+    }
+    w.finish_dialogue(choice)
+    if w.game.view_of()[0].mode == .Battle { w.finish_battle() }
+}
+
+priv fn Walker.go_to(mut w: Walker, target: str) {
+    let map = strata.world.map(w.game.view_of()[0].player.map_id)
+    let x: i32 = 0
+    let y: i32 = 0
+    for p in strata.world.MAPS[map].portals {
+        if p.target_map == target {
+            x = p.x
+            y = p.y
+            break
+        }
+    }
+    w.walk(x, y, false)
+}
+
+priv fn Walker.report_beats(mut w: Walker) needs { std.sys.Stdio } {
+    let s = w.game.view_of()[0]
+    let n = s.visited_beats.len().to_u64()
+    if n <= w.last_beats { return }
+    for i in 0..strata.state.BEATS.len() {
+        let idx = strata.state.BEATS[i].index().to_u64()
+        if s.visited_beats.has(i) && idx > w.last_beats {
+            let pad = if idx < 10 { " " } else { "" }
+            out_line("Beat $pad$idx/12: ${strata.state.BEATS[i].label()}")
+            w.last_beats = idx
+        }
+    }
+}
+
+priv fn out_line(s: str) needs { std.sys.Stdio } {
+    let b = std.bytes.Bytes.new()
+    b.push_str(s)
+    b.push_byte('\n')
+    std.sys.Stdio.write_out(b) catch { std.sys.IoError { .. } => std.sys.Stdio.eprintln("stdout write failed") }
+}
+
+priv fn pad_left(s: str, width: u64) -> str {
+    let out = ""
+    if s.len() < width {
+        for _ in 0..width - s.len() { out.push_byte(' ') }
+    }
+    out.push(s)
+    out
+}
+
+priv fn pad_right(s: str, width: u64) -> str {
+    let out = s.clone()
+    if s.len() < width {
+        for _ in 0..width - s.len() { out.push_byte(' ') }
+    }
+    out
+}
+
+priv fn run_walkthrough(seed: u64, trace_path: Option<str>) -> i32 needs { std.sys.Stdio, std.sys.Fs } {
+    let game = strata.state.GameState.blank()
+    let s = game.view_of_mut()
+    s[0].begin(seed)
+    strata.seed.plant(mut s[0].run, seed)
+    let w = Walker { game: move game }
+    w.step(.Confirm)
+    w.finish_dialogue(.None)
+    w.talk("door_lophius", .None)
+    w.talk("door_fern", .Some(0))
+    w.talk("door_furca", .None)
+    w.go_to("doorstep_pier")
+    w.talk("door_portitor", .Some(0))
+    w.step(.Cancel)
+    w.go_to("shallows")
+    w.finish_dialogue(.None)
+    out_line("Ashore after ${w.game.view_of()[0].turn} turns")
+    w.report_beats()
+    w.talk("roundel_shrine", .None)
+    w.report_beats()
+    w.go_to("cottage")
+    w.talk("cottage_bed", .Some(0))
+    w.report_beats()
+    w.go_to("shallows")
+    w.go_to("cairn_study")
+    w.talk("nautilus_mentor", .None)
+    w.report_beats()
+    w.go_to("shallows")
+    w.talk("strix_npc", .None)
+    w.talk("limen_npc", .None)
+    w.report_beats()
+    w.go_to("grown")
+    w.go_to("conservatory")
+    w.talk("spore_pickup", .None)
+    w.go_to("grown")
+    w.talk("radix_boss", .None)
+    w.go_to("shallows")
+    w.talk("corvus_npc", .None)
+    w.go_to("grown")
+    w.talk("agaricus_npc", .None)
+    w.go_to("shallows")
+    w.go_to("stone")
+    w.go_to("loom_vault")
+    w.talk("textrix_npc", .None)
+    w.talk("tessera_npc", .Some(0))
+    w.go_to("stone")
+    w.talk("chorus_boss", .None)
+    w.go_to("shallows")
+    w.go_to("deep")
+    w.talk("cetus_boss", .None)
+    w.talk("sopor_npc", .None)
+    w.talk("portitor_deep", .None)
+    w.go_to("shallows")
+    w.talk("strix_npc", .None)
+    w.go_to("sky")
+    w.talk("claviger_npc", .None)
+    w.talk("custos_boss", .None)
+    w.talk("excubitor_npc", .None)
+    w.report_beats()
+    w.go_to("quiet_rim")
+    w.talk("reticulum_boss", .None)
+    w.report_beats()
+    w.walk(16, 4, false)
+    w.talk("cervus_npc", .None)
+    w.report_beats()
+    w.walk(16, 4, false)
+    w.talk("mola_crown", .None)
+    w.report_beats()
+    w.go_to("shallows")
+    w.talk("roundel_shrine", .None)
+    w.report_beats()
+    let fin = w.game.view_of()[0]
+    let mode = if fin.mode == .Victory { "victory" } else { "other" }
+    let traded = if fin.has_flag("trading_complete") { "true" } else { "false" }
+    // Alphabetical keys, matching serde_json::json! with BTreeMap (default).
+    out_line("{\"battles_won_befriend\":${fin.battles_won_befriend},\"battles_won_fight\":${fin.battles_won_fight},\"beats_visited\":${fin.visited_beats.len()},\"befriended\":${fin.befriend_count()},\"level\":${fin.player.level},\"mode\":\"$mode\",\"party_size\":${fin.party.len()},\"seed\":${fin.seed},\"seen\":${fin.seen_count()},\"trading_complete\":$traded,\"turns\":${fin.turn}}")
+    if trace_path is .Some(p) {
+        if write_trace(w.trace, p) != 0 { return 1 }
+    }
+    if fin.mode != .Victory || w.last_beats != 12 || !fin.has_flag("trading_complete") { return 1 }
+    0
+}
+
+priv fn run_matrix(seeds: [u64], heeds: bool) -> i32 needs { std.sys.Stdio } {
+    out_line("${pad_right("profile", 12)} ${pad_left("seed", 6)} ${pad_left("turns", 6)} ${pad_left("beats", 5)} ${pad_left("lvl", 4)} ${pad_left("chose", 5)} ${pad_left("friend", 6)} ${pad_left("fight", 5)} ${pad_left("falls", 5)} ${pad_left("close", 5)} ${pad_left("lowest", 6)} ${pad_left("worn", 5)} ${pad_left("lessons", 7)}  ending")
+    for p in PROFILES {
+        for seed in seeds {
+            let pl = Pilot.new(seed, p)
+            pl.heeds = heeds
+            let r = pl.run() catch { Failed { why } => {
+                out_line("${pad_right(p.key(), 12)} ${pad_left("$seed", 6)}  FAILED $why")
+                return 1
+            } }
+            out_line("${pad_right(r.profile, 12)} ${pad_left("${r.seed}", 6)} ${pad_left("${r.turns}", 6)} ${pad_left("${r.beats}", 5)} ${pad_left("${r.level}", 4)} ${pad_left("${r.decisions}", 5)} ${pad_left("${r.befriended}", 6)} ${pad_left("${r.fought}", 5)} ${pad_left("${r.defeats}", 5)} ${pad_left("${r.close_calls}", 5)} ${pad_left("${r.lowest}", 6)} ${pad_left("${r.worn_out}", 5)} ${pad_left("${r.lessons}", 7)}  ${r.title}")
+        }
+    }
+    0
+}
+
+priv fn has_flag(args: [str], name: str) -> bool {
+    for a in args {
+        if a == name { return true }
+    }
+    false
+}
+
+priv fn arg_after(args: [str], name: str) -> Option<str> {
+    for i in 0..args.len() {
+        if args[i] == name && i + 1 < args.len() { return .Some(args[i + 1].clone()) }
+    }
+    .None
+}
+
+priv fn parse_seed(s: str) -> Option<u64> {
+    let v = std.num.parse_u64(s) catch {
+        std.Malformed { .. } => return .None,
+        std.Overflow { .. } => return .None,
+    }
+    .Some(v)
+}
+
+priv fn cli(args: [str]) -> u8 needs { std.sys.Stdio, std.sys.Fs } {
+    let seed: u64 = if arg_after(args, "--seed") is .Some(raw) { parse_seed(raw) ?? 42 } else { 42 }
+    let trace_path = arg_after(args, "--trace")
+    if has_flag(args, "--walkthrough") { return run_walkthrough(seed, trace_path).to_u8() }
+    if has_flag(args, "--dump-json") {
+        let g = strata.seam.Session.new(seed)
+        let w = strata.seam.ViewWriter.new()
+        let out = std.bytes.Bytes.with_capacity(32768)
+        let _ = w.write(g, mut out)
+        out.push_byte('\n')
+        std.sys.Stdio.write_out(out) catch { std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("stdout write failed")
+            return 1
+        } }
+        return 0
+    }
+    if has_flag(args, "--matrix") {
+        let seeds: Vec<u64> = []
+        for a in args {
+            if parse_seed(a) is .Some(n) { seeds.push(n) }
+        }
+        if seeds.is_empty() {
+            seeds.push(42)
+            seeds.push(7)
+            seeds.push(1234)
+        }
+        return run_matrix(seeds, has_flag(args, "--heed")).to_u8()
+    }
+    if arg_after(args, "--run") is .Some(name) {
+        let .Some(prof) = profile_from_key(name) else {
+            std.sys.Stdio.eprintln("no such profile: $name")
+            return 2
+        }
+        let pl = Pilot.new(seed, prof)
+        pl.heeds = has_flag(args, "--heed")
+        let r = pl.run() catch { Failed { why } => {
+            std.sys.Stdio.eprintln(why)
+            return 1
+        } }
+        let out = std.bytes.Bytes.new()
+        r.write_json(mut out)
+        out.push_byte('\n')
+        std.sys.Stdio.write_out(out) catch { std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("stdout write failed")
+            return 1
+        } }
+        if trace_path is .Some(p) { return write_trace(pl.trace, p).to_u8() }
+        return 0
+    }
+    std.sys.Stdio.eprintln("usage: pilot --walkthrough [--seed N] [--trace FILE] | --matrix [N...] [--heed] | --run PROFILE --seed N [--heed] [--trace FILE] | --dump-json [--seed N]")
+    2
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        cli(args)
+    }
+}
