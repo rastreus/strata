@@ -228,6 +228,16 @@ pub const ACTS: [ActKind; 5] = [.Inspect, .Listen, .Offer, .Mirror, .Soothe]
 /// As a save spells them.
 pub const ACTS_KEYS: [str; 5] = ["Inspect", "Listen", "Offer", "Mirror", "Soothe"]
 
+pub fn ActKind.name(x: ActKind) -> str {
+    match x {
+        .Inspect => "Inspect",
+        .Listen => "Listen",
+        .Offer => "Offer",
+        .Mirror => "Mirror",
+        .Soothe => "Soothe",
+    }
+}
+
 @derive(Copy, Eq, Ord)
 pub enum Mood { Calm, Eager, Tired }
 

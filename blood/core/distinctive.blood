@@ -82,6 +82,9 @@ pub fn Distinctive.gloss(d: Distinctive) -> str {
 
 pub fn Distinctive.against(d: Distinctive, struck: Distinctive) -> Force { MATRIX[d.place()][struck.place()] }
 
+/// Those that strike this one hard, in the order of the chart.
+pub fn Distinctive.struck_hard_by(d: Distinctive) -> Vec<Distinctive> { [x for x in DISTINCTIVES if x.against(d) == .Hard] }
+
 /// Which row of `REASONS` stands between two, whichever is striking. None between like and like.
 pub fn reason(a: Distinctive, b: Distinctive) -> Option<u64> {
     for i in 0..REASONS.len() {
@@ -101,6 +104,7 @@ pub fn Force.quarters(f: Force) -> i32 {
 }
 
 /// Rounded down.
+@overflow(wrap)
 pub fn Force.of(f: Force, damage: i32) -> i32 { damage * f.quarters() / 4 }
 
 pub fn Force.key(f: Force) -> str {

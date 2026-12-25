@@ -1,0 +1,377 @@
+// A turn of a battle: what the player does, and what the creature does back. How a battle begins
+// and how it is settled are in battle.blood. Everything is written into `s.battle[0]` where it
+// lies, and each part is a small function, since a turn is as deep as a console's stack allows.
+namespace strata.battle
+
+/// What an action came to: what is heard, and whether it took the turn. If it did, the creature
+/// has its own.
+@derive(Copy)
+priv struct Took {
+    cue: strata.told.Cue
+    turn: bool
+}
+
+/// The Trust there has to be before Befriend will do.
+pub fn trust_needed(b: strata.state.BattleState) -> i32 { if b.tidestone_used { 75 } else { 100 } }
+
+/// Takes a turn. None if there is no battle to take one in.
+@overflow(wrap)
+pub fn act(mut s: strata.state.GameState, action: BattleAction) -> Option<strata.told.Cue> {
+    if s.battle.is_empty() { return .None }
+    if s.battle[0].outcome != .Ongoing {
+        // Anything said after the end closes the battle.
+        s.battle.clear()
+        s.mode = .Overworld
+        return .Some(.Confirm)
+    }
+    if action is .Speak { return .Some(say(mut s)) }
+    s.battle[0].log.clear()
+    let took = take(mut s, action)
+    if took.turn && s.battle[0].outcome == .Ongoing {
+        strike_back(mut s)
+        s.battle[0].turn_in_battle += 1
+    }
+    .Some(took.cue)
+}
+
+priv fn say(mut s: strata.state.GameState) -> strata.told.Cue {
+    if strata.engine.speak(mut s) { return .Blip }
+    let line = "${s.battle[0].enemy_name} has heard all you have to say."
+    s.battle[0].log.clear()
+    s.battle[0].log.push(line)
+    .Cancel
+}
+
+priv fn take(mut s: strata.state.GameState, action: BattleAction) -> Took {
+    match action {
+        .Fight => fight(mut s),
+        .Act(kind) => {
+            s.battle[0].acted_history.push(kind)
+            Took { cue: if kind == .Inspect { inspect(mut s) } else { approach(mut s, kind) }, turn: true }
+        }
+        .Befriend => befriend(mut s),
+        .Skill => skill(mut s),
+        .Item(item) => give(mut s, item),
+        .SwapCompanion(i) => bring_forward(mut s, i.to_u64()),
+        .Flee => flee(mut s),
+        // Answered before this.
+        .Speak => Took { cue: .Cancel, turn: false },
+    }
+}
+
+/// Adds Trust and says how much. A guardian has a layer to think of, and comes round slower.
+@overflow(wrap)
+priv fn trusts(mut b: strata.state.BattleState, gain: i32) -> i32 {
+    let felt = if b.is_boss { gain * 2 / 3 } else { gain }
+    b.trust = std.num.min(b.trust + felt, 100)
+    felt
+}
+
+// ---------- Blows ----------
+
+/// What the player and whoever leads bring to a blow, before anything resists it.
+@overflow(wrap)
+priv fn strike_power(s: strata.state.GameState) -> i32 {
+    let alone = s.player.atk()
+    if strata.raising.lead(s).is_none() { return alone }
+    alone + strata.raising.stat(s.party[0], .Attack) + if s.party[0].mood == .Eager { 2 } else { 0 }
+}
+
+/// A blow from the player's side, with the force of the lead's distinctive. Says how hard it was,
+/// and how it was felt.
+@overflow(wrap)
+priv fn land(mut s: strata.state.GameState, raw: i32) -> (i32, str) {
+    let theirs = strata.raising.nature(s.battle[0].enemy_id)
+    let force: strata.distinctive.Force = .Even
+    let how = ""
+    if strata.raising.lead(s).is_some() {
+        let ours = strata.raising.nature(s.party[0].species_id)
+        force = ours.against(theirs)
+        how = felt(mut s.battle[0], ours, theirs)
+    }
+    let dmg = force.of(raw)
+    s.battle[0].enemy_hp = std.num.max(s.battle[0].enemy_hp - dmg, 0)
+    (dmg, how)
+}
+
+/// How a blow landed, if not evenly. The reason is given the first time in a battle.
+@inline(never)
+priv fn felt(mut b: strata.state.BattleState, striker: strata.distinctive.Distinctive, struck: strata.distinctive.Distinctive) -> str {
+    let how = match striker.against(struck) {
+        .Hard => " It lands hard.",
+        .Even => return "",
+        .Soft => " It barely lands.",
+    }
+    let blow = strata.state.Blow { striker, struck }
+    if b.told.contains(blow) { return how }
+    b.told.push(blow)
+    if strata.distinctive.reason(striker, struck) is .Some(r) { return "$how ${strata.distinctive.REASONS[r].why}" }
+    how
+}
+
+/// What a blow comes to, once its line is in the log: the end of the battle, if nothing is left.
+priv fn struck(mut s: strata.state.GameState) -> Took {
+    if s.battle[0].enemy_hp != 0 { return Took { cue: .Hit, turn: true } }
+    settle_fight(mut s)
+    Took { cue: .Chime, turn: false }
+}
+
+@overflow(wrap)
+priv fn fight(mut s: strata.state.GameState) -> Took {
+    let variance = s.rng.range(0, 3).to_i32()
+    let raw = std.num.max(strike_power(s) + variance - s.battle[0].enemy_def / 2, 4)
+    let (dmg, how) = land(mut s, raw)
+    let with = if strata.raising.lead(s).is_some() { "You and ${strata.raising.name_of(s.party[0])}" } else { "You" }
+    s.battle[0].log.push("$with strike — $dmg.$how")
+    struck(mut s)
+}
+
+// ---------- Acts ----------
+
+@inline(never)
+priv fn inspect(mut s: strata.state.GameState) -> strata.told.Cue {
+    let row = strata.species.by_id(s.battle[0].enemy_id)
+    s.battle[0].inspected = true
+    let gain = trusts(mut s.battle[0], if s.has_key(.FieldGlass) { 18 } else { 12 })
+    s.battle[0].log.push(strata.species.ALL_SPECIES[row].inspect_hint.clone())
+    let (first, then) = tastes(row)
+    s.battle[0].log.push("$first · $then (+$gain)")
+    if s.battle[0].boss_tag != .Some(strata.doorstep.FERN) { s.battle[0].log.push(made_of(strata.species.ALL_SPECIES[row].distinctive)) }
+    .Trust
+}
+
+/// The two acts a species likes.
+priv fn tastes(row: u64) -> (str, str) {
+    (strata.species.ALL_SPECIES[row].preferred_acts[0].name(), strata.species.ALL_SPECIES[row].preferred_acts[1].name())
+}
+
+priv fn made_of(kind: strata.distinctive.Distinctive) -> str {
+    let hard = ""
+    for d in kind.struck_hard_by() {
+        if !hard.is_empty() { hard.push(" and ") }
+        hard.push(d.name())
+    }
+    "It is of ${kind.name()}, and $hard strike it hard."
+}
+
+/// Any act but Inspect: to its taste, to today's, or to neither.
+@inline(never)
+priv fn approach(mut s: strata.state.GameState, kind: strata.state.ActKind) -> strata.told.Cue {
+    let row = strata.species.by_id(s.battle[0].enemy_id)
+    let feather = if s.has_key(.OwlFeather) { 5 } else { 0 }
+    if strata.species.ALL_SPECIES[row].preferred_acts[0] == kind || strata.species.ALL_SPECIES[row].preferred_acts[1] == kind {
+        let charm = if s.has_key(.StrataCharm) { 10 } else { 0 }
+        let eager = if strata.raising.lead(s).is_some() && s.party[0].mood == .Eager { 5 } else { 0 }
+        let gain = trusts(mut s.battle[0], 45 + charm + feather + eager)
+        s.battle[0].log.push("${strata.species.ALL_SPECIES[row].happy_line} (+$gain)")
+        return .Trust
+    }
+    if strata.seed.appetite(s.seed, strata.species.ALL_SPECIES[row].slug).act() == kind {
+        // Not its usual taste, but the run's seed says today it is.
+        let gain = trusts(mut s.battle[0], 35 + feather)
+        s.battle[0].log.push("Today, of all days, that helps. (+$gain)")
+        return .Trust
+    }
+    let gain = trusts(mut s.battle[0], 20 + feather)
+    s.battle[0].log.push("It listens, quietly. (+$gain)")
+    .Blip
+}
+
+priv fn befriend(mut s: strata.state.GameState) -> Took {
+    if s.battle[0].trust < trust_needed(s.battle[0]) {
+        s.battle[0].log.push("Not yet.")
+        return Took { cue: .Cancel, turn: true }
+    }
+    settle_befriend(mut s)
+    Took { cue: .Tame, turn: false }
+}
+
+// ---------- Skills ----------
+
+priv fn skill(mut s: strata.state.GameState) -> Took {
+    if s.player.sp < 4 {
+        s.battle[0].log.push("Not enough SP.")
+        return Took { cue: .Cancel, turn: false }
+    }
+    s.player.sp -= 4
+    if strata.raising.lead(s).is_none() { return hum(mut s, "Steady Hum") }
+    let row = strata.species.by_id(s.party[0].species_id)
+    let name = strata.species.ALL_SPECIES[row].skill_name.clone()
+    match strata.species.ALL_SPECIES[row].skill_kind {
+        .HealTrust => hum(mut s, name),
+        .Strike => strike(mut s, name),
+        .Ward => {
+            s.battle[0].ward_turns = 3
+            let gain = trusts(mut s.battle[0], 18)
+            won_over(mut s, "$name. Stone ward, +$gain.")
+        }
+        .RevealTrust => {
+            s.battle[0].inspected = true
+            let gain = trusts(mut s.battle[0], 35)
+            let (first, then) = tastes(strata.species.by_id(s.battle[0].enemy_id))
+            won_over(mut s, "$name. $first · $then (+$gain).")
+        }
+        .Soften => {
+            s.battle[0].soften_turns = 3
+            let gain = trusts(mut s.battle[0], 28)
+            won_over(mut s, "$name. Softened, +$gain.")
+        }
+    }
+}
+
+priv fn won_over(mut s: strata.state.GameState, move line: str) -> Took {
+    s.battle[0].log.push(line)
+    Took { cue: .Trust, turn: true }
+}
+
+@overflow(wrap)
+@inline(never)
+priv fn hum(mut s: strata.state.GameState, name: str) -> Took {
+    let heal = 12 + s.player.level.to_i32() * 2
+    s.player.hp = std.num.min(s.player.hp + heal, s.player.max_hp)
+    let gain = trusts(mut s.battle[0], 25)
+    s.battle[0].log.push("$name. +$heal HP, +$gain Trust.")
+    Took { cue: .Heal, turn: true }
+}
+
+@overflow(wrap)
+@inline(never)
+priv fn strike(mut s: strata.state.GameState, name: str) -> Took {
+    let raw = strike_power(s) + 8 + s.rng.range(0, 4).to_i32()
+    let (dmg, how) = land(mut s, raw)
+    s.battle[0].log.push("$name — $dmg.$how")
+    struck(mut s)
+}
+
+// ---------- The bag, the party and the way out ----------
+
+@overflow(wrap)
+@inline(never)
+priv fn give(mut s: strata.state.GameState, item: strata.state.ItemKind) -> Took {
+    if !s.take_item(item) {
+        s.battle[0].log.push("No ${item.name()} left.")
+        return Took { cue: .Cancel, turn: false }
+    }
+    match item {
+        .SaltBiscuit => {
+            s.player.hp = std.num.min(s.player.hp + 22, s.player.max_hp)
+            s.battle[0].log.push("Salt Biscuit. +22 HP.")
+        }
+        .PrismBiscuit => {
+            s.player.hp = std.num.min(s.player.hp + 48, s.player.max_hp)
+            for c in mut s.party {
+                c.hp = c.max_hp
+                c.mood = .Eager
+            }
+            s.battle[0].log.push("Prism Biscuit. +48 HP.")
+        }
+        .Tidestone => {
+            s.battle[0].tidestone_used = true
+            s.battle[0].trust = std.num.min(s.battle[0].trust + 50, 100)
+            return won_over(mut s, "Tidestone. ${strata.species.ALL_SPECIES[strata.species.by_id(s.battle[0].enemy_id)].name} brightens. (+50)")
+        }
+        .StrataTonic => {
+            s.player.sp = std.num.min(s.player.sp + 16, s.player.max_sp)
+            s.battle[0].log.push("Strata Tonic. +16 SP.")
+        }
+    }
+    Took { cue: .Heal, turn: true }
+}
+
+@inline(never)
+priv fn bring_forward(mut s: strata.state.GameState, i: u64) -> Took {
+    if i == 0 || i >= s.party.len() {
+        s.battle[0].log.push("No other companion in that slot.")
+        return Took { cue: .Cancel, turn: false }
+    }
+    let name = strata.raising.name_of(s.party[i])
+    if s.party[i].hp == 0 {
+        s.battle[0].log.push("$name is worn out.")
+        return Took { cue: .Cancel, turn: false }
+    }
+    // It takes the turn: whoever steps forward meets the next blow.
+    s.party.swap(0, i)
+    s.battle[0].log.push("$name steps forward to lead.")
+    Took { cue: .Blip, turn: true }
+}
+
+priv fn flee(mut s: strata.state.GameState) -> Took {
+    if !s.battle[0].can_flee {
+        s.battle[0].log.push("No way back from here.")
+        return Took { cue: .Cancel, turn: false }
+    }
+    if s.rng.chance(85) {
+        s.battle[0].outcome = .Fled
+        s.battle[0].log.push("You slip into the quiet.")
+        return Took { cue: .Cancel, turn: false }
+    }
+    s.battle[0].log.push("${strata.species.ALL_SPECIES[strata.species.by_id(s.battle[0].enemy_id)].name} holds the path.")
+    Took { cue: .Cancel, turn: true }
+}
+
+// ---------- What the creature does back ----------
+
+@overflow(wrap)
+priv fn strike_back(mut s: strata.state.GameState) {
+    // The dice are thrown whenever Trust is below 100, even if a Tidestone then stops the blow:
+    // later meetings draw from the same stream.
+    let roll = if s.battle[0].trust < 100 { s.rng.range(0, 2).to_i32() } else { 0 }
+    if s.battle[0].trust >= trust_needed(s.battle[0]) {
+        s.battle[0].log.push("${strata.species.ALL_SPECIES[strata.species.by_id(s.battle[0].enemy_id)].name} holds still, watching.")
+        return
+    }
+    let raw = std.num.max(s.battle[0].enemy_atk + roll - guard(s) / 2 - eased(s.battle[0]), 1)
+    if strata.raising.lead(s).is_some() { share(mut s, raw) } else { bear(mut s, raw) }
+    if s.battle[0].ward_turns > 0 { s.battle[0].ward_turns -= 1 }
+    if s.battle[0].soften_turns > 0 { s.battle[0].soften_turns -= 1 }
+    if s.player.hp == 0 {
+        s.battle[0].outcome = .Defeated
+        s.battle[0].log.push(if strata.folk.on_doorstep(s) { "Back to the water's edge." } else { "Back to Tide Village." })
+    }
+}
+
+/// Whoever leads stands beside the player, and they guard together.
+@overflow(wrap)
+priv fn guard(s: strata.state.GameState) -> i32 {
+    let alone = s.player.def()
+    if strata.raising.lead(s).is_some() { (alone + strata.raising.stat(s.party[0], .Defence)) / 2 } else { alone }
+}
+
+/// What a ward and a softening take off a blow, while they last.
+priv fn eased(b: strata.state.BattleState) -> i32 {
+    (if b.soften_turns > 0 { 3 } else { 0 }) + if b.ward_turns > 0 { 3 } else { 0 }
+}
+
+/// The player takes a blow alone.
+@overflow(wrap)
+@inline(never)
+priv fn bear(mut s: strata.state.GameState, raw: i32) {
+    let dmg = std.num.max(strata.distinctive.Force.of(.Even, raw), 1)
+    s.player.hp = std.num.max(s.player.hp - dmg, 0)
+    s.battle[0].log.push("${strata.species.ALL_SPECIES[strata.species.by_id(s.battle[0].enemy_id)].attack_line} ($dmg)")
+}
+
+/// A blow shared with whoever leads, who takes up to half of it.
+@overflow(wrap)
+@inline(never)
+priv fn share(mut s: strata.state.GameState, raw: i32) {
+    let row = strata.species.by_id(s.battle[0].enemy_id)
+    let theirs = strata.species.ALL_SPECIES[row].distinctive
+    let ours = strata.raising.nature(s.party[0].species_id)
+    let dmg = std.num.max(theirs.against(ours).of(raw), 1)
+    let borne = std.num.min(dmg / 2, s.party[0].hp)
+    let left = dmg - borne
+    s.player.hp = std.num.max(s.player.hp - left, 0)
+    s.party[0].hp -= borne
+    let how = felt(mut s.battle[0], theirs, ours)
+    let name = strata.raising.name_of(s.party[0])
+    s.battle[0].log.push("${strata.species.ALL_SPECIES[row].attack_line} ($left / $borne to $name)$how")
+    if s.party[0].hp == 0 { fall_back(mut s, name) }
+}
+
+/// The one in front is worn out, and the next who is not steps forward.
+priv fn fall_back(mut s: strata.state.GameState, name: str) {
+    s.party[0].mood = .Tired
+    let next = strata.raising.step_forward(mut s)
+    s.battle[0].log.push(if next is .Some(n) { "$name falls back. $n steps forward to lead." } else { "$name falls back." })
+}

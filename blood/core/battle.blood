@@ -1,5 +1,5 @@
-// How a battle begins, and how one is settled: by agreement, or by being over. An answer can do
-// both, so they come before the turns, which are phase 20's.
+// How a battle begins, and how one is settled: by a blow, by Trust, by agreement, or by being
+// over. An answer can begin one or settle one. The turns between are in turn.blood.
 namespace strata.battle
 
 @derive(Copy, Eq)
@@ -139,6 +139,22 @@ priv fn take_in(mut s: strata.state.GameState, row: u64) {
     }
 }
 
+/// The creature has no HP left.
+@overflow(wrap)
+priv fn settle_fight(mut s: strata.state.GameState) {
+    let row = strata.species.by_id(s.battle[0].enemy_id)
+    let boss = s.battle[0].is_boss
+    let level = s.battle[0].enemy_level
+    s.battle[0].outcome = .WonFight
+    s.battles_won_fight += 1
+    s.mark_defeated(strata.species.ALL_SPECIES[row].id)
+    if boss { strata.engine.add_tally(mut s, .Strike, 1) }
+    let xp = 16 + level * 8 + if boss { 20 } else { 0 }
+    grant_xp_and_loot(mut s, xp, 5 + level * 3)
+    s.battle[0].log.push("${strata.species.ALL_SPECIES[row].name} yields. (+$xp XP)")
+    grant_story(mut s)
+}
+
 /// The creature joins, by Trust or by agreement.
 @overflow(wrap)
 pub fn settle_befriend(mut s: strata.state.GameState) {
@@ -186,18 +202,4 @@ pub fn close(mut s: strata.state.GameState) {
     s.player.x = 12
     s.player.y = 12
     s.toast = .Some("By the Roundel. Rested.")
-}
-
-/// A turn. Only Speak so far: the others, and what the creature does back, come with phase 20,
-/// and until then they do nothing.
-pub fn act(mut s: strata.state.GameState, action: BattleAction) -> Option<strata.told.Cue> {
-    if s.battle.is_empty() { return .None }
-    if action is .Speak {
-        if strata.engine.speak(mut s) { return .Some(.Blip) }
-        let line = "${s.battle[0].enemy_name} has heard all you have to say."
-        s.battle[0].log.clear()
-        s.battle[0].log.push(line)
-        return .Some(.Cancel)
-    }
-    .None
 }

@@ -288,3 +288,75 @@ test "no answer to somebody who is not there does no harm" {
     assert s[0].dialogue.is_empty()
     assert s[0].mode == .Overworld
 }
+
+/// A meeting with this creature on the shore, with nobody beside the traveller.
+fn meet(species: u8) -> Box<strata.state.GameState> {
+    let run = new_run(42)
+    let s = run.view_of_mut()
+    strata.battle.begin(mut s[0], species, 1, false, .None, "Shallows")
+    run
+}
+
+fn do_it(mut s: strata.state.GameState, action: strata.battle.BattleAction) -> str { heard(strata.step.game(mut s, .Battle(action))) }
+
+/// Gives a Tidestone with one HP left, and says whether the traveller is still standing.
+fn stands(mut s: strata.state.GameState, trust: i32) -> bool {
+    s.player.hp = 1
+    s.battle[0].trust = trust
+    let _ = do_it(mut s, .Item(.Tidestone))
+    assert s.battle[0].trust == trust + 50
+    assert strata.battle.trust_needed(s.battle[0]) == 75
+    assert (s.battle[0].outcome == .Defeated) == (s.player.hp == 0)
+    s.player.hp > 0
+}
+
+test "a Tidestone stops a blow that would have been the last, once there is Trust enough" {
+    let short = meet(1)
+    let s = short.view_of_mut()
+    assert !stands(mut s[0], 24)
+    let enough = meet(1)
+    let e = enough.view_of_mut()
+    assert stands(mut e[0], 25)
+}
+
+test "the last blow ends a battle, and says so once" {
+    let run = meet(1)
+    let s = run.view_of_mut()
+    s[0].battle[0].enemy_hp = 1
+    assert do_it(mut s[0], .Fight) == "{\"sounds\":[\"chime\"],\"events\":[\"battle_end:WonFight\"]}"
+    assert s[0].battles_won_fight == 1
+    assert do_it(mut s[0], .Fight) == "{\"sounds\":[\"confirm\"],\"events\":[]}"
+    assert s[0].battle.is_empty()
+    assert s[0].mode == .Overworld
+}
+
+test "what cannot be done costs no turn, and Not yet does" {
+    let run = meet(1)
+    let s = run.view_of_mut()
+    s[0].player.sp = 3
+    let before = s[0].rng
+    let idle: [strata.battle.BattleAction; 3] = [.Skill, .Item(.PrismBiscuit), .SwapCompanion(1)]
+    for action in idle {
+        let _ = do_it(mut s[0], action)
+        assert s[0].battle[0].turn_in_battle == 1
+        assert s[0].rng == before
+    }
+    let _ = do_it(mut s[0], .Befriend)
+    assert s[0].battle[0].turn_in_battle == 2
+    assert s[0].rng != before
+}
+
+test "why a blow lands as it does is told once each way" {
+    for foe in 0..strata.species.ALL_SPECIES.len() {
+        let run = new_run(42)
+        let s = run.view_of_mut()
+        s[0].party.push(strata.raising.companion(0, 9, 0, ""))
+        strata.battle.begin(mut s[0], foe.to_u8(), 1, false, .None, "Shallows")
+        s[0].battle[0].enemy_hp = 999
+        s[0].battle[0].enemy_max_hp = 999
+        let even = strata.raising.nature(0) == strata.raising.nature(foe.to_u8())
+        let turns: u32 = 3
+        for _ in 0..turns { let _ = do_it(mut s[0], .Fight) }
+        assert s[0].battle[0].told.len() == if even { 0 } else { 2 }
+    }
+}
