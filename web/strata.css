@@ -342,59 +342,48 @@ h1:focus-visible {
   padding-inline: 0.375rem max(0.375rem, env(safe-area-inset-right, 0px));
   padding-top: env(safe-area-inset-top, 0px);
 }
-#strata-dex .dex-bar { border-bottom: 1px solid var(--line); }
-/* In the game it is no drawer: it takes over the one screen, on the glass */
-#strata-dex {
-  max-width: none; margin: 0; padding: 0;
-  color: var(--ink); background: var(--bg); overscroll-behavior: contain;
-  position: absolute;
-  inset: 0;
-  width: auto;
-  height: auto;
-  max-height: none;
-  border: 0;
-  overflow: clip;
+/* The index, a plate and its field notes share the same paper. */
+#strata-dex { position: absolute; inset: 14% 3% 0; font-size: min(3.55cqw, 18px); }
+#strata-dex [hidden], #strata-dex .dex-title { display: none; }
+#strata-dex .dex-body { height: 81%; padding: 0; overflow: visible; }
+#strata-dex .dex-bar {
+  position: absolute; inset: auto 0 0; height: 15%; min-height: 0;
+  padding: 0; gap: 1cqw;
 }
-#strata-dex .dex-bar button { outline-offset: -3px; }
-#strata-dex[open] { display: flex; flex-direction: column; }
-#strata-dex .dex-bar { padding: 0.25rem 0.375rem; }
-#strata-dex .dex-body {
-  padding: 0.75rem;
-  touch-action: pan-y;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ink-faint) transparent;
+#strata-dex .dex-tool { width: 8cqw; height: 8cqw; }
+#strata-dex .game-btn-sm { margin: 0; min-height: 0; padding: .18em .5em; font-size: inherit; }
+#strata-dex .dex-page { margin-left: auto; }
+#strata-dex .dex-tally { font-size: .92em; text-align: center; }
+#strata-dex .dex-find { position: static; padding: 0; margin: 0; background: transparent; }
+#strata-dex .dex-filter { padding: .2em; font-size: inherit; min-height: 0; height: 6.5cqw; }
+#strata-dex .dex-index { grid-template-columns: repeat(4,1fr); gap: 1cqw; margin: 1cqw 0 0; }
+#strata-dex .dex-entry { align-items: center; position: relative; }
+#strata-dex .dex-entry .piece-frame { width: 9cqw; }
+#strata-dex .dex-entry .dex-no { position: absolute; left: 0; font-size: .75em; flex-direction: column; }
+#strata-dex .piece-name { font-size: 3.35cqw; margin: 0; text-align: center; }
+#strata-dex .dex-card:not([hidden]) {
+  height: 100%; display: grid; align-content: center;
+  grid-template-columns: 32% 1fr; column-gap: 2cqw;
 }
-#strata-dex .dex-chart thead th { font-size: clamp(0.6875rem, 3.85cqw, 0.9375rem); }
-@supports (width: round(down, 100%, 64px)) {
-  #strata-dex .dex-plate .piece-art { width: max(128px, round(down, min(100%, 66cqh), var(--art-step))); }
-}
-/* A wide screen has room for the picture and the facts side by side */
-@container glass (min-width: 28rem) {
-  #strata-dex .dex-card:not([hidden]) {
-    display: grid;
-    grid-template-columns: minmax(130px, 46%) minmax(0, 1fr);
-    grid-template-rows: repeat(3, auto) 1fr;
-    column-gap: 1rem;
-  }
-  #strata-dex .dex-plate { grid-row: 1 / -1; align-self: start; position: sticky; top: 0; }
-  #strata-dex .dex-line { margin-top: 0; }
-}
-@container glass (max-width: 30rem) {
-  #strata-dex .dex-bar { padding-block: 0; }
-  #strata-dex .dex-find { position: static; padding-block: 0.25rem; }
-  #strata-dex .dex-entry, #strata-dex .dex-index li { scroll-margin-block: 0.5rem; }
-  #strata-dex .dex-body { padding: 0.5rem; }
-}
-@container glass (max-width: 26rem) {
-  #strata-dex .dex-index { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  #strata-dex .dex-chart tr > :first-child { width: 3.25rem; }
-  #strata-dex .dex-chart tbody th { font-size: clamp(0.75rem, 3.85cqw, 0.9375rem); }
-}
-@container glass (max-width: 18rem) {
-  #strata-dex .dex-chart { margin-inline: -0.25rem; }
-  #strata-dex .dex-chart tr > :first-child { width: 3rem; }
-  #strata-dex .dex-chart thead th { letter-spacing: -0.02em; }
-}
+#strata-dex .dex-plate { grid-row: 1 / 5; align-self: center; }
+#strata-dex .dex-plate .piece-art { width: 100%; }
+#strata-dex .dex-line { gap: .5em; margin: 0; }
+#strata-dex :is(.dex-state,.dex-no) { font-size: .9em; }
+#strata-dex .dex-name { font-size: 1.44em; }
+#strata-dex .dex-text, #strata-dex .dex-facts, #strata-dex .dex-words { margin: .15em 0; font-size: 1em; line-height: 1.25; }
+#strata-dex .dex-facts div { padding: .15em 0; grid-template-columns: 26% 1fr; }
+#strata-dex .dex-facts dt { font-size: .82em; letter-spacing: normal; line-height: 1.25; }
+#strata-dex .dex-kind { min-height: 0; }
+#strata-dex .dex-card:not(.facts) .dex-facts div:not([hidden]) { display: block; }
+#strata-dex .dex-card:not(.facts) dt { display: none; }
+#strata-dex .dex-card.facts { grid-template-columns: 1fr; }
+#strata-dex .facts :is(.dex-line,.dex-plate,.dex-text) { display: none; }
+#strata-dex .dex-chart .dex-name { display: none; }
+#strata-dex .dex-chart caption { margin: 0; font-size: .9em; }
+#strata-dex .dex-chart tr > :first-child { width: 16%; }
+#strata-dex .dex-chart th { font-size: min(3.35cqw, 18px); padding: 0; }
+#strata-dex .dex-chart td:not(:first-child) { height: 5.5cqw; font-size: .92em; }
+#strata-dex .dex-words div { padding: .3em; }
 .dex-tool {
   appearance: none;
   flex: none;

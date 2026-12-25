@@ -2347,8 +2347,8 @@
   }
 
   // The Bestiary is a page over the game (strata-dex.js). The game is told nothing.
-  function openDex() {
-    if (dex) dex.open(view);
+  function openDex(inBook) {
+    if (dex) dex.open(view, inBook === true);
   }
 
   // The choices open to an agent now. The Bestiary and the Controller settings lie
@@ -2840,7 +2840,7 @@
       }
       return out + '</div>';
     }
-    if (v.menu_tab === 2) return '';
+
     var jh = '<div class="game-journal">';
     var open = v.beats.find(function (b) { return b.current; });
     if (open) jh += '<p class="journal-question">' + open.question + '</p>';
@@ -2918,7 +2918,7 @@
     if (view.mode !== 'menu') return;
     section = view.menu_tab;
     entry = 0;
-    if (section === 2) return openDex();
+    if (section === 2) section = 3;
     menuPanelEl.setAttribute('aria-label', PAGES[section]);
     menuPanelEl.innerHTML = renderMenuHtml(view);
     // One companion, item, question or account at a time. Keep the headings
@@ -2937,6 +2937,7 @@
     }
     Array.from(menuPanelEl.children).forEach(gather);
     showEntry(0);
+    if (view.menu_tab === 2) openDex(true);
   }
 
   function showEntry(i) {
@@ -2972,6 +2973,7 @@
   }
 
   function announceBook() {
+    if (dex.isOpen() || !entries.length) return;
     if (section === 4) {
       var option = settings()[setting];
       liveEl.textContent = 'Settings. ' + option.label + ' ' + (option.state || '');
@@ -2986,7 +2988,7 @@
 
   function openSection(tab) {
     if (dex.isOpen()) dex.close();
-    if (tab === 2) return openDex();
+    if (tab === 2) return openDex(true);
     if (tab !== 4) return dispatch({ MenuTab: tab });
     section = 4;
     setting = 0;
@@ -3031,7 +3033,12 @@
     panel(8, 42, 464, 229, colors.bgSoft);
     ledge(8, 271, 464, 8);
     var tabs = sections.map(i => ({ label: PAGES[i] || 'Settings', run: () => openSection(i) }));
-    if (view.mode === 'menu' && !padPanel.isOpen()) {
+    if (dex.isOpen() && view.mode !== 'menu') {
+      ctx.textAlign = 'center';
+      ctx.font = 'italic 600 26px "Cormorant Garamond", Georgia, serif';
+      ctx.fillStyle = colors.ink;
+      drawText('Bestiary', 240, 30);
+    } else if (!padPanel.isOpen()) {
       tabs.forEach((item, i) => {
         var p = { item, x: 5 + i * 94, y: 9, w: 94 };
         drawChip(p, sections[i] === tab);
@@ -3068,9 +3075,9 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     // The Bestiary's keys are its own, down to the Esc that has just closed it.
     var inDex = e.target.closest && e.target.closest('#strata-dex');
-    if (dex && dex.isOpen() && !inDex && e.key === 'Escape') {
-      e.preventDefault();
-      dex.back();
+    if (dex && dex.isOpen() && !inDex) {
+      var way = { Escape: 'Cancel', Enter: 'Confirm', ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down' }[e.key];
+      if (way) { e.preventDefault(); dex.key(way); }
     }
     if (dex && (dex.isOpen() || inDex)) return;
     if (isTheatre && view.mode !== 'menu' && e.key === 'Escape' && !(padPanel && padPanel.isOpen())) {
@@ -3297,6 +3304,7 @@
   }
 
   function runPadCommand(cmd) {
+    if (dex.isOpen() && (cmd.ui === 'Focus' || cmd.ui === 'Press')) return dex.key(cmd.dir || 'Confirm');
     var key = cmd.game ? cmd.game.Move || cmd.game : cmd.ui === 'Choose' ? cmd.dir :
       cmd.ui === 'Activate' ? 'Confirm' : cmd.ui === 'Back' ? 'Cancel' : null;
     if (!dex.isOpen() && !padPanel.isOpen()) {
@@ -3340,7 +3348,7 @@
   // Everywhere but the open country, a controller works by the focused control.
   function showPadFocus() {
     var screen = screenName();
-    if ((screen === 'bestiary' || screen === 'settings') && padFocused(padScope()) < 0) focusFavoured();
+    if (screen === 'settings' && padFocused(padScope()) < 0) focusFavoured();
   }
 
   function readPad(pad, now) {
@@ -3643,7 +3651,10 @@
 
   if (dex) {
     // A direction held as it opens or closes must not go on into what is there next.
+    document.addEventListener('strata:section', e => turnSection(e.detail));
     document.addEventListener('strata:dexchange', function () {
+      stopDissolve();
+      if (!dex.isOpen() && view) announce();
       settlePads();
       if (deck) dropDeck();
       if (view) render(); // the strip comes and goes with it

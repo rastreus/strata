@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { launch, missing } = require('./chrome.js');
 
 const PHONE = { width: 390, height: 844, scale: 3, touch: true };
-const OPEN = 'document.querySelector("#strata-dex").open';
+const OPEN = 'StrataDex.isOpen()';
 let chrome;
 before(async () => { if (!missing) chrome = await launch(); });
 after(async () => { if (chrome) await chrome.close(); });
@@ -36,7 +36,7 @@ const look = page => page.run(() => {
   const drawer = document.querySelector('#strata-dex');
   const card = drawer.querySelector('.dex-card');
   return {
-    open: drawer.open,
+    open: !drawer.hidden,
     listed: [...drawer.querySelectorAll('.dex-entry')].filter(el => el.offsetParent).length,
     card: card && card.offsetParent ? card.querySelector('.dex-name').textContent : null,
     state: card && card.querySelector('.dex-state').textContent,
@@ -77,7 +77,7 @@ for (const [scene, reach] of Object.entries(SCENES)) {
       return v.battle ? v.battle.enemy_name : v.dialogue && v.dialogue.speaker_slug ? v.dialogue.speaker : null;
     });
     assert.equal(seen.card, facing, 'the creature in front of the player comes first');
-    assert.equal(seen.listed, facing ? 0 : 80);
+    assert.equal(seen.listed, facing ? 0 : 8);
     if (facing) await page.click('#strata-dex .dex-bar .game-btn-sm');
     // Every key the game listens for
     for (const key of ['ArrowRight', 'ArrowDown', 'Enter', 'ArrowRight', 'Escape', 'm', 'x', 'z', 'w', '1', ' ']) await page.press(key);
@@ -99,8 +99,8 @@ for (const [scene, reach] of Object.entries(SCENES)) {
 test('B opens it, Esc goes from a card to the list to the game', async () => {
   const page = await start();
   await page.press('b');
-  assert.deepEqual(await look(page), { open: true, listed: 80, card: null, state: '', focus: 'Mola Strata' });
-  await page.press('ArrowDown'); // eight across, so the ninth
+  assert.deepEqual(await look(page), { open: true, listed: 8, card: null, state: '', focus: 'Mola Strata' });
+  await page.press('ArrowRight'); // the next eight
   await page.press('Enter');
   let seen = await look(page);
   assert.deepEqual([seen.card, seen.state, seen.focus], ['Nodus Gneiss', 'Not yet seen', 'All 80']);
@@ -172,6 +172,40 @@ test('all eighty cards match the species data', async () => {
   }));
   assert.deepEqual(rows, Array(80).fill([true, true, true, true]));
   assert.deepEqual(page.errors, []);
+});
+
+test('every layer, field note, fact and chart page fits the paper', async () => {
+  for (const width of [320, 390, 1280]) {
+    const page = await start({ width, height: width === 320 ? 568 : 844, touch: width < 500, still: true });
+    const before = await whole(page);
+    await page.press('b');
+    const over = await page.run(() => {
+      const body = document.querySelector('.dex-body'), errors = [];
+      function check(i, n) {
+        if (body.scrollHeight > body.clientHeight + 1 || body.scrollWidth > body.clientWidth) errors.push([i, n]);
+      }
+      for (let i = 0; i < 80; i++) {
+        check(i, 'index');
+        if (document.activeElement !== document.querySelectorAll('.dex-entry')[i]) errors.push([i, 'focus']);
+        for (let n = 0; n < 3; n++) {
+          StrataDex.key('Confirm');
+          check(i, n);
+        }
+        StrataDex.back();
+        StrataDex.key('Down');
+      }
+      document.querySelector('.dex-bar .game-btn-sm:not([hidden])').click();
+      for (let n = 0; n < 6; n++) {
+        check('chart', n);
+        StrataDex.key('Confirm');
+      }
+      return errors;
+    });
+    assert.deepEqual(over, [], String(width));
+    await page.click('.dex-close');
+    assert.deepEqual(await whole(page), before);
+    assert.deepEqual(page.errors, []);
+  }
 });
 
 test('its cards are the Bestiary page’s cards', async () => {
@@ -269,7 +303,7 @@ test('a card opens the chart at its own distinctive, and Esc steps back to it', 
   const seen = await look(page);
   assert.deepEqual([seen.card, seen.focus], ['Hippocampus Fern', 'Silentium, silence']);
   await page.press('Escape');
-  assert.equal((await look(page)).listed, 80);
+  assert.equal((await look(page)).listed, 8);
   assert.equal(await page.run('sent'), 0);
 });
 
@@ -278,12 +312,13 @@ test('the menu’s own Bestiary page leads to it', async () => {
   await page.press('m');
   await page.press('ArrowRight');
   await page.press('ArrowRight');
-  // Moving the strip cursor leaves Party open until activation.
-  assert.equal(await page.run('StrataGame.view().menu_tab'), 0);
-  await page.press('Enter');
-  assert.equal((await look(page)).listed, 80);
+  assert.equal(await page.run('StrataGame.view().menu_tab'), 1);
+  const before = await whole(page);
+  await page.press('ArrowRight');
+  assert.equal((await look(page)).listed, 8);
   await page.press('Escape');
   assert.equal(await page.run('StrataGame.view().mode'), 'menu');
+  assert.deepEqual(await whole(page), before);
 });
 
 test('an agent opens and closes it by the same choices', async () => {
@@ -305,7 +340,7 @@ test('the on-screen buttons work it, from under the frame', async () => {
   const seen = () => page.run(() => {
     const at = document.activeElement.getBoundingClientRect(), box = document.querySelector('.dex-body').getBoundingClientRect();
     const frame = document.querySelector('#strata-canvas').getBoundingClientRect(), bar = document.querySelector('.dex-bar').getBoundingClientRect();
-    return at.top >= box.top - 1 && at.bottom <= box.bottom + 1 && Math.abs(bar.top - frame.top) <= 1;
+    return at.top >= box.top - 1 && at.bottom <= box.bottom + 1 && Math.abs(bar.bottom - frame.bottom) <= 1;
   });
   await page.press('b');
   for (const way of ['down', 'down', 'right']) {
@@ -316,7 +351,7 @@ test('the on-screen buttons work it, from under the frame', async () => {
   await tap('a');
   assert.equal((await look(page)).card, focus);
   await tap('b');
-  assert.equal((await look(page)).listed, 80);
+  assert.equal((await look(page)).listed, 8);
   await tap('b');
   assert.equal((await look(page)).open, false);
   assert.equal(await page.run('sent'), 0);
@@ -348,13 +383,13 @@ test('a controller walks it, and a held direction does not walk on in the game',
   }), n);
   await tap(6); // LT: the Bestiary
   assert.equal((await look(page)).open, true);
-  await tap(13);
   await tap(15);
+  await tap(13);
   assert.equal((await look(page)).focus, 'Lacuna Chert');
   await tap(0);
   assert.equal((await look(page)).card, 'Lacuna Chert');
   await tap(1);
-  assert.equal((await look(page)).listed, 80);
+  assert.equal((await look(page)).listed, 8);
   await hold(13, true);
   await tap(1);
   assert.equal((await look(page)).open, false);
@@ -383,15 +418,16 @@ test('at every size it fits and opens by touch', async () => {
       const drawer = document.querySelector('#strata-dex');
       const box = drawer.getBoundingClientRect();
       const frame = document.querySelector('#strata-canvas').getBoundingClientRect();
-      return { in: ['left', 'top', 'right', 'bottom'].every(side => Math.abs(box[side] - frame[side]) <= 1),
+      return { in: box.left >= frame.left - 1 && box.right <= frame.right + 1 && box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1,
         over: document.documentElement.scrollWidth - innerWidth, wide: drawer.querySelector('.dex-body').scrollWidth - drawer.querySelector('.dex-body').clientWidth,
         moving: document.getAnimations().length };
     });
     assert.deepEqual(list, { in: true, over: 0, wide: 0, moving: 0 }, size);
+    for (let n = 0; n < 3; n++) await page.press('ArrowLeft');
     await page.click('#strata-dex li:nth-child(63) .dex-entry');
     const seen = await look(page);
     assert.equal(seen.card, 'Reticulum Perovskite', size);
-    assert.ok(await page.run('document.querySelector("#strata-dex .dex-plate img").offsetWidth') >= 128, size);
+    assert.ok(await page.run('document.querySelector("#strata-dex .dex-plate img").offsetWidth * devicePixelRatio') >= 128, size);
     assert.deepEqual(page.errors, []);
   }));
 });
