@@ -194,3 +194,48 @@ with newlib 9-2019-q4-major archives, Rust 1.100.0 `thumbv7em-none-eabihf`:
 
 No Playdate hardware was used; these are static artifact and stack-frame
 sizes only, not runtime timings.
+
+### Phase 15 · Hardware (Playdate OS 3.1.2, Cortex-M7, 24 December 2026)
+
+Real console measures on `PDU1-Y011515` (`dvt1`, `pcbver=0x01`, Playdate OS
+`3.1.2` build `213590`, Cortex-M7 at 168 MHz, single-precision `fpv5-sp-d16`).
+Measured via `StrataMeasure.pdx` (`playdate/build.sh measure`, `pdex.bin`
+934,176 B, 0 `MOVW`/`MOVT`, 0 `.f64`/`d16..d31`, max stack frame 1,720 B)
+using `getElapsedTime()` around each pass and `present()`, with atomic
+allocator counters. **Real hardware evidence — kept strictly separate from
+Unicorn counts and Simulator host wall times.**
+
+| Hardware frame timing (Doorstep) | Frames | min ms | median ms | p99 ms | worst ms | Over 20 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Opening country, `render` | 19 | 36.916 | 49.026 | 62.362 | 62.362 | 19 of 19 |
+| Opening country, `draw` | 19 | 37.488 | 49.372 | 62.765 | 62.765 | 19 of 19 |
+| Opening country, `update` | 19 | 39.949 | 52.374 | 67.857 | 67.857 | 19 of 19 |
+| Moving Doorstep sweep, `render` | 95 | 24.912 | 44.795 | 60.903 | 62.016 | 95 of 95 |
+| Moving Doorstep sweep, `draw` | 95 | 25.942 | 45.153 | 61.990 | 62.563 | 95 of 95 |
+| Moving Doorstep sweep, `update` | 95 | 25.967 | 45.187 | 61.990 | 62.586 | 95 of 95 |
+| Opening turns (`input`) | 63 | 0.051 | 2.263 | 23.544 | 60.842 | 3 of 63 |
+
+Doorstep benchmark poses (`render` / `draw` ms): `bench_rest` `(5,17,0°)`
+`36.103 / 37.283`, `bench_step` `(5,17.5,0°)` `39.070 / 40.322`, `bench_turn`
+`(5,17,315°)` `38.589 / 40.052`.
+
+Per-pass median / worst ms across 98 Doorstep sweep frames: `ground`
+`15.288 / 28.415`, `stands` `14.627 / 29.355`, `outline` `4.985 / 8.149`,
+`blocks` `3.457 / 5.708`, `develop` `3.002 / 3.245`, `figures`
+`1.316 / 17.478`, `prep` `1.008 / 1.560`, `present` `0.606 / 0.819`, `mix`
+`0.243 / 0.817`.
+
+| Hardware boot / heap | Value |
+| --- | ---: |
+| Boot (`Game::new()`) | 1,688.4 ms |
+| Post-boot Rust live / peak | 777,495 / 783,172 B (`+8-hdr` 899,664 / 904,112 B, 13,673 allocs) |
+| Post-opening Rust live / peak | 780,751 / 789,107 B (`+8-hdr` 903,504 / 911,896 B, 16,013 allocs) |
+| Post-sweep Rust live / peak | 780,751 / 789,107 B (0 leak across 98 frames) |
+| OS `mem alloced` (boot / opening) | 921,324 / 925,736 B |
+| OS `mem reserved` (boot / opening) | 5,260,480 / 5,267,168 B |
+| OS `mem total` | 16,416,308 B (11,149,140 B unreserved after opening) |
+
+Static `Strata.pdx` after `-Zbuild-std=core,alloc`, `-fp64,-d32` and the
+`store()` fix: `pdex.elf` `.text` 913,936 B, `.data` 2,989,816 B,
+`.bss` 157,176 B (4,060,928 B total); `pdex.bin` 881,485 B; largest
+`.stack_sizes` frame 1,704 B (600 entries).

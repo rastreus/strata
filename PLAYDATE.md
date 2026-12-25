@@ -484,3 +484,104 @@ cleanly with no `crashed=1` flag (`frame count: 174`, `frame time: 0.000041`,
 `mem total: 16,416,308`). Serial `screen` captured the title screen
 (`Strata`, rule, Lophius Geode portrait, `> Begin`, 5,159 ink pixels,
 sha256 `14e9b5a59556bc0eb284f966979611fed68eaab02a83623d6a6f531577374bcb`).
+
+### Hardware findings
+
+Two further Playdate-OS-only bugs appeared once the title screen ran into play:
+
+1. **Single-precision FPU (`fpv5-sp-d16`).** Both `Strata.pdx` and
+   `StrataMeasure.pdx` hit `UNDEFINSTR` (`cfsr=0x00010000`, `hfsr=0x40000000`)
+   on arriving at Doorstep `(5, 17)`, faulting at `vcvt.f64.f32 d1, s0` inside
+   `compiler_builtins::math::partial_availability::sinf` (`lr` in `land::show`
+   / `land::prepare`). Playdate's STM32F746 Cortex-M7 implements `fpv5-sp-d16`
+   (no hardware `f64`, only `d0..d15`), while `-C target-cpu=cortex-m7` emitted
+   234 `.f64` instructions (`playdate/link.sh` already passed
+   `-mfpu=fpv5-sp-d16` to GCC, `RUSTFLAGS` did not). Fixed by changing
+   `RUSTFLAGS` in `playdate/build.sh` to
+   `-C target-cpu=cortex-m7 -C target-feature=+no-movt,-fp64,-d32 -Zemit-stack-sizes`
+   and adding a post-link guard rejecting any `.f64` or `d16..d31` VFP
+   instruction in `pdex.elf`. Updated `Strata.pdx` sizes (with `store()` fix):
+   `pdex.elf` `.text` 913,936 B, `.data` 2,989,816 B, `.bss` 157,176 B
+   (4,060,928 B total); `pdex.bin` 881,485 B; max `.stack_sizes` frame 1,704 B
+   (600 entries).
+2. **File overwrite via `pd->file->rename`.** On Playdate OS hardware,
+   `rename("new.tmp", "journey.json")` does not overwrite an existing
+   `journey.json` (unlike POSIX `rename()` in the macOS Simulator). The first
+   `NewGame` auto-save (4,317 B) succeeded, while subsequent saves after battle
+   (23.5 ms) and manual `Save` (23.0 ms) left the earlier file untouched.
+   Fixed in `playdate/shim.c` (`store()`) with a backup-and-rename fallback
+   (`journey.json` -> `old.tmp`, `new.tmp` -> `journey.json`, unlink `old.tmp`).
+
+### Hardware measures (Playdate OS 3.1.2, Cortex-M7, 168 MHz)
+
+Measured via `playdate/build.sh measure` (`StrataMeasure.pdx`, isolated
+`com.rastreus.strata.measure` bundle, `pdex.bin` 934,176 B, 611 `.stack_sizes`
+entries, max 1,720 B, 0 `MOVW`/`MOVT`, 0 `.f64`/`d16..d31`) using the device's
+own `getElapsedTime()` microsecond timer and atomic allocator counters (all log
+formatting in C so Rust heap metrics are unperturbed). **These are real console
+hardware measures — a third kind of evidence, never blended with Unicorn
+instruction counts or Simulator host wall times.**
+
+**Frame times (vs 20 ms picture budget; 33.3 ms = 30 fps):**
+
+| Surface | Frames | min ms | median ms | p99 ms | worst ms | Over 20 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Opening country, `render` | 19 | 36.916 | **49.026** | 62.362 | **62.362** | 19 of 19 |
+| Opening country, `draw` (prep + render) | 19 | 37.488 | 49.372 | 62.765 | 62.765 | 19 of 19 |
+| Opening country, `update` (input + draw) | 19 | 39.949 | 52.374 | 67.857 | 67.857 | 19 of 19 |
+| Moving Doorstep sweep, `render` | 95 | 24.912 | **44.795** | 60.903 | **62.016** | 95 of 95 |
+| Moving Doorstep sweep, `draw` | 95 | 25.942 | 45.153 | 61.990 | 62.563 | 95 of 95 |
+| Moving Doorstep sweep, `update` | 95 | 25.967 | 45.187 | 61.990 | 62.586 | 95 of 95 |
+| Opening turns (`input`) | 63 | 0.051 | 2.263 | 23.544 | 60.842 | 3 of 63 |
+
+The 3 turns over 20 ms were `NewGame` (60.842 ms), post-battle auto-save
+(23.544 ms), and manual `Save` (23.010 ms).
+
+**Exact Doorstep benchmark poses (single hardware draw each):**
+
+| Pose | Coords / angle | `prep` ms | `render` ms | `draw` ms |
+| --- | --- | ---: | ---: | ---: |
+| `bench_rest` | `(5.0, 17.0, 0°)` | 1.180 | 36.103 | 37.283 |
+| `bench_step` | `(5.0, 17.5, 0°)` | 1.252 | 39.070 | 40.322 |
+| `bench_turn` | `(5.0, 17.0, 315°)` | 1.463 | 38.589 | 40.052 |
+
+**Per-pass breakdown (98 Doorstep sweep frames, ms):**
+
+| Pass | min ms | median ms | p99 ms | worst ms | Over 20 ms alone |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `ground` | 11.483 | 15.288 | 27.873 | 28.415 | 18 of 98 |
+| `stands` | 0.579 | 14.627 | 29.128 | 29.355 | 15 of 98 |
+| `outline` | 1.410 | 4.985 | 7.917 | 8.149 | 0 |
+| `blocks` | 2.590 | 3.457 | 5.362 | 5.708 | 0 |
+| `develop` | 2.840 | 3.002 | 3.229 | 3.245 | 0 |
+| `figures` | 0.029 | 1.316 | 7.381 | 17.478 | 0 |
+| `prep` | 0.328 | 1.008 | 1.463 | 1.560 | 0 |
+| `present` | 0.572 | 0.606 | 0.677 | 0.819 | 0 |
+| `mix` | 0.196 | 0.243 | 0.806 | 0.817 | 0 |
+
+**Boot and heap headroom (vs 1 s start, 2 MB core, 64 KB journey budgets):**
+
+Boot (`Game::new()`) took **1,688.4 ms** (`1,688,444 µs`, over the 1 s start
+budget). Across boot, opening (77-frame script + save), and the 98-frame
+Doorstep sweep:
+
+| Moment | Rust live B | Rust peak B | `+8-hdr` live B | `+8-hdr` peak B | Allocs | OS `mem alloced` B | OS `mem reserved` B | Unreserved free B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| After boot | 777,495 | 783,172 | 899,664 | 904,112 | 13,673 | 921,324 | 5,260,480 | 11,155,828 |
+| After opening | 780,751 | 789,107 | 903,504 | 911,896 | 16,013 | 925,736 | 5,267,168 | 11,149,140 |
+| After sweep | 780,751 | 789,107 | 903,504 | 911,896 | 16,013 | 925,736 | 5,267,168 | 11,149,140 |
+
+OS `mem total` is 16,416,308 B; 11.15 MB remained unreserved after boot and
+after the opening, with zero bytes leaked across the 98-frame sweep. Against
+the core's measured heap (`perf/pd13-final.json`: 911,160 B permanent world and
+graph, 995,928 B core heap peak, 63,144 B journey peak), the opening fits
+within ~912 KB (`+8-hdr` peak) and ~3.3 KB live growth above boot (+7.8 KB
+peak).
+
+**Save on device (first check):** `/Data/com.rastreus.strata.measure/journey.json`
+(4,317 B) matched `web/strata.wasm` byte-for-byte after command 1 (`NewRun`).
+The full 35-command overwrite save and `Continue` reload are verified below on
+`/Games/Strata.pdx` with the fixed `store()`.
+
+`StrataMeasure.pdx` and `/Data/com.rastreus.strata.measure` were removed from
+the console after pulling the save.

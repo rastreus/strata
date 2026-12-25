@@ -15,6 +15,7 @@ strata-core = { path = "../crates/strata-core" }
 [features]
 default = []
 bench = []
+measure = []
 
 [profile.release]
 panic = "abort"

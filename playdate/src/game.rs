@@ -387,6 +387,7 @@ fn cycle(i: usize, n: usize, back: bool) -> usize {
 }
 
 // One callback, never re-entered. A still frame does no game or drawing work.
+#[cfg(not(feature = "measure"))]
 #[no_mangle]
 unsafe extern "C" fn update(_: *mut core::ffi::c_void) -> i32 {
     static mut GAME: Option<Game> = None;
@@ -401,4 +402,350 @@ unsafe extern "C" fn update(_: *mut core::ffi::c_void) -> i32 {
     }
     g.paint();
     1
+}
+
+#[cfg(feature = "measure")]
+mod measure {
+    use super::*;
+
+    extern "C" {
+        fn timer_reset();
+        fn timer_us() -> u32;
+        fn poll_measure_cmd() -> i32;
+        fn hw_log_boot(us: u32, live: u32, peak: u32, live_hdr: u32, peak_hdr: u32, allocs: u32);
+        fn hw_log_mem(live: u32, peak: u32, live_hdr: u32, peak_hdr: u32, allocs: u32);
+        fn hw_log_frame(
+            tag: *const u8,
+            idx: u32,
+            px_x10: i32,
+            py_x10: i32,
+            deg: i32,
+            turn_us: u32,
+            prep_us: u32,
+            render_us: u32,
+            draw_us: u32,
+            update_us: u32,
+        );
+        fn hw_log_passes(
+            tag: *const u8,
+            idx: u32,
+            mix: u32,
+            ground: u32,
+            blocks: u32,
+            stands: u32,
+            outline: u32,
+            develop: u32,
+            figures: u32,
+            present: u32,
+        );
+        fn hw_log_tag(tag: *const u8);
+    }
+
+    const SCRIPT: &[u8] = b".AAAAAAAAAAAU U URUUUULUAAAAUUUUUAADDDDADDDDDADDDDADDDDDDAAB++-B>>....<....S.";
+    const PATH_POSES: &[(i16, i16, i16)] = &[
+        // Coordinates scaled x10, degrees integer
+        (50, 170, 0),
+        (50, 165, 0),
+        (50, 160, 0),
+        (50, 155, 0),
+        (50, 150, 0),
+        (50, 145, 0),
+        (50, 140, 0),
+        (50, 140, 45),
+        (50, 140, 90),
+        (55, 140, 90),
+        (60, 140, 90),
+        (65, 140, 90),
+        (70, 140, 90),
+        (75, 140, 90),
+        (80, 140, 90),
+        (85, 140, 90),
+        (90, 140, 90),
+        (90, 140, 45),
+        (90, 140, 0),
+        (90, 135, 0),
+        (90, 130, 0),
+        (90, 125, 0),
+        (90, 120, 0),
+        (90, 115, 0),
+        (90, 110, 0),
+        (90, 105, 0),
+        (90, 100, 0),
+        (60, 140, 0),
+        (60, 140, 90),
+        (60, 140, 180),
+        (60, 140, 270),
+        (80, 140, 0),
+        (80, 140, 90),
+        (80, 140, 180),
+        (80, 140, 270),
+        (90, 100, 300),
+        (90, 100, 310),
+        (90, 100, 320),
+        (90, 100, 330),
+        (90, 100, 340),
+        (90, 100, 350),
+        (90, 100, 10),
+        (90, 100, 20),
+        (90, 100, 30),
+        (90, 100, 40),
+        (90, 100, 50),
+        (90, 100, 60),
+    ];
+
+    struct State {
+        game: Game,
+        boot_us: u32,
+        boot_mem: (u32, u32, u32, u32, u32),
+        mode: u8, // 0 idle, 1 script, 2 sweep
+        step: usize,
+        frame_no: u32,
+    }
+
+    fn script_step(ch: u8) -> (u32, f32) {
+        match ch {
+            b'A' => (A, 0.),
+            b'B' => (B, 0.),
+            b'U' => (UP, 0.),
+            b'D' => (DOWN, 0.),
+            b'L' => (LEFT, 0.),
+            b'R' => (RIGHT, 0.),
+            b'+' => (0, 45.),
+            b'-' => (0, -45.),
+            b'>' => (0, 35.),
+            b'<' => (0, -90.),
+            b'S' => (SAVE, 0.),
+            _ => (0, 0.),
+        }
+    }
+
+    fn sweep_pose(i: usize) -> Option<(&'static [u8], f32, f32, f32)> {
+        if i == 0 {
+            return Some((b"bench_rest\0", 5.0, 17.0, 0.0));
+        }
+        if i == 1 {
+            return Some((b"bench_step\0", 5.0, 17.5, 0.0));
+        }
+        if i == 2 {
+            return Some((b"bench_turn\0", 5.0, 17.0, 315.0));
+        }
+        let j = i - 3;
+        if j < 24 {
+            return Some((b"sweep_spawn\0", 5.0, 17.0, (j * 15) as f32));
+        }
+        let j = j - 24;
+        if j < 24 {
+            return Some((b"sweep_cast\0", 9.0, 10.0, (j * 15) as f32));
+        }
+        let j = j - 24;
+        if j < PATH_POSES.len() {
+            let (px, py, deg) = PATH_POSES[j];
+            return Some((b"sweep_path\0", px as f32 * 0.1, py as f32 * 0.1, deg as f32));
+        }
+        None
+    }
+
+    fn frame_tag(g: &Game) -> &'static [u8] {
+        if g.journal || g.view.mode == "menu" {
+            b"book\0"
+        } else if g.view.mode == "title" {
+            b"title\0"
+        } else if g.view.dialogue.is_some() {
+            b"dialogue\0"
+        } else if g.view.battle.is_some() {
+            b"battle\0"
+        } else if g.view.map.id == "doorstep" {
+            b"country\0"
+        } else {
+            b"other\0"
+        }
+    }
+
+    #[no_mangle]
+    pub unsafe extern "C" fn update(_: *mut core::ffi::c_void) -> i32 {
+        static mut STATE: Option<State> = None;
+        let slot = &mut *core::ptr::addr_of_mut!(STATE);
+        let first = slot.is_none();
+        if first {
+            timer_reset();
+            let game = Game::new();
+            let boot_us = timer_us();
+            let boot_mem = crate::sys::mem_stats();
+            hw_log_boot(boot_us, boot_mem.0, boot_mem.1, boot_mem.2, boot_mem.3, boot_mem.4);
+            *slot = Some(State {
+                game,
+                boot_us,
+                boot_mem,
+                mode: 0,
+                step: 0,
+                frame_no: 0,
+            });
+        }
+        let st = slot.as_mut().unwrap();
+        let cmd = poll_measure_cmd();
+        match cmd {
+            1 => {
+                let m = st.boot_mem;
+                hw_log_boot(st.boot_us, m.0, m.1, m.2, m.3, m.4);
+                let c = crate::sys::mem_stats();
+                hw_log_mem(c.0, c.1, c.2, c.3, c.4);
+            }
+            2 => {
+                let c = crate::sys::mem_stats();
+                hw_log_mem(c.0, c.1, c.2, c.3, c.4);
+            }
+            3 => {
+                st.mode = 1;
+                st.step = 0;
+                hw_log_tag(b"script_start\0".as_ptr());
+            }
+            4 => {
+                st.mode = 2;
+                st.step = 0;
+                hw_log_tag(b"sweep_start\0".as_ptr());
+            }
+            _ => {}
+        }
+
+        if st.mode == 2 {
+            if st.game.view.map.id != "doorstep" {
+                st.mode = 0;
+                hw_log_tag(b"sweep_not_doorstep\0".as_ptr());
+                return 0;
+            }
+            if let Some((tag, px, py, deg)) = sweep_pose(st.step) {
+                let idx = st.step as u32;
+                st.step += 1;
+                let mut prep_us = 0u32;
+                let mut passes = [0u32; 8];
+                timer_reset();
+                let t0 = timer_us();
+                land::show_measured(
+                    &st.game.view,
+                    &st.game.actors,
+                    px,
+                    py,
+                    deg,
+                    &mut prep_us,
+                    &mut passes,
+                );
+                let t1 = timer_us();
+                let render_us: u32 = passes.iter().sum();
+                let draw_us = prep_us + render_us;
+                let update_us = t1.wrapping_sub(t0);
+                hw_log_frame(
+                    tag.as_ptr(),
+                    idx,
+                    (px * 10.0) as i32,
+                    (py * 10.0) as i32,
+                    deg as i32,
+                    0,
+                    prep_us,
+                    render_us,
+                    draw_us,
+                    update_us,
+                );
+                hw_log_passes(
+                    tag.as_ptr(),
+                    idx,
+                    passes[0],
+                    passes[1],
+                    passes[2],
+                    passes[3],
+                    passes[4],
+                    passes[5],
+                    passes[6],
+                    passes[7],
+                );
+                return 1;
+            }
+            st.mode = 0;
+            let c = crate::sys::mem_stats();
+            hw_log_mem(c.0, c.1, c.2, c.3, c.4);
+            hw_log_tag(b"sweep_done\0".as_ptr());
+            return 0;
+        }
+
+        let (mut delta, mut reduced) = (0., 0);
+        let key = if st.mode == 1 {
+            if st.step < SCRIPT.len() {
+                let (k, d) = script_step(SCRIPT[st.step]);
+                st.step += 1;
+                delta = d;
+                k
+            } else {
+                st.mode = 0;
+                let c = crate::sys::mem_stats();
+                hw_log_mem(c.0, c.1, c.2, c.3, c.4);
+                hw_log_tag(b"script_done\0".as_ptr());
+                return 0;
+            }
+        } else {
+            let keys = poll_input(&mut delta, &mut reduced);
+            keys & keys.wrapping_neg()
+        };
+
+        timer_reset();
+        let t0 = timer_us();
+        let changed = st.game.input(key, delta, reduced != 0);
+        let t1 = timer_us();
+        if !changed && !first {
+            return 0;
+        }
+        let turn_us = t1.wrapping_sub(t0);
+        let tag = frame_tag(&st.game);
+        let is_country =
+            !st.game.journal && st.game.view.mode == "overworld" && st.game.view.map.id == "doorstep";
+        let (mut prep_us, mut render_us) = (0u32, 0u32);
+        let mut passes = [0u32; 8];
+        let draw_us = if is_country {
+            land::show_measured(
+                &st.game.view,
+                &st.game.actors,
+                st.game.view.player_x as f32,
+                st.game.view.player_y as f32,
+                st.game.angle,
+                &mut prep_us,
+                &mut passes,
+            );
+            render_us = passes.iter().sum();
+            prep_us + render_us
+        } else {
+            let d0 = timer_us();
+            st.game.paint();
+            let d1 = timer_us();
+            d1.wrapping_sub(d0)
+        };
+        let t2 = timer_us();
+        let update_us = t2.wrapping_sub(t0);
+        let idx = st.frame_no;
+        st.frame_no += 1;
+        hw_log_frame(
+            tag.as_ptr(),
+            idx,
+            st.game.view.player_x * 10,
+            st.game.view.player_y * 10,
+            st.game.angle as i32,
+            turn_us,
+            prep_us,
+            render_us,
+            draw_us,
+            update_us,
+        );
+        if is_country {
+            hw_log_passes(
+                tag.as_ptr(),
+                idx,
+                passes[0],
+                passes[1],
+                passes[2],
+                passes[3],
+                passes[4],
+                passes[5],
+                passes[6],
+                passes[7],
+            );
+        }
+        1
+    }
 }
