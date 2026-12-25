@@ -168,6 +168,57 @@ fn no_spine_gate_asks_for_two_things() {
     assert_eq!(asks(None, &["door_journal", "limen_met"]), 2);
 }
 
+/// What an aside shown at half a condition may not do: end by naming the other half, or
+/// tell the player to wait for it.
+fn tells_to_wait(line: &str) -> bool {
+    let low = line.to_lowercase();
+    let last = low
+        .trim_end_matches(['.', '!', '?', '"'])
+        .rsplit(['.', '!', '?'])
+        .next()
+        .unwrap()
+        .to_string();
+    let named = last.split(|c: char| !c.is_alphabetic()).any(|w| {
+        matches!(
+            w,
+            "chime" | "chimes" | "note" | "notes" | "hour" | "morning" | "noon" | "evening" | "dusk"
+                | "market" | "growth" | "until" | "wait" | "waits" | "once"
+        )
+    });
+    named || low.contains("wait until") || low.contains("wait for")
+}
+
+#[test]
+fn half_a_condition_gives_a_field_note_and_not_a_refusal() {
+    let (mut seen, mut yet) = (0, 0);
+    for h in &graph().hubs {
+        for (cond, line) in h.nodes.iter().flat_map(|n| &n.asides) {
+            let missing = cond.literals().any(|l| {
+                (l.negated || l.at_most) && matches!(l.term, Term::Chimes(_) | Term::Hour(_) | Term::Market)
+            });
+            if missing {
+                seen += 1;
+                assert!(!tells_to_wait(line), "{}: {line}", h.id);
+            }
+            yet += usize::from(line.contains(", yet ") || line.contains(", though "));
+        }
+    }
+    assert!(seen >= 73, "only {seen} looked at");
+    assert!(yet <= 3, "{yet} asides turn on the same word");
+    // The lines the review quoted, and two that name it without the word.
+    for old in [
+        "Quiet steadies the paper corners, yet the crease stays closed. Wait for both chimes to equalize the room's air.",
+        "Your watcher notes one tilted cap nodding off, yet the count stays deadlocked. Nothing shifts until the wood answers back.",
+        "Quiet leaves the cuffs hanging loose, yet the buttons stay warm. Wait until the first chime stirs the clearing.",
+        "Your companion hums low, yet the puffball stays taut in the bright air. By evening it usually dares to let go.",
+        "Your heavy lead rests a palm on the shoulder, yet the quarry stays stiff. On market day the stone warms with voices.",
+        "Weight keeps your boots planted, yet the drizzle patters loose. Three chimes steady the cloud layer above the ridge.",
+        "Your lead checks the stalk weight; the stems lean slightly north. By the third note they usually turn fully toward the wind.",
+    ] {
+        assert!(tells_to_wait(old), "the guard would pass: {old}");
+    }
+}
+
 #[test]
 fn act_three_teaches_no_new_condition_rule() {
     let mut earlier_terms = HashSet::new();

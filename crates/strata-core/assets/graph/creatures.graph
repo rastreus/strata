@@ -89,7 +89,7 @@ press Try to keep up
 
 @creature filix-malachite
 > Filix Malachite uncurls one frond toward you, stops halfway, and looks at it as if it were somebody else's.
-> [lead:vigilia & !chimes>=1] Your watcher keeps steady eye on the coiled tip. Nothing stirs yet; the air below still waits on its first note.
+> [lead:vigilia & !chimes>=1] Your companion kept its eyes on the coiled tip until they watered. The tip did not stir, and the ground under it was quiet. Something in there may be shy. A damp cloth would be kinder than a stare.
 > [!lead:vigilia & chimes>=1] The malachite bands tick faintly with the Growth breeze. A watchful lead could hold still long enough to see inside.
 give Drip a little water on the tip
 ask Ask what it's curled around
@@ -109,7 +109,7 @@ press Pull the cord
 
 @creature drosera-amber
 > Drosera Amber holds out a hundred sweet drops and says, unconvincingly, that they are not for anything.
-> [lead:gravitas & !hour:morning] Your heavy lead taps the peat; the lashes barely sway. In the cool of morning those amber beads run slower.
+> [lead:gravitas & !hour:morning] Your companion leaned a little weight on the peat. The beads ran quickly in the warmth, and took hold of its elbow. They came off with warm water. Bring some.
 > [!lead:gravitas & hour:morning] The morning dew weighs down every lash. Somebody steady with weight could test one drop without tearing loose.
 give Offer it a crumb, on a long stick
 ask Ask who they'd be for, if they were
@@ -129,7 +129,7 @@ press Tear loose
 
 @creature physarum-ochre
 > Physarum Ochre has arranged itself into an arrow. The arrow points at you.
-> [lead:vigilia & !chimes>=1] One lobe shuts an eye and refuses to spread. The whole maze waits until something down in the soil answers back.
+> [lead:vigilia & !chimes>=1] Five of the lobes let your companion count them. The sixth has one eye shut, and is listening to the floor. You could not hear what for. An oat, left to one side, was gone when you looked back. Bring more oats.
 > [!lead:vigilia & chimes>=1] The fruiting stalks nod toward your satchel with the Growth breeze. A watchful lead could trace all six lobes at once.
 give Put an oat down, off to one side
 ask Ask where it's trying to get to
@@ -149,7 +149,7 @@ press Step over the wall
 
 @creature lycoperdon-chalk
 > Lycoperdon Chalk is holding its breath. It has been holding it for some weeks.
-> [lead:somnus & !hour:evening] Your companion hums low, yet the puffball stays taut in the bright air. By evening it usually dares to let go.
+> [lead:somnus & !hour:evening] Your companion yawned at it. It very nearly yawned back, and then the light caught it and it held on. Whatever is in there stays in there. A hat with a wide brim would give it some shade.
 > [!lead:somnus & hour:evening] Evening settles damp over the chalk skin. Somebody who knows sleep could match the breath it keeps hiding.
 give Slide a cushion of moss under it
 ask Ask what would happen if it let go
@@ -169,7 +169,7 @@ press Poke it
 
 @creature clathrus-cinnabar
 > Clathrus Cinnabar rises from its torn egg like a lattice cage. Something small and dark grips the bars inside, peeking out.
-> [lead:silentium & !chimes>=1] Your companion keeps quiet, yet the small fingers stay tight on the arch. It listens for a note from deeper in the wood.
+> [lead:silentium & !chimes>=1] Your companion sat by the bars and said nothing. The small fingers stayed where they were. Its head was on one side, toward the ground. A folded blanket might do more than sitting does.
 > [!lead:silentium & chimes>=1] Through the lattice the small one leans toward the Growth hum. Somebody who keeps silence could sit beside it unhurried.
 give Set a crumb on the lower lattice bar
 ask Ask the small one inside if it wants out
@@ -189,7 +189,7 @@ press Rattle the bars
 
 @creature arum-onyx
 > Arum Onyx stands in its one striped onyx hood, two level eyes and a long pale nose framed in the dark inside.
-> [lead:silentium & !hour:noon] Quiet holds the hood level, though the morning chill keeps the pale nose tucked back. Noon warms it out.
+> [lead:silentium & !hour:noon] Nobody spoke. In the chilly light the pale nose stayed well back in the hood, and there was a drip on the end of it. Whose turn it was to speak, you never found out. Bring a handkerchief.
 > [!lead:silentium & hour:noon] Noon light drops straight down into the striped hood. Somebody who keeps silence could meet those level eyes properly.
 give Warm a pebble and set it at the corm
 ask Ask who keeps the hood so neatly striped
@@ -209,7 +209,7 @@ press Fan the hood
 
 @creature agaricus-jasper
 > A young Agaricus Jasper wears a banded jasper cap and crisp ruff, its little kin peering out from beneath the gills.
-> [lead:gravitas & !chimes>=1] Your heavy lead steadies the ground, though the young ones still duck beneath the cap. They wait on a hum in the dirt.
+> [lead:gravitas & !chimes>=1] Your companion stood as still as a gatepost. One of the young ones came out as far as its knees, felt the ground for something, and went in again. It left a crumb behind. They like the seeded kind.
 > [!lead:gravitas & chimes>=1] The little mushrooms lean toward the Growth hum. Somebody grounded in weight could bear a tilt of that broad cap.
 give Offer it tea from your flask
 ask Ask how it minds all the little ones
@@ -231,7 +231,7 @@ press Lift the brim
 
 @creature nodus-gneiss
 > Nodus Gneiss is a banded stone knot with no head and no tail, one heavy-lidded eye open inside the grain.
-> [lead:silentium & !chimes>=2] Your companion keeps quiet, yet the knot pulls no slacker. Stone Country has not yet answered the second note.
+> [lead:silentium & !chimes>=2] Your companion kept quiet beside it for some time. The knot gave by about a hair, and took it back. One side of the grain is humming and the other is not. A spare bootlace would be something to practise on.
 > [!lead:silentium & chimes>=2] Both notes travel smoothly through the gneiss grain. Somebody who keeps silence could wait out the knot's panic.
 give Hand it a loose end
 ask Ask what it's trying not to forget
@@ -251,7 +251,7 @@ press Look for the end
 
 @creature lacuna-chert
 > Rock bands curve cleanly around Lacuna Chert, a long-headed hollow on three legs. One arm reaches out through the edge.
-> [lead:silentium & !market] Silence sits easy here, yet the hollow watches the empty road. On market days the stalls fill its echo.
+> [lead:silentium & !market] Your companion was quiet at one edge of the hollow. The hollow was quiet back. It kept looking along the empty road, as if for company. It had put out two cups. It might like a third.
 > [!lead:silentium & market] Market chatter drifts across the shelf. Somebody who keeps silence could lend the hollow a pocket of quiet.
 give Offer nothing at all for its shelf
 ask Ask what the reaching arm is feeling for
@@ -271,7 +271,7 @@ press Throw flour at the bands
 
 @creature rota-pyrite
 > Two eye-rimmed wheels turn around Rota Pyrite's striated central cube. One wheel ticks the wrong way on purpose.
-> [lead:sonus & !market] Your companion rings a steady pitch, though the cube eyes the bare ground. Market day brings clinking coins to keep time to.
+> [lead:sonus & !market] Your companion rang a note for it. The wheels went round to it twice, lost their place, and rattled. The stalls were shut, and there was nothing to keep time by. One rim squeaks. Bring oil.
 > [!lead:sonus & market] Clinking market bells carry across the rock. Somebody tuned to sound could catch the odd wheel's beat.
 give Oil the rim that squeaks
 ask Ask the watching cube where it's bound
@@ -291,7 +291,7 @@ press Kick a spoke
 
 @creature arcus-karst
 > Arcus Karst walks on eight thin legs, a limestone table with stone towers on its back and an eye peering between stalactites below.
-> [lead:gravitas & !chimes>=2] Your heavy lead matches its slow tread, yet the towers stay stiff. The table waits on the second note in the stone.
+> [lead:gravitas & !chimes>=2] Your companion walked under one edge of the table. Seven of the legs were glad of it and the eighth would not bend. There is a crack beside that one. A flat pebble might sit in it.
 > [!lead:gravitas & chimes>=2] The stalactites drip in time with both chimes. Somebody steady with weight could ease a corner of that roof.
 give Wedge a flat pebble under one thin leg
 ask Ask what the towers on its back are for
@@ -311,7 +311,7 @@ press Jump on the table top
 
 @creature medusa-obsidian
 > Medusa Obsidian hangs like a bell of black glass holding a night sky, trailing ruffled arms and beaded threads.
-> [lead:somnus & !hour:evening] Your companion hums drowsily, though the glass glares under daylight. Wait for evening when its sky matches the air.
+> [lead:somnus & !hour:evening] Your companion lay down under the bell. In this light it shows you your own face, upside down, and something moving a long way behind it. A dark cloth to look out from under would help.
 > [!lead:somnus & hour:evening] Evening turns the black glass soft as dusk. Somebody who knows sleep could follow the slow crescent inside.
 give Let it have a little of your lamplight
 ask Ask what it's like when it's day
@@ -331,7 +331,7 @@ press Shake it awake
 
 @creature persona-mica
 > Persona Mica tries on thin split sheets of face, one eye open and one shut, watching to see which alignment pleases you.
-> [lead:vigilia & !chimes>=2] Your watcher tracks every sliding sheet, yet one stays skewed. A second chime hasn't yet settled the shelf.
+> [lead:vigilia & !chimes>=2] Your companion watched the sheets go by and picked one out. It was the wrong one. One of them is always a little askew, as if it had heard a different tune. You might mark the corner with chalk.
 > [!lead:vigilia & chimes>=2] Both notes make the mica sheets hum in alignment. A watchful lead could spot which face stays still.
 give Give it one of your expressions
 ask Ask which sheet it wears at home
@@ -351,7 +351,7 @@ press Adjust its chin
 
 @creature hydra-halite
 > Hydra Halite lifts five necks of small salt cubes from a stepped base, each cube eyeing you with one anxious eye.
-> [lead:sonus & !chimes>=2] Your companion tries a chord, yet the five cubes talk over it. Wait for the second note to give them a pitch.
+> [lead:sonus & !chimes>=2] Your companion gave them a note to start on. Four of the cubes took it, each for a different song. The one at the back looked as if it had something to say. Bring salt, and begin from that end.
 > [!lead:sonus & chimes>=2] Both notes bounce off the crystal steps in tune. Somebody tuned to sound could cue all five necks at once.
 give Put down one lick of salt for each cube
 ask Start with the smallest neck at the back
@@ -373,7 +373,7 @@ press Pick the tallest neck
 
 @creature trigon-beryl
 > Trigon Beryl is three straight beams closed into an impossible corner, one eye on each beam watching the next.
-> [lead:vigilia & !chimes>=2] Your watcher follows the corner round, yet the beams stay rigid. It needs a second note humming along the warp.
+> [lead:vigilia & !chimes>=2] Your companion followed the corner round, and came back to where it had started, on the other side. It tried again, the other way. It has a headache now. You would want a ball of string for this.
 > [!lead:vigilia & chimes>=2] Both notes run smoothly along the beryl beams. A watchful lead could count all three eyes before they shift.
 give Steady the lower beam with one finger
 ask Ask how long it has held the corner straight
@@ -393,7 +393,7 @@ press Nudge the table
 
 @creature furca-rutile
 > Furca Rutile is a sturdy block with a calm face and two shoulders, standing on three legs with a neat boot on every one.
-> [lead:sonus & !chimes>=2] Your companion taps a rhythm, though the middle boot waits. Wait until the second chime rings in the stone.
+> [lead:sonus & !chimes>=2] Your companion clapped, and two boots stepped off. The middle one stayed in the air. Nobody knows what it was listening for. It was up there long enough for you to see that the sole wants a nail.
 > [!lead:sonus & chimes>=2] Both notes keep neat three-step time on the vault floor. Somebody tuned to sound could call a march for all three boots.
 give Offer a rag for the middle boot's buckle
 ask Ask which boot sets off first
@@ -413,7 +413,7 @@ press Step on the middle boot
 
 @creature plica-talc
 > Plica Talc is one long strip folded back and forth until it stood up, its last fold a beaked head looking down at its own creases.
-> [lead:silentium & !chimes>=2] Quiet keeps the creases flat, yet the beak stays tucked. Wait for a second chime to ease the tension in the strip.
+> [lead:silentium & !chimes>=2] With everyone quiet, the strip let down one fold. It caught sight of its own knees, and put the fold back. It was humming to itself, on one note, to keep count. A slip of paper would hold its place.
 > [!lead:silentium & chimes>=2] Both notes travel gently through the talc folds. Somebody who keeps silence could sit near without creasing a corner.
 give Slip a flat note beneath the bottom fold
 ask Ask why the beak keeps counting the creases
@@ -433,7 +433,7 @@ press Try to iron a crease
 
 @creature stella-galena
 > Stella Galena stands on its two longest points, rotating slowly so the slit eye in its flat face inspects the room.
-> [lead:gravitas & !chimes>=2] Weight steadies your stance, though the points keep turning. It waits on a second chime to hold the pivot calm.
+> [lead:gravitas & !chimes>=2] Your companion stood across from it and leaned as it leaned. It very nearly stopped. Then the floor hummed on one side and not on the other, and off it went. There are scratches on the tile. Bring a mat.
 > [!lead:gravitas & chimes>=2] Both notes anchor the floor beneath those two sharp points. Somebody grounded in weight could match its balance.
 give Hold out a polished pebble for the eye
 ask Ask which point is its favourite for standing
@@ -453,7 +453,7 @@ press Grab a spare point
 
 @creature vortex-bismuth
 > Vortex Bismuth is a square stair turning down inside itself, two small eyes blinking patiently at the very bottom.
-> [lead:sonus & !chimes>=2] Your companion hums into the top step, yet the echo dies short. Wait until the second note opens the shaft.
+> [lead:sonus & !chimes>=2] Your companion called down the shaft. Some of the call came back, from about the second turn. Something further down had kept the rest. It sounded interested. A crumb might get further than a voice.
 > [!lead:sonus & chimes>=2] Both chimes bounce four floors down inside the stair. Somebody tuned to sound could listen back for those two eyes.
 give Drop a light crumb down the first turn
 ask Call softly down to the two small eyes
@@ -473,7 +473,7 @@ press Put a boot on the first step
 
 @creature umbra-graphite
 > A small plain cube sits on the tile while its own shadow, a cube-headed figure, bends carefully down to inspect it.
-> [lead:silentium & !hour:evening] Silence keeps the cube still, yet the midday light shrinks the shadow figure. Evening lets it bend close.
+> [lead:silentium & !hour:evening] Nobody moved. In the full light the shadow could bend no further than the cube's top edge, and seemed to mind. It was trying to see round the back. Your lamp would go quite low, if you trimmed it.
 > [!lead:silentium & hour:evening] Evening stretches the cube-headed shadow across the floor. Somebody who keeps silence could watch them without startling either.
 give Slide the lamp back to lengthen the shade
 ask Ask the shadow what it sees in the cube
@@ -495,7 +495,7 @@ press Wave a bright lamp at the cube
 
 @creature talpa-anthracite
 > Talpa Anthracite sleeps in warm coal rubble, eyes shut, star nose twitching, two great pale hands raised out of the dust.
-> [lead:somnus & !hour:evening] Your companion hums softly, though the daytime trickle wakes one whisker. Evening stills the coal bed.
+> [lead:somnus & !hour:evening] Your companion curled up by the coal. A little daylight was coming down with the dust, and at each speck one whisker went up. One of the great hands is cold on the back. It would take a very large mitten.
 > [!lead:somnus & hour:evening] Evening cools the top rubble while the core stays warm. Somebody who knows sleep could match those slow pale hands.
 give Put a soft rag beneath one pale hand
 ask Murmur gently while the star nose twitches
@@ -515,7 +515,7 @@ press Clap, once
 
 @creature stilla-calcite
 > Two cave beings share Stilla Calcite: one hangs asleep above, one rises watching below, four hands cradling a single falling drop.
-> [lead:silentium & !chimes>=2] Your companion keeps hush, yet the upper sleeper twitches. The cave waits on the second note to steady the drop.
+> [lead:silentium & !chimes>=2] Your companion held its breath for them. The drop steadied, shook, and was caught again. One of them was humming, and the other could not find the note. Their knuckles are wet. Bring a dry towel.
 > [!lead:silentium & chimes>=2] Both notes hang balanced between ceiling and floor. Somebody who keeps silence could hold breath while they trade turns.
 give Cup your hands underneath as backup
 ask Ask the watching one how long they've held on
@@ -535,7 +535,7 @@ press Tap the wet ceiling
 
 @creature oniscus-basalt
 > Oniscus Basalt stands flat on the silt, its giant sea-louse back paved cleanly in six-sided basalt columns.
-> [lead:gravitas & !chimes>=2] Your heavy lead feels familiar to its shell, yet the legs stay tucked. Wait for the second chime in the stone.
+> [lead:gravitas & !chimes>=2] Your companion settled down next to it. A few legs came out, and felt about, and went back. The floor hums under one half of it. It was counting knees, very low. Bring socks. Bring a good many.
 > [!lead:gravitas & chimes>=2] Both chimes settle evenly across the hex-tiled back. Somebody grounded in weight could match its unhurried step.
 give Hold its place in the silt with a pebble
 ask Ask which hexagon takes the most rain
@@ -555,7 +555,7 @@ press Give the shell a nudge
 
 @creature catena-opal
 > Catena Opal drifts in a long spiral: one eye in its leading bell, towing a glowing chain of opal beads and trailing threads.
-> [lead:sonus & !chimes>=2] Your companion hums, yet the trailing beads rattle flat. Wait for the second note to carry across the silt.
+> [lead:sonus & !chimes>=2] Your companion hummed, and the beads took it up one by one. The last got it late, and a little flat, and looked ashamed. There is a thread caught round it. Small scissors would do it, or patience and a pin.
 > [!lead:sonus & chimes>=2] Both chimes ripple cleanly down the bead spiral. Somebody tuned to sound could keep the last link in time.
 give Offer a small stone for the trailing end
 ask Ask the leading bell who keeps the count
@@ -575,7 +575,7 @@ press Tug at the trailing end
 
 @creature polypus-agate
 > Eight banded agate arms curl out from Polypus Agate's single heavy-lidded eye, ringed cleanly like a cut stone.
-> [lead:somnus & !hour:noon] Your companion yawns comfortably, yet six arms stay fidgeting. At noon it finally slows down between errands.
+> [lead:somnus & !hour:noon] Your companion yawned, and two of the arms put down what they were doing. The other six had errands, and went on them. One came back with your button. They would want something to hold. Bring wool.
 > [!lead:somnus & hour:noon] Noon settles heavy across the silt. Somebody who knows sleep could get all eight arms resting at once.
 give Hand it your other watch to mind
 ask Ask what the other seven arms are doing
@@ -595,7 +595,7 @@ press Splash the ink back
 
 @creature fumus-barite
 > Fumus Barite leans out of a seafloor vent in a curl of half-lidded black smoke, pale tube worms swaying beside it.
-> [lead:silentium & !chimes>=2] Quiet keeps the tube worms tall, yet the vent runs cold. Wait until the second chime warms the floor below.
+> [lead:silentium & !chimes>=2] Nobody so much as coughed. The worms came up an inch, felt the pipe, found it cool, and went down again. The smoke apologised for them. A brick from somebody's oven would keep the rim warm for a while.
 > [!lead:silentium & chimes>=2] Both notes travel gently up the vent pipe. Somebody who keeps silence could let the draft rise straight without fanning it.
 give Set a warm twig across the rim
 ask Ask the half-lidded smoke how the worms are
@@ -617,7 +617,7 @@ press Stamp on the vent rim
 
 @creature ala-selenite
 > Ala Selenite spreads six clear crystal wings around a calm narrow face in a ring, its slender body a hanging blade.
-> [lead:sonus & !chimes>=3] Your companion rings a note, yet two lower wings stay flat. The wind waits on a third chime to clear the draft.
+> [lead:sonus & !chimes>=3] Your companion rang a note, and four of the wings took it up. The lower two shook. There is a bit of wind up there that has lost its tune, and they were leaning on it. A ribbon would show you which way it goes.
 > [!lead:sonus & chimes>=3] Three chimes catch all six crystal wings like glass panes. Somebody tuned to sound could level the blade's hum.
 give Hold a bright pebble to clear its ring
 ask Ask which pair of wings minds the crosswind
@@ -637,7 +637,7 @@ press Reach for a crystal wing
 
 @creature cometes-rime
 > Cometes Rime falls nose-first as a hound of faceted ice, one long ear laid back and its pale mane streaming like a tail.
-> [lead:gravitas & !hour:morning] Weight holds you fast, yet the ice hound streaks past in the warmer wind. Morning keeps its rime crisp.
+> [lead:gravitas & !hour:morning] Your companion stood like a post. The hound went by with its paws together, saying "sorry", and took a good deal of grass with it. The ground is soft and wet along there. Sand might give it something to stop on.
 > [!lead:gravitas & hour:morning] Morning frost crisps the long laid-back ear. Somebody grounded in weight could offer a steady mark to brake on.
 give Hold a cold pebble out as a fetch toy
 ask Run alongside and ask what it chases
@@ -657,7 +657,7 @@ press Toss a snowball at its nose
 
 @creature ovum-regolith
 > Ovum Regolith is a cratered moon cracked open like an egg; two eyes peer from the dark inside, three clawed fingers gripping the rim.
-> [lead:somnus & !chimes>=3] Your companion hums softly, yet the claws stay tight on the shell. Wait until three chimes ease the cold night air.
+> [lead:somnus & !chimes>=3] Your companion hummed to it through the crack. One claw came loose, and felt the night air, and took hold again. Its teeth were going, if it has teeth. A scarf round the rim might be the kindest thing.
 > [!lead:somnus & chimes>=3] Three chimes rock the cratered shell gently. Somebody who knows sleep could let those tired claws unhook.
 give Tuck your scarf along the cracked rim
 ask Whisper hello into the dark inside
@@ -677,7 +677,7 @@ press Tap the rim with a spoon
 
 @creature eclipsis-tektite
 > Eclipsis Tektite holds a disc of black glass right in front of its own fire, two eyes half shut behind the bright rim.
-> [lead:silentium & !hour:noon] Quiet calms the rim, though slanted light makes the glass glare. At noon it sits squarely between flame and eye.
+> [lead:silentium & !hour:noon] Nobody said a word. The light came in from the side and got round the edge of the glass, and you saw a pair of watering eyes. It turned away to wipe them. Smoked glass might help it, or a wide hat.
 > [!lead:silentium & hour:noon] Noon drops straight behind the black glass disc. Somebody who keeps silence could look past the flare without blinking.
 give Offer dark glass to share the glare
 ask Ask why it stands before its own fire
@@ -697,7 +697,7 @@ press Shine a lantern at the disc
 
 @creature anulus-chondrite
 > Anulus Chondrite is a small round world of packed stone grains, peering sideways over its own tilted ring of rubble.
-> [lead:gravitas & !chimes>=3] Your heavy lead matches the stone grains, yet the rubble ring jitters. Wait for three chimes to even the sky's pull.
+> [lead:gravitas & !chimes>=3] Your companion leaned against the tilt and the rubble went level for one turn. Then it all slid off to the side again, and the small world sighed. One of the stones is too big. You could look out a smaller one.
 > [!lead:gravitas & chimes>=3] Three chimes smooth the drift around that tilted ring. Somebody steady with weight could keep one stray pebble in line.
 give Offer a tidy stone for the tilted ring
 ask Ask what keeps the rubble flying sideways
@@ -717,7 +717,7 @@ press Push the ring flat
 
 @creature grus-iolite
 > Grus Iolite hangs in flight on long trailing legs, holding a whole patch of constellation dark inside its raised wing.
-> [lead:sonus & !chimes>=3] Your companion calls up, though the stars scatter in the raised wing. Wait for three chimes to hold the draft smooth.
+> [lead:sonus & !chimes>=3] Your companion sang to it. It came down a little to listen, and then the wind dropped out from under one wing and some of the stars slid. It had to go round and fetch them. It would not say no to a crumb.
 > [!lead:sonus & chimes>=3] Three chimes lift steady beneath those trailing legs. Somebody tuned to sound could sing the wing-beat flat and calm.
 give Toss a crumb high onto the updraft
 ask Ask which star in its wing guides south
@@ -737,7 +737,7 @@ press Wave both arms at the wing
 
 @creature satelles-kamacite
 > Satelles Kamacite drifts on four thin folded legs, etched panels spread like wings and one eye blinking inside its dish head.
-> [lead:sonus & !chimes>=3] Your companion pings back, though the dish stays static-filled. Three chimes clear the high air between passes.
+> [lead:sonus & !chimes>=3] Your companion sent up a ping. The dish turned to it, and wrote something down, and crossed it out. Most of what it hears up here is crackle. A bright tin plate, held up, might say it better.
 > [!lead:sonus & chimes>=3] Three chimes ring crisp across the etched wing panels. Somebody tuned to sound could catch its exact passing note.
 give Hold a bright tin plate toward the dish
 ask Call a clear hello between etched panels
@@ -759,7 +759,7 @@ press Cover the dish with your sleeve
 
 @creature tripus-taenite
 > Three etched iron legs form Tripus Taenite with no body above, an eye at every knee and a round mouth where they meet, a young one underneath.
-> [lead:vigilia & !chimes>=4] Your watcher counts the three knees, though the young one ducks back. Four chimes have not yet steadied the high air.
+> [lead:vigilia & !chimes>=4] Your companion counted the knees, and the knees counted your companion. The little one came out, heard the wind go over, and went back in. It had dropped half a biscuit. You could bring it the other half.
 > [!lead:vigilia & chimes>=4] All four chimes hum evenly under the iron arch. A watchful lead could track every knee without startling the little one.
 give Set a small biscuit beneath the arch
 ask Ask the round mouth how the young one keeps up
@@ -779,7 +779,7 @@ press Peer straight under the arch
 
 @creature instar-olivine
 > Instar Olivine carries four nested ages inside one frame: four eyes on the eldest, then three, then two, down to an egg with one.
-> [lead:gravitas & !chimes>=4] Your grounded lead steadies the eldest, yet the egg rolls restless. Wait until all four chimes rest across the Rim.
+> [lead:gravitas & !chimes>=4] Your companion took the eldest's weight. The others settled, all but the egg, which rolled to where the stone hums loudest and had to be brought back. A small cushion with a dent in it would hold an egg.
 > [!lead:gravitas & chimes>=4] Four chimes hush the stone under every age. Somebody steady with weight could bear the eldest while the egg catches up.
 give Tuck soft dust beneath the innermost egg
 ask Ask the four-eyed eldest how far they walked
@@ -799,7 +799,7 @@ press Tell them to copy the eldest
 
 @creature scissio-breccia
 > Scissio Breccia splits into two stone halves walking apart, yet one long eye still stretches taut between them.
-> [lead:vigilia & !chimes>=4] Your watcher keeps sight on both halves, yet the long eye pulls tight. Four chimes calm the ground under their feet.
+> [lead:vigilia & !chimes>=4] Your companion stood in the gap and looked along the eye. It drew up a little. Then the ground shivered under one half and not the other, and each thought that the other had pulled. Bring something for two to hold.
 > [!lead:vigilia & chimes>=4] All four chimes hold the split evenly lit. A watchful lead could show both halves where their shared eye points.
 give Set half a biscuit on each side
 ask Ask the long eye what both halves agree on
@@ -819,7 +819,7 @@ press Pull them closer together
 
 @creature vesica-borax
 > Vesica Borax floats as a striped gasbag with no face, five senses dangling down on neat strings: eye, ear, nose, hand, and mouth.
-> [lead:somnus & !chimes>=4] Your companion hums softly, though the hanging ear twitches at the draft. Wait for all four chimes to still the breeze.
+> [lead:somnus & !chimes>=4] Your companion yawned for it, and the mouth yawned back. By then the ear had caught something in the wind, and pulled the rest round to hear. There are knots in two of the strings. Bring somebody with small fingers.
 > [!lead:somnus & chimes>=4] Four chimes slow the high breeze to a drift. Somebody who knows sleep could let all five strings hang straight.
 give Touch a crumb gently to the dangling hand
 ask Hum close to the hanging ear string
@@ -839,7 +839,7 @@ press Poke the striped skin
 
 @creature auris-troilite
 > Auris Troilite balances on seven toes, a black stem carrying five hearing horns and no face, a tiny one-eyed thing whispering into the largest.
-> [lead:silentium & !chimes>=4] Your companion keeps quiet, yet the seven toes shuffle. Wait for all four chimes to hush the air behind the horns.
+> [lead:silentium & !chimes>=4] Nobody breathed. The tiny one got as far as "Did you know that", and then all seven toes shifted and it had to start again. The stone is cold to stand on. A mat would do. It need not be large.
 > [!lead:silentium & chimes>=4] Four chimes rest quiet over the stone. Somebody who keeps silence could hear the tiny whisperer finish a sentence.
 give Set a soft crust down beside the seven toes
 ask Listen politely toward the biggest horn
@@ -859,7 +859,7 @@ press Shout into the horn
 
 @creature lingua-suevite
 > Lingua Suevite is a round dark sphere with five open mouths and two shut, one long tongue out of the topmost with an eye at its tip looking back.
-> [lead:sonus & !chimes>=4] Your companion hums, yet the two shut mouths stay tight. Wait until all four chimes settle the pitch.
+> [lead:sonus & !chimes>=4] Your companion hummed along with the five. The two shut mouths shook, as if they had the tune and were afraid to drop it. The eye looked at your pocket the whole time. It was the pocket with the crumbs in.
 > [!lead:sonus & chimes>=4] Four chimes ring round all five open mouths. Somebody tuned to sound could answer the tip-eye's favourite key.
 give Offer a biscuit crumb to the tip-eye
 ask Ask which of the two shut mouths knows the word

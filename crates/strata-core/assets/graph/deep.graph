@@ -4,7 +4,7 @@
 title The Stair That Goes On Down
 :start
 > There is a stair in the seabed. The Deep is meant to be the bottom. The stair does not appear to have been told.
-> [lead:silentium & !hour:evening] Your companion keeps quiet beside the rail, yet the lower steps ring bright. By evening the silt hushes them clear.
+> [lead:silentium & !hour:evening] Your companion kept quiet at the rail. Something down there kept quiet too, and then the light shifted on the steps and they rang. The rail is damp as far as you could reach. Bring a cloth, and dry socks.
 > [!lead:silentium & hour:evening] Evening turns the stairwell still as dry slate. Somebody who keeps silence could hear whether anybody waits at the bottom.
 * Go down -> ?landing/kitchen/again {strike+1}
 * Count the steps from here -> count {hush+1}
@@ -60,7 +60,7 @@ title To Whoever Comes After
 when letter_sealed
 :start
 > A post box is bolted to a rock on the floor of the sea. It says ALL COLLECTIONS LATE. The letter in your pocket has begun to hum.
-> [lead:sonus & !chimes>=2] Your companion matches the hum softly, yet the brass slot stays shut. Wait until both chimes reach the deep shelf.
+> [lead:sonus & !chimes>=2] Your companion hummed along with the letter. The box hummed as well, a little under it, and they could not settle. The slot would not budge. The hinge is stiff with salt. A drop of oil would not hurt it.
 > [!lead:sonus & chimes>=2] Both notes bounce clearly inside the bolted box. Somebody tuned to sound could tell whether the post waits for ink or tone.
 * Post it, as you swore to [letter_sworn] -> kept {listen+1}
 * Post it -> posted {hush+1}
@@ -100,7 +100,7 @@ title Someone You Knew When They Were Small
 when minnow_sea|minnow_owes|minnow_king
 :start
 > A fish the size of a barn comes up out of the dark, stops a yard from your nose, and looks at you sideways.
-> [lead:gravitas & !chimes>=2] Your lead braces in the silt, yet the barn-sized fish drifts away a yard. It waits for both notes to settle the deep current.
+> [lead:gravitas & !chimes>=2] Your companion dug in its feet. The current was coming two ways at once, and the great fish was carried off a yard, and swam back, and was carried off. It seemed sorry. A rope might help, with you at one end.
 > [!lead:gravitas & chimes>=2] Both notes keep the dark water steady. Somebody grounded in weight could stand still while the great fin comes in close.
 * Hold out your hands, like before [minnow_sea] -> hands {listen+1}
 * Return the half scale [minnow_owes] -> scale {listen+1}
@@ -149,7 +149,7 @@ title An Upside-Down Garden
 when root_planted
 :start
 > Your seed went the wrong way with total confidence. There is an orchard hanging from the roof of the sea, all of it in flower, pointing down.
-> [lead:somnus & !chimes>=2] Your companion hums low beneath the blossoms, yet the petals stay stiff. Wait for both chimes to carry through the silt.
+> [lead:somnus & !chimes>=2] Your companion lay down under the branches. A few of the petals loosened. Up among the roots somebody muttered, and pulled them shut again. You could not see who. A small lamp, well shaded, might show you.
 > [!lead:somnus & chimes>=2] Both notes rock the hanging petals down past your cheek. Somebody who knows sleep could notice what the orchard keeps warm.
 * Pick something -> pick {bargain+1}
 * Lie underneath and look up at down -> lie {rest+1}
@@ -188,7 +188,7 @@ when root_planted
 title A Field of Small Lights
 :start
 > A thousand little lights stand on the silt, each about as bright as one good idea. As you come near they all lean away.
-> [lead:vigilia & !hour:evening] Your watcher counts the leaning stalks, yet bright silt hides where they turn. Evening lets every shy spark show clearly.
+> [lead:vigilia & !hour:evening] Your companion tried to keep its eye on one of them. The silt was so bright that it lost its place and had to begin again from the end. One near the edge is crooked. A thread tied close by would mark it.
 > [!lead:vigilia & hour:evening] Evening turns the silt black as ink around every tiny flame. A watchful lead could count which spark leans back first.
 * Put yours out -> dark {hush+1}
 * Walk straight through -> through {strike+1}
@@ -227,7 +227,7 @@ title A Field of Small Lights
 title The Ribs
 :start
 > The ribs of an older whale stand up from the silt like a hall. The current goes through them, and it is nearly a tune.
-> [lead:sonus & !chimes>=2] Your companion hums into the tallest arch, yet the silt swallows the tail end. Wait for both chimes to carry the bass.
+> [lead:sonus & !chimes>=2] Your companion hummed into the tallest arch. It went in whole, and about half of it came out. One of the ribs is keeping the rest. You tapped a few of them to see. A spoon is better for that than a knuckle.
 > [!lead:sonus & chimes>=2] Both notes bounce smoothly down the arched hall. Somebody tuned to sound could hear which rib misses the high note.
 * Sing the rest of it -> sing {listen+1, flag:rib_song}
 * Walk through without a sound -> hush {hush+1, flag:rib_quiet}
@@ -266,7 +266,7 @@ title The Ribs
 title The Dark Makes an Offer
 :start
 > "One afternoon," says the dark, pleasantly. "One you hardly use. And I will hold the way open for you, all the way down and back."
-> [lead:vigilia & !chimes>=2] Your watcher tracks the edge of the offer, yet the dark keeps its fingers tucked. Both chimes make its outline easier to read.
+> [lead:vigilia & !chimes>=2] Your companion looked hard at the dark. The dark put its hands behind its back. Something in there clinked. It was glass, and there was more than one of it. You could bring a jar of your own, and see what it says.
 > [!lead:vigilia & chimes>=2] Both notes throw crisp edges along the silt. A watchful lead could spot where the dark hides its spare jars.
 * Sell it an afternoon -> sold {bargain+2, flag:memory_sold, item:prism_biscuit+2, pebbles+20}
 * Offer it a new one, now -> share {listen+1}
@@ -305,7 +305,7 @@ title The Dark Makes an Offer
 title Three Shells
 :start
 > Three shells in a row on a flat rock. One goes up a crack. "Which of us," it says, "is not a shell?"
-> [lead:sonus & !chimes>=2] Your companion taps the flat rock, yet all three give one dull clack. Wait until both chimes lift the sound apart.
+> [lead:sonus & !chimes>=2] Your companion knocked on each of them. They all said "clack", in the same voice, and one of them said it slightly after. You could not tell which. A pebble makes a better knocker. They seem to like pebbles.
 > [!lead:sonus & chimes>=2] Both notes bounce differently under each lip. Somebody tuned to sound could tell which shell breathes behind its hinge.
 * The left -> ?right_one/wrong_one {bargain+1}
 * The middle -> ?wrong_one/right_one {bargain+1}

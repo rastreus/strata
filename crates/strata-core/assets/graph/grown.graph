@@ -4,7 +4,7 @@
 title The Root Door
 :start
 > Roots have grown shut across a hole in the ground. Cold air comes up between them, and it smells of the sea.
-> [lead:somnus & !hour:evening] Your companion yawns at the salt air, yet the gap stays cold and pinched. By evening the drift usually warms enough to carry sound.
+> [lead:somnus & !hour:evening] Your companion put its head to the gap and shivered. The air was coming up in long, even puffs, too cold to stay with. What was sending it up, it could not say. A blanket to lie on would give it longer.
 > [!lead:somnus & hour:evening] Evening hush rises from the hole, thicker with salt. Somebody who knows sleep could feel how far down the breath goes.
 * Pull the roots apart -> pull {strike+1, flag:root_open, stray:grown:polypus-agate, stray:deep:filix-malachite}
 * Plant something in the gap -> plant {listen+1, flag:root_planted}
@@ -43,7 +43,7 @@ title The Root Door
 title A Cloud at Head Height
 :start
 > A cloud of spores hangs over the path at exactly the height of your face. It seems to have been waiting for a face.
-> [lead:sonus & !hour:noon] Your companion hums a steady note, yet the cloud hovers tight in the cool shade. At noon the heat lifts it loose.
+> [lead:sonus & !hour:noon] Your companion hummed at it. In the shade the cloud had drawn in tight, and it hummed back without opening. There was grit in the sound, like sugar gone damp. You sneezed twice. Bring a clean handkerchief.
 > [!lead:sonus & hour:noon] Noon light warms the spores till they shimmer and tilt. Somebody tuned to sound could coax a clear chord out of them.
 * Breathe in -> ?small/song/wrong {strike+1}
 * Walk under it on your knees -> under {hush+1}
@@ -98,7 +98,7 @@ title A Cloud at Head Height
 title The Ring Votes
 :start
 > Thirteen mushrooms in a ring are deciding whether the tide should come back. It stands at six and six. One is asleep.
-> [lead:vigilia & !chimes>=1] Your watcher notes one tilted cap nodding off, yet the count stays deadlocked. Nothing shifts until the wood answers back.
+> [lead:vigilia & !chimes>=1] Your companion watched the caps. Whenever the sleeper sighed two of them looked at each other, and then at the ground, and nothing came up from there. It is still six and six. Pebbles would do to keep the score.
 > [!lead:vigilia & chimes>=1] Since the Growth note rang, the mossy edges twitch whenever the sleeper sighs. A watchful lead could count who leans first.
 * Vote for the tide -> tide {flag:voted_tide, listen+1}
 * Vote for the quiet -> quiet {flag:voted_quiet, hush+1}
@@ -137,7 +137,7 @@ title The Ring Votes
 title The Scarecrow in Your Coat
 :start
 > A scarecrow is wearing your coat. You are also wearing your coat.
-> [lead:silentium & !chimes>=1] Quiet leaves the cuffs hanging loose, yet the buttons stay warm. Wait until the first chime stirs the clearing.
+> [lead:silentium & !chimes>=1] Your companion stood beside it and was quiet. The buttons were warm. The sleeve lifted, with no breeze to do it, and lay down before you could see in. There is something stitched in there. Bring a good light.
 > [!lead:silentium & chimes>=1] The Growth breeze lifts the borrowed sleeve just once. Somebody who keeps silence could watch where the pocket tilts.
 * Swap coats -> swap {bargain+1, flag:coat_swapped}
 * Mend the elbow on its one -> mend {listen+1, flag:coat_mended}
@@ -176,7 +176,7 @@ title The Scarecrow in Your Coat
 title Seeds, Payable on Flowering
 :start
 > A beetle has a tray of seeds and a sign: NOTHING NOW, SOMETHING LATER. It will not say what the something is.
-> [lead:gravitas & !chimes>=1] Your heavy lead tilts the tray a hair, yet the beetle barely blinks. Once Growth wakes, those seeds start counting days.
+> [lead:gravitas & !chimes>=1] Your companion put a hand under the tray. The seeds all rolled to one end to listen to the ground, and the beetle had to count them again. There is something under the far corner. A thin wedge would get it level.
 > [!lead:gravitas & chimes>=1] The tray rattles softly with the Growth hum. Somebody grounded in weight could steady it while the beetle checks its ledger.
 * Take a handful on credit -> owe {bargain+2, flag:seeds_owed}
 * Pay now and be done [pebbles>=10] -> paid {pebbles-10, flag:seeds_paid}
@@ -215,7 +215,7 @@ title Seeds, Payable on Flowering
 title One Tree, Two Fruits
 :start
 > The left half of the tree bears one kind of fruit and the right half another. The trunk is not enjoying this.
-> [lead:vigilia & !hour:morning] Your watcher checks the bark split, yet afternoon shade hides where the sap turns. Morning light shows which side wakes first.
+> [lead:vigilia & !hour:morning] Your companion looked for the place where the two halves join. The leaves had shaded it over by then, and there was moss on top of that. Something in there creaks when fruit comes down. Bring a soft brush.
 > [!lead:vigilia & hour:morning] Morning catches the paler bark seam right up the middle. A watchful lead could trace which branch leans across first.
 * Eat from the left -> ?sweet/bitter {flag:fruit_left}
 * Eat from the right -> ?bitter/sweet {flag:fruit_right}
@@ -255,7 +255,7 @@ title Something Later
 when seeds_owed & chimes>=2
 :start
 > Everything you planted has flowered at once. The beetle is waiting under it with the leaf. It has your name on, only longer.
-> [lead:gravitas & !chimes>=3] Your lead checks the stalk weight; the stems lean slightly north. By the third note they usually turn fully toward the wind.
+> [lead:gravitas & !chimes>=3] Your companion steadied the tallest stem. It was pulling, very slightly, toward the sea. The beetle had the leaf under one arm, and pollen was coming down on the ink. A bit of waxed paper would keep the damp off.
 > [!lead:gravitas & chimes>=3] Three chimes pull every blossom straight upward. Somebody steady with weight could keep the beetle's ledger dry beneath the petals.
 * Pay in full [pebbles>=20] -> full {pebbles-20, listen+1}
 * Pay with a favour -> favour {bargain+2, flag:favour_owed}
@@ -294,7 +294,7 @@ when seeds_owed & chimes>=2
 title The Seventh Maze
 :start
 > Physarum Ochre has laid out a maze of damp string. "Six we solved," it says. "This one keeps solving us."
-> [lead:vigilia & !chimes>=1] Your watcher spots one wet knot tucked sideways, yet the string stays slack. Wait for Growth to wake the floorboards.
+> [lead:vigilia & !chimes>=1] Your companion caught one of the knots moving, or it caught itself blinking. The floorboards did not creak either way. The lobes have asked for it in writing. Chalk round the knot would settle that much.
 > [!lead:vigilia & chimes>=1] Since the Growth note hummed, the damp string twitches gently at every turn. A watchful lead could trace which knot cheats.
 * Walk it honestly -> ?out/in
 * Step over the string -> over {strike+1}
@@ -341,7 +341,7 @@ title The Seventh Maze
 title Weather Kept Under Glass
 :start
 > There is a small storm in the top corner of the glasshouse. It has been in here for years. There is a window, with a latch.
-> [lead:sonus & !chimes>=1] Your companion rings a small pitch; the glass barely ticks. Once Growth wakes, that latch begins answering the wind outside.
+> [lead:sonus & !chimes>=1] Your companion rang a note against the pane. The storm came halfway down to look, found that it was not from outside, and went back up. It has steamed over the glass. A cloth would help, and something to tell it.
 > [!lead:sonus & chimes>=1] Since Growth woke, thunder taps the pane in clean intervals. Somebody tuned to sound could knock back through the glass.
 * Open the window -> open {flag:storm_loose, strike+1}
 * Leave it, but tell it about outside -> tell {flag:storm_told, listen+1}

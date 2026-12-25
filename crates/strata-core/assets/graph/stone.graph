@@ -4,7 +4,7 @@
 title The Half-Finished Giant
 :start
 > Somebody began carving a giant here and stopped at the shoulders. The chisel is still in the groove, and still warm.
-> [lead:gravitas & !market] Your heavy lead rests a palm on the shoulder, yet the quarry stays stiff. On market day the stone warms with voices.
+> [lead:gravitas & !market] Your companion leaned on the shoulder. The stone was stiff, and the road was empty, and nobody came. There is fresh dust in the groove all the same. It looks like a regular thing. You could leave a cup of tea.
 > [!lead:gravitas & market] Market bells carry across the shelf and the chisel trembles in its slot. Somebody grounded in weight could steady it cleanly.
 * Give it a face -> face {strike+1, flag:statue_faced}
 * Carve a door in its chest -> door {bargain+1, flag:statue_door}
@@ -43,7 +43,7 @@ title The Half-Finished Giant
 title The Well That Goes First
 :start
 > "HELLO?" says the well. You have not said anything yet.
-> [lead:sonus & !chimes>=2] Your companion hums into the rim, yet the echo answers half-flat. It needs the second chime settled in the shelf.
+> [lead:sonus & !chimes>=2] Your companion hummed down the shaft. The well answered before it had finished, and came out under the note. It tried again. It seemed to be short of something to lean on. The bucket rope is. You could splice it.
 > [!lead:sonus & chimes>=2] Both chimes bounce cleanly off the well stones. Somebody tuned to sound could answer before the echo skips ahead.
 * Say hello, to be polite -> ?early/late/yours {listen+1}
 * Say something else entirely -> trick {strike+1}
@@ -98,7 +98,7 @@ title The Well That Goes First
 title The Quarry Downs Tools
 :start
 > The stones are on strike. They have been holding things up for eleven thousand years and would like that looked at.
-> [lead:vigilia & !chimes>=2] Your watcher checks the wedge marks, yet every slab stays set. Wait for the second note to carry across the ridge.
+> [lead:vigilia & !chimes>=2] Your companion looked along the row of slabs. Somebody in it was leaning on somebody else. They all straightened up when they were looked at. There are fresh chips by the corner. You could bring a few flat ones.
 > [!lead:vigilia & chimes>=2] Both notes settle evenly beneath the ridge. A watchful lead could spot which slab carries the most lean.
 * Stand with them -> with {listen+1, flag:strike_joined}
 * Offer to negotiate -> talks {bargain+1, flag:strike_settled}
@@ -137,7 +137,7 @@ title The Quarry Downs Tools
 title Two Cairns, Arguing
 :start
 > Two cairns are arguing over which is taller. Each has asked you. Each is watching your hands.
-> [lead:gravitas & !hour:morning] Your lead rests beside the lower slabs, yet evening glare bends the shadows unevenly. Morning shows their true level.
+> [lead:gravitas & !hour:morning] Your companion sat down by the lower stones. The shadows were lying crooked, and each cairn pointed to its own. The ground there is not as flat as it looks from the road. A saucer of water would show you.
 > [!lead:gravitas & hour:morning] Morning light lies flat across both tops. Somebody steady with weight could check whether their bases sit level.
 * Add a stone to the left one -> tall {strike+1}
 * Swap their top stones -> swap {bargain+1}
@@ -176,7 +176,7 @@ title Two Cairns, Arguing
 title The Clock with One Hand
 :start
 > A stone clock with one hand. The hand points at a word, not a number. The word is NEARLY.
-> [lead:silentium & !chimes>=2] Quiet calms the dial, yet the hand holds dead still. Wait until both chimes loosen the stone hinge behind it.
+> [lead:silentium & !chimes>=2] Everyone was quiet, and you could hear the clock not ticking. There was a small scrape behind the dial, and then there was not. One pin has nothing on it. A lamp thin enough to go round the back would show you more.
 > [!lead:silentium & chimes>=2] Both notes tick faintly behind the clock face. Somebody who keeps silence could hear whether it's waiting or resting.
 * Wind it -> wind {strike+1, flag:clock_wound}
 * Stop it -> stop {rest+1, flag:clock_stopped}
@@ -216,7 +216,7 @@ title The Giant Has Moved
 when statue_faced|statue_door|statue_left & chimes>=2
 :start
 > The half-finished giant is not where you left it. There are two long grooves in the ground, and it is at the end of them, facing the sea.
-> [lead:gravitas & !chimes>=3] Your lead follows the drag grooves; the heel marks stop half-deep. With a third chime the sea breeze turns stronger along the ridge.
+> [lead:gravitas & !chimes>=3] Your companion walked along one of the grooves. It is the same depth the whole way. It bends, twice, round something that you could not see from where you were. Bring a string to measure it with.
 > [!lead:gravitas & chimes>=3] Three chimes pull cool salt air up the grooves. Somebody steady with weight could tell it didn't stumble on the way over.
 * Ask it what it sees [statue_speaks] -> sees {listen+1}
 * Knock at the door [statue_door] -> room {bargain+1}
@@ -264,7 +264,7 @@ when statue_faced|statue_door|statue_left & chimes>=2
 title A Map Folded Wrong
 :start
 > A map of the strata has been folded so often that the Sky touches the Deep. Along the crease there is a small, real draught.
-> [lead:silentium & !chimes>=2] Quiet steadies the paper corners, yet the crease stays closed. Wait for both chimes to equalize the room's air.
+> [lead:silentium & !chimes>=2] Nobody rustled. The draught from the crease came and went, first salt and then cold, and the paper shut itself each time you bent to look. It is very thin there. You would want a pin, and a steady breath.
 > [!lead:silentium & chimes>=2] Both notes hum neatly along the damp crease. Somebody who keeps silence could peek through without tearing the paper.
 * Unfold it flat -> flat {listen+1}
 * Fold it once more -> fold {strike+1, stray:deep:cometes-rime, stray:sky:stilla-calcite}
@@ -303,7 +303,7 @@ title A Map Folded Wrong
 title A Dropped Stitch
 :start
 > One loose stitch in the vault wall. Through it you can see the room you are in, with nobody in it.
-> [lead:vigilia & !chimes>=2] Your watcher stares through the loop, yet the room inside stays empty. Wait for both chimes to align the weave.
+> [lead:vigilia & !chimes>=2] Your companion looked through the loop for so long that its eye ran. The room stayed tidy and nobody came. The dust in there was moving a little behind the dust in here. Chalk would tell you by how much.
 > [!lead:vigilia & chimes>=2] Both notes keep the loose thread taut. A watchful lead could track who sets the lamp straight inside.
 * Pick it up -> pick {listen+1}
 * Pull the thread -> pull {strike+1}

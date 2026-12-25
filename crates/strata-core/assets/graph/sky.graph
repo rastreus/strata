@@ -4,7 +4,7 @@
 title The Wind Wants a Word
 :start
 > At the gap in the hills the wind puts a hand on your chest. "One word," it says. "Any word. I haven't had a new one in ages."
-> [lead:sonus & !chimes>=3] Your companion hums into the gap, yet the wind only whistles past half-sharp. Wait until three chimes open the ridge.
+> [lead:sonus & !chimes>=3] Your companion hummed to the wind. The wind joined in, and ran out of notes before your companion did, and was put out about it. It still has a hand on your chest. Bring a few spare words.
 > [!lead:sonus & chimes>=3] Three chimes carry cleanly through the hill gap. Somebody tuned to sound could trade the wind a whole chord instead of one syllable.
 * Give it your name [name_written] -> name {bargain+1}
 * Give it the name you borrowed [name_false] -> borrowed {bargain+1}
@@ -61,7 +61,7 @@ title The Wind Wants a Word
 title Something Still Warm
 :start
 > A bit of star has come down in the grass. It is about the size of a loaf, and it is trying not to make a fuss.
-> [lead:gravitas & !hour:morning] Your lead braces the turf beside it, yet afternoon heat keeps the crust too bright to hold. Morning cools it to a loaf.
+> [lead:gravitas & !hour:morning] Your companion tried the weight of it and let go quickly. The sun has been on the crust, and it was too hot to hold. The grass round it is quite green. You have no idea how. Oven gloves, if anyone has a pair.
 > [!lead:gravitas & hour:morning] Morning frost skins the fallen crust neat and holdable. Somebody grounded in weight could lift it clean off the damp grass.
 * Carry it back up -> carry {listen+1}
 * Warm your hands on it -> warm {rest+1}
@@ -100,7 +100,7 @@ title Something Still Warm
 title A Gap in the Chart
 :start
 > The star chart carved here has a gap, with a neat hole drilled ready for a star. Next to it somebody has written: ANY IDEAS?
-> [lead:vigilia & !chimes>=3] Your watcher checks the drilled lip, yet the rock stays cold. Three chimes let the dark sky behind the hole show through.
+> [lead:vigilia & !chimes>=3] Your companion put an eye to the hole. It goes back a long way, and there is cloud at the other end. Something glinted behind that and was gone. The lip is worn smooth by a sleeve. Bring something to stand on.
 > [!lead:vigilia & chimes>=3] Three chimes open a faint glint deep inside the drilled hole. A watchful lead could tell what the carver left space for.
 * Put a pebble in it [pebbles>=1] -> pebble {pebbles-1, bargain+1, flag:gap_pebble}
 * Leave the gap -> let_be {hush+1, flag:gap_left}
@@ -139,7 +139,7 @@ title A Gap in the Chart
 title Iron Weather
 :start
 > The sky up ahead is raining nails. Not hard. It is more of a drizzle of nails.
-> [lead:gravitas & !chimes>=3] Weight keeps your boots planted, yet the drizzle patters loose. Three chimes steady the cloud layer above the ridge.
+> [lead:gravitas & !chimes>=3] Your companion stood out in it and was tapped on the head for a while. The nails were coming from all sides, out of a low cloud, and no bucket would have caught them. They are all bent one way. Bring a tin hat.
 > [!lead:gravitas & chimes>=3] Three chimes pull the falling iron straight downward. Somebody steady with weight could gather the drizzle without getting clipped.
 * Run for it -> ?dash/stuck {strike+1}
 * Wait it out -> wait {rest+1}
@@ -204,7 +204,7 @@ title Iron Weather
 title A Cloud Being Things
 :start
 > A cloud is running through its shapes: a hare, a kettle, a hare. It has caught you watching. It looks nervous.
-> [lead:vigilia & !chimes>=3] Your watcher notes the nervous flick of its ears, yet the wind smudges every edge. Three chimes hold the high air calm.
+> [lead:vigilia & !chimes>=3] Your companion watched it sideways, so as not to worry it. It had almost settled on something. Then the wind took the edges off, and it was a hare again. There was a spout, you are fairly sure. Bring a rug.
 > [!lead:vigilia & chimes>=3] Three chimes crisp every cloud edge across the ridge. A watchful lead could spot which shape it tries when nobody watches.
 * Shout "Hare!" -> hare {listen+1}
 * Shout "Sunfish!" -> fish {strike+1}
@@ -244,7 +244,7 @@ title The Other End of the Bell
 when bell_rung|bell_held|bell_clapper
 :start
 > A bell rope hangs out of the clouds. The end is worn to the shape of a hand. Far below you, very small, is the harbour post.
-> [lead:sonus & !chimes>=3] Your companion taps the braided rope, yet only a dry thud travels up. Three chimes connect both ends of the wire.
+> [lead:sonus & !chimes>=3] Your companion rapped on the rope. The knock went down, and something came part of the way back and stopped at the cloud. It was no echo. It had a cough in it. It is a cold rope to listen to. Bring a hat with flaps.
 > [!lead:sonus & chimes>=3] Three chimes set the rope buzzing cleanly from cloud to harbour. Somebody tuned to sound could hear who keeps the lower post steady.
 * Pull it, since you rang first [bell_rung] -> pull {strike+1}
 * Hold it still, too [bell_held] -> hold {rest+1}
@@ -293,7 +293,7 @@ title Nearly
 when clock_wound|clock_stopped|clock_lunch
 :start
 > The sun is standing on one leg at the edge of the sky, holding a stone hand. It is the other hand off that clock.
-> [lead:somnus & !chimes>=3] Your companion yawns toward the horizon, yet the sun stays stiff on one leg. Three chimes finally ease its knee.
+> [lead:somnus & !chimes>=3] Your companion yawned at the sun. The sun began to yawn, remembered where it was, and stood up straight. The leg it stands on was shaking. You could not say for how long. A footstool would have to be a big one.
 > [!lead:somnus & chimes>=3] Three chimes rock the ridge cool and calm. Somebody who knows sleep could notice the sun is only staying upright out of habit.
 * Tell it to go ahead [clock_wound] -> ahead {strike+1}
 * Tell it there is no rush [clock_stopped] -> rest {rest+1}
@@ -342,7 +342,7 @@ title A Stall Selling Afternoons
 when memory_sold
 :start
 > A stall in the clouds, with jars. In one of them there is a summer lawn, and someone you nearly recognise laughing.
-> [lead:silentium & !chimes>=3] Quiet stills the awning, yet the glass jars stay clouded. Three chimes clear the high condensation off every label.
+> [lead:silentium & !chimes>=3] Your companion stood and said nothing, which the stallholder liked. The labels were fogged right over. You wiped one, and it fogged again. There was pencil under there, in a small hand. A dry sleeve might do it.
 > [!lead:silentium & chimes>=3] Three chimes make every glass lid hum neat and clear. Somebody who keeps silence could read what the stallholder wrote beneath the price.
 * Buy it back [pebbles>=30] -> bought {pebbles-30, bargain+1}
 * Trade it for a newer one -> newer {bargain+2, flag:memory_traded}
@@ -391,7 +391,7 @@ title The Verdict of the Ring
 when voted_tide|voted_quiet|voted_none & chimes>=3
 :start
 > One spore has drifted all the way up here with a message in very small writing. The ring has counted again.
-> [lead:vigilia & !chimes>=4] Your watcher deciphers the tiny letters, yet the margin trembles in the high wind. Four chimes settle the ink clear.
+> [lead:vigilia & !chimes>=4] Your companion read it as far as the margin. The wind kept taking the corner, and there were more words on the back, going by too fast. One of them was HAT. You need a stone to hold it down with.
 > [!lead:vigilia & chimes>=4] All four chimes hold the paper flat in your palm. A watchful lead could spot the postscript tucked along the back edge.
 * "Seven to six, for the tide" [voted_tide] -> tide {listen+1}
 * "Seven to six, for the quiet" [voted_quiet] -> quiet {hush+1}
