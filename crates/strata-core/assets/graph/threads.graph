@@ -217,7 +217,7 @@ question Who else knows what it costs to hold things up?
 open worker_tally/start/0
 turn chorus_parley/start/3 cairn_quarrel/start/0,1,2 vigil_eyes/start/0,1
 tie her_eye/start/0
-kept It is like being the bottom of something. People keep putting things down on you, mostly kindly.
+kept It is like being the bottom of something. People keep putting things down there, mostly kindly.
 say The stones have company.
 reply "I do hope they like a long silence."
 
@@ -261,7 +261,7 @@ question Where could one spare star be kept?
 open star_gap/start/0,1,2
 turn lantern_field/start/0,1,2
 tie grus_wing/start/1 custos_parley/start/2,3
-kept A star can travel on a wing, and a small sun on a thread.
+kept A star can travel on a wing. Somebody up there was minding a small sun, and took it down.
 say A light can travel by hand or wing.
 reply "I saw it change hands. I took it for a blink."
 
@@ -306,7 +306,7 @@ away Two cairns argue over which one sits lower on the slope.
 question Why do two cairns never agree on the same height?
 open cairn_quarrel/start/0,1,2
 tie mentor_leave/come/0,1
-kept Each of them is taller than the other. It depends which one you stand by.
+kept Each of them is taller than the other. It depends which one I stand by.
 say It depends which cairn you stand by.
 reply "I always thought one of them was cheating."
 

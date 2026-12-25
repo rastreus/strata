@@ -129,6 +129,8 @@ means takes shape late. Most of this is still to be built. [PLAN.md](PLAN.md) ha
 from the road and a gate seen from the near side are not visits. Each surface keeps to
 that in its own way:
 
+- **Something to read shows from the road.** What a board says is learned by reading it. That
+  there is one shows before it is reached, by what lies on the ground beside it.
 - **The Journal's map.** A place you have stood in is a pier. A way you have walked is a
   span. There is no outline, no gap left waiting, and no count of what remains. The map
   never marks where a question leads.
