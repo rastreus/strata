@@ -175,7 +175,7 @@ fn look(c: &mut Corpus, label: &str, s: &GameState) {
     c.case(label, SIGHT, 0, save.as_bytes(), &[Ok(seen::sight(s).into_bytes())]);
 }
 
-fn act(c: &mut Corpus, s: &GameState, words: &str, does: impl FnOnce(&mut GameState) -> String) {
+pub fn act(c: &mut Corpus, s: &GameState, words: &str, does: impl FnOnce(&mut GameState) -> String) {
     let mut input = format!("{words}\0").into_bytes();
     input.extend(serde_json::to_string(s).unwrap().as_bytes());
     let mut after = s.clone();
@@ -339,20 +339,22 @@ fn pay(c: &mut Corpus, s: &GameState, there: &GameState, n: usize) {
     }
 }
 
-/// Six travellers somewhere along a journey, stood on every map at every hour of eight days.
-/// Half of them at a time.
-pub fn days(c: &mut Corpus, half: usize) {
-    let mut bases: Vec<GameState> = Vec::new();
-    for (i, profile) in Profile::ALL.into_iter().enumerate() {
+/// Six travellers somewhere along a journey: some early, some late, one at the end.
+pub fn travellers() -> Vec<GameState> {
+    Profile::ALL.into_iter().enumerate().map(|(i, profile)| {
         let seed = [42, 7, 1234][i % 3];
         let mut pilot = Pilot::new(seed, profile);
         pilot.run().unwrap();
         let mut g = Game::new(seed);
-        // Some early, some late, one at the end.
         let stop = pilot.trace.len() * [35, 60, 85, 100, 50, 75][i % 6] / 100;
         pilot.trace.into_iter().take(stop).for_each(|cmd| drop(g.step(cmd)));
-        bases.push(g.state);
-    }
+        g.state
+    }).collect()
+}
+
+/// The six of them stood on every map at every hour of eight days. Half of them at a time.
+pub fn days(c: &mut Corpus, half: usize) {
+    let bases = travellers();
     let mut n = 0;
     for base in &bases {
         for m in World::shared().maps.values() {

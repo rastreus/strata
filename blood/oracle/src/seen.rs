@@ -16,7 +16,7 @@ use strata_core::state::DialogueState;
 use strata_core::world::MapDef;
 use strata_core::{build_view, view, Ability, Cue, GameState, KeyItem, TileKind, World, ALL_SPECIES};
 
-use crate::roads;
+use crate::{dialogue, roads};
 
 macro_rules! line {
     ($out:expr, $($what:tt)*) => { writeln!($out, $($what)*).unwrap() };
@@ -306,6 +306,22 @@ fn blank() -> DialogueState {
     strata_core::dialogue::make_dialogue("", "", None, vec![], vec![], None)
 }
 
+/// What everybody the maps have would open with, and the parts of the graph's reading that only
+/// the view and the Journal ask for.
+fn put_openings(out: &mut String, s: &GameState, world: &World) {
+    let all = world.maps.values().flat_map(|m| m.npcs.iter().map(|n| n.id.as_str()));
+    for id in all.chain(["cottage_bed"]) {
+        line!(out, "@ {id} {}", view::beckons(s, id));
+        if let Some((d, active)) = dialogue::preview_npc_dialogue(s, id) {
+            put_talk(out, &d);
+            line!(out, "{}", or(active.map(|(hub, node)| format!("{hub}/{node}"))));
+        }
+    }
+    line!(out, "{}", graph::hum(s));
+    graph::open_marks(s).iter().for_each(|(h, x, y)| line!(out, "{} {x},{y}", h.id));
+    graph::journal(s).iter().for_each(|(title, label, unpicked)| line!(out, "{title} > {label} {unpicked}"));
+}
+
 pub fn sight(s: &GameState) -> String {
     let world = World::shared();
     let mut out = String::new();
@@ -349,6 +365,7 @@ pub fn sight(s: &GameState) -> String {
         }
     }
     line!(out, "{}", folk::talk(s, "nobody").is_none());
+    put_openings(&mut out, s, world);
 
     for p in &here.portals {
         line!(out, "{} {} {}", p.target_map, roads::ready(s, p), or(roads::asks(s, p).map(|d| d.name())));

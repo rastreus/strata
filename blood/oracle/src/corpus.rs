@@ -4,7 +4,7 @@
 //!
 //! A case is a label, a kind, a seed, some input, and one or two answers. All numbers are
 //! little-endian and every run of bytes has its length before it.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufWriter, Stdout, Write};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -19,7 +19,7 @@ use strata_core::{
     StoryBeat, World, ALL_SPECIES,
 };
 
-use crate::{asked, ties};
+use crate::{asked, play, ties};
 
 const SAVE: u8 = 0;
 const NEW: u8 = 1;
@@ -36,6 +36,7 @@ pub const DEAL: u8 = 11;
 pub const TIES: u8 = 12;
 pub const SIGHT: u8 = 13;
 pub const ACT: u8 = 14;
+pub const PLAY: u8 = 15;
 
 /// In place of a length: the answer is the input, byte for byte.
 const SAME: u32 = u32::MAX;
@@ -48,9 +49,25 @@ pub struct Corpus {
     pub fell: u32,
     /// Openings followed to a tie, a seed to each.
     pub tied: u32,
+    /// Commands taken, turns of battles that were passed over, and events told, by kind.
+    pub steps: u32,
+    pub turns: u32,
+    pub events: BTreeMap<String, u32>,
+    /// Answers of the graph that were given, by node and place. Conditions that could not be
+    /// brought about, and conditions of two halves met by one.
+    pub answered: BTreeSet<(usize, usize)>,
+    pub unmet: u32,
+    pub halves: u32,
 }
 
 impl Corpus {
+    fn new() -> Self {
+        Self {
+            out: BufWriter::with_capacity(1 << 20, std::io::stdout()), tally: BTreeMap::new(), fell: 0, tied: 0, steps: 0, turns: 0,
+            events: BTreeMap::new(), answered: BTreeSet::new(), unmet: 0, halves: 0,
+        }
+    }
+
     fn bytes(&mut self, b: &[u8]) {
         self.out.write_all(&(b.len() as u32).to_le_bytes()).unwrap();
         self.out.write_all(b).unwrap();
@@ -159,11 +176,13 @@ fn ages(c: &mut Corpus, from: &Value) {
     }
 }
 
-pub const PARTS: [&str; 11] = ["runs", "matrix", "heed", "spoiled", "graph", "days0", "days1", "ties0", "ties1", "ties2", "ties3"];
+pub const PARTS: [&str; 25] = [
+    "runs", "matrix", "heed", "spoiled0", "spoiled1", "spoiled2", "graph", "days0", "days1", "ties0", "ties1", "ties2", "ties3",
+    "journey", "played0", "played1", "played2", "played3", "answers0", "answers1", "ground0", "ground1", "people", "wander0", "wander1",
+];
 
 pub fn write(part: &str) {
-    let out = BufWriter::with_capacity(1 << 20, std::io::stdout());
-    let mut c = Corpus { out, tally: BTreeMap::new(), fell: 0, tied: 0 };
+    let mut c = Corpus::new();
     std::panic::set_hook(Box::new(|_| {}));
     match part {
         "runs" => {
@@ -183,18 +202,27 @@ pub fn write(part: &str) {
             asked::maps(&mut c);
         }
         "days0" | "days1" => asked::days(&mut c, part[4..].parse().unwrap()),
+        "journey" => play::journey(&mut c),
+        "played0" | "played1" | "played2" | "played3" => play::matrix(&mut c, part[6..].parse().unwrap()),
+        "answers0" | "answers1" => play::answers(&mut c, part[7..].parse().unwrap()),
+        "ground0" | "ground1" => play::ground(&mut c, part[6..].parse().unwrap()),
+        "people" => play::people(&mut c),
+        "wander0" | "wander1" => play::wander(&mut c, part[6..].parse().unwrap()),
         "ties0" | "ties1" | "ties2" | "ties3" => ties::follow(&mut c, part[4..].parse().unwrap()),
         _ => {
             // Only the scenes are wanted here, and "runs" has the rest.
-            let mut unheard = Corpus { out: BufWriter::new(std::io::stdout()), tally: BTreeMap::new(), fell: 0, tied: 0 };
+            let mut unheard = Corpus::new();
             let scenes = scenes(&mut unheard, false);
-            old_words(&mut c, &scenes);
-            scenes.iter().for_each(|s| spoil(&mut c, s));
-            spelling(&mut c, &scenes[0]);
+            let third: usize = part[7..].parse().unwrap();
+            if third == 0 {
+                old_words(&mut c, &scenes);
+                spelling(&mut c, &scenes[0]);
+            }
+            scenes.iter().skip(third).step_by(3).for_each(|s| spoil(&mut c, s));
         }
     }
     // The last of it: a case of no kind, that says how many there should have been.
-    let told = json!({ "fell": c.fell, "tied": c.tied, "of": c.tally }).to_string();
+    let told = json!({ "fell": c.fell, "tied": c.tied, "of": c.tally, "play": play::told(&c) }).to_string();
     c.case("", END, 0, told.as_bytes(), &[]);
     c.out.flush().unwrap();
 }

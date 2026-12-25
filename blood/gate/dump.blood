@@ -203,7 +203,7 @@ priv fn put_places(mut out: std.bytes.Bytes, m: strata.world.Map) {
     let edge: i32 = -1
     for y in edge..m.height + 1 {
         for x in edge..m.width + 1 {
-            let (portal, npc, chest, sign) = (m.portal_at(x, y), m.npc_at(x, y), m.chest_at(x, y), m.sign_at(x, y))
+            let (portal, npc, chest, sign) = (strata.world.portal_at(m, x, y), strata.world.npc_at(m, x, y), strata.world.chest_at(m, x, y), strata.world.sign_at(m, x, y))
             if portal.is_some() || npc.is_some() || chest.is_some() || sign.is_some() {
                 line(mut out, "$x $y ${row_or(portal)} ${row_or(npc)} ${row_or(chest)} ${row_or(sign)}")
             }
@@ -227,7 +227,7 @@ priv fn put_map(mut out: std.bytes.Bytes, m: strata.world.Map) {
     let edge: i32 = -1
     for y in edge..m.height + 1 {
         let row: str = ""
-        for x in edge..m.width + 1 { row.push_byte(m.tile(x, y) & 127) }
+        for x in edge..m.width + 1 { row.push_byte(strata.world.tile(m, x, y) & 127) }
         line(mut out, row)
     }
     put_things(mut out, m)

@@ -1,0 +1,75 @@
+// The game played, a command at a time, on a state that stays where it is.
+namespace gate
+
+priv fn number(word: str) -> u32 { strata.words.natural(word) ?? 0 }
+
+priv fn dir_of(word: str) -> strata.state.Dir {
+    let i: u64 = 0
+    while strata.state.DIRS_KEYS[i] != word { i += 1 }
+    strata.state.DIRS[i]
+}
+
+priv fn item_of(word: str) -> strata.state.ItemKind {
+    let i: u64 = 0
+    while strata.state.ITEMS_KEYS[i] != word { i += 1 }
+    strata.state.ITEMS[i]
+}
+
+/// A command, which is its name in the Rust and then what it is given, with bars between.
+/// Of the turns of a battle there is only Speak yet.
+priv fn command(words: [str]) -> strata.step.Command {
+    match words[0] {
+        "NewGame" => .NewGame,
+        "Move" => .Move(dir_of(words[1])),
+        "Confirm" => .Confirm,
+        "Interact" => .Interact(dir_of(words[1])),
+        "Cancel" => .Cancel,
+        "OpenMenu" => .OpenMenu,
+        "MenuTab" => .MenuTab(number(words[1])),
+        "Select" => .Select(number(words[1])),
+        "Tend" => .Tend { index: number(words[1]), kind: .Feed },
+        "SwapParty" => .SwapParty { party: number(words[1]), sanctuary: number(words[2]) },
+        "Lead" => .Lead(number(words[1])),
+        "UseFieldItem" => .UseFieldItem(item_of(words[1])),
+        "ContinueAfterVictory" => .ContinueAfterVictory,
+        "NewRun" => .NewRun { seed: long(words[1]), echo: if words.len() > 2 { .Some(words[2].clone()) } else { .None } },
+        _ => .Battle(.Speak),
+    }
+}
+
+/// A seed, which `natural` has no room for.
+priv fn long(word: str) -> u64 {
+    let n: u64 = 0
+    let digits: [u8] = word
+    for d in digits { n = n * 10 + (d - '0').to_u64() }
+    n
+}
+
+priv fn step(mut s: strata.state.GameState, line: str) -> strata.told.StepResult {
+    let cmd = command(strata.words.split(line, "|"))
+    strata.step.game(mut s, cmd)
+}
+
+/// Reads a save, with nothing put right, and takes the commands that come before it, a line to
+/// each. After every one it says what was told and gives the whole save.
+@export("gate_play")
+pub fn play(raw: [u8], mut out: [u8]) -> i32 {
+    let end: u64 = 0
+    while raw[end] != 0 { end += 1 }
+    let kept = strata.state.GameState.blank()
+    let place = kept.view_of_mut()
+    strata.save.read(text(raw[end + 1..]), mut place[0]) catch { strata.json.Bad { want, .. } => return give(want, mut out, true) }
+    let n: u64 = 0
+    for l in strata.words.split(text(raw[..end]), "\n") { n += after(mut place[0], l, mut out[n..]) }
+    n.to_i32()
+}
+
+/// What one command told, and the save after it. The length of both.
+priv fn after(mut s: strata.state.GameState, l: str, mut out: [u8]) -> u64 {
+    let told = std.bytes.Bytes.with_capacity(8192)
+    step(mut s, l).write(mut told)
+    told.push_byte('\n')
+    strata.save.write(s, mut told)
+    told.push_byte('\n')
+    give(told, mut out, false).to_u64()
+}

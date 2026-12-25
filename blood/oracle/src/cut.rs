@@ -6,7 +6,7 @@ use std::path::Path;
 
 use strata_core::graph::{graph, seed::mark_ground, Anchor, Answer, Choice, Cond, Effect, Ending, Hub, Node, Target, Term, Thread};
 use strata_core::species::{SpeciesDef, GALLERY_ONLY};
-use strata_core::world::MapDef;
+use strata_core::world::{MapDef, TileKind};
 use strata_core::{World, ALL_SPECIES};
 
 pub const NOTE: &str = "// Cut from crates/strata-core by blood/oracle. Never edit it: run `sh gate.sh cut`.\n";
@@ -137,7 +137,42 @@ fn maps() -> String {
     table(&mut out, "Every map, by id.", "MAPS", "Map", &all.iter().map(|m| map(m)).collect::<Vec<_>>());
     let ground: Vec<String> = all.iter().map(|m| list(&ground(m), u32::to_string)).collect();
     table(&mut out, "What `mark_ground` finds on each: a bit to a tile, column by column.", "GROUND", "Vec<u32>", &ground);
+    let near: Vec<String> = settings().iter().filter_map(|(hub, tile)| near(hub, *tile)).collect();
+    table(
+        &mut out,
+        "The ground of `GROUND` within two paces of the terrain a mark's conversation speaks of,\n/// for the marks that speak of any and have some by them.",
+        "SETTINGS",
+        "Setting",
+        &near,
+    );
     out
+}
+
+/// Which marks speak of a terrain, and which, read out of `setting` in the Rust's own text.
+fn settings() -> Vec<(String, TileKind)> {
+    let body = include_str!("../../../crates/strata-core/src/graph/seed.rs").split("fn setting(").nth(1).unwrap().split("_ => return None").next().unwrap();
+    let mut out = Vec::new();
+    for line in body.lines().filter(|l| l.contains("=> TileKind::")) {
+        let (hubs, kind) = line.trim().trim_end_matches(',').split_once(" => TileKind::").unwrap();
+        let tile = "#.,\"~=_+BRDVLHZTd".chars().map(TileKind::from_char).find(|t| format!("{t:?}") == kind).unwrap();
+        out.extend(hubs.split(" | ").map(|h| (h.trim_matches('"').to_string(), tile)));
+    }
+    out
+}
+
+/// The same bits as `ground`, less whatever is not near this tile. None if that leaves nothing.
+fn near(hub: &str, tile: TileKind) -> Option<String> {
+    let Anchor::Mark { map } = &graph().hubs.iter().find(|h| h.id == hub).unwrap().anchor else { panic!("{hub} is no mark") };
+    let m = &World::shared().maps[map];
+    let mut bits = ground(m);
+    for i in 0..m.width * m.height {
+        let (x, y) = (i / m.height, i % m.height);
+        let by = (-2i32..=2).any(|dx| (dx.abs() - 2..=2 - dx.abs()).any(|dy| m.tile(x + dx, y + dy) == tile));
+        if !by {
+            bits[i as usize / 32] &= !(1 << (i % 32));
+        }
+    }
+    bits.iter().any(|w| *w != 0).then(|| format!("Setting {{ hub: {}, sites: {} }}", text(hub), list(&bits, u32::to_string)))
 }
 
 fn term(t: &Term) -> String {
@@ -259,6 +294,26 @@ fn ending(e: &Ending) -> String {
     out
 }
 
+/// As `shelf` in graph.blood.
+fn shelf(id: &str) -> usize {
+    let b = id.as_bytes();
+    (b.len() + 3 * b[b.len() / 2] as usize + 7 * b[b.len() - 1] as usize) % 64
+}
+
+/// Every place this hub's answers have in a thread, in the order of the threads.
+fn links(h: &Hub) -> Vec<String> {
+    let mut out = Vec::new();
+    for (i, t) in graph().threads.iter().enumerate() {
+        for (part, answers) in [("Open", &t.open), ("Turn", &t.turn), ("Tie", &t.tie)] {
+            for a in answers.iter().filter(|a| a.hub == h.id) {
+                let node = h.nodes.iter().position(|n| n.id == a.node).unwrap();
+                out.push(format!("strata.threads.Link {{ node: {node}, choice: {}, thread: {i}, part: .{part} }}", a.choice));
+            }
+        }
+    }
+    out
+}
+
 fn decisions() -> String {
     let g = graph();
     let mut out = format!("{NOTE}// The whole graph, as `strata.parse` reads it from the `.graph` files.\nnamespace strata.graph\n");
@@ -272,12 +327,26 @@ fn decisions() -> String {
     rows("What gives a creature's appetite away.", "TELLS", "Tell", g.tells.iter().map(|(want, line)| {
         format!("Tell {{ want: {}, line: {} }}", text(want), text(line))
     }).collect());
-    let optional: Vec<String> = World::shared().maps.keys().map(|map| {
-        let rows: Vec<usize> = g.hubs.iter().enumerate()
-            .filter(|(_, h)| h.optional && matches!(&h.anchor, Anchor::Mark { map: m } if m == map)).map(|(i, _)| i).collect();
-        list(&rows, usize::to_string)
-    }).collect();
-    table(&mut out, "The optional marks of each map of `strata.world.MAPS`, by row.", "OPTIONAL", "Vec<u64>", &optional);
+    let marks = |of: fn(&Hub) -> bool| -> Vec<String> {
+        World::shared().maps.keys().map(|map| {
+            let rows: Vec<usize> = g.hubs.iter().enumerate()
+                .filter(|(_, h)| of(h) && matches!(&h.anchor, Anchor::Mark { map: m } if m == map)).map(|(i, _)| i).collect();
+            list(&rows, usize::to_string)
+        }).collect()
+    };
+    table(&mut out, "The marks of each map of `strata.world.MAPS`, by row.", "MARKS", "Vec<u64>", &marks(|_| true));
+    table(&mut out, "The optional ones among them.", "OPTIONAL", "Vec<u64>", &marks(|h| h.optional));
+    let chances: Vec<usize> = g.hubs.iter().enumerate()
+        .filter(|(_, h)| h.optional && !matches!(h.anchor, Anchor::Mark { .. })).map(|(i, _)| i).collect();
+    writeln!(out, "\n/// The optional hubs that are no marks, by row.\npub const CHANCES: [u64; {}] = {}", chances.len(), list(&chances, usize::to_string)).unwrap();
+    let mut shelves = vec![Vec::new(); 64];
+    for (i, h) in g.hubs.iter().enumerate() {
+        shelves[shelf(&h.id)].push(i);
+    }
+    let shelves: Vec<String> = shelves.iter().map(|rows| list(rows, usize::to_string)).collect();
+    table(&mut out, "Where `hub` looks for a name.", "SHELVES", "Vec<u64>", &shelves);
+    let links: Vec<String> = g.hubs.iter().map(|h| tall(&links(h), 1, |l| l.clone())).collect();
+    table(&mut out, "What each hub's answers are to the threads, by hub.", "LINKS", "Vec<strata.threads.Link>", &links);
     // As `supply` in engine.rs has it: nine story battles are won or befriended, and nothing is zero.
     let mut supply = [9, 9, 0, 0, 0];
     for e in g.hubs.iter().flat_map(|h| &h.nodes).flat_map(|n| &n.choices).flat_map(|c| &c.effects) {

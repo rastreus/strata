@@ -63,15 +63,9 @@ priv fn put_people(mut out: std.bytes.Bytes, s: strata.state.GameState) {
     }
 }
 
-/// Whether the map would show this one as having something more to say.
-priv fn beckons(s: strata.state.GameState, id: str) -> bool {
-    let .Some(d) = strata.folk.opening(s, id, true) else { return false }
-    d.choices.is_empty() && strata.engine.offers(s, d.id)
-}
-
 @inline(never)
 priv fn put_one(mut out: std.bytes.Bytes, s: strata.state.GameState, id: str) {
-    line(mut out, "@ $id ${strata.folk.home_of(id) ?? "-"} ${beckons(s, id)}")
+    line(mut out, "@ $id ${strata.folk.home_of(id) ?? "-"} ${strata.dialogue.beckons(s, id)}")
     line(mut out, strata.folk.gossip(s, id) ?? "-")
     line(mut out, strata.folk.doing(s, id) ?? "-")
 }
@@ -85,6 +79,39 @@ priv fn put_folk(mut out: std.bytes.Bytes, s: strata.state.GameState) {
         if strata.folk.talk(s, p.id) is .Some(d) { put_talk(mut out, d) }
     }
     line(mut out, "${strata.folk.talk(s, "nobody").is_none()}")
+}
+
+/// Whoever the maps themselves have, what each would open with now, and where that would stand
+/// the player in the graph.
+@inline(never)
+priv fn put_openings(mut out: std.bytes.Bytes, s: strata.state.GameState) {
+    for m in 0..strata.world.MAPS.len() {
+        for p in strata.world.MAPS[m].npcs { put_opening(mut out, s, p.id) }
+    }
+    put_opening(mut out, s, "cottage_bed")
+}
+
+@inline(never)
+priv fn put_journal(mut out: std.bytes.Bytes, s: strata.state.GameState) {
+    line(mut out, strata.engine.hum(s))
+    for m in strata.engine.open_marks(s) { line(mut out, "${s.run.marks[m].hub} ${s.run.marks[m].x},${s.run.marks[m].y}") }
+    for w in strata.engine.journal(s) {
+        let c = w.answer.choice.to_u64()
+        line(mut out, "${strata.graph.HUBS[w.answer.hub].title} > ${strata.graph.HUBS[w.answer.hub].nodes[w.answer.node].choices[c].label} ${w.unpicked}")
+    }
+}
+
+@inline(never)
+priv fn put_opening(mut out: std.bytes.Bytes, s: strata.state.GameState, id: str) {
+    line(mut out, "@ $id ${strata.dialogue.beckons(s, id)}")
+    if strata.dialogue.opening(s, strata.threads.found(s), id, false) is .Some(found) { put_grafted(mut out, s, found.clone()) }
+}
+
+@inline(never)
+priv fn put_grafted(mut out: std.bytes.Bytes, s: strata.state.GameState, move d: strata.state.DialogueState) {
+    let active = strata.engine.graft(s, mut d)
+    put_talk(mut out, d)
+    line(mut out, if active is .Some(a) { "${a.hub}/${a.node}" } else { "-" })
 }
 
 priv fn put_roads(mut out: std.bytes.Bytes, s: strata.state.GameState) {
@@ -114,6 +141,8 @@ pub fn sight(raw: [u8], mut out: [u8]) -> i32 {
     put_open(mut told, place[0])
     put_people(mut told, place[0])
     put_folk(mut told, place[0])
+    put_openings(mut told, place[0])
+    put_journal(mut told, place[0])
     put_roads(mut told, place[0])
     give(told, mut out, false)
 }
@@ -166,7 +195,7 @@ pub fn ties(raw: [u8], mut out: [u8]) -> i32 {
 }
 
 priv fn put_tie(mut out: std.bytes.Bytes, s: strata.state.GameState, thread: u64) {
-    if strata.threads.read(s, thread) is .Some(f) {
+    if strata.threads.read(strata.threads.found(s), thread) is .Some(f) {
         let status: str = match f.status { .Loose => "loose", .Tied => "tied", .GoneBy => "gone by" }
         line(mut out, "${f.opened} ${row_or(f.turned)} ${row_or(f.tied)} $status")
     } else {

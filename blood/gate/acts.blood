@@ -61,8 +61,8 @@ pub fn act(raw: [u8], mut out: [u8]) -> i32 {
     give(told, mut out, false)
 }
 
-/// Makes a decision, and tells only what the threads make of it. The rest of what an answer
-/// does comes with phase 19.
+/// Makes a decision, and tells only what the threads make of it. The whole of an answer is asked
+/// for in steps.blood.
 priv fn pay(mut s: strata.state.GameState, words: [str], mut out: [u8]) -> i32 {
     s.run.decisions.push(strata.state.Decision {
         hub: words[1].clone(), node: words[2].clone(), choice: strata.words.natural(words[3]) ?? 0, unpicked: false,

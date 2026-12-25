@@ -35,8 +35,8 @@ The static bundle is checked in. No package manager or build runs on page load.
 ## Project map
 
 The shipping engine at the split is still Rust. The [Blood workspace](blood/README.md)
-contains the walkability and pathfinding ports and their comparisons with Rust.
-Neither port replaces the engine yet.
+contains the core as far as it has moved, the walkability and pathfinding ports, and
+their comparisons with Rust. Nothing there replaces the engine yet.
 
 - `Cargo.toml` and `Cargo.lock` govern `crates/strata-core`, `crates/strata-cli` and `crates/strata-wasm`.
 - `index.html` loads the shell in `web/`, including `web/strata.css` and `web/strata.wasm`.

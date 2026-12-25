@@ -7,7 +7,7 @@ the live Rust, which stays the reference, and nothing here ships yet.
 From blood with ~/.blood/bin on PATH run `blood test`, then at the finish gate
 `blood check && blood lint && sh gate.sh && sh diff.sh && sh diff.sh paths`. Requires Blood
 0.0.22, Clang, Rust with wasm-ld (the scripts find Rust’s bundled linker) and Node. `gate.sh`
-also needs `arm-none-eabi-objdump`, and clones playdate-blood into target if it is not there.
+also needs arm-none-eabi GCC and Python, and clones playdate-blood into target if it is not there.
 The scripts build in target/blood and target/oracle.
 
 Each member is a package because a Wasm build exports everything its package does. The
@@ -17,33 +17,46 @@ blood-anything gate or confidence verdict.
 ## core
 
 The distinctives, the species, the dice, the state and the save; the maps and the graph, with
-their parsers; what a seed deals; the threads, the roads and the people. Taking an answer,
-walking, lessons and battles are still to come.
+their parsers; what a seed deals; the threads, the roads and the people; and the game itself:
+`strata.step.game` takes a command and says what was heard and what happened. Of a battle there
+is only how it begins, Speak, and how it is settled. The turns are still to come, and so is all
+that a shell is shown.
 
 Four files are tables, cut from the Rust and never edited: after a change in
 `crates/strata-core` run `sh gate.sh cut`.
 
 - `cast.blood`: the species and the distinctives.
-- `maps.blood`: the twelve maps, and the ground on each that can take a mark.
-- `decisions.blood`: the graph and its threads.
-- `prose.blood`: what the people say and where they stand, the roads, and where each
-  conversation is held. The Rust keeps these to itself, so they are cut from its source.
+- `maps.blood`: the twelve maps, the ground on each that can take a mark, and the ground near
+  what a mark speaks of.
+- `decisions.blood`: the graph and its threads, and the indexes a turn is quick by: the marks
+  of a map, where to look for a hub's name, and what each hub's answers are to the threads.
+- `prose.blood`: what the people say and where they stand, the roads, where each
+  conversation is held, and every line of the story. The Rust keeps these to itself, so they are cut from its source.
 
 The game plays on the tables. `parse.blood`, `thread_lines.blood` and the reading half of
 `world.blood` make the same rows from the `.graph` and `.map` files. No shell calls them. The
 gate holds them to the tables and to Rust, so that they can cut the tables when Rust is gone.
 
-`gate.sh` takes over half a minute and does three things:
+`gate.sh` takes over a minute and does four things:
 
 1. It cuts the tables again and compares them with the committed ones, and holds every line
-   the folk can say to the Rust source, whichever Blood file it is in.
+   that can be said to the Rust source, whichever Blood file it is in.
 2. `oracle/`, a Rust program of its own, pours out cases with what Rust makes of each.
    `gate.mjs` puts the same bytes through the Blood core in Wasm, by way of `gate/`, and
    compares every byte that comes back. It also holds the core's memory, tables included, to
-   2 MiB. The eleven parts of the corpus run side by side:
+   2 MiB. The parts of the corpus run side by side:
    - `runs`, `matrix`, `heed`, `spoiled`: saves, each read and written again as it was, and
      opened as the game opens it. Some are also looked at from every side (`gate/sight.blood`)
      and have a few things done to them (`gate/acts.blood`).
+   - `journey`, `played0` to `played3`: games played a command at a time (`gate/steps.blood`),
+     the journey and all 36 runs of the matrices. After every command Blood gives what it told
+     and the whole save. A battle's turns are Rust's, until they are ported.
+   - `answers0`, `answers1`: every answer of the graph, wherever it can be given, and every line
+     that hangs on two things, with both, either and neither.
+   - `ground0`, `ground1`: a step and a reach from every tile, each way.
+   - `people`: every opening and ending of a talk, lessons, battles met and left, and what the
+     shore may not give away.
+   - `wander0`, `wander1`: commands at random, from states at random.
    - `graph`: what 10,000 seeds deal, states few journeys come to, then the graph and the maps
      as tables, as files, and as files with one line spoiled (`gate/dump.blood`).
    - `days0`, `days1`: six travellers on every map at every hour of eight days.
@@ -52,6 +65,10 @@ gate holds them to the tables and to Rust, so that they can cut the tables when 
 3. It builds the same code for the Cortex-M7. `frames.mjs` holds every function that can be
    reached to 2,000 bytes of stack and every chain of calls to 6 KB, and allows no recursion.
    The parsers' chains are measured but not held to 6 KB, since no console runs them.
+4. It links that build with a small heap of its own (`turns/`) and plays some of the same games
+   in an emulator of the processor. No turn may take over 5 ms, at two cycles to an instruction,
+   and no step over 64 allocations or 16 KB. It checks what the game told there as well. The
+   first run puts unicorn in target.
 
 The oracle uses only the public face of `strata-core`, but for `roads.rs`, which is private: it
 compiles that same file again.
@@ -61,7 +78,8 @@ the console's build keeps it, and give `oracle/src/corpus.rs` the cases and Rust
 
 In a function that reads the tables, index a table and pass what is in the row to another
 function. A row of a `const` array is read where it lies, but a row of a list inside one is
-copied to the stack first, and so is a list or a record that a method is called on.
+copied to the stack first, and so is a list or a record that a method is called on. That costs
+time as well as stack: `strata.world.tile(MAPS[m], x, y)`, never `MAPS[m].tile(x, y)`.
 
 What is outside the contract, because no game ever wrote it: records spelled as JSON lists and
 enums spelled as objects, which serde takes and Blood refuses; and counts above 32 bits in the

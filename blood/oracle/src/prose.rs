@@ -11,24 +11,28 @@ use crate::cut::{list, maybe, table, tall, text, NOTE};
 const FOLK: &str = include_str!("../../../crates/strata-core/src/folk.rs");
 const ROADS: &str = include_str!("../../../crates/strata-core/src/roads.rs");
 const DOORSTEP: &str = include_str!("../../../crates/strata-core/src/doorstep.rs");
+const RAISING: &str = include_str!("../../../crates/strata-core/src/raising.rs");
+const STEP: &str = include_str!("../../../crates/strata-core/src/step.rs");
+const BATTLE: &str = include_str!("../../../crates/strata-core/src/battle.rs");
+const ENGINE: &str = include_str!("../../../crates/strata-core/src/graph/engine.rs");
 const GRAPH: &str = include_str!("../../../crates/strata-core/src/graph/mod.rs");
 
 /// A string literal: where it begins, where it ends, and what it says.
-struct Quote {
-    from: usize,
-    end: usize,
-    says: String,
+pub struct Quote {
+    pub from: usize,
+    pub end: usize,
+    pub says: String,
 }
 
-/// Every string literal in `src`, which has no raw ones and quotes no quote as a character.
-fn quotes(src: &str) -> Vec<Quote> {
+/// Every string literal in `src`, which has no raw ones.
+pub fn quotes(src: &str) -> Vec<Quote> {
     let mut out = Vec::new();
     let mut chars = src.char_indices().peekable();
     while let Some((from, c)) = chars.next() {
         if c == '/' && src[from..].starts_with("//") {
             while chars.next_if(|&(_, c)| c != '\n').is_some() {}
         }
-        if c != '"' {
+        if c != '"' || src[..from].ends_with('\'') && src[from + 1..].starts_with('\'') {
             continue;
         }
         let mut says = String::new();
@@ -48,19 +52,19 @@ fn quotes(src: &str) -> Vec<Quote> {
 }
 
 /// From `head` to the brace or bracket alone on its line that ends it.
-fn body(src: &'static str, head: &str) -> &'static str {
+pub fn body(src: &'static str, head: &str) -> &'static str {
     let from = src.find(head).unwrap_or_else(|| panic!("no {head}"));
     let rest = &src[from..];
     let end = ["\n}", "\n]"].iter().filter_map(|e| rest.find(e)).min().unwrap();
     &rest[..end]
 }
 
-fn is_line(s: &str) -> bool {
+pub fn is_line(s: &str) -> bool {
     s.contains(' ')
 }
 
 /// The spoken lines of one function or list, in order.
-fn spoken(src: &'static str, head: &str) -> Vec<String> {
+pub fn spoken(src: &'static str, head: &str) -> Vec<String> {
     quotes(body(src, head)).into_iter().map(|q| q.says).filter(|s| is_line(s)).collect()
 }
 
@@ -136,7 +140,7 @@ pub fn ids() -> Vec<String> {
 }
 
 /// `(` is at the start of `src`. Where its `)` is.
-fn closing(src: &str) -> usize {
+pub fn closing(src: &str) -> usize {
     let quotes = quotes(src);
     let mut deep = 0;
     for (i, c) in src.char_indices() {
@@ -312,6 +316,7 @@ pub fn write() -> String {
 
     out.push_str("\nnamespace strata.graph\n");
     table(&mut out, "The map each conversation belongs to.", "ROOMS", "Room", &rooms());
+    crate::said::write(&mut out);
     out
 }
 
@@ -345,13 +350,31 @@ pub fn compare(dir: &Path) {
     let lines = |src: &str| quotes(src).into_iter().map(|q| bare(&q.says)).filter(|l| is_line(l)).collect::<BTreeSet<_>>();
     let mut rust = lines(FOLK);
     rust.extend(lines(ROADS.split("#[test]").next().unwrap()));
-    rust.extend(lines(body(DOORSTEP, "pub(crate) fn talk(")));
-    rust.extend(lines(body(DOORSTEP, "pub fn land(")));
+    for src in [crate::said::DIALOGUE, DOORSTEP, RAISING, STEP, ENGINE] {
+        rust.extend(lines(src.split("#[cfg(test)]").next().unwrap()));
+    }
+    // How a battle begins and is settled, and what is said to a creature that will say no more.
+    // Whatever else is said during one is not ported yet.
+    rust.extend(lines(BATTLE.split("if action == BattleAction::Speak {").nth(1).unwrap().split("return Some(Cue::Cancel)").next().unwrap()));
+    for head in [
+        "pub fn begin_battle(", "fn colour_battle(", "fn finish_battle_befriend(", "pub fn settle_befriend(", "pub fn settle_part(",
+        "pub fn gain_xp(", "fn grant_xp_and_loot(", "pub fn close_finished_battle(",
+    ] {
+        rust.extend(lines(body(BATTLE, head)));
+    }
     let mut blood = BTreeSet::new();
-    for file in ["prose", "folk", "talk", "roads", "doorstep"] {
+    for file in ["prose", "folk", "talk", "roads", "doorstep", "dialogue", "raising", "step", "engine", "choosing", "battle"] {
         blood.extend(lines(&std::fs::read_to_string(dir.join(file).with_extension("blood")).unwrap()));
     }
-    let apart: Vec<_> = rust.symmetric_difference(&blood).collect();
+    let mut apart: BTreeSet<_> = rust.symmetric_difference(&blood).map(String::as_str).collect();
+    // What nobody says, what was looked for in an old save, and what the two put together out
+    // of different pieces. The games of the corpus hear those last ones whole.
+    for known in [
+        "the last ending is unconditional", "validated graph target", "Owl Feather",
+        " _", "_ _", "_ grows to Lv. _. ", "_ grows to Lv. _. _.",
+    ] {
+        assert!(apart.remove(known), "no longer apart: {known}");
+    }
     assert!(apart.is_empty(), "said in one and not in the other: {apart:#?}");
     println!("{{\"lines_said_alike\":{}}}", rust.len());
 }

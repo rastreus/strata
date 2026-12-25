@@ -47,7 +47,7 @@ const run = () => next(u32());
 
 const SAME = 0xffffffff;
 const [SAVE, NEW, DICE, MOVES, CAST, WORDS, END] = [0, 1, 2, 3, 4, 5, 6];
-const [GRAPH, DECISIONS, MAP, MAPS, DEAL, TIES, SIGHT, ACT] = [7, 8, 9, 10, 11, 12, 13, 14];
+const [GRAPH, DECISIONS, MAP, MAPS, DEAL, TIES, SIGHT, ACT, PLAY] = [7, 8, 9, 10, 11, 12, 13, 14, 15];
 const asks = {
   [SAVE]: [["copy", (n) => blood.gate_copy(input, n, output, ROOM)], ["open", (n) => blood.gate_open(input, n, output, ROOM)]],
   [NEW]: [["new", (n, seed) => blood.gate_new(seed, output, ROOM)]],
@@ -62,6 +62,7 @@ const asks = {
   [DEAL]: [["deal", (n, seed) => blood.gate_deal(seed, output, ROOM)]],
   [TIES]: [["ties", n => blood.gate_ties(input, n, output, ROOM)]],
   [SIGHT]: [["sight", n => blood.gate_sight(input, n, output, ROOM)]],
+  [PLAY]: [["play", n => blood.gate_play(input, n, output, ROOM)]],
   [ACT]: [["act", n => blood.gate_act(input, n, output, ROOM)]],
 };
 // Reading the files is work for the desk. Everything else is what a console would do.
@@ -71,6 +72,18 @@ const HEAP = 2 << 20;
 // The buffers here, and the shadow stack that comes with every wasm.
 const NOT_THE_CORE = 2 * ROOM + (1 << 20);
 const JSON_ERROR = "invalid save json: ";
+
+// `tests/answers.rs` and `tests/doorstep.rs` have these: what the first act may not say.
+const WITHHELD = {
+  "the shore keeps its answers": [
+    "mola", "the sleeper", "too deeply", "sleeps too hard", "out of tune", "deep asleep", "wake her", "waking chord", "quiet rim",
+  ],
+  "the crossing keeps its secrets": ["collection", "mola", "chime", "sleep", "wake", "ending", "rim", "roundel"],
+};
+/** Every line, name and answer Blood shows in a case. */
+const shown = said => said.toString().split("\n").filter((l, i) => l && i % 2).map(l => JSON.parse(l).dialogue).filter(Boolean)
+  .flatMap(d => [d.speaker, ...d.lines, ...d.choices.map(c => c.label)]);
+let kept = 0;
 
 const tally = {};
 const verdicts = {};
@@ -109,6 +122,12 @@ for (;;) {
     }
     let same = !trap && did === ok;
     if (same && ok) same = got.equals(want);
+    if (same && WITHHELD[label]) {
+      for (const l of shown(got)) {
+        kept++;
+        for (const secret of WITHHELD[label]) assert.ok(!l.toLowerCase().includes(secret), `${label}: ${l}`);
+      }
+    }
     if (same && kind === NEW && seed < 200n) marks += JSON.parse(got).run.marks.length;
     // One of the parser's, or one of the maps', or an act's.
     if (same && !ok && (kind === GRAPH || kind === MAP)) same = got.equals(want);
@@ -129,6 +148,10 @@ for (;;) {
       let at = 0;
       while (at < g.length && g[at] === w[at]) at++;
       const near = s => s.slice(Math.max(0, at - 60), at + 60);
+      if (kind === PLAY) {
+        const step = g.slice(0, at).split("\n").length - 1 >> 1;
+        console.error(`after ${raw.toString().split("\0")[0].split("\n").slice(0, step + 1).join(" ")}`);
+      }
       console.error(`${label}, ${name}: Blood ${did ? "took" : "refused"}, Rust ${ok ? "took" : "refused"}\n  Blood ${near(g)}\n  Rust  ${near(w)}\n  of ${raw.toString().slice(0, 300)}`);
     }
     if (trap) throw new Error(`a trap: ${trap}`);
@@ -142,4 +165,4 @@ assert.deepEqual(tally, told.of, "every case that was sent came");
 assert.ok(held <= HEAP, `the core holds ${held} bytes, over ${HEAP}`);
 if (marks) assert.equal(marks, 8787, "the marks of seeds 0 to 199");
 const grown = settled ? blood.memory.buffer.byteLength - settled : 0;
-console.log(JSON.stringify({ cases, of: tally, opened: verdicts, marks, tied: told.tied, rust_fell: told.fell, heap: held, grown }));
+console.log(JSON.stringify({ cases, of: tally, opened: verdicts, marks, tied: told.tied, rust_fell: told.fell, play: told.play, kept, heap: held, grown }));
