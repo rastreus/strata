@@ -425,7 +425,7 @@ says that things belong together and not what they mean.
 **Built 2026-12-24.** The shape settles, on the stair, for everyone.
 
 - **The gathering (decision 13).** Six `@gather` lines in `threads.graph` draw twenty-one of the
-  fifty-three threads together under a line of their own, and only when the player is in
+  fifty-nine threads there were then together under a line of their own, and only when the player is in
   Act III: held up from underneath (floor, giant, hill_turn, two_mittens, kettle_stone);
   growing from the other side (roots, draught, fruit); a light that turns up elsewhere
   (star, warm_loaf, shy_lights, plain_wing); what is not heard is not lost (bell,

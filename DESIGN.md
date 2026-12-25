@@ -165,7 +165,9 @@ that in its own way:
 - **Every question kept has an answer in this journey.** The seed deals the oddities, so
   a thread is held only where the seed has also dealt a way to tie it. Something odd
   with no answer may still stand in the country. The Journal does not take it up. An
-  answer is something found, and it need not be an explanation.
+  answer is something found, and it need not be an explanation. It is found where the
+  thread is tied: the scene shows what the Journal keeps. One answer ties one thread, and
+  now and then two.
 - **The spine can be asked about. The ribs are noticed.** Directions still follow the
   parcel in hand, and the player always has one next thing to do. Nobody gives
   directions to a wonder.
@@ -217,7 +219,8 @@ the countries, so the four roads stay free.
   ones answer each other.
 - **It is measured.** What a journey asks, and how often a thread is touched, is counted by
   act over the same routes each time. Neither falls from one act to the next. Raise the
-  later acts before thinning the first.
+  later acts before thinning the first. An answer counts once, however many threads it
+  touches, and a fork whose ways do not differ is no decision.
 - **The score already does this.** Few, uneven notes at first, five even ones by four chimes. The
   country thickens on the same clock as the music.
 
