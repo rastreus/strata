@@ -708,3 +708,60 @@ final saves match byte for byte. So do the walk, both matrices and thread
 reports, marks for seeds 0–199, typed play and `tests/journey.json`. Seed 42 still
 wins in 1,126 turns over 12 beats. Both matrices reach all five endings. The 67
 web rest views, both Blood comparisons and the older saves hold.
+
+### 14. The Playdate shell (24 December 2026)
+
+Decisions 17–19 remain marked as Russell's. Work proceeded on the recommended
+Rust-shell route (`thumbv7em-none-eabihf` plus a short C shim over
+`strata_core::seam`) with zero changes to the game. Earlier jobs 633 and 634
+stopped on session bookkeeping; `b479942` (633), `a1d9f88` (634) and 634's
+uncommitted slice-3 files were kept and finished here.
+
+1. **Toolchain (`b479942`).** Active SDK 3.1.2 at `~/Developer/PlaydateSDK`
+   (2.6.2 beside it). Native arm64 `/opt/homebrew/bin/arm-none-eabi-gcc` (GCC
+   16.2.0, binutils 2.47) with newlib target archives from the existing
+   9-2019-q4-major tree (`NEWLIB` overrides). SDK 3.1.2 `pdc` packs both GNU
+   ld (125 B) and `rust-lld` (127 B) outputs of `playdate/proof.sh`.
+2. **The picture (`a1d9f88`).** `playdate/` crate sharing
+   `perf/playdate/src/picture.rs`. In Playdate Simulator 3.1.2 on an Apple M3
+   Max, 213 pictures through the SDK frame buffer took 0.206 ms at the median
+   and 2.577 ms at worst (host speed, not console speed). All 2,658,240 bytes
+   match the Unicorn Arm frame dump; median 8 pixels and max 296 differ from the
+   web at 400×240. Unicorn remains at 24.7 / 47.4 ms modelled at two cycles per
+   instruction (44 of 213 within 20 ms).
+3. **Play.** `playdate/src/game.rs` and `playdate/src/land.rs` boot to the
+   title, play the Doorstep opening (D-pad movement and quarter-turns, A reach,
+   B read-only Journal/Company/Bestiary, free crank head turning with 4-frame
+   settle, crank page turning, Still mode, system-menu Save), and save/restore
+   JSON in the browser save's own format via Playdate's filesystem API. The
+   isolated `smoke` bundle ran 77 scripted frames in Simulator 3.1.2 and wrote
+   a 3,512-byte `journey.json` matching `web/strata.wasm` byte for byte after
+   the first 35 commands of `tests/journey.json`, with screen changes verified
+   across title, walk, turn, battle, crank page turns, head turn, and settle.
+4. **The device build.** `sh playdate/build.sh device` builds `no_std` for
+   `thumbv7em-none-eabihf` (`playdate/src/sys.rs` allocator and panic handler)
+   and packs `target/playdate/device/Strata.pdx`: `pdex.elf` is 4,068,616 B
+   (921,624 B `.text`, 2,989,816 B `.data`, 157,176 B `.bss`); `pdex.bin` is
+   885,838 B (895,954 B `.pdx` total). Largest `.stack_sizes` frame is 1,704 B
+   (2,000 B budget met; `draw_figures` is 1,048 B). 66 `MOVW`/`MOVT` pairs
+   remain in `pdex.elf` from `core`/`alloc`/`itoa`/`serde_json`; `pdc` packs
+   without error, and hardware execution is untested with no console here.
+5. **Integration.** `AGENTS.md` gains the working Playdate facts and pointers.
+   `skills/blood/SKILL.md` and `skills/blood-anything/SKILL.md` gain the
+   `kubukoz/playdate-blood` record (559/568 C API functions as Blood services,
+   Bloodstream, flat `@repr(C)` contract, stack discipline, `retarget.awk`
+   pipeline, Blood 0.0.22 + SDK 3.1.2, Bad Blood, Kit Langton) and Strata's
+   settled route answer, linking to `PLAYDATE.md` as canonical.
+
+**What stayed.** Zero changes vs `e48a4e2` across `crates/`, `web/`,
+`index.html`, `bestiary/`, `country/`, `pieces.js`, `dex.js`, `blood/`,
+`tests/`, `README.md`, `llms.txt`, and `llms-full.txt`. Cargo (153 passed),
+Node/Chrome (234 passed after serial retry of timing tests; all 67 rest views
+pixel-exact), seed 42 (1,126 turns, 12 beats, victory), both matrices (all five
+endings), and Blood 0.0.22 (544 tile and 258,404 path cases) all pass.
+
+**Still open.** No Playdate console run, so the real hardware picture cost,
+`MOVW`/`MOVT` loading, and dither crawl remain unmeasured. Play stops at the
+Doorstep preview; later maps, font glyphs, and sound cues remain. Adding
+`playdate/src/` to `crates/strata-core/tests/seam.rs` awaits a core-touching
+phase.

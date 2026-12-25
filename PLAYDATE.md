@@ -313,3 +313,74 @@ The Apple M3 Max took 0.206 ms at the median and 2.577 ms at worst for
 213 pictures through the SDK frame buffer. Every byte matched the Arm
 probe. See [the ledger](perf/LEDGER.md) for the bounds of the clock.
 The host draws much faster. This leaves the hardware question open.
+
+### Play
+
+`sh playdate/build.sh sim` builds the playable opening bundle at
+`target/playdate/sim/Strata.pdx`. `playdate/src/game.rs` and
+`playdate/src/land.rs` reach the core through `strata_core::seam` alone.
+The shell implements the mapping above:
+
+- **Title:** `Continue` (when `journey.json` exists) and `Begin`.
+- **Country (Doorstep):** Up and Down step ahead and back, Left and Right
+  turn a quarter, A reaches ahead, B opens the book (Journal, Company,
+  Bestiary) without sending a command to the core, and the crank turns the
+  head freely with a 4-frame settle back to the nearest cardinal (suppressed
+  when `Still` is checked, initialized from `getReduceFlashing()`).
+- **Dialogue and battle:** D-pad moves through choices (four per page in
+  dialogue) or battle actions (`Speak` and `Flee` when legal), A confirms,
+  B goes back.
+- **Book:** Left, Right, or crank turns of ±45° switch between Journal,
+  Company and Bestiary; Up, Down and A cycle entries; B returns.
+- **System menu:** `Save` and `Still`.
+- **Saves:** atomic JSON write (`new.tmp` renamed to `journey.json`) and
+  read (`kFileReadData`) in the browser save's own format, auto-saved when
+  the map changes, a beat advances, or a battle ends.
+
+`sh playdate/build.sh smoke` builds an isolated bundle (`com.rastreus.strata.smoke`)
+with `playdate/smoke.h` driving 77 scripted frames through title, the crossing,
+movement and turns, Lophius Geode's conversation, the Hippocampus Fern battle
+(befriend), the book pages via crank, free crank head turning and settle, and a
+manual save. In Playdate Simulator 3.1.2 (with `ShowPerfWarning=0` in
+`~/Library/Preferences/com.panic.Playdate Simulator.ini` to clear the first-run
+speed-tip modal), it captured 77 frames (`screens.bin`, 960,960 bytes) and wrote
+`saved.json`. `node playdate/check.mjs` verified that all 3,512 bytes match
+`web/strata.wasm` after the first 35 commands of `tests/journey.json` and that
+screen transitions occurred across title/dialogue, walk, turn, battle, crank
+page turns, free crank head turn, and settle.
+
+`playdate/src/game.rs` and `playdate/src/land.rs` are not yet added to
+`crates/strata-core/tests/seam.rs` because core files were held unchanged in
+this phase. Still missing: maps beyond the Doorstep (art tables stop at the
+opening), the four glyphs absent from Roobert 10 Bold (substituted with `-`,
+`x`, `.`, `>` for now), sound cues, and hardware verification of the crank
+and dither crawl.
+
+### The device build
+
+`sh playdate/build.sh device` builds `libstrata_playdate.a` for
+`thumbv7em-none-eabihf` (`no_std` with `playdate/src/sys.rs` routing the
+global allocator to `playdate->system->realloc`, handling >8-byte alignment,
+and routing panics to `playdate->system->error`), links it with `playdate/shim.c`
+through `playdate/link.sh`, and packs `target/playdate/device/Strata.pdx` with
+SDK 3.1.2 `pdc`.
+
+- `pdex.elf`: `.text` 921,624 B, `.data` 2,989,816 B (includes 2,989,112 B
+  `opening.bin`), `.bss` 157,176 B, total 4,068,616 B.
+- `Strata.pdx`: `pdex.bin` 885,838 B (`Playdate PDX\0\0\0\0`),
+  `Roobert-10-Bold.pft` 9,990 B, `pdxinfo` 126 B, 895,954 B total.
+- `.stack_sizes` (572 entries): largest single function is 1,704 B
+  (`serde_json` `GameState` deserialize visitor; budget 2,000 B met). In
+  `playdate/`, the largest are `draw_figures` (1,048 B), `update` (952 B),
+  `Game::refresh` (776 B), and `load` (744 B).
+- Relocations in `pdex.elf`: 14,035 `R_ARM_ABS32`, 8,069 `R_ARM_THM_CALL`,
+  2,015 `R_ARM_NONE`, 613 `R_ARM_PREL31`, 112 `R_ARM_THM_JUMP24`, and 66
+  `R_ARM_THM_MOVW_ABS_NC` / `R_ARM_THM_MOVT_ABS` pairs referencing `core`,
+  `alloc`, `itoa`, and `serde_json` symbols (`rustc` warns that `no-movt` is
+  an unknown/unstable `-Ctarget-feature` flag). SDK 3.1.2 `pdc` packs the ELF
+  without error, and `ld` emits the expected RWX LOAD segment and missing
+  `.note.GNU-stack` warnings.
+
+There is no Playdate console here to run `pdex.bin`. Hardware execution of the
+device bundle—including the 66 `MOVW`/`MOVT` relocation pairs, `pdex.bin` load
+and heap headroom, frame rate, and screen crawl—remains untested.

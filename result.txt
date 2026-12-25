@@ -1,72 +1,98 @@
-Phase 13 — Ten budgets of eleven
-24 December 2026 · main · from 51f7a95 · not pushed
+Phase 14 — The Playdate shell (opening, device cartridge, integration)
+24 December 2026 · main · from e48a4e2 · not pushed
 
-Both stack limits hold. All 4,315 turns fit. The slowest picture still takes
-47.4 ms against 20. These are instructions counted in Unicorn on a Cortex-M7
-build, figured at 168 MHz and two cycles an instruction. No console was timed.
+Strata boots and plays its shore opening in the Playdate 3.1.2 Simulator,
+writes the browser’s own JSON save through the Playdate filesystem API, and
+packs a device cartridge for thumbv7em-none-eabihf. The game itself did not
+change. Decisions 17–19 remain marked as Russell’s; work proceeded on the
+recommended Rust-shell route.
 
 
 WHAT LANDED
 
-69e25db  Less stack to sort threads and open saves.
-4863ed8  Fewer samples and lookups to draw the same picture.
-d2d4cf2  Ask the graph who beckons without working out everybody’s news.
-57fc04a  Share unchanged collections with the view until a write.
-33d7952  Index the Journal and the threads by the hubs they read.
-c5dee1a  Plant marks in the same order with a bit to each site.
-         Then this report, the last measures and the phase in PLAN.md.
+b479942  (job 633) Prove the native Arm toolchain and SDK 3.1.2 packer on a
+         C entry (playdate/link.sh, playdate/proof.sh, PLAYDATE.md).
+a1d9f88  (job 634) Draw the shore and measure all 213 pictures in the Playdate
+         Simulator (playdate/ crate, bench mode, report.py, perf/LEDGER.md,
+         PLAYDATE.md, target-arch guard on vsqrt in perf/playdate/src/picture.rs).
+8aa8e51  Play the shore opening in the Playdate Simulator with input and JSON
+         saves (D-pad, A, B, crank head turning + settle, crank page turning,
+         Still mode, system-menu Save, smoke.h and check.mjs).
+09c62ff  Build and pack the Playdate device cartridge for thumbv7em-none-eabihf
+         (no_std sys.rs allocator and panic handler, device mode in build.sh).
+d52dc53  Record Playdate toolchain, shell route and playdate-blood facts for
+         agents (AGENTS.md, skills/blood/SKILL.md, skills/blood-anything/SKILL.md).
+         Then this report and the phase record in PLAYDATE.md, perf/LEDGER.md
+         and PLAN.md.
+
+Kept from the stopped jobs: b479942 (633) and a1d9f88 (634) stand unchanged as
+the slice 1 and slice 2 evidence (slice 2 was not re-measured). 634’s
+uncommitted slice 3 work (playdate/src/game.rs, land.rs, lib.rs, shim.c,
+art.mjs, build.sh, smoke.h, check.mjs and perf/playdate/scenes.mjs) was sound
+and seam-pure, so it was kept verbatim with five added screen-change assertions
+in playdate/check.mjs (battle, crank page turns, crank head turn, settle).
 
 
 WHAT WAS CHECKED
 
-Against 51f7a95    76,550 Wasm views and their events over 18 journeys, the same
-                   bytes. The 18 traces, summaries and final saves match too.
-CLI                209 more byte comparisons. The walk, both matrices and both
-                   thread reports, seeds 0 to 199 for the marks, four typed runs.
-Seed 42            1,126 turns, 12 beats, victory. Both matrices reach all five
-                   endings. tests/journey.json is unchanged.
-Cargo              153 passed, including two new comparisons. Old saves open.
-Node               234 passed, none skipped. The 67 rest views are pixel-exact.
-Chrome             The three pages seen under /strata/ on desktop and phone,
-                   light and dark. No overflow or console errors. The theme
-                   persists and reduced motion holds still.
-Blood 0.0.22       Tests, check and lint. All 544 tile and 258,404 path cases
-                   match Rust.
-Console profile    All 213 frame buffers match phase 12 byte for byte. Its small
-                   differences from the web remain. The console build ends on
-                   the browser’s own save.
-Wasm               850,617 bytes, up 8,061. A clean build matches the copy
-                   checked in. The browser step measured 11.4 µs against 23.4
-                   in the control on this host.
+Zero changes       git diff --stat e48a4e2 is empty across crates/, web/,
+                   index.html, bestiary/, country/, pieces.js, dex.js, blood/,
+                   tests/, README.md, llms.txt, llms-full.txt, views/, blink.js,
+                   theme.js and webmcp.js.
+Toolchain proof    sh playdate/proof.sh: 63 B text, 5 B BSS, 125 B pdex.bin
+                   (arm64 /opt/homebrew/bin/arm-none-eabi-gcc 16.2.0, binutils
+                   2.47, newlib 9-2019-q4-major, SDK 3.1.2 pdc).
+Simulator smoke    target/playdate/smoke/Strata.pdx ran 77 scripted frames in
+                   Playdate Simulator 3.1.2 (ShowPerfWarning=0 in Simulator ini
+                   cleared the first-run modal), writing 960,960 B screens.bin
+                   and 3,512 B journey.json. node playdate/check.mjs passed:
+                   all 3,512 save bytes match web/strata.wasm after the first 35
+                   commands of tests/journey.json, and screens differ across
+                   title/dialogue, walk, turn, battle, crank page turns, free
+                   crank head turn, and settle.
+Device build       sh playdate/build.sh device produced
+                   target/playdate/device/Strata.pdx: pdex.bin 885,838 B (total
+                   bundle 895,954 B). pdex.elf is 921,624 B .text, 2,989,816 B
+                   .data (incl. 2,989,112 B opening.bin) and 157,176 B .bss
+                   (4,068,616 B total). Largest .stack_sizes frame is 1,704 B
+                   (GameState deserialize visitor; 2,000 B budget met). Largest
+                   in playdate/ is draw_figures (1,048 B). 66 MOVW/MOVT pairs
+                   remain from core/alloc/itoa/serde_json; pdc packs cleanly.
+Public sealing     Sealing grep on AGENTS.md and skills/ diffs was clean.
+Seed 42            1,126 turns, 12 beats, victory.
+Matrices           --matrix 42 7 1234 and --heed both reach all five endings.
+Cargo              153 passed across 21 suites (--locked).
+Blood 0.0.22       6 tests passed, check ok, 0 lint findings; all 544 tile and
+                   258,404 path cases match Rust.
+Node / Chrome      234 tests total, all passing (230 in the initial parallel
+                   run; depth.test.js, eye.test.js and sound.test.js passed all
+                   56 tests serially on retry). All 67 rest views pixel-exact.
+Screenshots        Desktop (1440) and phone (390) views of play, bestiary and
+                   country inspected in light and dark themes; no overflow or
+                   visual regressions.
 
-Earlier runs under load missed timing checks for sound, battle and movement.
-The same motion check also failed on 51f7a95 under load. The affected files
-passed serially. The last full run was serial, with Chrome, no failures and
-no skips. No reference was recorded.
 
+WHAT THE PICTURE COSTS
 
-WHAT FITS
+Simulator 3.1.2 (a1d9f88, Apple M3 Max, native release dylib, host wall time):
+  At rest    71 pictures   0.218 ms median   0.500 ms max
+  In a step  71 pictures   0.207 ms median   0.581 ms max
+  In a turn  71 pictures   0.200 ms median   2.577 ms max
+  All       213 pictures   0.206 ms median   2.577 ms max
 
-                              budget        phase 12        phase 13
-Core stack                   6,144 B           7,680           5,520
-One function                 2,000 B           4,144           1,720
-Picture, median / worst        20 ms     32.1 / 68.9     24.7 / 47.4   MISSED
-Turn, median / worst            5 ms      0.8 / 30.8      0.3 / 4.16
-Step allocations                  64             443              55
-Step bytes                  16,384 B          31,696           6,448
-Journey heap                65,536 B          84,560          63,144
-Core heap                2,097,152 B       1,050,568         995,928
-Pictures kept            8,388,608 B       6,137,186       6,137,186
-Saving                        100 ms            5.63            5.63
-Starting                    1,000 ms          163.52          155.43
-
-The control repeated phase 12. See perf/LEDGER.md for every cut and PLAN.md
-for the count of shared memory. Of the 213 pictures, 44 fit, up from none.
-Even taking every creature out of the count leaves a worst of 37.4 ms.
+All 2,658,240 bytes match the Unicorn Arm frame dump; against the web at
+400x240 the median difference is 8 pixels and the worst 296. Host wall time
+does not answer the console frame-rate question. In Unicorn (phase 13, 168 MHz,
+two cycles per instruction) 10 of 11 budgets pass and the picture misses 20 ms
+at 24.7 / 47.4 ms (44 of 213 fit).
 
 
 NOT DONE
 
-No change to play, the budgets or the browser’s way of drawing. No shell,
-.pdx or hardware run. The shell route, the frame rate and the crank remain
-Russell’s decisions. Only debt 7 moved, recorded in PLAYDATE.md.
+No Playdate console run: real hardware frame rate, pdex.bin loading (including
+the 66 MOVW/MOVT relocation pairs), heap headroom, crank feel and dither crawl
+remain untested. The playable shell covers the Doorstep opening only; later
+maps, the four missing glyphs in Roobert 10 Bold (ASCII-substituted for now)
+and sound cues are not built. playdate/src/game.rs and land.rs are not yet
+listed in crates/strata-core/tests/seam.rs because core files were held
+unchanged. Nothing was pushed.

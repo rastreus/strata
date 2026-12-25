@@ -175,3 +175,22 @@ with the bench build and playdate/report.py in [PLAYDATE.md](../PLAYDATE.md).
 
 The separate Unicorn run repeated phase 13 (24.7 / 47.4 ms modelled at two
 cycles per instruction, 44 within 20 ms). There is no device timing.
+
+#### Phase 14 · Device build (static, no hardware timing)
+
+`sh playdate/build.sh device`, SDK 3.1.2, arm64 GCC 16.2.0 / binutils 2.47
+with newlib 9-2019-q4-major archives, Rust 1.100.0 `thumbv7em-none-eabihf`:
+
+| Artifact / metric | Value |
+| --- | ---: |
+| `pdex.elf` `.text` | 921,624 B |
+| `pdex.elf` `.data` | 2,989,816 B (incl. 2,989,112 B `opening.bin`) |
+| `pdex.elf` `.bss` | 157,176 B |
+| `pdex.elf` total | 4,068,616 B |
+| `Strata.pdx/pdex.bin` | 885,838 B |
+| `Strata.pdx` total | 895,954 B |
+| Largest `.stack_sizes` frame | 1,704 B (`GameState` deserialize; 2,000 B budget met) |
+| Largest `playdate/` frame | 1,048 B (`draw_figures`) |
+
+No Playdate hardware was used; these are static artifact and stack-frame
+sizes only, not runtime timings.
