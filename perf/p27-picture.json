@@ -1,0 +1,69 @@
+{
+  "scenes_poses_exact": 213,
+  "streamed_poses_exact": 213,
+  "maps_checked": 12,
+  "byte_diffs": 0,
+  "bit_diffs": 0,
+  "bytes_compared_each": 2658240,
+  "canvas_bytes": 158244,
+  "max_map_id": "grown",
+  "max_map_bytes": 6486348,
+  "blood_instructions": {
+    "median": 3330678,
+    "p99": 5612249,
+    "most": 6613046
+  },
+  "blood_median_ms_2cy": 39.65,
+  "blood_worst_ms_2cy": 78.73,
+  "blood_passes": {
+    "mix": {
+      "median": 13925,
+      "p99": 13925,
+      "most": 13925
+    },
+    "ground": {
+      "median": 746665,
+      "p99": 1283029,
+      "most": 1508248
+    },
+    "blocks": {
+      "median": 445712,
+      "p99": 896694,
+      "most": 1088006
+    },
+    "stands": {
+      "median": 635426,
+      "p99": 2297405,
+      "most": 2967690
+    },
+    "outline": {
+      "median": 668050,
+      "p99": 1947127,
+      "most": 2299063
+    },
+    "develop": {
+      "median": 216920,
+      "p99": 216924,
+      "most": 216924
+    },
+    "figures": {
+      "median": 177546,
+      "p99": 2768498,
+      "most": 3704699
+    }
+  },
+  "blood_land_draw_instructions": {
+    "median": 3396896,
+    "p99": 5670190,
+    "most": 6690824
+  },
+  "live_journey": 213,
+  "live_journey_same_as_reference": 210,
+  "live_sweep": 98,
+  "live_eye_furthest": 4.76837158203125e-07,
+  "live_instructions": {
+    "median": 4607262,
+    "p99": 7401667,
+    "most": 7545762
+  }
+}

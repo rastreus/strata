@@ -429,6 +429,50 @@ pub fn ground(mut c: Canvas, data: [u8]) {
         let wy = c.ey + c.fy * d - c.ry * s * half + PAD.to_f32()
         let ax = c.rx * s
         let ay = c.ry * s
+        // In an axial view one coordinate stays fixed. The pad covers
+        // the whole ray fan for an eye on the map. Guard both endpoints
+        // with an extra tile for accumulated rounding and unusual poses.
+        if (ax == 0.0 || ay == 0.0) && wx >= 1.0 && wy >= 1.0
+            && wx < (cols - 1).to_f32() && wy < (rows - 1).to_f32()
+            && wx + ax * 200.0 >= 1.0 && wy + ay * 200.0 >= 1.0
+            && wx + ax * 200.0 < (cols - 1).to_f32() && wy + ay * 200.0 < (rows - 1).to_f32() {
+            let horizontal = ay == 0.0
+            let fixed = if horizontal { wy } else { wx }
+            let pos = if horizontal { wx } else { wy }
+            let delta = if horizontal { ax } else { ay }
+            let base = if horizontal { fixed.to_u32() * cols.to_u32() } else { fixed.to_u32() }
+            let stride = if horizontal { 1u32 } else { cols.to_u32() }
+            let row = ((fixed * fine).to_i32() & last).to_u32()
+            let offset = if horizontal { row << shift } else { row }
+            let bits = if horizontal { 0u32 } else { shift }
+            let prev = 0xffff_ffffu32
+            let start = 0u32
+            for x in 0..WIDE {
+                let i = (from + x).to_u64()
+                c.deep[i] = d
+                let sample = (pos * fine).to_u32()
+                let cell = sample >> shift
+                if cell != prev {
+                    prev = cell
+                    let tile = base + cell * stride
+                    let fl = read_u16_le(data, floors + tile * 2).to_u32()
+                    start = read_u32_le(data, plots + fl * 4) + skip + offset
+                }
+                let ch = data[(start + ((sample & last.to_u32()) << bits)).to_u64()]
+                if ch == WATER {
+                    let px = if horizontal { pos } else { fixed }
+                    let py = if horizontal { fixed } else { pos }
+                    let t = c.tide0
+                    if d < 9.0 && c.tide1 != 0.0 {
+                        t += c.tide1 * sin_f32(clock + px * 1.7 + py * 8.3) * (0.7 + 0.3 * sin_f32(px * 5.1 - clock))
+                    }
+                    ch = round_i32(clamp_f32(t, 0.0, 16.0)).to_u8()
+                }
+                c.tone[i] = c.thin[(fade_base + ch.to_u32()).to_u64()]
+                pos += delta
+            }
+            continue
+        }
         let was: u32 = 0xffff_ffff
         let cells_off: u32 = 0
         for x in 0..WIDE {
@@ -642,21 +686,40 @@ fn lay(mut c: Canvas, data: [u8], cut_off: u32, depth: f32, x: f32, foot: f32, s
     let y1 = min_i32(HIGH.to_i32(), ceil_i32(foot - 0.5))
     let y0 = max_i32(ceil_i32(foot - tall - 0.5), 0)
     let step = scale * NEAR_STEP
+    // A rigid cut samples the same columns in every row. Keep the
+    // repeated f32 additions (multiplying by the column can round differently).
     let g_high_f = g_high.to_f32()
+    let edge = x - half
+    let lo = max_i32(ceil_i32(edge - 0.5), 0)
+    let hi = min_i32(WIDE.to_i32(), ceil_i32(edge + 2.0 * half - 0.5))
+    if lean == 0.0 {
+        if lo >= hi { return }
+        let u = (lo.to_f32() + 0.5 - edge) * k
+        for col in lo..hi {
+            c.fig_source[col.to_u64()] = max_f32(u, 0.0).to_u16()
+            u += k
+        }
+    }
     for y in y0..y1 {
         let vf = (foot - y.to_f32() - 0.5) * k
         let v = if vf < 0.0 { 0u32 } else { vf.to_u32() }
         if v >= g_high { continue }
-        let left = x - half + if lean != 0.0 { lean * (v.to_f32() / g_high_f) } else { 0.0 }
-        let x0 = max_i32(ceil_i32(left - 0.5), 0)
-        let x1 = min_i32(WIDE.to_i32(), ceil_i32(left + 2.0 * half - 0.5))
+        let x0 = lo
+        let x1 = hi
+        if lean != 0.0 {
+            let left = edge + lean * (v.to_f32() / g_high_f)
+            x0 = max_i32(ceil_i32(left - 0.5), 0)
+            x1 = min_i32(WIDE.to_i32(), ceil_i32(left + 2.0 * half - 0.5))
+            let u = (x0.to_f32() + 0.5 - left) * k
+            for col in x0..x1 {
+                c.fig_source[col.to_u64()] = max_f32(u, 0.0).to_u16()
+                u += k
+            }
+        }
         let src = v * g_wide
-        let u = (x0.to_f32() + 0.5 - left) * k
         let row_base = y.to_u32() * WIDE
         for col in x0..x1 {
-            let ui = if u < 0.0 { 0u32 } else { u.to_u32() }
-            let s = src + ui
-            u += k
+            let s = src + c.fig_source[col.to_u64()].to_u32()
             let t = data[(tones_off + s).to_u64()]
             if t == NONE { continue }
             let i = (row_base + col.to_u32()).to_u64()
@@ -907,8 +970,21 @@ pub fn develop(mut c: Canvas) {
 fn weight(data: [u8], bits_off: u32, n: u32, x0: u32, x1: u32, y0: u32, y1: u32) -> u32 {
     let stride_w = n >> 5
     if x1 == x0 + 1 && y1 == y0 + 1 {
-        let w = read_u32_le(data, bits_off + (y0 * stride_w + (x0 >> 5)) * 4)
-        return (w >> (31 - (x0 & 31))) & 1
+        let byte = bits_off + y0 * stride_w * 4 + ((x0 >> 3) ^ 3)
+        return (data[byte.to_u64()].to_u32() >> (7 - (x0 & 7))) & 1
+    }
+    // Most reduced samples fit inside a single word per row.
+    if (x0 >> 5) == ((x1 - 1) >> 5) {
+        let shift = 32 - (x1 - x0)
+        let start = bits_off + (y0 * stride_w + (x0 >> 5)) * 4
+        let sum = 0u32
+        for _ in y0..y1 {
+            let word = read_u32_le(data, start)
+            let sample = (word << (x0 & 31)) >> shift
+            sum += if shift >= 30 { (sample & 1) + (sample >> 1) } else { std.u32.popcount(sample) }
+            start += stride_w * 4
+        }
+        return sum
     }
     let sum: u32 = 0
     for y in y0..y1 {
@@ -958,30 +1034,40 @@ pub fn figures(mut c: Canvas, data: [u8]) {
         let depth_cut = depth - 0.05
         if sz_u >= n {
             for u in col0..col1 {
-                c.fig_source[(left + u).to_u64()] = (u.to_u32() * n / sz_u).to_u16()
+                // Little-endian words, most significant bit first.
+                let sx = u.to_u32() * n / sz_u
+                c.fig_source[(left + u).to_u64()] = (((sx >> 3) ^ 3) << 8 | (128 >> (sx & 7))).to_u16()
             }
             let px0 = (left + col0).to_u32()
             let px1 = (left + col1).to_u32()
-            for v in row0..row1 {
+            let v = row0
+            while v < row1 {
                 let row_w = (v.to_u32() * n / sz_u) * stride_w
                 let line = (top + v).to_u32()
                 let line_deep = (line >> 1) * WIDE
                 let line_frame = line.to_u64() * s
                 let b_row = ((line >> 1) & 3) * 4
+                // Both lines share depth and Bayer phase. If they also
+                // sample the same source row, test coverage just once.
+                let pair = (line & 1) == 0 && v + 1 < row1
+                    && ((v + 1).to_u32() * n / sz_u) * stride_w == row_w
+                v += if pair { 2 } else { 1 }
                 for px in px0..px1 {
                     let sx = c.fig_source[px.to_u64()].to_u32()
-                    let word_off = (row_w + (sx >> 5)) * 4
-                    let mask: u32 = 0x8000_0000 >> (sx & 31)
-                    if (read_u32_le(data, all_off + word_off) & mask) == 0 { continue }
+                    let byte = row_w * 4 + (sx >> 8)
+                    let mask = sx.to_u8()
+                    if (data[(all_off + byte).to_u64()] & mask) == 0 { continue }
                     if c.deep[(line_deep + (px >> 1)).to_u64()] < depth_cut { continue }
                     let bi = line_frame + (px >> 3).to_u64()
                     let bit: u8 = 0x80 >> (px & 7).to_u8()
-                    let dark = (read_u32_le(data, ink_off + word_off) & mask) != 0
+                    let dark = (data[(ink_off + byte).to_u64()] & mask) != 0
                         && (!faint || BAYER[(b_row + ((px >> 1) & 3)).to_u64()] < 10)
                     if dark {
                         c.frame[bi] = c.frame[bi] & (bit ^ 0xff)
+                        if pair { c.frame[bi + s] = c.frame[bi + s] & (bit ^ 0xff) }
                     } else {
                         c.frame[bi] = c.frame[bi] | bit
+                        if pair { c.frame[bi + s] = c.frame[bi + s] | bit }
                     }
                 }
             }

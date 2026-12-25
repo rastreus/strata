@@ -579,3 +579,30 @@ separate evidence kind) measured 32.188 min / 55.978 med / 97.662 worst ms over
 for JavaScript, and `pictures` misses because `web/strata-country.js` keeps
 uncompressed `Float32Array` cuts and `Uint16Array` summed-area creature views
 (`PLAYDATE.md` Risk #2).
+
+## Phase 27 · The three misses
+
+### The moving frame
+
+[Unicorn, 213 poses](p27-picture.json), 168 MHz at two cycles an instruction.
+The parent took 44.80 ms median and 99.25 worst. Caching cut columns and
+reading individual figure bits brought that to 44.39 / 95.03 with a trial
+ground and outline that cost more. Dropped those two changes. On axial
+rays only one coordinate moves. A rigid cut needs one run of column
+indices. Two lines of a magnified figure can share a coverage test when
+they share depth, Bayer phase and source row. Most reduced samples fit
+one word across. The same 2,658,240 bytes in each comparison, now
+**39.65 / 78.73 ms**. Still over 20. Ground, stands and outline alone
+have medians of 746,665, 635,426 and 668,050 instructions against
+1,680,000 for the entire frame. No change to the canvas or map format.
+
+The phase 22 console record remains 55.978 / 97.662 ms. PDU1-Y011515
+enumerated over USB but macOS blocked the profile harness at directory
+creation on the mounted disk. A paired control and candidate on the
+console are still owed.
+
+### Browser runs
+
+| Run | Native | Wasm B | gzip B | Wasm build s | CLI build s | Walk ms | Turns | Matrix s | Heed s | ns/step | Isolated Blood | Opening B |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
+| [p27-control](p27-control.json) | release | 1400904 | 336968 | 2.948 | 10.287 | 8.935 | 1126 | 0.130 | 0.133 | 528.9 (525.8 + 14 µs) | browser step 6.9 µs, opening 18 | 1455 → 156 |

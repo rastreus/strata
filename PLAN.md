@@ -1887,3 +1887,17 @@ Blood arc. Still open outside this phase:
 4. Russell's Decisions **18** (moving frame rate / picture budget miss on
    Playdate, plus WASM `journey` and `pictures` misses recorded here) and
    **19** (crank uses).
+
+## Phase 27 · The three misses
+
+25 December 2026, from `eb31104`, for Decision 18. The same eleven limits
+on each build. [The measures](perf/LEDGER.md#phase-27--the-three-misses)
+and [the shared table](perf/p27-budgets.json).
+
+*Playdate frame, 20 ms — missed.* Reuse columns in rigid cuts, sample one
+axis on straight views, share coverage across equal figure rows and read
+narrow samples directly. All 213 poses match twice. Unicorn at two cycles
+an instruction went from 44.80 / 99.25 ms median / worst to 39.65 / 78.73.
+Ground, stands and outline still take most of the frame. The last physical
+measure is phase 22's 55.978 / 97.662. The Mac saw PDU1-Y011515 but stalled
+creating the profiler directory. A console comparison is owed.
