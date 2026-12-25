@@ -631,3 +631,47 @@ the post-battle Doorstep (`12-resumed.png`, 36,960 ink px, sha256
    back to the nearest cardinal on the real crank.
 2. **Dither crawl on the real screen** — how the fixed ordered screen reads
    during turns and glides on the reflective LCD at ~16–27 fps.
+
+## Phase 16 · Slice 1 — The launcher card
+
+Runtime-independent 1-bit launcher art generated deterministically by
+`playdate/card.mjs` (pure Node, zero packages, zero browser/font dependency)
+and wired into `playdate/pdxinfo` (`imagePath=launcher`) and `playdate/build.sh`
+(all non-`bench` builds: `sim`, `smoke`, `device`, `measure`).
+
+Adapts the `rastreus.com` OG share card (`../rastreus.github.io/og-image.mjs`):
+one centred stack — `Strata` (Cormorant Garamond Medium, SIL OFL), `rastreus.com`
+(Cormorant Garamond Medium Italic) at the exact same ink width beneath it, Mola
+Strata asleep (eye shut, pixels read from `avatar.svg`) in a circular medallion
+below, and the four chime layers in 4×4 Bayer dither (`[2, 5, 8, 13]` of 16)
+under all, with the four right-edge chime bars in solid ink inside a 1-block
+paper halo. No other words.
+
+| Source PNG (`node playdate/card.mjs`) | Size | Dimensions | Packed `.pdx` asset (`pdc`) | Packed size |
+| --- | ---: | --- | --- | ---: |
+| `launcher/card.png` | 1,741 B | 350×155 | `launcher/card.pdi` | 1,341 B |
+| `launcher/launchImage.png` | 2,467 B | 400×240 | `launcher/launchImage.pdi` | 1,839 B |
+| `launcher/icon.png` | 228 B | 32×32 | `launcher/icon.pdi` | 175 B |
+| **Total launcher art** | **4,436 B** | — | — | **3,355 B** |
+
+Device `Strata.pdx` contents: `pdex.bin` 881,485 B (unchanged from phase 15),
+`Roobert-10-Bold.pft` 9,990 B, `pdxinfo` 145 B, `launcher/{card,icon,launchImage}.pdi`
+3,355 B (894,975 B total).
+
+- **Hardware launcher verification (`PDU1-Y011515`, OS 3.1.2):** Installed to
+  `/Games/Strata.pdx` with `._*` AppleDouble files removed. Serial `screen`
+  captured the live `SIDELOADED` launcher card (`target/playdate/hw-card/launcher-0.png`,
+  46,799 ink px, sha256 `3f00daac1a90e9f7`): `Strata`, italic `rastreus.com` at
+  equal width, Mola Strata asleep in the medallion, four Bayer layers, and the
+  four right-edge chime bars rendered sharply in 1-bit. Launching via `pdutil run`
+  booted cleanly with no `crashed=1` flag (`target/playdate/hw-card/booted.png`,
+  5,445 ink px, sha256 `c62cc20541888192`, `Continue` title screen; OS `stats`:
+  `mem alloced` 921,244 B, `mem reserved` 5,040,512 B, `mem total` 16,416,308 B).
+- **Simulator launcher verification:** `sh playdate/build.sh sim` packed the
+  identical `launcher/{card,icon,launchImage}.pdi` assets (3,355 B) into
+  `target/playdate/sim/Strata.pdx`, copied to `~/Developer/PlaydateSDK/Disk/Games/`
+  and launched in Simulator 3.1.2 (note: headless `screencapture` is blocked by
+  macOS Screen Recording permission and `osascript` System Events timed out in
+  this session, so no Simulator launcher PNG was captured; Simulator copy was
+  removed cleanly afterward and Simulator closed so it does not hold the USB
+  serial port).

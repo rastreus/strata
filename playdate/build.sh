@@ -17,6 +17,7 @@ if [ "$mode" = bench ]; then
     features=bench
 else
     node perf/playdate/scenes.mjs web/strata.wasm tests/journey.json "$out" opening
+    node playdate/card.mjs "$src"
     cp "$sdk"/Resources/Fonts/Roobert/Roobert-10-Bold.fnt "$sdk"/Resources/Fonts/Roobert/Roobert-10-Bold-table-*.png "$src/"
     features=default
     set --

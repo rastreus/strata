@@ -3,3 +3,4 @@ author=Russell Dillin
 bundleID=com.rastreus.strata
 version=0.1
 buildNumber=1
+imagePath=launcher

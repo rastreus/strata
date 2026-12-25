@@ -239,3 +239,12 @@ Static `Strata.pdx` after `-Zbuild-std=core,alloc`, `-fp64,-d32` and the
 `store()` fix: `pdex.elf` `.text` 913,936 B, `.data` 2,989,816 B,
 `.bss` 157,176 B (4,060,928 B total); `pdex.bin` 881,485 B; largest
 `.stack_sizes` frame 1,704 B (600 entries).
+
+### Phase 16 · Slice 1 — Launcher card (static bundle, 24 December 2026)
+
+Added runtime-independent 1-bit launcher assets (`playdate/card.mjs`,
+`imagePath=launcher` in `playdate/pdxinfo`): `launcher/card.pdi` 1,341 B
+(350×155), `launcher/launchImage.pdi` 1,839 B (400×240), `launcher/icon.pdi`
+175 B (32×32); 3,355 B total packed (4,436 B source PNGs). `pdex.bin` unchanged
+at 881,485 B; `pdxinfo` 145 B; `Roobert-10-Bold.pft` 9,990 B; device
+`Strata.pdx` total 894,975 B.
