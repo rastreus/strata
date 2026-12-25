@@ -77,6 +77,8 @@ pub struct Canvas {
     pub thin: [u8; 128]
     pub faces: [u8; 512]
     pub frame: [u8; 12480]
+    /// A scratch row: for a stand, the column of its cut that each column of the canvas shows; for a
+    /// figure up close, the byte of its row and the bit of that byte, for each column of the frame.
     pub fig_source: [u16; 400]
     pub fig_edges: [u8; 129]
     pub barks: [u8; 32]
@@ -351,6 +353,16 @@ pub fn mix(mut c: Canvas) {
     }
 }
 
+/// How dark the water is at a place, as it moves.
+@inline(always)
+fn tide(c: Canvas, clock: f32, d: f32, x: f32, y: f32) -> u8 {
+    let t = c.tide0
+    if d < 9.0 && c.tide1 != 0.0 {
+        t += c.tide1 * sin_f32(clock + x * 1.7 + y * 8.3) * (0.7 + 0.3 * sin_f32(x * 5.1 - clock))
+    }
+    round_i32(clamp_f32(t, 0.0, 16.0)).to_u8()
+}
+
 pub fn ground(mut c: Canvas, data: [u8]) {
     for i in 0..CELLS {
         c.kind[i] = 0
@@ -429,13 +441,15 @@ pub fn ground(mut c: Canvas, data: [u8]) {
         let wy = c.ey + c.fy * d - c.ry * s * half + PAD.to_f32()
         let ax = c.rx * s
         let ay = c.ry * s
-        // In an axial view one coordinate stays fixed. The pad covers
-        // the whole ray fan for an eye on the map. Guard both endpoints
-        // with an extra tile for accumulated rounding and unusual poses.
-        if (ax == 0.0 || ay == 0.0) && wx >= 1.0 && wy >= 1.0
-            && wx < (cols - 1).to_f32() && wy < (rows - 1).to_f32()
-            && wx + ax * 200.0 >= 1.0 && wy + ay * 200.0 >= 1.0
-            && wx + ax * 200.0 < (cols - 1).to_f32() && wy + ay * 200.0 < (rows - 1).to_f32() {
+        // The rays of a line end on a straight one, so what is on the map at both its ends is on it all
+        // along. A tile to spare covers what the additions round off. The pad has room for every ray of
+        // an eye on the map, and past it each cell is asked.
+        let ux = wx + ax * 200.0
+        let uy = wy + ay * 200.0
+        let within = min_f32(wx, ux) >= 1.0 && min_f32(wy, uy) >= 1.0
+            && max_f32(wx, ux) < (cols - 1).to_f32() && max_f32(wy, uy) < (rows - 1).to_f32()
+        // Looking straight along the map, one coordinate stays as it is
+        if within && (ax == 0.0 || ay == 0.0) {
             let horizontal = ay == 0.0
             let fixed = if horizontal { wy } else { wx }
             let pos = if horizontal { wx } else { wy }
@@ -460,13 +474,7 @@ pub fn ground(mut c: Canvas, data: [u8]) {
                 }
                 let ch = data[(start + ((sample & last.to_u32()) << bits)).to_u64()]
                 if ch == WATER {
-                    let px = if horizontal { pos } else { fixed }
-                    let py = if horizontal { fixed } else { pos }
-                    let t = c.tide0
-                    if d < 9.0 && c.tide1 != 0.0 {
-                        t += c.tide1 * sin_f32(clock + px * 1.7 + py * 8.3) * (0.7 + 0.3 * sin_f32(px * 5.1 - clock))
-                    }
-                    ch = round_i32(clamp_f32(t, 0.0, 16.0)).to_u8()
+                    ch = if horizontal { tide(c, clock, d, pos, fixed) } else { tide(c, clock, d, fixed, pos) }
                 }
                 c.tone[i] = c.thin[(fade_base + ch.to_u32()).to_u64()]
                 pos += delta
@@ -480,7 +488,7 @@ pub fn ground(mut c: Canvas, data: [u8]) {
             c.deep[i] = d
             let tx = wx.to_i32()
             let ty = wy.to_i32()
-            if wx < 0.0 || wy < 0.0 || tx >= cols || ty >= rows {
+            if !within && (wx < 0.0 || wy < 0.0 || tx >= cols || ty >= rows) {
                 c.tone[i] = sky
             } else {
                 let tile = (ty * cols + tx).to_u32()
@@ -492,13 +500,7 @@ pub fn ground(mut c: Canvas, data: [u8]) {
                 let u = ((wx * fine).to_i32() & last).to_u32()
                 let v = ((wy * fine).to_i32() & last).to_u32()
                 let ch = data[(cells_off + ((v << shift) | u)).to_u64()]
-                if ch == WATER {
-                    let t = c.tide0
-                    if d < 9.0 && c.tide1 != 0.0 {
-                        t += c.tide1 * sin_f32(clock + wx * 1.7 + wy * 8.3) * (0.7 + 0.3 * sin_f32(wx * 5.1 - clock))
-                    }
-                    ch = round_i32(clamp_f32(t, 0.0, 16.0)).to_u8()
-                }
+                if ch == WATER { ch = tide(c, clock, d, wx, wy) }
                 c.tone[i] = c.thin[(fade_base + ch.to_u32()).to_u64()]
             }
             wx += ax
@@ -670,6 +672,17 @@ pub fn blocks(mut c: Canvas, data: [u8]) {
     }
 }
 
+/// Which column of a cut each column of the canvas shows. The steps are added up, as the browser has
+/// it: multiplied out, some would round to another column.
+@inline(always)
+fn columns(mut c: Canvas, left: f32, lo: i32, hi: i32, k: f32) {
+    let u = (lo.to_f32() + 0.5 - left) * k
+    for col in lo..hi {
+        c.fig_source[col.to_u64()] = max_f32(u, 0.0).to_u16()
+        u += k
+    }
+}
+
 fn lay(mut c: Canvas, data: [u8], cut_off: u32, depth: f32, x: f32, foot: f32, size: f32, scale: f32, lean: f32, rows_cap: f32) {
     let grain: u32 = if size > 36.0 { 0 } else if size > 15.0 { 1 } else { 2 }
     let thin_cut = read_u32_le(data, cut_off)
@@ -686,19 +699,14 @@ fn lay(mut c: Canvas, data: [u8], cut_off: u32, depth: f32, x: f32, foot: f32, s
     let y1 = min_i32(HIGH.to_i32(), ceil_i32(foot - 0.5))
     let y0 = max_i32(ceil_i32(foot - tall - 0.5), 0)
     let step = scale * NEAR_STEP
-    // A rigid cut samples the same columns in every row. Keep the
-    // repeated f32 additions (multiplying by the column can round differently).
     let g_high_f = g_high.to_f32()
     let edge = x - half
     let lo = max_i32(ceil_i32(edge - 0.5), 0)
     let hi = min_i32(WIDE.to_i32(), ceil_i32(edge + 2.0 * half - 0.5))
+    // What does not sway shows the same columns in every row
     if lean == 0.0 {
         if lo >= hi { return }
-        let u = (lo.to_f32() + 0.5 - edge) * k
-        for col in lo..hi {
-            c.fig_source[col.to_u64()] = max_f32(u, 0.0).to_u16()
-            u += k
-        }
+        columns(mut c, edge, lo, hi, k)
     }
     for y in y0..y1 {
         let vf = (foot - y.to_f32() - 0.5) * k
@@ -710,11 +718,7 @@ fn lay(mut c: Canvas, data: [u8], cut_off: u32, depth: f32, x: f32, foot: f32, s
             let left = edge + lean * (v.to_f32() / g_high_f)
             x0 = max_i32(ceil_i32(left - 0.5), 0)
             x1 = min_i32(WIDE.to_i32(), ceil_i32(left + 2.0 * half - 0.5))
-            let u = (x0.to_f32() + 0.5 - left) * k
-            for col in x0..x1 {
-                c.fig_source[col.to_u64()] = max_f32(u, 0.0).to_u16()
-                u += k
-            }
+            columns(mut c, left, x0, x1, k)
         }
         let src = v * g_wide
         let row_base = y.to_u32() * WIDE
@@ -893,15 +897,9 @@ pub fn stands(mut c: Canvas, data: [u8]) {
     }
 }
 
-fn outline_edge(mut c: Canvas, i: u64, n: u64) {
-    if ((c.kind[i] | c.kind[n]) & 1) == 0 { return }
-    let a = c.deep[i]
-    let b = c.deep[n]
-    if abs_f32(a - b) < 0.08 { return }
-    let near = if a < b { i } else { n }
-    let far = if a < b { n } else { i }
-    let close = if a < b { a } else { b }
-    let gap = if a < b { b - a } else { a - b }
+/// The edge between two cells that are far enough apart, drawn on the nearer. Neither this nor the
+/// next one changes how far a cell is or what kind, so `outline` reads those once for both.
+fn outline_edge(mut c: Canvas, near: u64, far: u64, close: f32, gap: f32) {
     let own = c.kind[near]
     if (own & 1) == 0 || c.kind[far] == 2 || close > BAND1 { return }
     let thresh = if own == 3 { 0.08 } else { 0.28 + 0.05 * close }
@@ -913,6 +911,13 @@ fn outline_edge(mut c: Canvas, i: u64, n: u64) {
     } else if t != WARM && t != PAPER {
         c.tone[near] = INK
     }
+}
+
+@inline(always)
+fn outline_pair(mut c: Canvas, i: u64, n: u64, a: f32, b: f32) {
+    let gap = b - a
+    if gap >= 0.08 { outline_edge(mut c, i, n, a, gap) }
+    else if gap <= -0.08 { outline_edge(mut c, n, i, b, a - b) }
 }
 
 pub fn outline(mut c: Canvas) {
@@ -931,9 +936,12 @@ pub fn outline(mut c: Canvas) {
                     continue
                 }
             }
+            let a = c.deep[start]
             for i in start..next {
-                outline_edge(mut c, i, i + 1)
-                outline_edge(mut c, i, i + w)
+                let b = c.deep[i + 1]
+                outline_pair(mut c, i, i + 1, a, b)
+                outline_pair(mut c, i, i + w, a, c.deep[i + w])
+                a = b
             }
             start = next
         }

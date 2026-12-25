@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # the most it has been recorded at. Both are counted and not timed, so they come out the same every
 # run, and one that gets worse fails like any other miss. --strict fails on these too.
 KNOWN_MISSES = {
-    "playdate": {"frame_ms": 78.73},
+    "playdate": {"frame_ms": 75.09},
     "wasm": {"journey": 169_744},
 }
 
