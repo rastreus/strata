@@ -17,7 +17,7 @@ mkdir -p "$assets" "$art"
 sh "$ROOT/blood/playdate-spike/fetch.sh" "$ROOT/target/playdate-blood" >&2
 
 # Ensure all-12-map STM1 art tables and poses.bin exist (with Rust hashes if present).
-if [ ! -f "$art/poses.bin" ] || [ ! -f "$art/maps/quiet_rim.bin" ]; then
+if [ ! -f "$art/poses.bin" ] || [ ! -f "$art/sweep.bin" ] || [ ! -f "$art/maps/quiet_rim.bin" ]; then
     if [ -f "$out/rust-hashes.json" ]; then
         node "$ROOT/blood/playdate/art.mjs" "$art" "$out/rust-hashes.json"
     else
@@ -25,12 +25,13 @@ if [ ! -f "$art/poses.bin" ] || [ ! -f "$art/maps/quiet_rim.bin" ]; then
     fi
 fi
 
-# Populate PD_ASSETS with font + maps/*.bin + poses.bin.
+# Populate PD_ASSETS with font + maps/*.bin + poses.bin + sweep.bin. Without gate.sh the last two
+# may have no hashes in them, and then the console says that it checked nothing.
 rm -rf "$assets"
 mkdir -p "$assets/maps"
 cp "$SDK"/Resources/Fonts/Roobert/Roobert-10-Bold.fnt "$SDK"/Resources/Fonts/Roobert/Roobert-10-Bold-table-*.png "$assets/"
 cp "$art/maps/"*.bin "$assets/maps/"
-cp "$art/poses.bin" "$assets/"
+cp "$art/poses.bin" "$art/sweep.bin" "$assets/"
 
 # Keep Law 11 clean across shell, picture, and Playdate shell.
 node "$ROOT/blood/laws.mjs" shell picture playdate/src
