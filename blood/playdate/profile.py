@@ -2,6 +2,7 @@
 """Times StrataBlood.pdx on a real Playdate over USB, and sums up what it wrote.
 
     python3 blood/playdate/profile.py run                   # build with gate.sh first
+    python3 blood/playdate/profile.py run --pdx PDX --out TSV   # another checkout's build, to set beside it
     python3 blood/playdate/profile.py fetch                 # only the last part, after a run that broke off
     python3 blood/playdate/profile.py summarize TSV [MANIFEST]
 
@@ -109,10 +110,19 @@ def take_off(mount: Path, tsv: Path):
     clear(mount)
 
 
+def refuse_if_locked():
+    """While the Mac is locked, macOS neither opens a file on the console's disk nor lets the disk go,
+    and says nothing: phase 27's runs waited in `mkdir` for ever. So it is asked for first."""
+    said = subprocess.run(["/usr/sbin/ioreg", "-n", "Root", "-d1", "-w0"], capture_output=True, text=True, check=True).stdout
+    if '"IOConsoleLocked" = Yes' in said:
+        sys.exit("FAIL: the Mac is locked. Unlock it, and the console, and run this again.")
+
+
 class Disk:
     """The console's disk, let go of however the work on it ends."""
 
     def __enter__(self):
+        refuse_if_locked()
         if not (MOUNT / "Games").is_dir():
             subprocess.run([sys.executable, str(DEVICE_PY), "datadisk"], check=True)
         if not (MOUNT / "Games/Strata.pdx").is_dir():
@@ -159,11 +169,11 @@ def listen(dev: str, seconds: float):
         os.close(fd)
 
 
-def cmd_run(_args):
-    if not PDX_SRC.is_dir():
-        sys.exit(f"missing {PDX_SRC}; run: sh blood/playdate/gate.sh")
+def cmd_run(args):
+    if not args.pdx.is_dir():
+        sys.exit(f"missing {args.pdx}; run: sh blood/playdate/gate.sh")
     with Disk() as disk:
-        put_on(disk, PDX_SRC)
+        put_on(disk, args.pdx)
         crash_before = crash_bytes(disk)
     dev = find_device()
     print(f"Launching /Games/StrataBlood.pdx on {dev}...")
@@ -175,12 +185,12 @@ def cmd_run(_args):
         subprocess.run([sys.executable, str(DEVICE_PY), "screen", str(SCREEN_DST)], check=True)
     with Disk() as disk:
         crash_after = crash_bytes(disk)
-        take_off(disk, PROFILE_DST)
+        take_off(disk, args.out)
     if crash_after != crash_before:
         wrong = f"crashlog.txt went from {crash_before} to {crash_after} bytes"
     if wrong:
         sys.exit(f"FAIL: {wrong}")
-    summarize_tsv(PROFILE_DST, MANIFEST)
+    summarize_tsv(args.out, MANIFEST)
 
 
 def cmd_fetch(_args):
@@ -311,7 +321,10 @@ def summarize_tsv(tsv_path: Path, manifest_path: Path):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("run").set_defaults(func=cmd_run)
+    pr = sub.add_parser("run")
+    pr.add_argument("--pdx", type=Path, default=PDX_SRC)
+    pr.add_argument("--out", type=Path, default=PROFILE_DST)
+    pr.set_defaults(func=cmd_run)
     sub.add_parser("fetch").set_defaults(func=cmd_fetch)
     ps = sub.add_parser("summarize")
     ps.add_argument("tsv", type=Path)
