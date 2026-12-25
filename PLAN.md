@@ -1330,6 +1330,146 @@ console `PDU1-Y011515` against the 20 ms picture budget (informing Decision 18).
 a Russell-approved moving-frame tradeoff under Decision 18), 0 `MOVW`/`MOVT`,
 0 `.f64`/`d16..d31`, every reachable function ≤ 2,000 B stack.
 
+**Done, 25 December 2026 (hardware profiling blocked by macOS screen lock).**
+The Blood country renderer, all-12-map streaming art pipeline, and
+`StrataBlood.pdx` device bundle pass every static, stack, law, differential,
+and Unicorn Cortex-M7 emulator gate. Real-console profiling on `PDU1-Y011515`
+could not mount the USB data disk because the Mac session was locked
+(`CGSSessionScreenIsLocked = true`; details below), so no moving-frame
+tradeoff is adopted and Decision 18 remains Russell's. `crates/`, `playdate/`,
+`web/`, and `perf/playdate/` are unchanged from `7bdad81`.
+
+*What moved.*
+- **`blood/picture/`** (pure library, zero `@export`s, zero `std.Unsafe`, zero
+  `f64`, zero heap allocation during rendering): `picture.blood` is an exact
+  single-precision port of `perf/playdate/src/picture.rs` (flat `@repr(C)`
+  `Canvas` 158,244 B, flat 1D `PAPER_BITS: [u8; 896]`, exact trig/rounding/hash
+  and all passes `begin`/`mix`/`ground`/`blocks`/`stands`/`outline`/`develop`/
+  `figures`/`draw_all`). `land.blood` stages the `STM1` per-map binary format
+  (`begin_stage`, `stage_one`, `finish_stage`, `prepare`, `planks_from`,
+  `actor_portrait`, `asks_code`, `abilities_mask_from`) using `strata.seam`
+  types alone. `picture_tests.blood` adds 4 unit tests (40/40 Blood tests).
+- **`blood/picprobe/`**: `@export("pic_*")` wrappers and `picprobe.main` for
+  Unicorn verification and `blood/frames.mjs` (named without an underscore to
+  match `frames.mjs`'s prefix regex without editing it).
+- **`blood/playdate/`**: `art.mjs` generates all 12 standalone `STM1` map
+  tables (216-byte header, ability blocked/cleared variants on `grown`, `stone`,
+  and `deep`, 5 plank variants on `shallows`, 16-angle cuts, 48-angle NPC
+  bitmasks from `web/views/*.png` covering static `N` and dynamic `POSTS` from
+  `blood/core/prose.blood`, traces `ringed_stone`/`letters`, props
+  `table`/`stall`, dynamic sigil/bar paints), `manifest.json`, and `poses.bin`
+  (213 poses with Rust FNV-1a 32-bit hashes). `verify.py` drives Unicorn
+  Cortex-M7 `rust-dump` and `verify` modes. `gate.sh` runs the whole Phase 22
+  gate end-to-end. `build.sh` builds `StrataBlood.pdx` over pinned
+  `kubukoz/playdate-blood` (`f46b99d8e744077fa4fadec8e605097d991db24d` in
+  `blood/package.lock`) with post-link `MOVW`/`MOVT`, `.f64`/`d16..d31`,
+  `.su` ≤ 2,000 B, and call-graph recursion guards. `src/main.blood` holds a
+  flat `@repr(C)` `Game` (6,720,440 B, zero `Vec`/`Bytes`/`Unsafe`, zero C
+  shims) that streams each map for the 213-pose Phase A check and runs the
+  exact 98-pose Phase 15 Doorstep sweep in Phase B. `profile.py` is ready to
+  run and summarize on-hardware USB captures once unlocked.
+
+*All-12-map art tables (flash: 35,962,572 B / 34.30 MB; max `grown.bin`: 6,486,348 B / 6.19 MB ≤ 8 MB).*
+
+| Map | Bytes | MB | Actors | Plots | Skins | Stands | Models | Ability |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `doorstep` | 3,085,164 | 2.94 | 3 | 49 | 2 | 112 | 10 | 0 |
+| `doorstep_pier` | 2,170,384 | 2.07 | 1 | 28 | 2 | 53 | 6 | 0 |
+| `shallows` | 5,701,072 | 5.44 | 11 | 120 | 5 | 948 | 13 | 0 |
+| `cottage` | 971,544 | 0.93 | 2 | 10 | 5 | 11 | 6 | 0 |
+| `cairn_study` | 880,568 | 0.84 | 1 | 12 | 4 | 9 | 6 | 0 |
+| `grown` | 6,486,348 | 6.19 | 6 | 96 | 5 | 1,622 | 17 | 1 |
+| `conservatory` | 1,286,832 | 1.23 | 2 | 8 | 4 | 63 | 8 | 0 |
+| `stone` | 3,425,476 | 3.27 | 6 | 82 | 4 | 599 | 12 | 2 |
+| `loom_vault` | 1,888,868 | 1.80 | 3 | 46 | 3 | 113 | 9 | 0 |
+| `deep` | 3,835,340 | 3.66 | 8 | 97 | 3 | 895 | 11 | 3 |
+| `sky` | 3,811,536 | 3.63 | 7 | 99 | 2 | 917 | 14 | 0 |
+| `quiet_rim` | 2,419,440 | 2.31 | 4 | 113 | 3 | 445 | 11 | 0 |
+
+*Evidence — kept strictly separate.*
+
+1. **Static device build (`StrataBlood.pdx`, `build.sh device`):** `pdex.elf`
+   `.text` 1,346,532 B, `.data` 528 B, `.bss` 456 B (**1,347,516 B** total);
+   `pdex.bin` **450,942 B**. **0** `R_ARM_THM_MOV[WT]` relocations; **0**
+   `.f64`/`d16..d31` instructions. Call graph: **2,133 reachable fns, 0
+   recursion**. Max reachable `.su` frame (excl. unreachable `strata_pd.main`):
+   **1,816 B** (`std.rt.print_f64`), `std.validate_utf8_nonascii` 1,808 B,
+   `strata.step.on_the_ground` 1,408 B, `strata.engine.open_node` 1,312 B,
+   `strata_pd.run_timed_draw` 1,224 B, `strata.state.GameState.give_way` 1,184 B,
+   `strata_pd.init_doorstep_ents` 1,168 B. On `picprobe.main` (`frames.mjs`):
+   **638 reachable fns**, max **272 B** (`picture.blocks`), deepest chain
+   **544 B**, **0 recursion**. `node blood/laws.mjs shell picture playdate/src`:
+   ok (`core_files: 35`).
+2. **Unicorn Cortex-M7 emulator counts (2 cy/instr, 168 MHz — NOT console speed):**
+   `scenes.bin` **213/213 exact** and all 12 streamed `STM1` maps **213/213
+   exact** vs the frozen Rust Arm dump (**0 byte diffs, 0 bit diffs** across
+   2,658,240 B).
+
+   | Emulator metric (213 poses) | Rust Arm | Blood Arm |
+   |---|---:|---:|
+   | Total median / p99 / worst instr | 2,072,169 / 3,460,221 / 3,980,485 | 3,763,416 / 6,813,516 / 8,336,892 |
+   | Total median / worst ms (2 cy/instr) | 24.67 / 47.39 ms | 44.80 / 99.25 ms |
+   | `blood_land_draw` med / p99 / worst instr | — | 3,814,402 / 6,872,817 / 8,414,670 |
+   | `mix` med / p99 / worst instr | 12,734 / 12,734 / 12,734 | 13,925 / 13,925 / 13,925 |
+   | `ground` med / p99 / worst instr | 593,220 / 1,169,803 / 1,381,840 | 854,236 / 1,297,448 / 1,485,570 |
+   | `blocks` med / p99 / worst instr | 246,303 / 416,284 / 433,847 | 445,712 / 896,694 / 1,088,006 |
+   | `stands` med / p99 / worst instr | 394,318 / 1,618,370 / 1,755,964 | 669,940 / 2,663,078 / 2,958,505 |
+   | `outline` med / p99 / worst instr | 258,659 / 722,720 / 835,620 | 668,050 / 1,947,127 / 2,299,063 |
+   | `develop` med / p99 / worst instr | 130,594 / 130,594 / 130,594 | 216,920 / 216,924 / 216,924 |
+   | `figures` med / p99 / worst instr | 101,691 / 1,537,492 / 2,058,631 | 238,015 / 3,569,424 / 5,110,241 |
+
+   Notice Blood executes ~1.82× Rust's median instructions (and ~2.09× worst) on
+   the unoptimized direct port, before real-hardware measurement or any
+   Decision 18 choice.
+3. **Real hardware (`PDU1-Y011515`, USB via `pdutil`) — BLOCKED / NOT DONE:**
+   macOS was screen-locked (`CGSSessionScreenIsLocked = true`). Switching
+   `PDU1-Y011515` to USB Mass Storage (`pdutil datadisk`) triggered
+   `loginwindow`'s `CopySLMountApprovalCallback` dissent (`status = 0xF8DA0008`)
+   and immediate `DADiskEject`, returning the console to CDC serial in ~2.1 s.
+   The lock was not bypassed. Console state was left clean and untouched on its
+   ordinary launcher (`SDK=3.1.2`, `build=1a63be33-3.1.2-release.213590-gitlab-runner-260916`,
+   `PCT=100.00%`, `mem alloced: 1,332,704`, no crash flag). Phase 15's real
+   Rust Doorstep baseline remains: opening render **49.026 ms median / 62.362 ms
+   worst**, moving sweep **44.795 ms median / 62.016 ms worst** (per-pass
+   medians `ground` 15.288, `stands` 14.627, `outline` 4.985, `blocks` 3.457,
+   `develop` 3.002, `figures` 1.316, `prep` 1.008, `present` 0.606, `mix`
+   0.243 ms). Once the Mac is unlocked, collect Blood hardware numbers with:
+   `sh blood/playdate/build.sh device && python3 blood/playdate/profile.py run`.
+
+*Does it catch?* **26 / 26 mutations caught** in scratch copies, plus a
+comment-only control that passed: 14/14 `picture.blood` pixel mutations (mix,
+ground tide, ground grain, blocks wall top, blocks trunk radius, lay unsigned
+depth, draw_shade, upright dark shading, outline depth gap, `PAPER_BITS` flip,
+yaw slip, figures enlarge mask, figures weight threshold, `atan2` polynomial
+constant), 7/7 `land.blood` pixel mutations (omit busy mark, omit barred door,
+break ability toggle, break planks floor, omit chest shelf lift, NPC near dist
+`<= 1`, reverse figure depth sort), and 5/5 guard mutations (art > 8 MB cap,
+`std.f64.sqrt` link error, > 2,000 B stack frame, mutual recursion, Law 11
+violation). Separately, the `objdump` VFP regex guard was confirmed to reject
+an assembled `vcvt.f64.f32 d1, s0`.
+
+*What did not fit Blood's shape*, after phase 21's twenty-seven:
+
+28. **Workspace requirement for `.Path` deps.** `blood/playdate` cannot stay
+    outside `blood/workspace.blood` while referencing `../core` and `../picture`;
+    adding `"playdate"` to `blood/workspace.blood` and locking
+    `blood/package.lock` resolves both path and pinned git deps cleanly.
+29. **Flat `@repr(C)` contract on `@export`.** `pd_game_start` /
+    `pd_game_update` reject `Game` containing `Bytes`/`Vec`. Embedding
+    `map_buf: [u8; 6553600]` directly in `@repr(C) Game` (using `let g = Game { ... }`
+    without `Box.new` in unreachable `strata_pd.main` to stay under Blood's
+    16 MB frame limit) keeps the cartridge zero-`Unsafe` and zero-C-shim.
+30. **`@export` root calling restriction (`service_wiring`).** Once a
+    dependent package enables `allow_ffi: true`, `blood check` rejects calling
+    `@export` functions from Blood inside dependency packages. Moving Unicorn
+    probe exports to `blood/picprobe/` (mirroring `blood/gate/`) leaves
+    `blood/picture/` a pure library with zero exports. (And `frames.mjs` strips
+    `^blood\$(?:\w+_(?=\w+\.))?`, so probe package names avoid underscores.)
+
+*For the phases after.* Once the Mac is unlocked, run `profile.py run` to give
+Russell real-hardware per-map and per-pass Blood numbers beside Phase 15's Rust
+baseline for Decision 18. Phase 23 builds the full playable Playdate Blood shell.
+
 ### 23. Playdate Blood shell II: Full play, one-frame UI, crank, saves, and sound
 
 Full Blood shell over `playdate-blood` replacing the Rust shell:

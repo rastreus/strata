@@ -368,3 +368,51 @@ step 5 asks / 1,512 B.
 | seam, views, `Kept`, `ViewWriter`, pilot as well | 312,522 | 582 / 450,167 / 331,716 (+ 1 / 1,126 / 1,127 walkthrough) | 0 | 1,676 / 1,439 | 1,976 B (`strata.parse.thread`) / 1,808 B (`std.validate_utf8_nonascii`; ours 1,768 B) | 5,784 B / 5,984 B | 0 | 1,705,927 B | 1,628,473 B | 1,590,841 B |
 
 The whole gate took 72 s, warm (`1:11.88`).
+
+### Phase 22 · Playdate Blood shell I (25 December 2026)
+
+Three evidence kinds are kept strictly separate below: static device build,
+Unicorn Cortex-M7 emulator instruction counts, and real hardware (blocked).
+
+**1. Static device build (`sh blood/playdate/build.sh device`, `playdate-blood` `f46b99d8`)**
+
+| Target | Size | Relocs / VFP | Reachable fns / recursion | Max `.su` frame | Deepest chain |
+|---|---|---|---|---|---|
+| `StrataBlood.pdx` (`pdex.elf` / `pdex.bin`) | 1,347,516 B (`.text` 1,346,532 / `.data` 528 / `.bss` 456) / **450,942 B** | 0 `R_ARM_THM_MOV[WT]`, 0 `.f64`/`d16..d31` | 2,133 / 0 | 1,816 B (`std.rt.print_f64`; excl. `strata_pd.main`) | — |
+| `picprobe.main` (`frames.mjs`) | — | 0 `R_ARM_THM_MOV[WT]`, 0 `.f64`/`d16..d31` | 638 / 0 | 272 B (`picture.blocks`) | 544 B |
+
+Art tables (all 12 maps, `STM1`, streamed one map at a time from flash):
+**35,962,572 B (34.30 MB)** total on flash; largest resident map **`grown.bin` =
+6,486,348 B (6.19 MB)** (limit 8,388,608 B / 8 MB).
+
+**2. Unicorn Cortex-M7 emulator counts (2 cy/instr, 168 MHz — NOT console speed)**
+
+`sh blood/playdate/gate.sh`: `scenes.bin` **213/213 exact** and all 12 streamed
+`STM1` maps **213/213 exact** vs the frozen Rust Arm dump (**0 byte diffs, 0 bit
+diffs** across 2,658,240 B).
+
+| Pass / total (213 poses) | Rust Arm median / p99 / worst instr | Blood Arm median / p99 / worst instr |
+|---|---|---|
+| Total | 2,072,169 / 3,460,221 / 3,980,485 (24.67 / 47.39 ms) | 3,763,416 / 6,813,516 / 8,336,892 (44.80 / 99.25 ms) |
+| `blood_land_draw` | — | 3,814,402 / 6,872,817 / 8,414,670 |
+| `mix` | 12,734 / 12,734 / 12,734 | 13,925 / 13,925 / 13,925 |
+| `ground` | 593,220 / 1,169,803 / 1,381,840 | 854,236 / 1,297,448 / 1,485,570 |
+| `blocks` | 246,303 / 416,284 / 433,847 | 445,712 / 896,694 / 1,088,006 |
+| `stands` | 394,318 / 1,618,370 / 1,755,964 | 669,940 / 2,663,078 / 2,958,505 |
+| `outline` | 258,659 / 722,720 / 835,620 | 668,050 / 1,947,127 / 2,299,063 |
+| `develop` | 130,594 / 130,594 / 130,594 | 216,920 / 216,924 / 216,924 |
+| `figures` | 101,691 / 1,537,492 / 2,058,631 | 238,015 / 3,569,424 / 5,110,241 |
+
+**3. Real hardware (`PDU1-Y011515`, USB via `pdutil`) — BLOCKED / NOT RUN**
+
+macOS was screen-locked (`CGSSessionScreenIsLocked = true`), causing
+`loginwindow` (`CopySLMountApprovalCallback`) to dissent USB Mass Storage mount
+(`0xF8DA0008`) and eject `/Volumes/PLAYDATE` back to CDC serial in ~2.1 s. No
+hardware Blood numbers were collected yet. Phase 15 Rust hardware baseline
+(Doorstep, real console): opening render **49.026 ms median / 62.362 ms worst**,
+moving sweep **44.795 ms median / 62.016 ms worst**; per-pass medians `ground`
+15.288, `stands` 14.627, `outline` 4.985, `blocks` 3.457, `develop` 3.002,
+`figures` 1.316, `prep` 1.008, `present` 0.606, `mix` 0.243 ms. Once unlocked:
+`sh blood/playdate/build.sh device && python3 blood/playdate/profile.py run`.
+No moving-frame tradeoff is adopted (Decision 18 remains Russell's).
+
