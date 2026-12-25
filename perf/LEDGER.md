@@ -606,3 +606,36 @@ console are still owed.
 | Run | Native | Wasm B | gzip B | Wasm build s | CLI build s | Walk ms | Turns | Matrix s | Heed s | ns/step | Isolated Blood | Opening B |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
 | [p27-control](p27-control.json) | release | 1400904 | 336968 | 2.948 | 10.287 | 8.935 | 1126 | 0.130 | 0.133 | 528.9 (525.8 + 14 µs) | browser step 6.9 µs, opening 18 | 1455 → 156 |
+| [p27-reply](p27-reply.json) | release | 1402076 | 337757 | 10.476 | 26.714 | 16.473 | 1126 | 0.322 | 0.321 | 882.3 (876.4 + 26 µs) | browser step 23.1 µs, opening 43 | 1455 → 156 |
+
+The reply run above shared the machine with the corpus gate. Its elapsed
+times are under load. The wrapped allocator counts below are independent
+of that load.
+
+### The journey in Wasm
+
+The phase 26 probe counts live allocations after init and every command.
+It does not prepare a save in that loop. The separate save still belongs
+to the caller until another save. The longest view in this run is 56,685 B.
+
+| Writer | Live B at most | Worst road asks | Worst road B |
+| --- | ---: | ---: | ---: |
+| Ten retained sections and a copy | 248,952 | 17 | 13,720 |
+| Write every section every turn | 159,320 | 116 | 43,008 |
+| Edit the reply, 4 KiB scratch | 164,176 | 19 | 22,056 |
+| Edit the reply, 6 KiB scratch | **166,224** | **17** | **13,720** |
+
+The last is the smallest of these to stay within both road limits.
+A 56 KiB growable buffer holds the reply and serves as its own cache.
+Only a changed length moves the remaining bytes. The writer releases
+oversized scratch after each turn. The ABI still lends out a contiguous
+view. Blood 0.0.22's `std.rt.hot_ensure_table` reserves 1,024 slots
+on freestanding Wasm for `std.hot.box_new`. The allocator sees a single
+65,608 B request for that table, already over 65,536 before the game or
+the reply. It stays in the count. Heap peak fell from 258,528 to 203,584 B.
+
+The new moves also exercised the Arm instrument's forward overlap case.
+On turn four of `consoled` the map's tiles key was damaged. With a forward
+copy for overlapping ranges the same ELF objects passed all 5,275 handoffs.
+The browser probe now copies the save before allocating its load input.
+A Node Buffer slice had held a view that could detach on memory growth.

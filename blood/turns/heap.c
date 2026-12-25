@@ -69,7 +69,15 @@ void *memcpy(void *restrict to, const void *restrict from, size_t n) {
 void *memmove(void *to, const void *from, size_t n) {
   uint8_t *t = to;
   const uint8_t *f = from;
-  if (t <= f || t >= f + n) return memcpy(to, from, n);
+  if (t == f || !n) return to;
+  if ((uintptr_t)t - (uintptr_t)f >= n && (uintptr_t)f - (uintptr_t)t >= n)
+    return memcpy(to, from, n);
+  /* An edit can shift the entire rest of a reply by one byte. Neither
+     direction of overlap is legal for the restrict-qualified memcpy. */
+  if ((uintptr_t)t < (uintptr_t)f) {
+    while (n--) *t++ = *f++;
+    return to;
+  }
   for (; n >= 4; n -= 4) *(uint32_t *)(t + n - 4) = *(const uint32_t *)(f + n - 4);
   while (n--) t[n] = f[n];
   return to;

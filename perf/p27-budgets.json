@@ -25,18 +25,18 @@
         "note": "39.65 med / 78.73 worst ms (2 cy/instr)"
       },
       "turn_ms": {
-        "value": 3.966,
+        "value": 3.983,
         "unit": "ms",
         "budget": 5,
         "met": true,
-        "note": "0.306 med / 3.966 worst ms"
+        "note": "0.302 med / 3.983 worst ms"
       },
       "stack": {
-        "value": 5984,
+        "value": 6048,
         "unit": "B",
         "budget": 6144,
         "met": true,
-        "note": "4,608 rt / 5,984 static B"
+        "note": "4,608 rt / 6,048 static B"
       },
       "one_stack": {
         "value": 1808,
@@ -53,11 +53,11 @@
         "note": "55,320 B"
       },
       "core": {
-        "value": 313792,
+        "value": 223016,
         "unit": "B",
         "budget": 2097152,
         "met": true,
-        "note": "313,792 B peak"
+        "note": "223,016 B peak"
       },
       "pictures": {
         "value": 6486348,
@@ -81,11 +81,11 @@
         "note": "13,400 B"
       },
       "save_ms": {
-        "value": 8.533,
+        "value": 8.662,
         "unit": "ms",
         "budget": 100,
         "met": true,
-        "note": "8.533 ms"
+        "note": "8.662 ms"
       },
       "start_ms": {
         "value": 2.417,
@@ -111,18 +111,18 @@
     "rebuilt_matches": true,
     "rows": {
       "frame_ms": {
-        "value": 11.7,
+        "value": 12.0,
         "unit": "ms",
         "budget": 20,
         "met": true,
-        "note": "1.20 med / 11.70 worst ms (142 frames)"
+        "note": "1.30 med / 12.00 worst ms (142 frames)"
       },
       "turn_ms": {
-        "value": 0.1,
+        "value": 0.198,
         "unit": "ms",
         "budget": 5,
         "met": true,
-        "note": "0.0045 med / 0.1000 worst ms"
+        "note": "0.0037 med / 0.1980 worst ms"
       },
       "stack": {
         "value": 4152,
@@ -139,18 +139,18 @@
         "note": "1,440 B (fn 177)"
       },
       "journey": {
-        "value": 248952,
+        "value": 166224,
         "unit": "B",
         "budget": 65536,
         "met": false,
-        "note": "248,952 B max live"
+        "note": "166,224 B max live"
       },
       "core": {
-        "value": 1376256,
+        "value": 1310720,
         "unit": "B",
         "budget": 2097152,
         "met": true,
-        "note": "1,376,256 B linear (258,528 B heap peak)"
+        "note": "1,310,720 B linear (203,584 B heap peak)"
       },
       "pictures": {
         "value": 30767729,
@@ -174,18 +174,18 @@
         "note": "1,136 med / 13,720 worst B"
       },
       "save_ms": {
-        "value": 0.0404,
+        "value": 0.0399,
         "unit": "ms",
         "budget": 100,
         "met": true,
-        "note": "0.0404 ms (cold 0.604)"
+        "note": "0.0399 ms (cold 0.552)"
       },
       "start_ms": {
-        "value": 0.0304,
+        "value": 0.0329,
         "unit": "ms",
         "budget": 1000,
         "met": true,
-        "note": "0.0304 ms (cold 3.534)"
+        "note": "0.0329 ms (cold 3.822)"
       }
     },
     "met": 9,
@@ -193,7 +193,7 @@
   },
   "known_misses": [
     "playdate.frame_ms: 39.65 med / 78.73 worst ms (2 cy/instr) (budget 20)",
-    "wasm.journey: 248,952 B max live (budget 65536)",
+    "wasm.journey: 166,224 B max live (budget 65536)",
     "wasm.pictures: 30,767,729 B (grown, uncompressed) (budget 8388608)"
   ],
   "unexpected_misses": []

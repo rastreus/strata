@@ -195,6 +195,12 @@ priv fn fresh_view(one: strata.seam.Session, mut out: std.bytes.Bytes) {
     v[0].write(mut out)
 }
 
+// Keep construction off the stack while the writer asks for entities.
+@inline(never)
+priv fn start_writer(mut s: Shell) {
+    s.writer.push(strata.seam.ViewWriter.new())
+}
+
 @inline(never)
 priv fn hand_over(mut s: Shell, new: strata.seam.Changed, how: str) needs { Desk } {
     ask_more(mut s)
@@ -211,9 +217,9 @@ priv fn hand_over(mut s: Shell, new: strata.seam.Changed, how: str) needs { Desk
             s.page.write(mut out)
             Desk.give(PAGE, out)
         } else if h == 'w' {
-            if s.writer.is_empty() { s.writer.push(strata.seam.ViewWriter.new()) }
-            s.writer[0].write(s.game, mut out)
-            Desk.give(WRITTEN, out)
+            if s.writer.is_empty() { start_writer(mut s) }
+            let _ = s.writer[0].refresh(s.game)
+            Desk.give(WRITTEN, s.writer[0].bytes())
         } else {
             fresh_view(s.game, mut out)
             Desk.give(FRESH, out)

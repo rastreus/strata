@@ -1901,3 +1901,12 @@ an instruction went from 44.80 / 99.25 ms median / worst to 39.65 / 78.73.
 Ground, stands and outline still take most of the frame. The last physical
 measure is phase 22's 55.978 / 97.662. The Mac saw PDU1-Y011515 but stalled
 creating the profiler directory. A console comparison is owed.
+
+*Wasm journey, 65,536 B — missed.* From 248,952 to **166,224 B** max
+live. Keep the ten sections where they stand in the reply. Write a new
+section only when the seam asks and move the tail when its length changes.
+Road steps still ask at most 17 times for 13,720 B. A full rewrite every
+turn broke both limits. The runtime's Wasm handle table alone requests
+65,608 B, and JavaScript needs the entire current view. The save remains
+valid until the next save. The Arm instrument now copies overlapping
+ranges safely in both directions.

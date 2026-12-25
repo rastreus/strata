@@ -11,8 +11,7 @@ extern service Web {
 priv struct Host {
     game: strata.seam.Session
     ready: bool = false
-    writer: strata.seam.ViewWriter = strata.seam.ViewWriter.new()
-    view: std.bytes.Bytes = std.bytes.Bytes.new()
+    view: strata.seam.ViewWriter = strata.seam.ViewWriter.new()
     events: std.bytes.Bytes = std.bytes.Bytes.new()
     save: std.bytes.Bytes = std.bytes.Bytes.new()
 }
@@ -27,8 +26,8 @@ priv fn handle() -> u64 needs { Web } {
 
 priv fn show(mut h: Host) needs { Web } {
     h.ready = true
-    let _ = h.writer.write(h.game, mut h.view)
-    Web.show(h.view, h.events)
+    let _ = h.view.refresh(h.game)
+    Web.show(h.view.bytes(), h.events)
 }
 
 @export("game_init")

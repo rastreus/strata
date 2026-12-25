@@ -284,7 +284,8 @@ function measureShippedRuntime(wasmBytes, stackTop) {
   const saveLen = ex.game_save_prepare();
   const coldSaveMs = performance.now() - t0;
   const saveStack = stackDepth();
-  const saveCopy = Buffer.from(ex.memory.buffer, ex.game_save_ptr(), saveLen).slice();
+  // wasm_alloc can grow memory and detach every view on the old buffer.
+  const saveCopy = new Uint8Array(ex.memory.buffer, ex.game_save_ptr(), saveLen).slice();
   const sp = ex.wasm_alloc(saveCopy.length);
   new Uint8Array(ex.memory.buffer, sp, saveCopy.length).set(saveCopy);
 
