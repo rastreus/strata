@@ -160,6 +160,19 @@ pub struct SignDef {
     pub text: String,
 }
 
+/// Something small on the ground by a board that stands in a gateway, where nobody would
+/// stop to look. It is what shows from the road, by eye and by ear, and the board can be
+/// read from it. Its name says what it looks like and never what the board says.
+#[derive(Debug, Clone)]
+pub struct TraceDef {
+    pub x: i32,
+    pub y: i32,
+    pub id: String,
+    pub name: String,
+    /// The board it belongs to.
+    pub board: (i32, i32),
+}
+
 #[derive(Debug, Clone)]
 pub struct MapDef {
     pub id: String,
@@ -177,6 +190,7 @@ pub struct MapDef {
     pub npcs: Vec<NpcDef>,
     pub chests: Vec<ChestDef>,
     pub signs: Vec<SignDef>,
+    pub traces: Vec<TraceDef>,
     entity_bits: Vec<u8>,
 }
 
@@ -227,10 +241,12 @@ impl MapDef {
         self.chests.iter().find(|c| c.x == x && c.y == y)
     }
 
+    /// The board here, or the one that what lies here belongs to.
     pub fn sign_at(&self, x: i32, y: i32) -> Option<&SignDef> {
         if (self.entity_bits(x, y) & Self::HAS_SIGN) == 0 {
             return None;
         }
+        let (x, y) = self.traces.iter().find(|t| (t.x, t.y) == (x, y)).map_or((x, y), |t| t.board);
         self.signs.iter().find(|s| s.x == x && s.y == y)
     }
 
@@ -314,6 +330,7 @@ impl MapDef {
         let mut npcs = Vec::new();
         let mut chests = Vec::new();
         let mut signs = Vec::new();
+        let mut traces = Vec::new();
 
         for line in entities.lines() {
             let line = line.trim();
@@ -373,14 +390,16 @@ impl MapDef {
                 }
                 "S" => {
                     let (x, y) = parse_xy(parts[1])?;
-                    let text_start = line
-                        .find('"')
-                        .ok_or_else(|| format!("missing sign quote: {line}"))?;
-                    let text_end = line
-                        .rfind('"')
-                        .ok_or_else(|| format!("missing closing sign quote: {line}"))?;
-                    let text = line[text_start + 1..text_end].to_string();
-                    signs.push(SignDef { x, y, text });
+                    signs.push(SignDef { x, y, text: quoted(line)? });
+                }
+                "T" => {
+                    let (x, y) = parse_xy(parts[1])?;
+                    // parts[3] is "->"
+                    let board = parse_xy(parts[4])?;
+                    if !signs.iter().any(|s| (s.x, s.y) == board) {
+                        return Err(format!("no board above this line for {line}"));
+                    }
+                    traces.push(TraceDef { x, y, id: parts[2].to_string(), name: quoted(line)?, board });
                 }
                 other => return Err(format!("unknown entity directive '{other}' in map {id}")),
             }
@@ -404,6 +423,9 @@ impl MapDef {
         for s in &signs {
             mark(s.x, s.y, Self::HAS_SIGN);
         }
+        for t in &traces {
+            mark(t.x, t.y, Self::HAS_SIGN);
+        }
 
         Ok(MapDef {
             id,
@@ -421,6 +443,7 @@ impl MapDef {
             npcs,
             chests,
             signs,
+            traces,
             entity_bits,
         })
     }
@@ -450,6 +473,13 @@ impl Visited {
             *tile = true;
         }
     }
+}
+
+fn quoted(line: &str) -> Result<String, String> {
+    let start = line.find('"').ok_or_else(|| format!("missing sign quote: {line}"))?;
+    let end = line.rfind('"').filter(|&end| end > start)
+        .ok_or_else(|| format!("missing closing sign quote: {line}"))?;
+    Ok(line[start + 1..end].to_string())
 }
 
 fn parse_xy(s: &str) -> Result<(i32, i32), String> {

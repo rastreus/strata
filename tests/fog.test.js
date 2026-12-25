@@ -50,7 +50,7 @@ test('eye and ear are held to one list, from the same tiles in the same countrie
   const SPOTS = [
     ['shallows', 7, 11], ['shallows', 13, 6], ['shallows', 15, 22], ['shallows', 14, 27], ['shallows', 26, 11], ['shallows', 13, 13],
     ['doorstep', 5, 17], ['doorstep_pier', 3, 3], ['cottage', 5, 6], ['cairn_study', 5, 6], ['conservatory', 6, 6], ['loom_vault', 11, 12],
-    ['grown', 12, 16], ['grown', 24, 23], ['stone', 27, 6], ['stone', 24, 25], ['deep', 15, 22], ['deep', 20, 20], ['sky', 13, 20], ['quiet_rim', 16, 19]
+    ['grown', 12, 16], ['grown', 24, 23], ['stone', 27, 6], ['stone', 24, 25], ['deep', 15, 22], ['deep', 20, 20], ['sky', 13, 20], ['quiet_rim', 16, 19], ['quiet_rim', 16, 26], ['quiet_rim', 14, 3]
   ];
   for (const at of SPOTS) assert.ok(await page.run((...at) => { const on = stand(...at); listen(); return on; }, ...at), at.join()); // every drawing is asked for
   await page.pause(700);
@@ -302,6 +302,92 @@ test('by ear alone the road leads to every gate and to everybody who keeps it', 
     }, map, x, y);
     assert.deepEqual(missed, [], map);
   }
+  assert.deepEqual(page.errors, []);
+});
+
+/* The two boards of the Rim stand in gateways, where nobody stops. Whoever walks the road has to
+   learn on the way past that there is something to read: this walks it as the journey does, by
+   key, from the last gate and then home, and is put down nowhere. */
+test('on foot along the Rim, eye and ear both notice what there is to read, and not what it says', async () => {
+  const page = await start();
+  await page.run(async () => {
+    const tools = {};
+    Object.defineProperty(document, 'modelContext', { value: { registerTool(t) { tools[t.name] = t; } } });
+    const script = document.createElement('script');
+    script.src = './webmcp.js';
+    await new Promise((resolve, reject) => { script.onload = resolve; script.onerror = reject; document.head.append(script); });
+    window.agent = async () => JSON.stringify(await tools.strata_state.execute({}));
+    // What of the picture, as it is now, is this thing's own: the pixels that change without it
+    window.shows = id => {
+      const e = StrataGame.view().map.entities.find(e => e.id === id);
+      const canvas = document.querySelector('#strata-canvas'), pen = canvas.getContext('2d');
+      const now = () => { StrataGame.face(StrataGame.heading()); return new Uint32Array(pen.getImageData(0, 0, canvas.width, canvas.height).data.buffer); };
+      const whole = now();
+      e.active = false;
+      const without = now();
+      e.active = true;
+      now();
+      let n = 0;
+      for (let i = 0; i < whole.length; i++) if (whole[i] !== without[i]) n++;
+      return n / (canvas.width / 480) ** 2;
+    };
+    window.where = () => { const v = StrataGame.view(); return [v.map.id, v.player_x, v.player_y].join(' '); };
+  });
+  const LINE = /ochre|measured|counting|starting its count|not done/i, WORD = /a word|walking|letter by letter|headed for|footprint|smaller print/i;
+
+  // In through the last gate, as anybody comes
+  const way = JOURNEY.map(cmd => cmd.Move);
+  const at = await page.run(trace => trace.findIndex(cmd => StrataGame.step(cmd).map.id === 'quiet_rim'), JOURNEY);
+  assert.ok(at > 0);
+  assert.equal(await page.run('where()'), 'quiet_rim 16 26');
+  const arrived = await page.run('StrataGame.save()');
+  const stone = 'Stone with a line round it';
+  const landed = await page.run('heard()');
+  assert.ok(landed.includes(stone + ': 1 north, 1 west.'), landed);
+  assert.equal(await page.run('StrataGame.heading()'), 'Up');
+  assert.ok(await page.run('shows("ringed_stone")') > 400, 'it is in the picture before a step is taken');
+  assert.ok((await page.run('listen()')).includes(stone + ': 1 north, 1 west.'));
+  const told = await page.run('agent()');
+  assert.match(told, /stone with a line round it: face it and interact/);
+  assert.doesNotMatch(landed + told + await page.run('listen()'), LINE, 'what is written there is not given away');
+  await page.press('ArrowUp');
+  await page.until('where() === "quiet_rim 16 25"');
+  assert.match(await page.run('heard()'), /Stone with a line round it to the west\./);
+  await page.press('ArrowLeft'); // a turn, and it is ahead
+  await page.press('Enter');
+  await page.until('StrataGame.view().mode === "dialogue"');
+  assert.match(await page.run('heard()'), /An ochre line lies along the ground here/);
+
+  // Then on from the gate to the journey's last unbroken walk: home, by the way it takes
+  let end = JOURNEY.length;
+  while (!way[end - 1]) end--;
+  let home = end;
+  while (way[home - 1]) home--;
+  await page.run((save, trace) => { StrataGame.load(save); trace.forEach(cmd => StrataGame.step(cmd)); }, arrived, JOURNEY.slice(at + 1, home));
+  const noticed = [];
+  for (const cmd of JOURNEY.slice(home, end)) {
+    const seen = await page.run(cmd => {
+      StrataGame.step(cmd);
+      if (!where().startsWith('quiet_rim')) return null;
+      return { at: where(), save: StrataGame.save(), heard: heard(), asked: listen(), pixels: shows('letters') };
+    }, cmd);
+    if (!seen) break;
+    assert.doesNotMatch(seen.heard + seen.asked, WORD, seen.at);
+    if ([seen.heard, seen.asked].every(said => said.includes('Row of small letters')) && seen.pixels > 60) noticed.push(seen);
+  }
+  assert.ok(noticed.length, 'the way home goes by without a word or a sight of the letters');
+  assert.equal(await page.run('where()'), 'shallows 12 12', 'and it did go home');
+
+  // And whoever turns aside from there reads the board
+  await page.run(save => StrataGame.load(save), noticed.at(-1).save);
+  assert.equal(await page.run('where()'), 'quiet_rim 14 3');
+  await page.run('StrataGame.face("Down")');
+  await page.press('ArrowUp');
+  await page.until('where() === "quiet_rim 14 4"');
+  await page.press('ArrowRight');
+  await page.press('Enter');
+  await page.until('StrataGame.view().mode === "dialogue"');
+  assert.match(await page.run('heard()'), /A word is walking the path here/);
   assert.deepEqual(page.errors, []);
 });
 

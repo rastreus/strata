@@ -5,8 +5,8 @@
 use std::collections::BTreeSet;
 
 use strata_core::graph::{self, graph, ThreadStatus};
-use strata_core::state::StoryBeat;
-use strata_core::{Game, Mode};
+use strata_core::state::{Dir, StoryBeat};
+use strata_core::{Command, Game, Mode};
 
 const PHASE1: &str = include_str!("fixtures/phase1.json");
 
@@ -192,6 +192,58 @@ fn the_two_scenes_stand_in_every_seed_and_answer_nothing() {
             g.step(strata_core::Command::Confirm);
         }
     }
+}
+
+/// Stand on a tile of the Rim and read what is there.
+fn read_at(g: &mut Game, x: i32, y: i32) -> String {
+    g.state.player.map_id = "quiet_rim".into();
+    (g.state.player.x, g.state.player.y) = (x, y);
+    g.step(Command::Confirm);
+    let read = g.view().dialogue.unwrap_or_else(|| panic!("nothing to read at {x},{y}")).text;
+    g.step(Command::Confirm);
+    read
+}
+
+/// Both boards stand in gateways, which nobody stops in. So each has something small lying on
+/// the road beside it, there to be noticed, and the board is read from that.
+#[test]
+fn what_lies_on_the_road_shows_the_way_to_each_board() {
+    let map = strata_core::World::shared().map("quiet_rim");
+    assert_eq!(map.traces.len(), 2);
+    for t in &map.traces {
+        let board = map.signs.iter().find(|s| (s.x, s.y) == t.board).unwrap();
+        // Its name is what it looks like, and gives away none of what is written there.
+        for word in t.name.to_lowercase().split(' ').filter(|w| w.len() > 5) {
+            assert!(!board.text.to_lowercase().contains(word), "{} says '{word}'", t.id);
+        }
+        for word in ["ochre", "count", "measur", "word", "walk", "footprint", "smaller print"] {
+            assert!(!t.name.to_lowercase().contains(word), "{} says '{word}'", t.id);
+        }
+        let mut g = Game::ashore(42);
+        assert_eq!(read_at(&mut g, t.x, t.y), board.text, "standing on it");
+        assert_eq!(read_at(&mut g, t.board.0, t.board.1), board.text, "at the board as before");
+        // It takes no ground from the marks, so no stone moved for it, in any seed.
+        for seed in 0..2000u64 {
+            let g = Game::ashore(seed);
+            assert!(
+                g.state.run.marks.iter().all(|m| m.map != "quiet_rim" || (m.x, m.y) != (t.x, t.y)),
+                "seed {seed}: a mark stands on {}",
+                t.id
+            );
+        }
+    }
+
+    // On foot from where the road comes in: a step up it, a turn aside, and it is read.
+    let mut g = Game::ashore(42);
+    g.state.player.map_id = "quiet_rim".into();
+    (g.state.player.x, g.state.player.y) = (16, 26);
+    g.state.player.facing = Dir::Up;
+    let near = |g: &Game, id: &str| g.view().map.entities.iter().any(|e| e.kind == "trace" && e.id == id && e.active && !e.beckons);
+    assert!(near(&g, "ringed_stone") && near(&g, "letters"));
+    g.step(Command::Move(Dir::Up));
+    g.state.player.facing = Dir::Left;
+    g.step(Command::Confirm);
+    assert!(g.view().dialogue.unwrap().text.starts_with("An ochre line"));
 }
 
 /// Nobody remarks on them: no gathered line, no kept line, no ending line.

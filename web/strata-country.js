@@ -247,6 +247,7 @@
   function ball(x, y, z, a, b, c, paint) { return { ball: [x, y, z, a, b, c], paint: paint }; }
   function post(x, y, low, high, foot, head, paint) { return { post: [x, y, low, high, foot, head], paint: paint }; }
   function box(x0, y0, z0, x1, y1, z1, paint) { return { box: [x0, y0, z0, x1, y1, z1], paint: paint }; }
+  function flat(x0, y0, x1, y1) { return box(x0, y0, 0.2, x1, y1, 0.21, mark(INK)); } // a stroke on the ground
   // Foliage: the lamp's tone, broken by the leaves' own hollows, which are fixed in the solid
   function leaf(grain) {
     return function (t, x, y, z) {
@@ -340,6 +341,16 @@
       box(-0.54, -0.32, 1.06, 0.54, 0.32, 1.13, function (t, x) { return Math.floor((x + 9) * 6) % 2 ? 12 : t; }),
       ball(-0.24, 0, 0.46, 0.14, 0.13, 0.08, plus(4)), ball(0.1, 0.04, 0.45, 0.1, 0.1, 0.08, mark(WARM)), ball(0.32, 0, 0.45, 0.09, 0.09, 0.07, plus(2))] },
     cairn: { wide: 0.7, high: 0.6, tilt: 0.2, parts: [ball(0, 0, 0.09, 0.27, 0.22, 0.1, plus(5)), ball(0.02, 0, 0.25, 0.19, 0.17, 0.08, plus(2)), ball(-0.02, 0, 0.38, 0.11, 0.1, 0.065, mark(WARM))] },
+    // Two small things that lie flat on the Rim. They tilt to be seen from every side, and are
+    // raised by as much as that takes off the near half.
+    ringed_stone: { wide: 0.8, high: 0.56, tilt: 0.5, parts: [
+      post(0, 0, 0.16, 0.17, 0.33, 0.33, mark(WARM)), post(0, 0, 0.17, 0.175, 0.265, 0.265, mark(PAPER)),
+      ball(0, 0, 0.24, 0.18, 0.15, 0.13, plus(6)), ball(0.05, -0.03, 0.32, 0.1, 0.09, 0.07, plus(3))] },
+    letters: { wide: 0.88, high: 0.5, tilt: 0.55, parts: [
+      flat(-0.37, -0.17, -0.32, 0.13), flat(-0.32, -0.03, -0.2, 0.02), flat(-0.25, -0.03, -0.2, 0.13),
+      flat(-0.13, -0.06, -0.08, 0.17), flat(-0.08, -0.06, 0.03, -0.01), flat(-0.02, -0.06, 0.03, 0.17),
+      flat(0.13, -0.19, 0.18, 0.13), flat(0.08, -0.09, 0.24, -0.04),
+      flat(0.29, -0.03, 0.34, 0.17), flat(0.34, 0.12, 0.41, 0.17), flat(0.38, -0.03, 0.43, 0.17)] },
     // Mist is a solid too: low, layered banks that break into wisps near the top
     mist0: { wide: 1.8, high: 0.95, thin: true, parts: [
       ball(-0.18, 0.06, 0.16, 0.56, 0.36, 0.16, wisp(7)), ball(0.22, -0.08, 0.32, 0.52, 0.32, 0.14, wisp(8)),

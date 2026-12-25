@@ -50,3 +50,5 @@ S 16,27 "An ochre line lies along the ground here, going round a stone and start
 S 15,18 "Beyond the arch, the lattice holds the quiet."
 S 15,5 "Crown Basin — Mola Strata."
 S 13,3 "A word is walking the path here, letter by letter, headed for the water. Beside every footprint on it, a smaller print keeps up."
+T 15,25 ringed_stone -> 16,27 "Stone with a line round it"
+T 13,4 letters -> 13,3 "Row of small letters"

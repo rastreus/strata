@@ -1061,6 +1061,9 @@
         if (f.dx === to[0] && f.dy === to[1]) said.push(f.name + ' to the ' + to[2] + '.');
       });
     });
+    // What lies on the ground is passed by rather than walked up to, so it is told a step sooner
+    var passed = function (f) { return f.far === 2 && f.of && f.of.kind === 'trace'; };
+    if (nearby().some(passed)) inSight().found.filter(passed).forEach(function (f) { said.push(f.name + ': ' + wayThere(f.dx, f.dy) + '.'); });
     return said.join(' ');
   }
 
@@ -1445,10 +1448,12 @@
 
   // What is on the map but not always there, as the country takes it: caches, stacked stones,
   // a shut way with what it asks on a board, and the shade each creature stands in.
+  var SMALL = 6; // what lies on the ground is lost in it any further off than this
   function extrasOf(map, entities, barred) {
     var extras = [];
     entities.forEach(function (e) {
-      if (Math.abs(e.x - view.player_x) > Lens.FAR || Math.abs(e.y - view.player_y) > Lens.FAR) return;
+      var reach = e.kind === 'trace' ? SMALL : Lens.FAR;
+      if (Math.abs(e.x - view.player_x) > reach || Math.abs(e.y - view.player_y) > reach) return;
       if (e.kind === 'portal') {
         var way = map.interior || tileAt(e.x, e.y) === 'd';
         if (!way) extras.push.apply(extras, Country.landing(e.x, e.y));
@@ -1457,7 +1462,7 @@
         extras.push.apply(extras, Country.shut(map, e.x, e.y, e.asks && window.RastreusDex && window.RastreusDex.SIGILS[e.asks]));
       } else if (e.active) {
         var on = Country.perch(map, e.x, e.y);
-        extras.push({ name: { chest: 'chest', mark: 'cairn', prop: e.id }[e.kind], x: on.x, y: on.y, side: 0, size: 1, shade: e.kind === 'npc' ? 0.17 : 0.24 });
+        extras.push({ name: { chest: 'chest', mark: 'cairn', prop: e.id, trace: e.id }[e.kind], x: on.x, y: on.y, side: 0, size: 1, shade: e.kind === 'trace' ? 0 : e.kind === 'npc' ? 0.17 : 0.24 });
       }
     });
     return extras;
@@ -1467,7 +1472,7 @@
   function stage(map) {
     var barred = [], met = [], busy = new Set([view.player_x + ',' + view.player_y]);
     map.entities.forEach(function (e) {
-      if (!e.active || e.kind === 'portal') return;
+      if (!e.active || e.kind === 'portal' || e.kind === 'trace') return;
       busy.add(e.x + ',' + e.y);
       // Wherever there is a table the growth round it has been trodden down by the company
       if (e.kind === 'prop') for (var n = 0; n < 25; n++) busy.add(e.x - 2 + n % 5 + ',' + (e.y - 2 + Math.floor(n / 5)));

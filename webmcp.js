@@ -108,6 +108,7 @@
       } else if (e.kind === 'chest') thing.what = 'cache';
       else if (e.kind === 'prop') thing.what = e.name.toLowerCase();
       else if (e.kind === 'mark') thing.what = 'stack of stones: stand on it and interact';
+      else if (e.kind === 'trace') thing.what = e.name.toLowerCase() + ': face it and interact';
       else if (e.asks) thing.what = 'barred way, marked ' + e.asks;
       else return; // an open way out looks like the tile it is on
       near.push(thing);

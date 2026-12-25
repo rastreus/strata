@@ -333,6 +333,20 @@ fn entity_views(state: &GameState, world: &World, map: &crate::world::MapDef) ->
             asks: None,
         });
     }
+    for t in &map.traces {
+        entities.push(MapEntityView {
+            kind: "trace",
+            id: t.id.clone(),
+            name: t.name.clone(),
+            slug: None,
+            svg_file: None,
+            x: t.x,
+            y: t.y,
+            active: true,
+            beckons: false,
+            asks: None,
+        });
+    }
     for p in &map.portals {
         let unlocked = crate::roads::ready(state, p);
         entities.push(MapEntityView {

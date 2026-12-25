@@ -90,6 +90,7 @@ Anything random about a run must come from `mix(seed, name)` in `crates/strata-c
 ### Change what is said aloud
 
 - The live words (`#strata-live`) and L stand in for the picture, and are held to it: no more, and no less. `StrataCountry.around` takes the picture all four ways and says what shows. Give anything new on the map a name in `nearby` in `web/strata-app.js`, by what is drawn of it.
+- A board in a gateway is walked past unread. Give it a trace: a `T x,y id -> boardx,boardy "What it looks like"` line under its `S` in the map, a model of the same `id` in `web/strata-country.js`, and a tile beside the road that is already barred to marks, next to a sign or a way out. It shows within six tiles, is told a step before it is reached, and reads the board. Its name never says what the board does.
 - `tests/fog.test.js` takes each thing out of the picture to see whether it was there, plays one whole journey, and walks every road by the words alone. When the walk changes on purpose, write the journey again: `cargo run --release -p strata-cli -- --run befriend --seed 42 --trace tests/journey.json`.
 
 ### Change what a controller does
