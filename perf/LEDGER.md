@@ -56,6 +56,7 @@ worst. Bytes are the 32-bit build's. What it needs is at the head of the file.
 | [pd13-snapshots](pd13-snapshots.json) | 24.7 / 47.4 | 169 of 213 | 0.3 / 8.2 / 12.1 | 108 of 4315 | 12 / 35 / 55 | 336 / 5,144 / 6,448 | 39,624 + 48,712 | 1,043,384 | 6,137,186 | 5,520 | 9 of 11 |
 | [pd13-graph](pd13-graph.json) | 24.7 / 47.4 | 169 of 213 | 0.3 / 3.1 / 12.0 | 1 of 4315 | 12 / 35 / 55 | 336 / 5,144 / 6,448 | 39,624 + 48,712 | 1,056,792 | 6,137,186 | 5,520 | 9 of 11 |
 | [pd13-marks](pd13-marks.json) | 24.7 / 47.4 | 169 of 213 | 0.3 / 3.1 / 4.2 | 0 of 4315 | 12 / 35 / 55 | 336 / 5,144 / 6,448 | 39,624 + 48,712 | 995,928 | 6,137,186 | 5,520 | 10 of 11 |
+| [pd13-final](pd13-final.json) | 24.7 / 47.4 | 169 of 213 | 0.3 / 3.1 / 4.2 | 0 of 4315 | 12 / 35 / 55 | 336 / 5,144 / 6,448 | 39,624 + 48,712 | 995,928 | 6,137,186 | 5,520 | 10 of 11 |
 <!-- playdate.py puts its next row here -->
 
 Phase 13 uses the same count. From `pd13-snapshots`, game and shown share
@@ -151,3 +152,4 @@ in play, so it can fall below zero.
 | [fog-phase11](fog-phase11.json) | release | 840410 | 296924 | 7.748 | 9.858 | 9.261 | 1126 | 0.245 | 0.256 | 811.7 (794.8 + 74 µs) | browser step 27.6 µs, opening 47 | 1455 → 156 |
 | [playdate-phase12](playdate-phase12.json) | release | 842556 | 298099 | 8.302 | 10.072 | 9.882 | 1126 | 0.235 | 0.251 | 764.8 (747.7 + 75 µs) | browser step 24.7 µs, opening 48 | 1455 → 156 |
 | [p13-control](p13-control.json) | release | 842556 | 298099 | 8.012 | 10.285 | 10.693 | 1126 | 0.229 | 0.240 | 796.4 (778.4 + 78 µs) | browser step 23.4 µs, opening 53 | 1455 → 156 |
+| [p13-final](p13-final.json) | release | 850617 | 299145 | 8.664 | 10.338 | 9.410 | 1126 | 0.138 | 0.144 | 570.5 (567.2 + 15 µs) | browser step 11.4 µs, opening 16; 544 matches, +2555 B, 2.99 ns/call; paths 258404 matches, +6028 B, batch of 1 / 256 1532 / 1502 ns, packing 4660, Rust 4454, Rust packed 1878 | 1455 → 156 |

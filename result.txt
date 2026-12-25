@@ -1,89 +1,72 @@
-Phase 12 — One country, two shells
-24 December 2026 · main · from 076eddd · not pushed
+Phase 13 — Ten budgets of eleven
+24 December 2026 · main · from 51f7a95 · not pushed
 
-The seam is in, and the web and the CLI go through it. Nothing in the game changed.
-The core plays the whole seed-42 journey on a build for the Playdate's processor and ends
-on the browser's own save, byte for byte. Of eleven budgets, four are met and seven missed.
-No console was used: instructions are counted in an emulator, and time is worked out.
-
-Everything is in PLAYDATE.md: the audit, the laws, the buttons, the budgets, the measures.
+Both stack limits hold. All 4,315 turns fit. The slowest picture still takes
+47.4 ms against 20. These are instructions counted in Unicorn on a Cortex-M7
+build, figured at 168 MHz and two cycles an instruction. No console was timed.
 
 
 WHAT LANDED
 
-958547f  The core is no_std. It needs memory and nothing else.
-ad5aa40  Sounds and happenings are types, 11 and 11, spelled as they were.
-d01bbe8  The seam, crates/strata-core/src/seam.rs, with both shells behind it.
-eed16cb  PLAYDATE.md with its budgets, committed before anything was measured.
-e044d45  The Playdate profile, perf/playdate.py, and its row in the ledger.
-4054e7a  What was measured, and the route.
-         Then this report and the PLAN.md section.
+69e25db  Less stack to sort threads and open saves.
+4863ed8  Fewer samples and lookups to draw the same picture.
+d2d4cf2  Ask the graph who beckons without working out everybody’s news.
+57fc04a  Share unchanged collections with the view until a write.
+33d7952  Index the Journal and the threads by the hubs they read.
+c5dee1a  Plant marks in the same order with a bit to each site.
+         Then this report, the last measures and the phase in PLAN.md.
 
 
 WHAT WAS CHECKED
 
-Against 076eddd    76,550 views and events from the Wasm are the same bytes, over 18
-                   journeys. So are 61 files of CLI output: the walk, both matrices, the
-                   threads, the marks of seeds 0 to 199, and typed play.
-Seed 42            1,126 turns, 12 beats, victory. Both matrices reach all five endings.
-                   tests/journey.json is unchanged.
-Cargo              151 passed, 5 of them new.
-Node, serial       234 passed, none skipped, with the 67 rest views pixel-exact.
-                   In an earlier run with three browsers at once, two picture tests in
-                   tests/eye.test.js failed. Alone, that file passed whole, twice.
-Blood              Both comparisons with Rust still match.
-Pages              Seen at desktop and phone size in both themes. No overflow, no console
-                   errors. The theme is kept, and reduced motion holds still.
-Wasm               842,556 bytes, 2,146 more. A step in the browser is no slower.
+Against 51f7a95    76,550 Wasm views and their events over 18 journeys, the same
+                   bytes. The 18 traces, summaries and final saves match too.
+CLI                209 more byte comparisons. The walk, both matrices and both
+                   thread reports, seeds 0 to 199 for the marks, four typed runs.
+Seed 42            1,126 turns, 12 beats, victory. Both matrices reach all five
+                   endings. tests/journey.json is unchanged.
+Cargo              153 passed, including two new comparisons. Old saves open.
+Node               234 passed, none skipped. The 67 rest views are pixel-exact.
+Chrome             The three pages seen under /strata/ on desktop and phone,
+                   light and dark. No overflow or console errors. The theme
+                   persists and reduced motion holds still.
+Blood 0.0.22       Tests, check and lint. All 544 tile and 258,404 path cases
+                   match Rust.
+Console profile    All 213 frame buffers match phase 12 byte for byte. Its small
+                   differences from the web remain. The console build ends on
+                   the browser’s own save.
+Wasm               850,617 bytes, up 8,061. A clean build matches the copy
+                   checked in. The browser step measured 11.4 µs against 23.4
+                   in the control on this host.
+
+Earlier runs under load missed timing checks for sound, battle and movement.
+The same motion check also failed on 51f7a95 under load. The affected files
+passed serially. The last full run was serial, with Chrome, no failures and
+no skips. No reference was recorded.
+
+
+WHAT FITS
+
+                              budget        phase 12        phase 13
+Core stack                   6,144 B           7,680           5,520
+One function                 2,000 B           4,144           1,720
+Picture, median / worst        20 ms     32.1 / 68.9     24.7 / 47.4   MISSED
+Turn, median / worst            5 ms      0.8 / 30.8      0.3 / 4.16
+Step allocations                  64             443              55
+Step bytes                  16,384 B          31,696           6,448
+Journey heap                65,536 B          84,560          63,144
+Core heap                2,097,152 B       1,050,568         995,928
+Pictures kept            8,388,608 B       6,137,186       6,137,186
+Saving                        100 ms            5.63            5.63
+Starting                    1,000 ms          163.52          155.43
+
+The control repeated phase 12. See perf/LEDGER.md for every cut and PLAN.md
+for the count of shared memory. Of the 213 pictures, 44 fit, up from none.
+Even taking every creature out of the count leaves a worst of 37.4 ms.
 
 
 NOT DONE
 
-No .pdx has been made. The core links with the SDK's link map and set-up code, but pdc 2.6.2
-crashes on what Rust's linker writes, even for ten lines of C. It needs arm-none-eabi-gcc,
-and the one in /usr/local/playdate is an Intel program that will not run on this Mac.
-Eight pieces of coupling stay where they are, because moving them would change what the web
-is given. They are listed as debt, with reasons.
-
-
-WHAT TO LOOK AT
-
-1. The seam as drawn. seam.rs is 122 lines and one type, Session. A shell opens it, tells it
-   a command, and asks for the view whole or by the part. The game calls nobody, so there
-   are no traits to fill in. Read the eleven laws in PLAYDATE.md and see if any is wrong.
-   tests/seam.rs fails if a shell names anything else of the core.
-
-2. The budgets as measured, at 168 MHz and two cycles an instruction:
-
-                                      budget     median      worst
-     the picture, while moving         20 ms       32.1       68.9    MISSED
-     a turn                             5 ms        0.8       30.8    MISSED
-     stack, the core                 6,144 B                 7,680    MISSED
-     stack, one function             2,000 B                 4,144    MISSED
-     heap, a journey                65,536 B                84,560    MISSED
-     a step's allocations                 64         12        443    MISSED
-     a step's bytes                 16,384 B        336     31,696    MISSED
-     heap, the whole core               2 MB               1.05 MB    met
-     pictures kept                      8 MB                6.1 MB    met
-     saving                           100 ms                   5.6    met
-     starting                           1 s                 164 ms    met
-
-   The picture is the real one. Drawn the web's way, none of 213 pictures fits its budget.
-   At one cycle an instruction, the best to hope for, 182 would. The worst turn is one frame
-   late in a game that waits, and over half of all turn work is one question: who on this map has
-   something to say. The stack is the one that crashes instead of slowing, so it comes
-   before the turn. Nothing was tuned.
-
-3. The route for the shell. Rust, for thumbv7em, with a short C shim and our own few
-   bindings. The core already builds and plays there. Porting to Blood is not a route: it
-   means writing the game again. A Blood shell over the Rust core could be made, and would
-   buy a good library at the price of a second toolchain and a flattened view.
-
-   I would start with the picture alone on a real console, before any menu or page. It
-   needs a native arm-none-eabi-gcc, SDK 3.1.2, and a Playdate. If it moves well at
-   the rate you see there, the rest is ordinary work.
-
-4. The crank. I gave it one use: turning the head, which is already free and never told to
-   the game. It turns pages too. Nothing needs it. That is yours to overrule.
-
-Decisions 17 to 20, at the end of PLAN.md, wait on you.
+No change to play, the budgets or the browser’s way of drawing. No shell,
+.pdx or hardware run. The shell route, the frame rate and the crank remain
+Russell’s decisions. Only debt 7 moved, recorded in PLAYDATE.md.

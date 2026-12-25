@@ -625,3 +625,86 @@ marks of seeds 0 to 199, and 76,550 views and events against `076eddd`. The Wasm
 | 18 | Is a picture at less than 30 frames a second good enough while moving? | Try it first. Make the picture alone on a console, before anything else of the shell. |
 | 19 | Does the crank turn the head? | Yes, and pages. Nothing else, and nothing needs it. |
 | 20 | May the core be tuned next, at no change to the game? | Yes: work the threads out once a turn, and drop the sort's scratch. The web gains too. |
+
+### 13. Within ten budgets (24 December 2026)
+
+Russell approved decision 20 on `51f7a95`. Decisions 17–19 are still his. No shell,
+package or change to a budget. The [control](perf/pd13-control.json) repeated phase 12
+exactly apart from the label and how long the host took. Same Rust, same seed, same
+213 pictures and 4,315 commands. These are Cortex-M7 instructions in Unicorn, costed
+at two cycles each and 168 MHz. No console was timed.
+
+**What landed.** The [ledger](perf/LEDGER.md) records each cut.
+The [last run](perf/pd13-final.json) repeats the measure on the finished core.
+
+1. **Stack.** The stable sort reserved 4,144 bytes for a short list of threads.
+   Insert each after its equals to keep graph order. Opening a save was a separate
+   peak. Put the player and run behind boxes and keep the save reader out of its
+   caller. Both stack limits passed at 5,736 and 1,776 bytes. The boxes cost 352
+   live bytes, and the slowest turn rose to 31.7 ms. The save is still the same JSON.
+2. **Picture.** The seam supplies no camera or drawing commands. The timed renderer
+   lives in `perf/playdate/src/picture.rs`. Take the low bits of a scaled ground
+   coordinate, skip groups that cannot carry an outline, and tabulate the four
+   rows of the ordered screen. Enlarged figures take one source bit per sample.
+   Reuse column boundaries on reductions. The first cut brought the worst to
+   49.2 ms and the second to 47.4. All 2,658,240 bytes of the emulated frames
+   match phase 12. Its existing single-precision differences from the web remain.
+3. **Who beckons.** The map needs an opening with no choices of its own and a legal
+   graph answer. Index the grafts by dialogue id, follow the same branches and
+   skip the words that cannot affect that answer. Borrow names from the world.
+   Rank one optional mark in its pool without sorting the pool. Entity work fell
+   from 382.4 million instructions to 16.2 million. Debt 7 in PLAYDATE.md records
+   the narrower question. The others stand.
+4. **What changed.** Share flags, closed hubs, marks and decisions with `Kept`
+   until a write. Across loads, equality still compares values. The median turn
+   fell to 0.3 ms. Both step limits and the journey limit passed. A decision can
+   still copy a collection. The step limits apply only to steps on a road.
+5. **Journal.** Index the finished graph by hub id, checking the whole name in
+   each bucket. Send decisions to the threads that mention them, in order,
+   retaining the original decision numbers. Read the same answers for the
+   Journal. The ending only needs to find one tie.
+   A trial collecting a sorted map brought back the 4,144-byte stable sort.
+   The finished index inserts into buckets directly. This left just the
+   opening command over budget, at 12.0 ms.
+6. **Starting a journey.** The first command plants marks again. Keep ground and
+   setting as bit sets in the original column order. Mask the same diamonds,
+   relaxing spacing in the same order, and pick the same numbered open bit.
+   The opening command fell to 2.8 ms. All 4,315 commands fit.
+
+| Measure | Budget | Phase 12 | Phase 13 | Result |
+| --- | ---: | ---: | ---: | --- |
+| Core stack | 6,144 B | 7,680 | 5,520 | Met |
+| Largest frame | 2,000 B | 4,144 | 1,720 | Met |
+| Picture, median / worst | 20 ms | 32.1 / 68.9 | 24.7 / 47.4 | Missed |
+| Turn, median / worst | 5 ms | 0.8 / 30.8 | 0.3 / 4.16 | Met |
+| Step allocations | 64 | 443 | 55 | Met |
+| Step bytes | 16,384 B | 31,696 | 6,448 | Met |
+| Journey heap | 65,536 B | 84,560 | 63,144 | Met |
+| Core heap | 2,097,152 B | 1,050,568 | 995,928 | Met |
+| Pictures kept | 8,388,608 B | 6,137,186 | 6,137,186 | Met |
+| Save | 100 ms | 5.63 | 5.63 | Met |
+| Start | 1,000 ms | 163.52 | 155.43 | Met |
+
+The journey figure is the greatest live heap after a command less the permanent
+world and graph, as in phase 12. The ledger's game and shown columns measure a
+different moment. After reopening a save the new game and the old displayed view
+no longer share their collections. Those two columns cannot be added to recover
+the journey peak. The core heap budget includes transient copies during play.
+The unjudged `first` field is negative because it subtracts the final permanent
+heap, including indexes that have yet to be built at the start.
+
+**The remaining miss.** 44 of 213 frames fit, up from none. The worst needs
+3.98 million instructions where 1.68 million fit. Its creatures alone use 2.06
+million. Even subtracting creatures from every frame leaves a worst of 3.14
+million. A further trial projecting runs of like bits and sharing the ground
+conversion gave 24.3 / 47.2 ms. The worst figure pass grew and the extra span
+code bought only three more frames in budget, so it stayed out.
+These trials leave open how much further exact rendering could go. With permission to
+change the picture, try a coarser moving view with fewer creature scales and
+restore the full view at rest. No choice about motion or frame rate was made.
+
+**What stayed.** Against `51f7a95`, 76,550 pairs of views and events and all 18
+final saves match byte for byte. So do the walk, both matrices and thread
+reports, marks for seeds 0–199, typed play and `tests/journey.json`. Seed 42 still
+wins in 1,126 turns over 12 beats. Both matrices reach all five endings. The 67
+web rest views, both Blood comparisons and the older saves hold.
