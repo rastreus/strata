@@ -1,124 +1,51 @@
-Phase 16 — Blood, all of it: the card, the playdate-blood spike, and the port plan
-24 December 2026 · main · from 470902b · not pushed
+Card fix — the wordmark comes off the Playdate launcher card
+24 December 2026 · main · from 98a8edf · not pushed
 
-Russell settled decision 17 on 2026-12-24: all of Strata moves to Blood — on
-Playdate through kubukoz/playdate-blood, and on the web through Blood's WASM
-target — with the Playdate design considerations folded back into the web shell
-for one unified experience across platforms. The Rust implementation and phase
-15's Rust Playdate shell now stand as the reference oracle and hardware
-baseline. Zero changes were made to the game. Decisions 18–19 remain marked as
-Russell’s.
+Russell, 22:58, from a photo of the card on his console: "This looks good.
+Let's please remove the 'rastreus.com' on the Playdate title card though."
 
 
 WHAT LANDED
 
-73c94d4  Slice 1 — The launcher card (playdate/card.mjs, playdate/pdxinfo,
-         playdate/build.sh, PLAYDATE.md, perf/LEDGER.md). Pure Node, zero
-         packages, deterministic 1-bit adaptation of ../rastreus.github.io/
-         og-image.mjs: "Strata", italic "rastreus.com" at the same width, Mola
-         Strata asleep (avatar.svg, shut eye) in a circular medallion, four
-         Bayer chime layers [2, 5, 8, 13], solid ink right-edge chime bars in a
-         1-block paper halo, no other words. Wired via imagePath=launcher.
-a4e25b1  Slice 2 — The playdate-blood spike (blood/playdate-spike/,
-         PLAYDATE.md, perf/LEDGER.md). Pinned kubukoz/playdate-blood at
-         f46b99d8e744077fa4fadec8e605097d991db24d (Apache License 2.0) via
-         fetch.sh and blood pkg lock / package.lock. Verified examples/
-         bloodstream (sim, device, hardware boot on PDU1-Y011515) and built +
-         measured StrataSpike (flat @repr(C) Blood shape proof drawing the
-         Doorstep 200x120 tone fixture through playdate.Graphics on hardware).
-(below)  Slice 3 — The port plan (PLAN.md, PLAYDATE.md, result.txt). Recorded
-         decision 17 (Russell, 2026-12-24), kept decisions 18–19 as Russell’s,
-         updated the Rust shell’s standing as oracle and hardware baseline,
-         added the Blood arc (Phases 17–26) with named Rust-oracle gates, and
-         documented the mode-by-mode web shell audit (including Russell’s
-         2026-12-24 22:15 catch that dialogue must stay beneath the picture on
-         the same screen).
+0b58e1b  playdate/card.mjs, PLAYDATE.md, perf/LEDGER.md. The italic
+         "rastreus.com" line is gone from the launcher card and from the
+         launch image, which shares its stack. "Strata" and Mola Strata's
+         medallion keep their sizes and close up as one centred stack:
+           card         title down 9 px, medallion up 9 px, 10 px between
+           launchImage  title down 14 px, medallion up 14 px, 16 px between
+         The four Bayer layers and the ink chime bars are as they were; the
+         clear paper around the medallion moves with it. icon.png is
+         byte-identical: it never carried words.
 
 
 WHAT WAS CHECKED
 
-Zero changes       git diff --stat 470902b is empty across crates/, web/,
-                   index.html, bestiary/, country/, pieces.js, dex.js, tests/,
-                   README.md, llms.txt, llms-full.txt, views/, blink.js,
-                   theme.js, webmcp.js, perf/playdate/, and blood/{walkable,
-                   paths,workspace.blood,diff.sh,diff.mjs,paths.mjs}.
-Launcher card      Source PNGs: card.png 1,741 B (350x155), launchImage.png
-                   2,467 B (400x240), icon.png 228 B (32x32) = 4,436 B.
-                   Packed .pdx assets (pdc): launcher/card.pdi 1,341 B,
-                   launcher/launchImage.pdi 1,839 B, launcher/icon.pdi 175 B =
-                   3,355 B. Device Strata.pdx: pdex.bin 881,485 B (unchanged),
-                   Roobert-10-Bold.pft 9,990 B, pdxinfo 145 B, launcher/*.pdi
-                   3,355 B = 894,975 B total. Verified live on PDU1-Y011515
-                   (SIDELOADED launcher screen launcher-0.png, 46,799 ink px,
-                   sha256 3f00daac1a90e9f7; clean boot to Continue title screen
-                   booted.png, 5,445 ink px, sha256 c62cc20541888192, 0 crash,
-                   mem alloced 921,244 B, mem reserved 5,040,512 B).
-Bloodstream        kubukoz/playdate-blood @ f46b99d8 (Apache-2.0), Blood 0.0.22,
-                   SDK 3.1.2, Apple Clang 21.0.0, arm-gcc.sh (newlib
-                   9-2019-q4-major). Built sim (launched cleanly, empty log)
-                   and device, booted on PDU1-Y011515 (0 crash, screen.png
-                   72,536 ink px visually inspected). Removed cleanly from
-                   console afterward.
-StrataSpike        Flat @repr(C) Blood Game (36,816 B) loading shore.bin
-                   (24,064 B Doorstep 200x120 tones at (5, 17, 0 deg)), naive
-                   4x4 Bayer develop into 52x240 frame, playdate.Graphics.
-                   write_frame, Roobert-10-Bold top bar, mark_updated_rows, and
-                   idle return false. Booted cleanly on PDU1-Y011515, screen
-                   visually inspected (18,163 ink px, sha256 de1920b169867a5e).
-                   frame.bin matched spike-ref.bin with 0 diffs across all
-                   12,000 visible bytes (400x240); 480 diffs are the 2 trailing
-                   row-stride padding bytes (cols 50–51). Removed cleanly from
-                   console afterward; /Games/Strata.pdx remains installed.
+Assets             card.png 1,440 B, launchImage.png 2,090 B, icon.png 228 B
+                   (3,758 B); two runs byte-identical. Packed: card.pdi
+                   1,109 B, launchImage.pdi 1,500 B, icon.pdi 175 B (2,784 B).
+                   Strata.pdx 894,404 B; pdex.bin 881,485 B, byte-identical
+                   to phase 16's.
+Hardware           PDU1-Y011515, OS 3.1.2. Reinstalled to /Games/Strata.pdx;
+                   the bundle on the console matches the build. The live
+                   launcher card matches card.png in all 54,250 pixels
+                   (target/playdate/hw-card2/launcher-0.png, 46,622 ink px,
+                   sha256 a7dd72c63fb90a2a). The game boots to the same
+                   title screen as phase 16 (sha256 c62cc20541888192), no
+                   crash flag. The save is untouched. The console is back on
+                   its launcher.
+Zero changes       Outside playdate/card.mjs and the record files, nothing.
 Cargo              153 passed across 21 suites (--locked).
-Node / Chrome      234 tests total, all passing (231 in the initial parallel
-                   run; tests/eye.test.js 12/12 and tests/sound.test.js 13/13
-                   passed serially on retry). All 67 rest views pixel-exact.
+Node / Chrome      234 passed: 209 in one run, then eye 12 and sound 13 in
+                   runs of their own. No failures, no retries.
 Seed 42            1,126 turns, 12 beats, victory.
-Matrices           --matrix 42 7 1234 and --heed both reach all five endings.
-Blood 0.0.22       blood check ok, 0 lint findings, 544 tile matches, 258,404
-                   path matches.
-
-
-SPIKE NUMBERS (evidence kinds kept separate)
-
-Static device builds (no runtime timing):
-  Phase 14/15 Rust oracle   pdex.bin 885,838 B (P14) / 881,485 B (P15)
-  (full core + opening.bin) pdex.elf 4,068,616 B (P14) / 4,060,928 B (P15)
-                            max reachable stack 1,704 B, 0 MOVW/MOVT, 0 .f64
-  Bloodstream               pdex.bin 15,784 B, pdex.elf 26,992 B
-  (example game)            (.text 25,320, .data 512, .bss 1,160)
-                            max stack 1,816 B (std.rt.print_f64; update 368 B)
-                            0 MOVW/MOVT, 0 .f64/d16..d31
-  StrataSpike               pdex.bin 16,153 B, pdex.elf 23,524 B
-  (shape proof, no core     (.text 21,820, .data 528, .bss 1,176)
-   or raycaster)            device-only .pdx 53,719 B (incl. 24,064 B shore.bin)
-                            max reachable stack 1,816 B (update 768 B;
-                            main 36,832 B never runs on device)
-                            0 MOVW/MOVT, 0 .f64/d16..d31
-
-Real hardware (PDU1-Y011515, Playdate OS 3.1.2, Cortex-M7 at 168 MHz):
-  Bloodstream               frame count 367, frame time 10.318 ms (50 fps)
-                            mem alloced 114,072 B, mem reserved 141,344 B
-                            game 42.0%, audio 6.2%, 0 crash
-  StrataSpike (64 frames)   min 4.528 ms · median 4.621 ms · max 4.855 ms
-  (naive Bayer develop +    mem alloced 80,160 B, mem reserved 143,392 B
-   write_frame + draw_bar)  game 0.2% idle after burst, 0 crash
-  Phase 15 Rust baseline    3.608 ms median / 4.064 ms max
-  (draw_develop + present)  (table-driven; no draw_bar text calls)
-
-Scope note: StrataSpike times ONLY develop + write_frame + top bar +
-mark_updated_rows. It does NOT include the raycaster, ground/stand/outline
-passes, creature sprites, or game core.
+Matrices           Plain and --heed both reach all five endings.
 
 
 NOT DONE
 
-- Headless Simulator screenshots/report: macOS Screen Recording permission
-  blocked screencapture and osascript System Events timed out for the Simulator
-  launcher PNG, and launching StrataSpike.pdx in Simulator did not emit
-  spike-report.txt under Disk/Data/com.rastreus.strata.spike (no crash log).
-  Both the launcher card and StrataSpike were verified directly on the real
-  Playdate console instead; all Simulator processes were closed afterward.
-- Decisions 18 (moving frame rate / picture cost) and 19 (crank uses) remain
-  Russell’s.
-- Nothing was pushed; tree is clean on main.
+- The new launch image was not caught on the console. The title screen was
+  already up at the first capture after launch. It was checked as a PNG only.
+- No Simulator build, no build-wasm.sh, and no web page screenshots: nothing
+  they show has changed.
+- PLAN.md's phase 16 entry still describes the first card.
+- Nothing was pushed; the tree is clean on main.
