@@ -1093,7 +1093,7 @@
       // The choices too, marking the cursor.
       if (view.dialogue.choices.length) {
         liveEl.textContent += ' ' + view.dialogue.choices.map(function (c, i) {
-          return (i === view.dialogue.choice_idx ? '› ' : '') + c;
+          return (i === answer ? '› ' : '') + c;
         }).join(' · ');
       }
     } else if (view.mode === 'battle' && view.battle) {
@@ -2281,7 +2281,7 @@
       });
     } else if (view.mode === 'dialogue' && view.dialogue) {
       view.dialogue.choices.forEach(function (label, idx) {
-        add(slug(label), label, send({ Select: idx }), { accent: idx === view.dialogue.choice_idx });
+        add(slug(label), label, send({ Select: idx }), { accent: idx === answer });
       });
       if (!list.length) add('next', view.dialogue.has_more ? 'Next' : 'OK', send('Confirm'), { accent: true });
     } else if (view.mode === 'battle' && view.battle) {
@@ -2334,6 +2334,7 @@
       PAGES.forEach(function (t, idx) {
         add(t.toLowerCase(), t, t === 'Bestiary' ? openDex : send({ MenuTab: idx }), { active: view.menu_tab === idx });
       });
+      add('settings', 'Settings', () => openSection(4), { active: section === 4 });
       add('close', 'Close', closeBook);
       if (view.menu_tab === 0) {
         view.party.forEach(function (c, i) {
@@ -2536,7 +2537,7 @@
       var offset = Math.max(0, Math.min(total - (VIEW_W - 16), Math.round(selCenter - VIEW_W / 2)));
       var px = 8 - offset;
       items.forEach(function (c, j) {
-        if (px + widths[j] > 0 && px < VIEW_W) placed.push({ item: c, x: px, y: y, w: widths[j] });
+        if (px >= 8 && px + widths[j] <= VIEW_W - 8) placed.push({ item: c, x: px, y: y, w: widths[j] });
         px += widths[j] + gap;
       });
       more.left = offset > 0;
@@ -3010,6 +3011,7 @@
     if (tab === 2) return openDex(true);
     stopDissolve();
     if (tab === 4) {
+      view = bookView(view, tab);
       section = 4;
       setting = 0;
       action = -1;

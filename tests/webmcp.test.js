@@ -318,6 +318,16 @@ test('strata_new_game begins on the seed given, or the game’s own', async () =
   assert.deepEqual(game.log, [['begin', 0], ['begin', undefined]]);
 });
 
+test('the settings leaf is part of the menu', async () => {
+  const game = scriptGame();
+  const view = game.view;
+  game.view = () => ({ ...view(), mode: 'menu', menu_tab: 4 });
+  game.screen = () => 'menu';
+  const call = await play(game);
+  const state = await call('strata_state');
+  assert.deepEqual([state.scene, state.menu], ['menu', { page: 'settings' }]);
+});
+
 test('the Controller settings hold the game until they are closed', async () => {
   const game = scriptGame();
   const call = await play(game);

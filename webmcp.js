@@ -144,6 +144,7 @@
       };
     }
     if (view.menu_tab === 2) return bestiary(view);
+    if (view.menu_tab === 4) return { page: 'settings' };
     return {
       page: 'journal',
       when: view.when || undefined,

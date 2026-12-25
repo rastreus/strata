@@ -175,3 +175,45 @@ test('the whole book costs no turns, and an action costs exactly its own', { ski
   assert.deepEqual(outcome, [98, 39, 10]);
   assert.deepEqual(page.errors, []);
 });
+
+test('Speak keeps the battle above its words and the sub-actions stay below it', { skip: missing }, async t => {
+  const chrome = await launch();
+  t.after(() => chrome.close());
+  const page = await chrome.open('./', { width: 320, height: 568, touch: true, still: true });
+  await page.until('window.StrataGame');
+  await page.run(async trace => {
+    const game = await StrataWasm.load('web/strata.wasm');
+    game.init(42);
+    for (const cmd of trace) {
+      const v = game.step(cmd).view;
+      if (v.battle?.can_speak && v.battle.outcome === 'ongoing' && v.party.length > 1) {
+        StrataGame.load(game.save());
+        return;
+      }
+    }
+    throw Error('no battle with Speak');
+  }, journey);
+  await page.until("performance.getEntriesByType('resource').some(e => e.name.endsWith(StrataGame.view().battle.enemy_svg))");
+  const seen = await page.run(() => {
+    const game = StrataGame, canvas = document.querySelector('#strata-canvas');
+    const stage = () => {
+      const h = canvas.width / 480 * 174;
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, h).data;
+      return new Uint32Array(data.buffer);
+    };
+    const first = stage();
+    const same = () => stage().every((pixel, i) => pixel === first[i]);
+    const save = game.save();
+    const rows = [];
+    for (const id of ['act', 'item', 'swap']) {
+      if (!game.choose(id)) continue;
+      rows.push([id, same(), game.choices().some(c => c.id === 'back')]);
+      game.choose('back');
+    }
+    const unchanged = game.save() === save;
+    game.choose('speak');
+    return [rows, unchanged, game.view().mode, same(), game.view().dialogue.speaker === game.view().battle.enemy_name];
+  });
+  assert.deepEqual(seen, [[['act', true, true], ['item', true, true], ['swap', true, true]], true, 'dialogue', true, true]);
+  assert.deepEqual(page.errors, []);
+});
