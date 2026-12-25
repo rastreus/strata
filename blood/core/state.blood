@@ -587,6 +587,12 @@ pub fn RunState.remember(mut r: RunState, map: str, kind: str, id: str) {
     let _ = strata.sorted.add(mut r.familiar.values[i], "$kind:$id")
 }
 
+/// As `remember`, of the place the player is in.
+pub fn GameState.remember_here(mut s: GameState, kind: str, id: str) {
+    let map = s.player.map_id.clone()
+    s.run.remember(map, kind, id)
+}
+
 /// The one formula, for wild creatures and companions alike: each level past the first adds an
 /// eighth of the base number. Rounded down.
 @overflow(wrap)

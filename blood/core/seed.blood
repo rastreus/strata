@@ -22,22 +22,80 @@ pub fn mix(seed: u64, name: str) -> u64 { strata.rng.finish(stir(begin(seed), na
 /// As `mix`, of two parts said together.
 pub fn mix_of(seed: u64, kind: str, name: str) -> u64 { strata.rng.finish(stir(stir(begin(seed), kind), name)) }
 
+/// The map a mark is laid on. None for the other kinds of hub.
+priv fn ground_of(hub: u64) -> Option<u64> {
+    if strata.graph.HUBS[hub].anchor is .Mark(map) { strata.world.find(map) } else { .None }
+}
+
 /// Whether a hub exists at all in this run. Half of each map's optional marks do, the lowest
 /// drawn. Other optional hubs do three times in five.
 pub fn present(seed: u64, hub: u64) -> bool {
-    if !strata.country.HUBS[hub].optional { return true }
-    let mine = mix(seed, strata.country.HUBS[hub].id)
-    if strata.country.HUBS[hub].map.is_empty() { return mine % 5 < 3 }
-    let all: u64 = 0
+    if !strata.graph.HUBS[hub].optional { return true }
+    let mine = mix(seed, strata.graph.HUBS[hub].id)
+    let .Some(map) = ground_of(hub) else { return mine % 5 < 3 }
     let before: u64 = 0
-    for i in 0..strata.country.HUBS.len() {
-        if !strata.country.HUBS[i].optional || strata.country.HUBS[i].map != strata.country.HUBS[hub].map { continue }
-        all += 1
-        let other = mix(seed, strata.country.HUBS[i].id)
-        if other < mine || other == mine && strata.country.HUBS[i].id < strata.country.HUBS[hub].id { before += 1 }
+    for other in strata.graph.OPTIONAL[map] {
+        let theirs = mix(seed, strata.graph.HUBS[other].id)
+        if theirs < mine || theirs == mine && strata.graph.HUBS[other].id < strata.graph.HUBS[hub].id { before += 1 }
     }
-    let odd: u64 = if all % 2 == 1 && mix(seed, strata.country.HUBS[hub].map) % 2 == 0 { 1 } else { 0 }
+    let all = strata.graph.OPTIONAL[map].len()
+    let odd: u64 = if all % 2 == 1 && mix(seed, strata.world.MAPS[map].id) % 2 == 0 { 1 } else { 0 }
     before < all / 2 + odd
+}
+
+/// What this species wants most this run.
+pub fn appetite(seed: u64, slug: str) -> strata.graph.Appetite {
+    strata.graph.APPETITES[mix_of(seed, "appetite:", slug) % 3]
+}
+
+/// The opening tell that lets an attentive player read a creature.
+pub fn tell(seed: u64, slug: str) -> str {
+    let want = strata.graph.APPETITE_KEYS[mix_of(seed, "appetite:", slug) % 3]
+    let all: u64 = 0
+    for t in strata.graph.TELLS {
+        if t.want == want { all += 1 }
+    }
+    if all == 0 { return "" }
+    let left = mix_of(seed, "tell:", slug) % all
+    for t in strata.graph.TELLS {
+        if t.want != want { continue }
+        if left == 0 { return t.line.clone() }
+        left -= 1
+    }
+    ""
+}
+
+/// Which of the `of` ways a gamble goes.
+pub fn roll(seed: u64, hub: str, node: str, choice: u32, of: u64) -> u64 { mix(seed, "roll:$hub/$node/$choice") % of }
+
+/// One species from elsewhere that wanders each country this run.
+pub fn visitor(seed: u64, map_id: str) -> Option<u8> {
+    let all: u64 = 0
+    for m in strata.world.MAPS {
+        if m.id != map_id && m.id != "quiet_rim" { all += m.wild_pool.len() }
+    }
+    if all == 0 { return .None }
+    let left = mix_of(seed, "visitor:", map_id) % all
+    for m in strata.world.MAPS {
+        if m.id == map_id || m.id == "quiet_rim" { continue }
+        if left < m.wild_pool.len() { return .Some(m.wild_pool[left]) }
+        left -= m.wild_pool.len()
+    }
+    .None
+}
+
+/// Swaps the species of a wild meeting: strays the player let in, or the run's visitor. The
+/// meeting itself was already decided by the caller.
+pub fn vary_encounter(mut s: strata.state.GameState, map_id: str, drawn: u8) -> u8 {
+    s.run.meetings = s.run.meetings.wrapping_add(1)
+    let h = mix(s.seed, "meet:$map_id:${s.run.meetings}")
+    if s.run.strays.find(map_id) is .Some(i) {
+        // An old save can have a country with no strays. Rust falls over on it.
+        let n = s.run.strays.values[i].len()
+        if n > 0 && h % 3 == 0 { return s.run.strays.values[i][h / 3 % n] }
+    }
+    if h % 7 == 1 { return visitor(s.seed, map_id) ?? drawn }
+    drawn
 }
 
 /// The terrain a mark's conversation speaks of, or zero. It is laid within two paces of some.
@@ -61,27 +119,21 @@ priv fn near(land: u64, x: i32, y: i32, tile: u8) -> bool {
     for dx in 0 - paces..paces + 1 {
         let reach = paces - std.num.max(dx, 0 - dx)
         for dy in 0 - reach..reach + 1 {
-            if strata.country.tile(land, x + dx, y + dy) == tile { return true }
+            if strata.world.MAPS[land].tile(x + dx, y + dy) == tile { return true }
         }
     }
     false
 }
 
-priv fn words(land: u64) -> u64 {
-    ((strata.country.LANDS[land].width * strata.country.LANDS[land].height + 31) / 32).to_u64()
-}
-
 /// The ground one mark may lie on, a bit to a tile, column by column: all that the map has, or
 /// what is near the terrain the mark speaks of if any is.
 priv fn sites(land: u64, hub: str) -> Vec<u32> {
-    let from = strata.country.LANDS[land].ground
-    let all: Vec<u32> = []
-    for w in 0..words(land) { all.push(strata.country.GROUND[from + w]) }
+    let all = strata.world.GROUND[land].clone()
     let tile = setting(hub)
     if tile == 0 { return all }
     let some: Vec<u32> = []
     let found = false
-    let height = strata.country.LANDS[land].height
+    let height = strata.world.MAPS[land].height
     for w in 0..all.len() {
         let bits: u32 = 0
         let last: u32 = 32
@@ -100,8 +152,8 @@ priv fn sites(land: u64, hub: str) -> Vec<u32> {
 
 /// Rules out every tile less than `gap` paces from a mark.
 priv fn exclude(mut mask: Vec<u32>, land: u64, x: i32, y: i32, gap: i32) {
-    let height = strata.country.LANDS[land].height
-    for col in std.num.max(x - gap + 1, 0)..std.num.min(x + gap, strata.country.LANDS[land].width) {
+    let height = strata.world.MAPS[land].height
+    for col in std.num.max(x - gap + 1, 0)..std.num.min(x + gap, strata.world.MAPS[land].width) {
         let reach = gap - 1 - std.num.max(col - x, x - col)
         for row in std.num.max(y - reach, 0)..std.num.min(y + reach + 1, height) {
             let i = (col * height + row).to_u64()
@@ -133,7 +185,7 @@ priv fn pick(sites: [u32], mask: [u32], roll: u64) -> Option<i32> {
 priv fn lay(mut run: strata.state.RunState, seed: u64, land: u64, hub: str, first: u64) {
     let sites = sites(land, hub)
     let roll = mix_of(seed, "place:", hub)
-    let height = strata.country.LANDS[land].height
+    let height = strata.world.MAPS[land].height
     let gaps: [i32; 5] = [6, 4, 3, 2, 1]
     for gap in gaps {
         let mask: Vec<u32> = []
@@ -142,7 +194,7 @@ priv fn lay(mut run: strata.state.RunState, seed: u64, land: u64, hub: str, firs
         if pick(sites, mask, roll) is .Some(i) {
             run.marks.push(strata.state.MarkState {
                 hub: hub.clone()
-                map: strata.country.LANDS[land].id.clone()
+                map: strata.world.MAPS[land].id.clone()
                 x: i / height
                 y: i % height
             })
@@ -160,8 +212,8 @@ priv fn marked(run: strata.state.RunState, hub: str) -> bool {
 
 /// Whether every mark this seed has is on the ground.
 priv fn complete(run: strata.state.RunState, seed: u64) -> bool {
-    for h in 0..strata.country.HUBS.len() {
-        if strata.country.HUBS[h].map.is_empty() || marked(run, strata.country.HUBS[h].id) { continue }
+    for h in 0..strata.graph.HUBS.len() {
+        if ground_of(h).is_none() || marked(run, strata.graph.HUBS[h].id) { continue }
         if present(seed, h) { return false }
     }
     true
@@ -174,12 +226,11 @@ pub fn plant(mut run: strata.state.RunState, seed: u64) {
     run.marks.clear()
     run.map_revision = MAP_REVISION
     run.planted = true
-    for l in 0..strata.country.LANDS.len() {
+    for land in 0..strata.world.MAPS.len() {
         let first = run.marks.len()
-        for h in 0..strata.country.HUBS.len() {
-            if strata.country.HUBS[h].map == strata.country.LANDS[l].id && present(seed, h) {
-                lay(mut run, seed, l, strata.country.HUBS[h].id, first)
-            }
+        for h in 0..strata.graph.HUBS.len() {
+            let here = if strata.graph.HUBS[h].anchor is .Mark(map) { map == strata.world.MAPS[land].id } else { false }
+            if here && present(seed, h) { lay(mut run, seed, land, strata.graph.HUBS[h].id, first) }
         }
     }
 }

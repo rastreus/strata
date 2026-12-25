@@ -1,0 +1,434 @@
+// The twelve maps: what a map is, what stands where, and how a `.map` file is read. The rows
+// are in maps.blood, cut from the Rust. A map is spoken of by its row of `MAPS`, and a tile by
+// the character the files use for it.
+namespace strata.world
+
+/// A way from one map to another. `req_flag` is what the story has to have said first.
+pub struct Portal {
+    pub x: i32 = 0
+    pub y: i32 = 0
+    pub target_map: str = ""
+    pub target_x: i32 = 0
+    pub target_y: i32 = 0
+    pub req_flag: Option<str> = .None
+}
+
+pub struct Npc {
+    pub x: i32
+    pub y: i32
+    pub id: str
+    pub species_id: u8
+}
+
+pub struct Chest {
+    pub x: i32
+    pub y: i32
+    pub id: str
+    pub item_spec: str
+    pub qty: u32
+}
+
+pub struct Sign {
+    pub x: i32
+    pub y: i32
+    pub text: str
+}
+
+/// Something small on the ground by a board that stands in a gateway, where nobody would stop
+/// to look. It is what shows from the road, by eye and by ear, and the board can be read from
+/// it. Its name says what it looks like and never what the board says.
+pub struct Trace {
+    pub x: i32
+    pub y: i32
+    pub id: str
+    pub name: str
+    /// The board it belongs to.
+    pub board_x: i32
+    pub board_y: i32
+}
+
+pub struct Map {
+    pub id: str = ""
+    pub name: str = ""
+    pub region_name: str = ""
+    pub interior: bool = false
+    pub wild_pool: Vec<u8> = []
+    pub wild_rate: u32 = 0
+    pub spawn_x: i32 = 1
+    pub spawn_y: i32 = 1
+    pub width: i32 = 0
+    pub height: i32 = 0
+    /// A row of the map to each, from the top.
+    pub tiles: Vec<str> = []
+    pub portals: Vec<Portal> = []
+    pub npcs: Vec<Npc> = []
+    pub chests: Vec<Chest> = []
+    pub signs: Vec<Sign> = []
+    pub traces: Vec<Trace> = []
+}
+
+// ---------- Tiles ----------
+
+pub const TILES: [u8; 17] = b"#.,\"~=_+BRDVLHZTd"
+
+pub const TILE_NAMES: [str; 17] = [
+    "wall", "ground", "path", "wild", "water", "bridge", "floor", "rug", "bramble", "cracked_rock",
+    "dark_mist", "sky_gap", "locked_door", "shrine", "bed", "tree", "door",
+]
+
+pub fn tile_name(tile: u8) -> str {
+    for i in 0..TILES.len() {
+        if TILES[i] == tile { return TILE_NAMES[i].clone() }
+    }
+    "wall"
+}
+
+pub fn walkable(tile: u8, p: strata.state.Player) -> bool {
+    match tile {
+        '#' | '~' | 'T' => false,
+        'B' => p.abilities.has(0),
+        'R' => p.abilities.has(1),
+        'D' => p.abilities.has(2),
+        'V' => p.abilities.has(3),
+        'L' => p.key_items.has(6),
+        _ => true,
+    }
+}
+
+pub fn blocked_message(tile: u8) -> Option<str> {
+    match tile {
+        'B' => .Some("Tangled brambles."),
+        'R' => .Some("Cracked stone."),
+        'D' => .Some("Dark mist."),
+        'V' => .Some("Open sky."),
+        'L' => .Some("Locked."),
+        _ => .None,
+    }
+}
+
+// ---------- What is where ----------
+
+/// The row of the map with this id.
+pub fn find(id: str) -> Option<u64> {
+    for i in 0..MAPS.len() {
+        if MAPS[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+/// As `find`, and the village if there is no such map.
+pub fn map(id: str) -> u64 { find(id) ?? find("shallows") ?? 0 }
+
+pub fn Map.inside(m: Map, x: i32, y: i32) -> bool { x >= 0 && y >= 0 && x < m.width && y < m.height }
+
+/// Past the edge it is wall.
+pub fn Map.tile(m: Map, x: i32, y: i32) -> u8 {
+    if !m.inside(x, y) { return '#' }
+    m.tiles[y.to_u64()].byte(x.to_u64())
+}
+
+pub fn Map.portal_at(m: Map, x: i32, y: i32) -> Option<u64> {
+    if !m.inside(x, y) { return .None }
+    for i in 0..m.portals.len() {
+        if m.portals[i].x == x && m.portals[i].y == y { return .Some(i) }
+    }
+    .None
+}
+
+pub fn Map.npc_at(m: Map, x: i32, y: i32) -> Option<u64> {
+    if !m.inside(x, y) { return .None }
+    for i in 0..m.npcs.len() {
+        if m.npcs[i].x == x && m.npcs[i].y == y { return .Some(i) }
+    }
+    .None
+}
+
+pub fn Map.chest_at(m: Map, x: i32, y: i32) -> Option<u64> {
+    if !m.inside(x, y) { return .None }
+    for i in 0..m.chests.len() {
+        if m.chests[i].x == x && m.chests[i].y == y { return .Some(i) }
+    }
+    .None
+}
+
+/// The board here, or the one that what lies here belongs to.
+pub fn Map.sign_at(m: Map, x: i32, y: i32) -> Option<u64> {
+    if !m.inside(x, y) { return .None }
+    let (at_x, at_y) = (x, y)
+    for t in m.traces {
+        if t.x == x && t.y == y {
+            at_x = t.board_x
+            at_y = t.board_y
+            break
+        }
+    }
+    for i in 0..m.signs.len() {
+        if m.signs[i].x == at_x && m.signs[i].y == at_y { return .Some(i) }
+    }
+    .None
+}
+
+// ---------- Reading a map ----------
+
+priv fn no(move why: str) -> strata.words.Wrong { strata.words.wrong(move why) }
+
+/// The part of `s` before `at` and the part after, by where `at` begins. Or the refusal.
+priv fn cut(s: str, at: str, move why: str) -> u64 fails { strata.words.Wrong } {
+    let .Some(i) = strata.words.seek(s, at) else { fail no(move why) }
+    i
+}
+
+priv fn number(s: str, move why: str) -> i32 fails { strata.words.Wrong } {
+    let .Some(n) = strata.words.integer(strata.words.trim(s)) else { fail no(move why) }
+    n
+}
+
+priv fn place(s: str) -> (i32, i32) fails { strata.words.Wrong } {
+    let i = cut(s, ",", "expected x,y coord, got '$s'")?
+    let x = number(s[..i], "bad x coord '${s[..i]}'")?
+    let y = number(s[i + 1..], "bad y coord '${s[i + 1..]}'")?
+    (x, y)
+}
+
+priv fn quoted(s: str) -> str fails { strata.words.Wrong } {
+    let from = cut(s, "\"", "missing sign quote: $s")?
+    let end = s.rfind("\"") catch { NotFound => from }
+    if end == from { fail no("missing closing sign quote: $s") }
+    s[from + 1..end].clone()
+}
+
+priv fn species(slug: str, move why: str) -> u8 fails { strata.words.Wrong } {
+    let .Some(i) = strata.species.by_slug(slug) else { fail no(move why) }
+    strata.species.ALL_SPECIES[i].id
+}
+
+priv fn spawn(s: str) -> (i32, i32) fails { strata.words.Wrong } {
+    let i = cut(s, ",", "bad spawn: $s")?
+    let x = number(s[..i], "bad spawn x: ${s[..i]}")?
+    let y = number(s[i + 1..], "bad spawn y: ${s[i + 1..]}")?
+    (x, y)
+}
+
+priv fn read_header(mut m: Map, s: str) fails { strata.words.Wrong } {
+    let colon = cut(s, ":", "bad header line: $s")?
+    let v: str = strata.words.trim(s[colon + 1..])
+    match strata.words.trim(s[..colon]) {
+        "id" => m.id = v.clone(),
+        "name" => m.name = v.clone(),
+        "region" => m.region_name = v.clone(),
+        "interior" => m.interior = v == "true",
+        "wild_rate" => {
+            let .Some(n) = strata.words.natural(v) else { fail no("bad wild_rate: $v") }
+            m.wild_rate = n
+        }
+        "wild_pool" => for part in strata.words.split(v, ",") {
+            let slug = strata.words.trim(part)
+            if slug.is_empty() { continue }
+            let id = species(slug, "unknown species slug in ${m.id}: $slug")?
+            m.wild_pool.push(id)
+        },
+        "spawn" => {
+            let (x, y) = spawn(v)?
+            m.spawn_x = x
+            m.spawn_y = y
+        }
+        k => fail no("unknown header key: $k"),
+    }
+}
+
+priv fn is_tile(c: u8) -> bool {
+    for t in TILES {
+        if t == c { return true }
+    }
+    false
+}
+
+/// A row of the grid. A character that is no tile is wall.
+priv fn row(s: str) -> str {
+    let out: str = ""
+    let bytes: [u8] = s
+    for b in bytes {
+        if b & 0xC0 == 0x80 { continue }
+        out.push_byte(if is_tile(b) { b & 127 } else { '#' })
+    }
+    out
+}
+
+priv fn read_grid(mut m: Map, grid: str) fails { strata.words.Wrong } {
+    for part in strata.words.split(grid, "\n") {
+        let s: str = part[..part.len() - if part.ends_with("\r") { 1 } else { 0 }]
+        if strata.words.trim(s).is_empty() { continue }
+        m.tiles.push(row(s))
+    }
+    if m.tiles.is_empty() { fail no("empty grid in map ${m.id}") }
+    let width = m.tiles[0].len()
+    for y in 0..m.tiles.len() {
+        let got = m.tiles[y].len()
+        if got != width { fail no("non-rectangular row $y in map ${m.id}: got $got, expected $width") }
+    }
+    m.width = width.to_i32()
+    m.height = m.tiles.len().to_i32()
+}
+
+priv fn read_portal(mut m: Map, parts: [str]) fails { strata.words.Wrong } {
+    let (x, y) = place(parts[1])?
+    // parts[2] is "->"
+    let to = parts[3]
+    let colon = cut(to, ":", "bad portal target: $to")?
+    let (target_x, target_y) = place(to[colon + 1..])?
+    let req_flag: Option<str> = .None
+    if parts.len() > 4 {
+        let flag = parts[4]
+        let (from, end) = (0u64, flag.len())
+        while from < end && flag.byte(from) == '[' { from += 1 }
+        while end > from && flag.byte(end - 1) == ']' { end -= 1 }
+        req_flag = .Some(flag[from..end].clone())
+    }
+    m.portals.push(Portal { x, y, target_map: to[..colon].clone(), target_x, target_y, req_flag: move req_flag })
+}
+
+priv fn read_npc(mut m: Map, parts: [str]) fails { strata.words.Wrong } {
+    let (x, y) = place(parts[1])?
+    let species_id = species(parts[3], "unknown npc species slug in ${m.id}: ${parts[3]}")?
+    m.npcs.push(Npc { x, y, id: parts[2].clone(), species_id })
+}
+
+priv fn read_chest(mut m: Map, parts: [str]) fails { strata.words.Wrong } {
+    let (x, y) = place(parts[1])?
+    let spec = parts[3]
+    let colon = cut(spec, ":", "bad chest spec: $spec")?
+    let .Some(qty) = strata.words.natural(spec[colon + 1..]) else { fail no("bad chest qty: ${spec[colon + 1..]}") }
+    m.chests.push(Chest { x, y, id: parts[2].clone(), item_spec: spec[..colon].clone(), qty })
+}
+
+priv fn read_trace(mut m: Map, parts: [str], s: str) fails { strata.words.Wrong } {
+    let (x, y) = place(parts[1])?
+    // parts[3] is "->"
+    let (board_x, board_y) = place(parts[4])?
+    let known = false
+    for b in m.signs {
+        if b.x == board_x && b.y == board_y { known = true }
+    }
+    if !known { fail no("no board above this line for $s") }
+    let name = quoted(s)?
+    m.traces.push(Trace { x, y, id: parts[2].clone(), name: move name, board_x, board_y })
+}
+
+priv fn read_thing(mut m: Map, s: str) fails { strata.words.Wrong } {
+    let parts = strata.words.words(s)
+    let need: u64 = match parts[0] {
+        "P" | "N" | "C" => 4,
+        "S" => 2,
+        "T" => 5,
+        other => fail no("unknown entity directive '$other' in map ${m.id}"),
+    }
+    // Rust falls over on one of these. No file has one.
+    if parts.len() < need { fail no("cut short: $s") }
+    match parts[0] {
+        "P" => read_portal(mut m, parts)?,
+        "N" => read_npc(mut m, parts)?,
+        "C" => read_chest(mut m, parts)?,
+        "S" => {
+            let (x, y) = place(parts[1])?
+            let text = quoted(s)?
+            m.signs.push(Sign { x, y, text: move text })
+        }
+        _ => read_trace(mut m, parts, s)?,
+    }
+}
+
+/// A `.map` file: what it is, its grid, and what stands on it, with `---` between.
+@inline(never)
+pub fn read(raw: str) -> Map fails { strata.words.Wrong } {
+    let sections = strata.words.split(raw, "\n---\n")
+    if sections.len() < 2 { fail no("missing tile grid section") }
+    let m = Map {}
+    for part in strata.words.split(sections[0], "\n") {
+        let s = strata.words.trim(part)
+        if !s.is_empty() { read_header(mut m, s)? }
+    }
+    read_grid(mut m, sections[1])?
+    if sections.len() > 2 { read_things(mut m, sections[2])? }
+    m
+}
+
+@inline(never)
+priv fn read_things(mut m: Map, raw: str) fails { strata.words.Wrong } {
+    for part in strata.words.split(raw, "\n") {
+        let s = strata.words.trim(part)
+        if !s.is_empty() && !s.starts_with("#") { read_thing(mut m, s)? }
+    }
+}
+
+// ---------- Where a mark may lie ----------
+
+// Sites are kept a bit to a tile, column by column. The order decides which one a seed picks.
+
+priv fn bit(m: Map, x: i32, y: i32) -> u64 { (x * m.height + y).to_u64() }
+
+priv fn on(bits: [u32], i: u64) -> bool { (bits[i / 32] >> (i % 32).to_u32()) & 1 != 0 }
+
+priv fn put(mut bits: Vec<u32>, i: u64) { bits[i / 32] = bits[i / 32] | (1 << (i % 32).to_u32()) }
+
+pub fn Map.words(m: Map) -> u64 { ((m.width * m.height + 31) / 32).to_u64() }
+
+/// Whether anybody, any cache, any door or, when marks are laid, any board is within `gap`.
+priv fn crowded(m: Map, x: i32, y: i32, gap: i32, boards: bool) -> bool {
+    for n in m.npcs {
+        if apart(x, y, n.x, n.y) <= gap { return true }
+    }
+    for c in m.chests {
+        if apart(x, y, c.x, c.y) <= gap { return true }
+    }
+    for p in m.portals {
+        if apart(x, y, p.x, p.y) <= gap { return true }
+    }
+    for s in m.signs {
+        if boards && apart(x, y, s.x, s.y) <= gap { return true }
+    }
+    false
+}
+
+priv fn apart(x: i32, y: i32, to_x: i32, to_y: i32) -> i32 {
+    std.num.max(x - to_x, to_x - x) + std.num.max(y - to_y, to_y - y)
+}
+
+/// Everywhere somebody new can walk to from the way in, with no way past anyone, any cache or
+/// any door. In the village it stops at the far shore, which is Limen's to open.
+priv fn reach(m: Map) -> Vec<u32> {
+    let nobody = strata.state.Player {}
+    let seen: Vec<u32> = [0 for _ in 0..m.words()]
+    let edge: Vec<(i32, i32)> = [(m.spawn_x, m.spawn_y)]
+    if m.inside(m.spawn_x, m.spawn_y) { put(mut seen, bit(m, m.spawn_x, m.spawn_y)) }
+    let limen = m.id == "shallows"
+    while edge.len() > 0 {
+        let (x, y) = edge[edge.len() - 1]
+        edge.truncate(edge.len() - 1)
+        for d in strata.state.DIRS {
+            let (dx, dy) = d.delta()
+            let (nx, ny) = (x + dx, y + dy)
+            if !m.inside(nx, ny) || on(seen, bit(m, nx, ny)) || limen && nx >= 28 { continue }
+            if !walkable(m.tile(nx, ny), nobody) || crowded(m, nx, ny, 0, false) { continue }
+            put(mut seen, bit(m, nx, ny))
+            edge.push((nx, ny))
+        }
+    }
+    seen
+}
+
+/// Ground a mark may sit on: open floor that can be reached from the map's entrance with no
+/// abilities at all, and clear of people, caches, signs, and doors. `GROUND` keeps what this
+/// finds on each of `MAPS`.
+pub fn mark_ground(m: Map) -> Vec<u32> {
+    let seen = reach(m)
+    let out: Vec<u32> = [0 for _ in 0..m.words()]
+    for x in 0..m.width {
+        for y in 0..m.height {
+            let t = m.tile(x, y)
+            if !on(seen, bit(m, x, y)) || t != '.' && t != ',' && t != '_' && t != '+' { continue }
+            if x == m.spawn_x && y == m.spawn_y || crowded(m, x, y, 1, true) { continue }
+            put(mut out, bit(m, x, y))
+        }
+    }
+    out
+}

@@ -1,0 +1,174 @@
+// The questions a journey opens, and what became of each. All of it is worked out from the
+// decisions a save already holds.
+namespace strata.threads
+
+@derive(Copy, Eq)
+pub enum Status { Loose, Tied, GoneBy }
+
+/// Places in `run.decisions` keep where a thing was discovered and the order of events, even
+/// when an old answer has been unpicked. `thread` is a row of the graph's threads.
+@derive(Copy)
+pub struct Found {
+    pub thread: u64
+    pub opened: u64
+    pub turned: Option<u64>
+    pub tied: Option<u64>
+    pub status: Status
+}
+
+/// Each decision as the graph's rows. None for one unpicked, or that this graph does not know.
+priv fn made(decisions: [strata.state.Decision]) -> Vec<Option<strata.graph.Answer>> {
+    let out: Vec<Option<strata.graph.Answer>> = Vec.with_capacity(decisions.len())
+    for d in decisions { out.push(if d.unpicked { .None } else { strata.graph.address(d) }) }
+    out
+}
+
+priv fn is_one(answers: [strata.graph.Answer], a: strata.graph.Answer) -> bool {
+    for one in answers {
+        if one == a { return true }
+    }
+    false
+}
+
+/// Whether one of these answers can still be given, and `open` whether it matters that the hub
+/// has not been closed.
+priv fn somewhere(s: strata.state.GameState, answers: [strata.graph.Answer], open: bool) -> bool {
+    for a in answers {
+        if open && strata.sorted.holds(s.run.closed, strata.graph.HUBS[a.hub].id) { continue }
+        if strata.seed.present(s.seed, a.hub) { return true }
+    }
+    false
+}
+
+/// The first decision from `i` on that was one of these answers.
+priv fn next_of(made: [Option<strata.graph.Answer>], answers: [strata.graph.Answer], from: u64) -> Option<u64> {
+    for i in from..made.len() {
+        if made[i] is .Some(a) {
+            if is_one(answers, a) { return .Some(i) }
+        }
+    }
+    .None
+}
+
+/// As `next_of`, passing over whatever is not in this run.
+priv fn next_present(seed: u64, made: [Option<strata.graph.Answer>], answers: [strata.graph.Answer], from: u64) -> Option<u64> {
+    for i in from..made.len() {
+        if made[i] is .Some(a) {
+            if is_one(answers, a) && strata.seed.present(seed, a.hub) { return .Some(i) }
+        }
+    }
+    .None
+}
+
+priv fn trace(s: strata.state.GameState, made: [Option<strata.graph.Answer>], thread: u64) -> Option<Found> {
+    let .Some(opened) = next_of(made, strata.graph.THREADS[thread].open, 0) else { return .None }
+    // The first is the one that counts, even if this run has no such hub.
+    if next_present(s.seed, made, strata.graph.THREADS[thread].open, opened) != .Some(opened) { return .None }
+    if !somewhere(s, strata.graph.THREADS[thread].tie, false) { return .None }
+    let tied = next_present(s.seed, made, strata.graph.THREADS[thread].tie, opened + 1)
+    let turned = next_present(s.seed, made, strata.graph.THREADS[thread].turn, opened + 1)
+    // A turn is before the tie, or it is no turn.
+    if tied is .Some(end) {
+        if (turned ?? end) >= end { turned = .None }
+    }
+    let status: Status = if tied.is_some() {
+        .Tied
+    } else if somewhere(s, strata.graph.THREADS[thread].tie, true) {
+        .Loose
+    } else {
+        .GoneBy
+    }
+    .Some(Found { thread, opened, turned, tied, status })
+}
+
+/// How one thread stands, if it has been opened.
+pub fn read(s: strata.state.GameState, thread: u64) -> Option<Found> { trace(s, made(s.run.decisions), thread) }
+
+pub fn loose(s: strata.state.GameState, thread: u64) -> bool {
+    if read(s, thread) is .Some(f) { f.status == .Loose } else { false }
+}
+
+/// Every thread that has been opened, in the order they were. Those opened by one answer keep
+/// the order of the graph.
+pub fn all(s: strata.state.GameState) -> Vec<Found> {
+    let out: Vec<Found> = []
+    if s.run.decisions.is_empty() { return out }
+    let made = made(s.run.decisions)
+    for t in 0..strata.graph.THREADS.len() {
+        let .Some(f) = trace(s, made, t) else { continue }
+        let at = out.len()
+        while at > 0 && out[at - 1].opened > f.opened { at -= 1 }
+        strata.sorted.put_at(mut out, at, f)
+    }
+    out
+}
+
+/// Pays for whatever the last decision tied. Only the decision that actually ties a thread
+/// does. Meetings and discoveries share one spare hour, however many come before a rest.
+pub fn reward(mut s: strata.state.GameState) {
+    if s.run.decisions.is_empty() { return }
+    let last = s.run.decisions.len() - 1
+    let .Some(a) = strata.graph.address(s.run.decisions[last]) else { return }
+    for t in 0..strata.graph.THREADS.len() {
+        if !is_one(strata.graph.THREADS[t].tie, a) { continue }
+        let .Some(f) = read(s, t) else { continue }
+        if f.tied != .Some(last) || !strata.sorted.add(mut s.run.rewarded, strata.graph.THREADS[t].id.clone()) { continue }
+        // One hour of headroom to begin with, one more per chime. Count the sanctuary too.
+        // Spending on roads cannot reset the cap.
+        let trained: u32 = 0
+        for c in s.party { trained += c.lessons_taken() }
+        for c in s.sanctuary { trained += c.lessons_taken() }
+        if !s.lesson_due && std.num.max(trained, s.run.seeking_hours) <= s.player.chimes.len() {
+            s.run.seeking_hours += 1
+            s.lesson_due = true
+        }
+        s.remember_here("tied", strata.graph.THREADS[t].id)
+        let i = s.run.standing.or_put(strata.folk.country(s.player.map_id), 0)
+        s.run.standing.values[i] = std.num.clamp(s.run.standing.values[i].wrapping_add(1), 1, 9)
+    }
+}
+
+/// Keeps who said what about a question, the first time each version of it is given. Neither
+/// version puts out the other.
+pub fn keep_account(mut s: strata.state.GameState, thread: u64, telling: str, who: str) {
+    for h in s.run.heard {
+        if h.thread == strata.graph.THREADS[thread].id && h.telling == telling { return }
+    }
+    let map = s.player.map_id.clone()
+    s.run.heard.push(strata.state.Heard {
+        thread: strata.graph.THREADS[thread].id.clone(), telling: telling.clone(), who: who.clone(), map: move map,
+    })
+}
+
+/// A companion's part in the last decision is kept under the name of whoever was in front.
+pub fn overhear(mut s: strata.state.GameState) {
+    if s.run.decisions.is_empty() { return }
+    let .Some(a) = strata.graph.address(s.run.decisions[s.run.decisions.len() - 1]) else { return }
+    let .Some(c) = strata.raising.lead(s) else { return }
+    let who = strata.species.ALL_SPECIES[strata.species.by_id(s.party[c].species_id)].slug.clone()
+    for t in 0..strata.graph.THREADS.len() {
+        for p in strata.graph.THREADS[t].parts {
+            if p.answer == a {
+                keep_account(mut s, t, p.nature.name(), who)
+                return
+            }
+        }
+    }
+}
+
+/// The words of a kept account. A save can hold a name this graph does not.
+pub fn telling(thread: u64, key: str) -> Option<str> {
+    match key {
+        "home" => return .Some(strata.graph.THREADS[thread].local.clone()),
+        "away" => return .Some(strata.graph.THREADS[thread].away.clone()),
+        "late" => {
+            let .Some(a) = strata.graph.THREADS[thread].accounts else { return .None }
+            return .Some(a.late.clone())
+        }
+        _ => {}
+    }
+    for p in strata.graph.THREADS[thread].parts {
+        if p.nature.name() == key { return .Some(p.line.clone()) }
+    }
+    .None
+}

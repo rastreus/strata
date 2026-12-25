@@ -1,0 +1,440 @@
+// Cut from crates/strata-core by blood/oracle. Never edit it: run `sh gate.sh cut`.
+namespace strata.folk
+
+/// Everybody who keeps to an hour, and where: the village, then abroad, then the Doorstep.
+pub const POSTS: [Post; 46] = [
+    Post { map: "shallows", id: "hydra", species_id: .Some(15), x: 15, y: 25, when: .MorningOf },
+    Post { map: "shallows", id: "catena", species_id: .Some(20), x: 16, y: 25, when: .MorningOf },
+    Post { map: "shallows", id: "oniscus", species_id: .Some(19), x: 17, y: 9, when: .MorningOf },
+    Post { map: "shallows", id: "nodus", species_id: .Some(8), x: 20, y: 13, when: .MorningOf },
+    Post { map: "shallows", id: "anulus", species_id: .Some(28), x: 8, y: 14, when: .MorningOf },
+    Post { map: "shallows", id: "table", species_id: .None, x: 14, y: 7, when: .Day(1) },
+    Post { map: "shallows", id: "table", species_id: .None, x: 15, y: 7, when: .Day(1) },
+    Post { map: "shallows", id: "nodus", species_id: .Some(8), x: 14, y: 8, when: .Wedding },
+    Post { map: "shallows", id: "anulus", species_id: .Some(28), x: 15, y: 8, when: .Wedding },
+    Post { map: "shallows", id: "hydra", species_id: .Some(15), x: 12, y: 8, when: .Wedding },
+    Post { map: "shallows", id: "catena", species_id: .Some(20), x: 18, y: 8, when: .Wedding },
+    Post { map: "shallows", id: "oniscus", species_id: .Some(19), x: 17, y: 7, when: .Wedding },
+    Post { map: "shallows", id: "catena", species_id: .Some(20), x: 16, y: 8, when: .After },
+    Post { map: "shallows", id: "hydra", species_id: .Some(15), x: 13, y: 9, when: .After },
+    Post { map: "shallows", id: "oniscus", species_id: .Some(19), x: 27, y: 13, when: .Wed },
+    Post { map: "shallows", id: "hydra", species_id: .Some(15), x: 15, y: 25, when: .AtHome },
+    Post { map: "shallows", id: "catena", species_id: .Some(20), x: 14, y: 8, when: .Past(1) },
+    Post { map: "shallows", id: "nodus", species_id: .Some(8), x: 20, y: 12, when: .Past(3) },
+    Post { map: "shallows", id: "anulus", species_id: .Some(28), x: 21, y: 12, when: .Past(3) },
+    Post { map: "grown", id: "filix", species_id: .Some(33), x: 11, y: 12, when: .NoContest },
+    Post { map: "grown", id: "clathrus", species_id: .Some(38), x: 17, y: 7, when: .NoContest },
+    Post { map: "grown", id: "filix", species_id: .Some(33), x: 10, y: 8, when: .Contest },
+    Post { map: "grown", id: "arum", species_id: .Some(39), x: 11, y: 8, when: .Contest },
+    Post { map: "grown", id: "clathrus", species_id: .Some(38), x: 13, y: 8, when: .Contest },
+    Post { map: "stone", id: "stall", species_id: .None, x: 6, y: 6, when: .Market },
+    Post { map: "stone", id: "stall", species_id: .None, x: 9, y: 6, when: .Market },
+    Post { map: "stone", id: "lacuna", species_id: .Some(9), x: 7, y: 6, when: .Market },
+    Post { map: "stone", id: "rota", species_id: .Some(10), x: 10, y: 6, when: .Market },
+    Post { map: "stone", id: "hydra", species_id: .Some(15), x: 5, y: 7, when: .Market },
+    Post { map: "stone", id: "lacuna", species_id: .Some(9), x: 34, y: 9, when: .NoMarket },
+    Post { map: "stone", id: "rota", species_id: .Some(10), x: 26, y: 11, when: .NoMarketDay },
+    Post { map: "stone", id: "rota", species_id: .Some(10), x: 39, y: 18, when: .NoMarketEvening },
+    Post { map: "deep", id: "polypus", species_id: .Some(22), x: 17, y: 26, when: .Always },
+    Post { map: "deep", id: "stilla", species_id: .Some(18), x: 5, y: 8, when: .Always },
+    Post { map: "deep", id: "nodus", species_id: .Some(8), x: 31, y: 18, when: .Day(3) },
+    Post { map: "deep", id: "anulus", species_id: .Some(28), x: 32, y: 18, when: .Day(3) },
+    Post { map: "sky", id: "cometes", species_id: .Some(25), x: 7, y: 27, when: .Always },
+    Post { map: "sky", id: "nodus", species_id: .Some(8), x: 25, y: 11, when: .Day(2) },
+    Post { map: "sky", id: "anulus", species_id: .Some(28), x: 26, y: 11, when: .Day(2) },
+    Post { map: "doorstep", id: "door_lophius", species_id: .Some(3), x: 9, y: 13, when: .NoFlag("door_met") },
+    Post { map: "doorstep", id: "door_lophius", species_id: .Some(3), x: 11, y: 15, when: .Flag("door_met") },
+    Post { map: "doorstep", id: "door_fern", species_id: .Some(4), x: 9, y: 9, when: .NoFlag("door_fern") },
+    Post { map: "doorstep", id: "door_furca", species_id: .Some(41), x: 13, y: 6, when: .NoFlag("door_note") },
+    Post { map: "doorstep", id: "door_furca", species_id: .Some(41), x: 11, y: 3, when: .Flag("door_note") },
+    Post { map: "doorstep_pier", id: "door_portitor", species_id: .Some(48), x: 5, y: 5, when: .NoFlag("door_journal") },
+    Post { map: "doorstep_pier", id: "door_portitor", species_id: .Some(48), x: 6, y: 7, when: .Flag("door_journal") },
+]
+
+/// Where each of those three begins and ends in `POSTS`.
+pub const BOOKS: [[u64; 2]; 3] = [
+    [0, 19],
+    [19, 39],
+    [39, 46],
+]
+
+/// What is heard as the hour turns.
+pub const TURNINGS: [str; 6] = [
+    "Somebody rings a glass with a spoon, or a stone. It is starting, by the Roundel.",
+    "A long way off, somebody rings a glass.",
+    "Clapping, and then plates.",
+    "A long way off, a great many people clap.",
+    "Shutters go up. It is market day.",
+    "Everybody in the long grass stops moving.",
+]
+
+/// Who cried at the wedding.
+pub const CRIED: [str; 3] = [
+    "Baiulus cried, underneath. The whole village went up an inch and came down again. So that was the soup.",
+    "Strix cried, one eye and then the other, very slowly. It took up most of the speeches.",
+    "Corvus cried, and is telling people it was the salt.",
+]
+
+/// What went wrong at it.
+pub const WRONG: [str; 3] = [
+    "The ring said yes before anybody had asked it anything. After that there was nothing left to do but eat.",
+    "The knot came undone. Only for a moment. Nobody looked, and everybody saw.",
+    "The cake was round, and nobody had thought about the hill. It is in the sea now.",
+]
+
+/// What the traveller did, as it is told two countries away.
+pub const DEEDS: [Deed; 12] = [
+    Deed { flag: "threshold_crossed", map: "shallows", foe: .Some(13), kind: ["Somebody at the village smiled at Persona Mica until it gave up. Took a week, I heard.", "They say Limen opened for a very small person and a horse. Is that the horse?"], hard: ["Somebody broke a mirror down at the village. Seven years, that is. I hope they have the time.", "They say someone fought Limen. The door! Fought a door, and the door said come in."] },
+    Deed { flag: "chime_growth", map: "grown", foe: .Some(34), kind: ["Somebody taught Radix Peat to dance. Radix! There is only the one leg.", "The brambles have been let off. A tall person did it, with a song. You are not tall."], hard: ["Somebody pulled Radix Peat right up and put it back the other way. It says it can think now.", "There was a fight in the Grown Country. With a turnip, is what we heard."] },
+    Deed { flag: "chime_stone", map: "stone", foe: .Some(14), kind: ["Chorus Tufa has all nine pipes going again. Somebody sat and listened to them until they stopped being shy.", "They say someone sang to a cliff and the cliff took the low part."], hard: ["Somebody shouted at Chorus Tufa and Chorus Tufa shouted back, and now there is a road.", "They have knocked a hole in Stone Country. On purpose, apparently, and it is doing well."] },
+    Deed { flag: "chime_deep", map: "deep", foe: .Some(17), kind: ["Somebody went down and read Cetus a story. It was the ending that did it.", "The whale is up. Someone brought it a lamp, or it swallowed one. You hear both."], hard: ["Somebody has hit a whale. I do not know where you would even start.", "They say there was a fight in the Deep, and that the Deep apologised."] },
+    Deed { flag: "chime_sky", map: "sky", foe: .Some(31), kind: ["Someone has been up and wound the Sky. It was only ever stopped, you see. Not broken.", "They say Custos handed over the sun. A small one. It has others."], hard: ["Somebody fought the moon. Well. Somebody with a moon for a head.", "I heard they threw Custos out of the Sky, and that Custos landed on its feet, and has feet."] },
+    Deed { flag: "trade_2_done", map: "grown", foe: .None, kind: ["The kettle is on again in the Grown Country. Somebody paid a spark for it. A whole spark!", "Somebody has been selling fire to mushrooms. You would think they would know better."], hard: ["", ""] },
+    Deed { flag: "trade_3_done", map: "stone", foe: .None, kind: ["Textrix has sold the big cloth. To a sailor, or a person carrying a sailor.", "Somebody gave Textrix a bead, and she has gone and used it."], hard: ["", ""] },
+    Deed { flag: "strix_quest_done", map: "shallows", foe: .None, kind: ["Somebody woke Sopor Granite to ask if it was sleeping well. The nerve.", "Strix is missing a feather, and is being very calm about it."], hard: ["", ""] },
+    Deed { flag: "g:root_shut", map: "grown", foe: .None, kind: ["Some busybody has sewn up the draught in the Grown Country. It was a good draught.", "They have shut the root door. Who does that? Were they cold?"], hard: ["", ""] },
+    Deed { flag: "g:root_open", map: "grown", foe: .None, kind: ["The root door has been left open, and there is an octopus in the orchard.", "Somebody pulled the plug out of the Grown Country. It has not drained yet."], hard: ["", ""] },
+    Deed { flag: "g:letter_sworn", map: "shallows", foe: .None, kind: ["Somebody has sworn to deliver a letter. Out loud! To nobody! On a pier!", "There is a postman now, I hear. Nobody has said whose."], hard: ["", ""] },
+    Deed { flag: "ordeal_won", map: "quiet_rim", foe: .None, kind: ["Something has let go, up at the Rim. My knees feel different.", "They say somebody undid the big knot at the top. With their teeth."], hard: ["", ""] },
+]
+
+/// What the maps' own people are in the middle of. The first that fits.
+pub const DOINGS: [Doing; 22] = [
+    Doing { id: "corvus_npc", when: .Wedding, line: "Corvus is holding a spoon in one foot and a stone in the other, and will not say which it was asked for." },
+    Doing { id: "corvus_npc", when: .At(.Morning), line: "Corvus is sorting buttons by the noise they make. It finishes the row first." },
+    Doing { id: "corvus_npc", when: .Always, line: "Corvus is telling a post something in confidence. The post, it turns out, can wait." },
+    Doing { id: "strix_npc", when: .Wedding, line: "Strix is up in the middle of the day for this, and wants it noticed." },
+    Doing { id: "strix_npc", when: .At(.Evening), line: "Strix is reading out a list of everyone who is still up. It gets to you." },
+    Doing { id: "strix_npc", when: .Always, line: "Strix is asleep with its eyes open. One of them comes round to you." },
+    Doing { id: "baiulus_npc", when: .Day(1), line: "Somewhere under your feet a very deep voice is practising a speech. It stops." },
+    Doing { id: "baiulus_npc", when: .Always, line: "Baiulus is counting chimneys. You make it lose its place, and it does not seem to mind." },
+    Doing { id: "portitor_shallows", when: .At(.Evening), line: "Portitor is bailing. It is hard to say whether the water is going out or in." },
+    Doing { id: "portitor_shallows", when: .Always, line: "Portitor is having words with the boat. The boat is winning." },
+    Doing { id: "limen_npc", when: .Flag("threshold_crossed"), line: "Two snails are going through Limen, and Limen is holding very still for them. You wait your turn." },
+    Doing { id: "agaricus_npc", when: .At(.Morning), line: "Agaricus is laying out eleven cups. There are never eleven people." },
+    Doing { id: "agaricus_npc", when: .Always, line: "Agaricus is washing up eleven cups." },
+    Doing { id: "drosera_guard", when: .Always, line: "Drosera is halfway through a letter of complaint, and asks you how to spell flypaper." },
+    Doing { id: "vigil_npc", when: .Market, line: "Vigil has one eye on the stalls, one on the road, and one on its lunch." },
+    Doing { id: "vigil_npc", when: .Always, line: "Vigil is losing a staring match with the horizon. All three of it." },
+    Doing { id: "arcus_npc", when: .At(.Morning), line: "Arcus is walking the daisies. That is how Arcus puts it." },
+    Doing { id: "arcus_npc", when: .Always, line: "Arcus has put one foot down and is thinking about the next. You have come at a bad time, or in no time at all." },
+    Doing { id: "textrix_npc", when: .Always, line: "Textrix does not stop. She talks between one thread and the next." },
+    Doing { id: "claviger_npc", when: .Always, line: "Claviger is trying every key it has on a biscuit tin." },
+    Doing { id: "grus_npc", when: .Always, line: "Grus is on one leg, and changes it for company." },
+    Doing { id: "portitor_deep", when: .Always, line: "Portitor has got here before you, and is drying a sock on the pole." },
+]
+
+/// What is told only to a friend. The first that fits, and no id is anybody.
+pub const CONFIDENCES: [Confidence; 23] = [
+    Confidence { home: "shallows", id: "hydra", line: "\"Sit here. We all saved you a stone, only nobody can agree which one.\"", more: "\"The fifth head keeps the spare kettle lid under a damp rag.\"" },
+    Confidence { home: "shallows", id: "catena", line: "\"I kept count while you were gone. Every bead stayed in its place.\"", more: "\"Well, one went to look at the pier. It came back with salt on its hem.\"" },
+    Confidence { home: "shallows", id: "oniscus", line: "\"Mind that plank. I put the flat side up, just for you.\"", more: "\"The cup by the cottage door gets washed every morning. Never by me.\"" },
+    Confidence { home: "shallows", id: "nodus", line: "\"Oh, it's you. You can stand on my good side, the one with the loop.\"", more: "\"Someone mended the pier rope before I woke. Neater knot than mine.\"" },
+    Confidence { home: "shallows", id: "anulus", line: "\"You came back. Here, look through the middle, the light is softer.\"", more: "\"I saw the letter box hum before noon. It had nothing in it.\"" },
+    Confidence { home: "shallows", id: "", line: "\"Oh, it's you. Sit here. Mind that cup, it's been put out for somebody.\"", more: "\"Nobody uses it. Somebody washes it every morning, though.\"" },
+    Confidence { home: "grown", id: "filix", line: "\"Saved your place in the queue. Not that anyone moved.\"", more: "\"See that gap between the ferns? It went round the tree twice.\"" },
+    Confidence { home: "grown", id: "clathrus", line: "\"Pull up a bar. Well, not really. I left the sunny patch for you.\"", more: "\"The small one inside counts the snails. Always stops before the gate.\"" },
+    Confidence { home: "grown", id: "arum", line: "\"Step into the shade a moment. You look like you've been standing still.\"", more: "\"Even the judge loses count when the wind turns over a mushroom.\"" },
+    Confidence { home: "grown", id: "", line: "\"Saved your place. See that gap in the queue? It's been moving all morning.\"", more: "\"It went round the back of the tree and came out ahead of us.\"" },
+    Confidence { home: "stone", id: "lacuna", line: "\"Come in close. I kept this hollow dry for when you passed.\"", more: "\"The big stone turned a hand's width yesterday. I had my lunch in the shade.\"" },
+    Confidence { home: "stone", id: "rota", line: "\"Slowed a wheel for you. That's more than I do for the market.\"", more: "\"If you tap the cracked shelf before noon, the echo comes back late.\"" },
+    Confidence { home: "stone", id: "hydra", line: "\"Five heads, one stall, and we still saved you the good corner.\"", more: "\"Never ask the fourth head what day it is. It buys onions on Tuesdays.\"" },
+    Confidence { home: "stone", id: "", line: "\"Come in close. The big one was facing this way yesterday. I'd swear to it.\"", more: "\"I know because I had my lunch in the shade of its nose.\"" },
+    Confidence { home: "deep", id: "polypus", line: "\"You've got dry boots. Come sit while I finish these last two letters.\"", more: "\"Blossom came down the silt again. Somebody up top must be pruning.\"" },
+    Confidence { home: "deep", id: "stilla", line: "\"We held the drop a breath longer. Thought you'd like to hear it.\"", more: "\"Put your ear to a shell when the tide stills. All you hear is bees.\"" },
+    Confidence { home: "deep", id: "nodus", line: "\"Didn't expect to see a friend down here. Keep close to the planks.\"", more: "\"The knot in the ferry rope tightened itself while we were asleep.\"" },
+    Confidence { home: "deep", id: "anulus", line: "\"Still travelling? I brought one pebble down just to see if it floated.\"", more: "\"It didn't, of course. Still, it listened to the whale for a bit.\"" },
+    Confidence { home: "deep", id: "", line: "\"I can tell you this. There's blossom in the water again.\"", more: "\"Put your ear to a shell in spring. All you hear is bees.\"" },
+    Confidence { home: "sky", id: "cometes", line: "\"You're among friends. Hold still a moment. You've got two shadows.\"", more: "\"One keeps very good time. The other likes to stop and watch the birds.\"" },
+    Confidence { home: "sky", id: "nodus", line: "\"Wind's kinder than it sounds. I tied my spare scarf to the post for you.\"", more: "\"Up here the cloud-line forgets which direction it came from.\"" },
+    Confidence { home: "sky", id: "anulus", line: "\"Catch your breath. My ring sits a little easier when you're nearby.\"", more: "\"Every morning a spider comes past with a cloth and complains about thumbs.\"" },
+    Confidence { home: "sky", id: "", line: "\"You're among friends. Hold still a moment. You've got two shadows.\"", more: "\"One keeps very good time. The other likes to stop and watch the birds.\"" },
+]
+
+/// To somebody who has asked already.
+pub const BRUSH: [str; 4] = [
+    "You have been told that one already. There is no more of it until later.",
+    "A nod. It is a busy sort of nod.",
+    "\"Still here? So am I,\" and back to it.",
+    "The conversation has gone on without you, and is now about soup.",
+]
+
+/// What is added when there is more to be asked.
+pub const INVITES: [str; 4] = [
+    " \"You've seen it too, then.\"",
+    " \"So you went and looked.\"",
+    " \"Stay a bit. I know you.\"",
+    " \"What about you?\"",
+]
+
+/// What is said back to an answer.
+pub const ANSWERS: [str; 7] = [
+    "\"A spoon!\" says Nodus Gneiss, to a guest holding a stone. \"You see? A spoon.\" The guest looks at you as if you had started it.",
+    "\"A stone!\" says Nodus Gneiss, to a guest holding a spoon. \"You see? A stone.\" The guest looks at you as if you had started it.",
+    "\"That's the spirit,\" says Nodus Gneiss, and somebody hands you a spoon, and somebody else hands you a stone.",
+    "Somebody rings a glass. Then it is over, so quickly that half the guests are still asking whether it has begun. You clap, because everyone does.",
+    "There is cake. It is very good. It tastes a little of limestone.",
+    "Four pebbles go into a tin, one, two, four, and there seem to be four of them. One Salt Biscuit.",
+    "You count your pebbles, and there are not four, and the stall is very nice about it.",
+]
+
+/// Everything anybody opens with. Where it depends, both ways are here, in the order Rust has them.
+pub const SPEECHES: [Said; 40] = [
+    Said { id: "stall", lines: [
+        "One pebble, two pebbles, four pebbles. Everything on the stall is one of the three.",
+    ], choices: [
+        strata.state.DialogueChoice { label: "Only looking", next_id: "leave" },
+        strata.state.DialogueChoice { label: "A Salt Biscuit, for four pebbles", next_id: "buy:biscuit" },
+    ], after: .None },
+    Said { id: "table", lines: [
+        "Somebody has set a place with your name on it. The name is New.",
+        "Eleven cups, a great many spoons, and a surprising number of stones.",
+        "A long table with nothing on it yet but a stone, holding down nothing.",
+    ], choices: [], after: .None },
+    Said { id: "hydra_wedding", lines: [
+        "\"—I am not crying, he's crying,\" says one head, of the one beside it.",
+        "\"Go up and say something nice. They won't know who you are. They don't know who half of us are.\"",
+    ], choices: [], after: .None },
+    Said { id: "hydra_pier", lines: [
+        "\"—stone. It's always been stone. Bring Your Own Stone.\" \"Spoon,\" says the fourth head, which has a spoon.",
+        "\"Look, ask anybody,\" all five of them tell you, and go straight back to it.",
+    ], choices: [], after: .None },
+    Said { id: "hydra_after", lines: [
+        "Four of the heads are asleep on the grass. The fifth is finishing everybody's cake.",
+        "\"You were good, though. You clapped at the right bit.\" There was no right bit.",
+        "\"You missed it! It was at noon. It was just here. We kept you a stone.\"",
+    ], choices: [], after: .None },
+    Said { id: "hydra_market", lines: [
+        "\"How much is the big one?\" \"Four.\" \"And the bigger one?\" \"There isn't a price for that. It'd be three.\"",
+        "\"Everybody knows about three,\" one head tells you, kindly. \"Don't ask Oniscus about it.\"",
+    ], choices: [], after: .None },
+    Said { id: "hydra_home", lines: [
+        "\"—so I said he could have it back OTT, and he said when's that, and I said, exactly.\"",
+        "They all look at the water. \"It came in,\" says the smallest head. \"I owe people so much.\"",
+        "\"On The Tide,\" says one. \"It means yes.\" \"It means no,\" says another. The water, which is not moving, stays out of it.",
+    ], choices: [], after: .None },
+    Said { id: "catena_wedding", lines: [
+        "Catena Opal is conducting a choir made entirely of Catena Opal. You have walked into the second verse.",
+        "It goes: one, two, four. One, two, four. Everybody else seems to know it.",
+    ], choices: [], after: .None },
+    Said { id: "catena_pier", lines: [
+        "\"Don't mind them,\" says Catena Opal, and every bead says it after her, down to the last. \"It's the wedding.\"",
+        "\"You're the W.C.A., aren't you? You've got the look. They do up that cottage for you every time.\"",
+    ], choices: [], after: .None },
+    Said { id: "catena_after", lines: [
+        "\"Thirty-eight, thirty-nine.\" Catena is counting spoons. \"Forty-one spoons. Thirty-eight stones. So it was a draw.\"",
+    ], choices: [], after: .None },
+    Said { id: "catena_later", lines: [
+        "Catena Opal is practising a rest. She has been holding it since breakfast.",
+        "\"You sang at the wedding, didn't you? No? Somebody did.\"",
+        "\"We were one short at the wedding. We sang round you.\"",
+    ], choices: [], after: .None },
+    Said { id: "oniscus_wedding", lines: [
+        "\"Lovely legs,\" says Oniscus Basalt, with feeling. It is talking about the table.",
+    ], choices: [], after: .None },
+    Said { id: "oniscus_table", lines: [
+        "\"—no, that's the sitting-down end,\" Oniscus Basalt is telling a table. It has carried it here on its back.",
+        "\"Mind yourself. It's for noon. After that I've a bridge to be getting on with, and I'd rather have the bridge.\"",
+    ], choices: [], after: .None },
+    Said { id: "oniscus_bridge", lines: [
+        "\"One, two, four, five.\" Oniscus is pacing out the water from the edge of it. \"Four planks. That'll reach.\"",
+        "\"I'll lay one whenever somebody comes home. It isn't a rule. It's just when I look up.\"",
+        "\"One!\" says Oniscus Basalt, and thumps it, and the bridge, which is a plank, holds.",
+        "\"What's it for? It's for the other side. There's a way round already. That isn't the same.\"",
+        "\"One, two.\" Oniscus is walking up and down as much of the bridge as there is.",
+        "\"Next is four. I don't lay the third one. My mother didn't lay it either, and hers are all still standing.\"",
+        "\"One, two, four!\" There is a gap still, about as wide as an opinion.",
+        "\"People will tell you there's a story about the third plank. There isn't. It's just bad luck to say so.\"",
+        "\"One, two, four, five.\" It reaches. Oniscus Basalt is lying in the road beside it with all its feet in the air, very happy.",
+        "\"Five planks, and I only had to make four. That's the trade for you.\"",
+    ], choices: [], after: .None },
+    Said { id: "wedding", lines: [
+        "The ring and the knot are standing side by side in the long grass, and for once neither of them is turning.",
+        "\"Oh good, you came,\" says Anulus Chondrite, who has never seen you before. \"Did you bring your S?\"",
+    ], choices: [
+        strata.state.DialogueChoice { label: "A spoon", next_id: "wed:spoon" },
+        strata.state.DialogueChoice { label: "A stone", next_id: "wed:stone" },
+        strata.state.DialogueChoice { label: "My what?", next_id: "wed:what" },
+    ], after: .None },
+    Said { id: "wedding_guest", lines: [
+        "They are still married. They check with each other, and it is still true.",
+    ], choices: [], after: .None },
+    Said { id: "nodus_nerves", lines: [
+        "\"I'm not nervous, this is how I'm tied,\" Nodus Gneiss is saying, to no one. Then, to you: \"You haven't seen me.\"",
+        "\"We're not supposed to look at each other before noon. I've been facing this way since Tuesday, just in case.\"",
+    ], choices: [], after: .None },
+    Said { id: "anulus_nerves", lines: [
+        "\"Who's got the ring?\" \"You are the ring,\" says a small stone going round it. \"Oh,\" says Anulus Chondrite. \"Oh, good.\"",
+        "\"It's at noon. You're coming, aren't you? It's by the Roundel. Come whether you know us or not.\"",
+    ], choices: [], after: .None },
+    Said { id: "nodus_wed", lines: [
+        "\"We're away,\" says Nodus Gneiss. \"This is us being away. I think I'm good at it.\"",
+        "Nodus is hanging a picture of a knot. It might be a mirror.",
+        "\"You're the one who brought the stone! We still have it.\" You brought a spoon.",
+        "\"You're the one who brought the spoon! We use it every day.\" You did not bring a spoon.",
+        "\"You were at ours, weren't you? You had the hat.\" You were not, and you had not.",
+    ], choices: [], after: .None },
+    Said { id: "anulus_wed", lines: [
+        "\"—and then we just stayed like that,\" Anulus Chondrite is telling a stone. \"That's all it is. You just stay like that.\"",
+        "\"Everyone cried, you know. Well, one did. It went round.\"",
+    ], choices: [], after: .None },
+    Said { id: "filix_still", lines: [
+        "Filix Malachite does not answer. One eye moves toward you, and there is a groan from the grass, and Filix is out.",
+        "\"Second,\" says Filix. \"No, that's gone. Fourth.\"",
+    ], choices: [], after: .None },
+    Said { id: "filix_queue", lines: [
+        "\"This is the queue,\" says Filix Malachite, who is all of it.",
+        "\"Tea's on! It said OTT on the kettle for years. I thought that was the make.\"",
+        "\"The kettle's OTT. Over The Top, that is. Any minute, then.\" Behind Filix the kettle is stone cold.",
+    ], choices: [], after: .None },
+    Said { id: "arum_judge", lines: [
+        "\"Shh. The Standing-Still,\" says Arum Onyx, out of the side of its hood. \"First, second, and fourth. Sopor Granite's winning.\"",
+        "You look for Sopor Granite. \"Not here,\" says Arum. \"Down in the Deep. Has been winning for years. We don't like to wake it and say.\"",
+    ], choices: [], after: .None },
+    Said { id: "clathrus_still", lines: [
+        "The cage is perfectly still. The small person inside it is waving at you with both hands. Nobody has thought to disallow it.",
+    ], choices: [], after: .None },
+    Said { id: "clathrus_home", lines: [
+        "Somebody small is passing cups out between the bars of Clathrus Cinnabar, and somebody else, who is nobody, is not taking them.",
+        "\"I came fourth,\" says the small voice. \"There were three of us. It's the best I've ever done.\"",
+        "\"It's the Standing-Still on the third day. I practise in here. You can't fall over in here.\"",
+    ], choices: [], after: .None },
+    Said { id: "lacuna_market", lines: [
+        "\"Holes! Fresh holes! You put them in things.\" Lacuna Chert is one, and is doing very well out of it.",
+        "\"Spoons are off. There was a run on spoons. BYOS. Bring Your Own Seat, it means, and none of them had anywhere to sit.\"",
+    ], choices: [], after: .None },
+    Said { id: "lacuna_place", lines: [
+        "\"You can't stand there, I'm keeping it for somebody,\" says a hollow in the rock. It is the hollow it is keeping.",
+        "\"It's market on the even days. Come then. I'm much more there.\"",
+    ], choices: [], after: .None },
+    Said { id: "rota_market", lines: [
+        "\"One, two, four, sold!\" Rota Pyrite has bought its own stall, and looks as surprised as anyone.",
+        "\"You're the W.C.A.! Welcome Committee, isn't it? Acting. Well, I feel very welcome, thank you.\"",
+    ], choices: [], after: .None },
+    Said { id: "rota_errand", lines: [
+        "\"Can't stop!\" says Rota Pyrite, going round. \"I'm late. It's OTT, this one. On The Turn.\"",
+        "It goes round again. \"No, you go on,\" it says. \"I'll only be here.\"",
+    ], choices: [], after: .None },
+    Said { id: "polypus_errands", lines: [
+        "Polypus Agate is writing seven letters at once. The eighth arm holds up a finger, or all of itself, to say: one moment.",
+        "\"Are you the W.C.A.? There's post for you. Has been for ages. I'd have to look. Whoever, something, After. Is that you?\"",
+    ], choices: [], after: .None },
+    Said { id: "stilla_drop", lines: [
+        "\"One,\" says the one hanging up. \"Two,\" says the one below. They look at the drop between them. It does not fall.",
+        "\"Four,\" they both say, relieved, and start again.",
+    ], choices: [], after: .None },
+    Said { id: "cometes_late", lines: [
+        "\"Has it started? Have I missed it?\" Cometes Rime has come down nose first and is still sliding.",
+        "\"It's noon at the Roundel! I've got a spoon and a stone! I'm not getting caught out again!\"",
+        "\"I've brought a spoon,\" it says, and then sees your face. \"Oh. What was it like? No. Don't. Who cried?\"",
+        "\"There'll be another one,\" it says. \"I'm early for that.\"",
+    ], choices: [], after: .None },
+    Said { id: "", lines: [
+        "Nobody you know, and busy.",
+    ], choices: [], after: .None },
+    Said { id: "door_meet", lines: [
+        "Somebody round is sitting in the only gap in the trees, with a small lit lamp held out over the grass.",
+        "\"Oh! You walked straight into me,\" says Lophius Geode. \"That's right. That's how it's done. Now we've met.\"",
+        "\"I'm fishing. They come and look at the lamp, and we talk.\"",
+        "\"I'll shift up. There's somebody further on who's been wanting to be asked something.\"",
+    ], choices: [], after: .Some("door_met") },
+    Said { id: "door_fishing", lines: [
+        "Lophius Geode is holding the lamp out over the water. Something in the water is holding one back.",
+    ], choices: [], after: .None },
+    Said { id: "door_ask", lines: [
+        "A small green horse is standing in the way with its tail wound up, looking at you, and then at your boots.",
+        "Hippocampus Fern would like to know which sort of person you are. Either sort will do.",
+    ], choices: [
+        strata.state.DialogueChoice { label: "Try to make a friend of it", next_id: "door:friend" },
+        strata.state.DialogueChoice { label: "Challenge it", next_id: "door:challenge" },
+    ], after: .None },
+    Said { id: "door_march", lines: [
+        "\"One, two, four! One, two, four!\" Somebody square is marching on the spot, in three boots, across the whole of the path.",
+        "Fern goes very quiet beside you. Quiet is what Fern is made of, and noise is what this is made of. One of those is going to be hard on the other.",
+        "\"Stand your ground!\" shouts Furca Rutile, delighted. \"It's more fun!\"",
+    ], choices: [], after: .Some("start_door_note") },
+    Said { id: "door_rest", lines: [
+        "\"One, two, four,\" says Furca Rutile, much more softly. Fern has that effect.",
+        "\"Get your friend to the basin. It'll have learned something from that. They do, if you stop long enough to let them.\"",
+    ], choices: [], after: .None },
+    Said { id: "door_pier", lines: [
+        "Portitor Lignite is asleep standing up, which is how ferrymen do it. The boat wakes first.",
+        "\"There you are. One more thing, and then the water. You have a journal, in with whatever you carry.\"",
+        "\"It keeps a map, and the map is honest. It knows where you have stood, and nothing else. Look now, while there is not much in it.\"",
+    ], choices: [
+        strata.state.DialogueChoice { label: "Look in the journal", next_id: "door:journal" },
+    ], after: .None },
+    Said { id: "door_boat", lines: [
+        "\"In you get. Mind the third plank.\" You look. There is no third plank.",
+    ], choices: [], after: .None },
+]
+
+namespace strata.roads
+
+/// The roads that ask something of whoever leads.
+pub const ROADS: [Road; 6] = [
+    Road { from: "doorstep", to: "doorstep_pier", gift: .Silentium, line: "The gate is asleep, and a sign on it says so. It has been woken by everyone who ever came this way, and it wakes shut.", trace: "" },
+    Road { from: "shallows", to: "grown", gift: .Vigilia, line: "A shoot has fallen asleep across the road. It needs someone to take the next watch.", trace: "Trace the shoot to Grown" },
+    Road { from: "shallows", to: "stone", gift: .Sonus, line: "There is a seam in the cliff just wide enough for a note. Your companion tries one, very low.", trace: "Trace the seam to Stone" },
+    Road { from: "shallows", to: "deep", gift: .Somnus, line: "The mist comes up to your chin. Each time your companion nods off, the mist does too.", trace: "Trace the mist to the Deep" },
+    Road { from: "shallows", to: "sky", gift: .Gravitas, line: "The wind has picked the road up by both ends. One good heavy foot might hold it down.", trace: "Trace the wind to the Sky" },
+    Road { from: "sky", to: "quiet_rim", gift: .Silentium, line: "The stair repeats each footfall louder than the last. At the top a great eyelid stirs.", trace: "Trace the stair to the Rim" },
+]
+
+namespace strata.doorstep
+
+/// What is being said as the traveller steps ashore.
+pub const LANDING: [str; 4] = [
+    "\"—and I said BYOS, it's on the card, and they said bring your own what, and I said, well, exactly.\"",
+    "Five small heads of salt are all talking to one long string of beads. One of them notices you, and then they all do.",
+    "\"Is that the W.C.A.? It's early. It's still got its boat legs. Hello! It's a wedding. It's today. Noon, by the Roundel.\"",
+    "\"You needn't have been asked. Nobody was asked. Come and stand somewhere.\"",
+]
+
+namespace strata.graph
+
+/// The map each conversation belongs to.
+pub const ROOMS: [Room; 42] = [
+    Room { dialogue: "limen_ready", map: "shallows" },
+    Room { dialogue: "limen_open", map: "shallows" },
+    Room { dialogue: "baiulus_npc", map: "shallows" },
+    Room { dialogue: "corvus_after", map: "shallows" },
+    Room { dialogue: "corvus_trade", map: "shallows" },
+    Room { dialogue: "strix_after", map: "shallows" },
+    Room { dialogue: "roundel_done", map: "shallows" },
+    Room { dialogue: "mentor_first", map: "cairn_study" },
+    Room { dialogue: "mentor_progress", map: "cairn_study" },
+    Room { dialogue: "mentor_ready", map: "cairn_study" },
+    Room { dialogue: "radix_intro", map: "grown" },
+    Room { dialogue: "radix_after", map: "grown" },
+    Room { dialogue: "agaricus_trade", map: "grown" },
+    Room { dialogue: "agaricus_after", map: "grown" },
+    Room { dialogue: "drosera_guard", map: "grown" },
+    Room { dialogue: "spore_get", map: "conservatory" },
+    Room { dialogue: "spore_after", map: "conservatory" },
+    Room { dialogue: "lycoperdon_npc", map: "conservatory" },
+    Room { dialogue: "vigil_npc", map: "stone" },
+    Room { dialogue: "arcus_npc", map: "stone" },
+    Room { dialogue: "chorus_intro", map: "stone" },
+    Room { dialogue: "textrix_trade", map: "loom_vault" },
+    Room { dialogue: "textrix_after", map: "loom_vault" },
+    Room { dialogue: "tessera_after", map: "loom_vault" },
+    Room { dialogue: "libra_intro", map: "loom_vault" },
+    Room { dialogue: "portitor_trade", map: "deep" },
+    Room { dialogue: "portitor_after", map: "deep" },
+    Room { dialogue: "sopor_sleep", map: "deep" },
+    Room { dialogue: "talpa_sleep", map: "deep" },
+    Room { dialogue: "cetus_intro", map: "deep" },
+    Room { dialogue: "claviger_trade", map: "sky" },
+    Room { dialogue: "claviger_after", map: "sky" },
+    Room { dialogue: "grus_npc", map: "sky" },
+    Room { dialogue: "custos_intro", map: "sky" },
+    Room { dialogue: "excubitor_open", map: "sky" },
+    Room { dialogue: "nidus_npc", map: "quiet_rim" },
+    Room { dialogue: "reticulum_intro", map: "quiet_rim" },
+    Room { dialogue: "reticulum_after", map: "quiet_rim" },
+    Room { dialogue: "cervus_roadback", map: "quiet_rim" },
+    Room { dialogue: "cervus_idle", map: "quiet_rim" },
+    Room { dialogue: "mola_wake_intro", map: "quiet_rim" },
+    Room { dialogue: "mola_awake_talk", map: "quiet_rim" },
+]

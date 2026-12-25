@@ -1,0 +1,568 @@
+// Reads the `.graph` data files. The format, by example:
+//
+//     @mark root_door map=grown always
+//     title The Root Door
+//     when chimes>=1 & !root_shut|story:mola_awake
+//     :start
+//     > A line of text.
+//     * A choice [condition] -> node {effect, effect}
+//     * A gamble -> ?good/bad/odd
+//     * Decide -> end
+//     * Not yet -> leave
+//
+// `@graft id on=<dialogue id> always|sometimes` adds answers to an existing conversation (or to
+// each of several, with commas between), and `@creature <slug>` is the short form for a wild
+// species. `@talk id with=<person>` is a question for one of `folk`'s people, worded by its
+// `ask` line. `@gather id` draws threads that were one thing all along under one line of their
+// own, on the stair only: `line ...` and `threads a b c`. Threads are in thread_lines.blood.
+//
+// A line may have a condition, `> [hour:evening] It is out.`, and is then said after the plain
+// ones if it holds.
+//
+// The game does not run this when it starts. It plays on the rows cut into decisions.blood, and
+// gate.sh holds what this makes of the files to them.
+namespace strata.parse
+
+priv fn no(move why: str) -> strata.words.Wrong { strata.words.wrong(move why) }
+
+/// The most a line can say, and an answer, in characters.
+const LINE: u64 = 215
+const ANSWER: u64 = 56
+
+/// Where in `s` the first `at` is, or the refusal.
+priv fn cut(s: str, at: str, move why: str) -> u64 fails { strata.words.Wrong } {
+    let .Some(i) = strata.words.seek(s, at) else { fail no(move why) }
+    i
+}
+
+/// What follows `head`, if `s` begins with it.
+priv fn after(s: str, head: str) -> Option<str> { if s.starts_with(head) { .Some(s[head.len()..].clone()) } else { .None } }
+
+priv fn species(slug: str) -> u8 fails { strata.words.Wrong } {
+    let .Some(i) = strata.species.by_slug(slug) else { fail no("unknown species '$slug'") }
+    strata.species.ALL_SPECIES[i].id
+}
+
+priv fn item(s: str) -> strata.state.ItemKind fails { strata.words.Wrong } {
+    match s {
+        "salt_biscuit" => .SaltBiscuit,
+        "prism_biscuit" => .PrismBiscuit,
+        "tidestone" => .Tidestone,
+        "strata_tonic" => .StrataTonic,
+        _ => fail no("unknown item '$s'"),
+    }
+}
+
+priv fn low(c: u8) -> u8 { if c >= 'A' && c <= 'Z' { c + 32 } else { c } }
+
+/// A distinctive by name, in capitals or not.
+priv fn nature(s: str) -> strata.distinctive.Distinctive fails { strata.words.Wrong } {
+    for d in strata.distinctive.DISTINCTIVES {
+        let name = d.name()
+        let same = name.len() == s.len()
+        for i in 0..s.len() { same = same && low(name.byte(i)) == low(s.byte(i)) }
+        if same { return d }
+    }
+    fail no("unknown distinctive '$s'")
+}
+
+priv fn lean(s: str) -> Option<strata.graph.Lean> {
+    for i in 0..strata.graph.LEANS.len() {
+        if strata.graph.LEAN_KEYS[i] == s { return .Some(strata.graph.LEANS[i]) }
+    }
+    .None
+}
+
+priv fn number(s: str) -> i32 fails { strata.words.Wrong } {
+    let t = strata.words.trim(s)
+    let from: u64 = 0
+    while from < t.len() && t.byte(from) == '+' { from += 1 }
+    let .Some(n) = strata.words.integer(t[from..]) else { fail no("bad number '$s'") }
+    n
+}
+
+/// Splits `name+3` or `name-3` where the amount begins.
+priv fn amount(s: str) -> u64 fails { strata.words.Wrong } {
+    let at = s.len()
+    while at > 0 && s.byte(at - 1) != '+' && s.byte(at - 1) != '-' { at -= 1 }
+    if at == 0 { fail no("expected an amount in '$s'") }
+    at - 1
+}
+
+// ---------- Conditions ----------
+
+pub fn condition(raw: str) -> Vec<Vec<strata.graph.Literal>> fails { strata.words.Wrong } {
+    let clauses: Vec<Vec<strata.graph.Literal>> = []
+    for clause in strata.words.split(raw, "&") {
+        let any: Vec<strata.graph.Literal> = []
+        for one in strata.words.split(clause, "|") { any.push(literal(strata.words.trim(one))?) }
+        clauses.push(move any)
+    }
+    clauses
+}
+
+priv fn literal(raw: str) -> strata.graph.Literal fails { strata.words.Wrong } {
+    let negated = raw.starts_with("!")
+    let from: u64 = if negated { 1 } else { 0 }
+    let body: str = strata.words.trim(raw[from..])
+    if body.is_empty() { fail no("empty condition") }
+    if strata.words.seek(body, ">=") is .Some(i) {
+        let n = number(body[i + 2..])?
+        return strata.graph.Literal { negated, at_most: false, term: measure(strata.words.trim(body[..i]), n)? }
+    }
+    if strata.words.seek(body, "<=") is .Some(i) {
+        let n = number(body[i + 2..])?
+        return strata.graph.Literal { negated, at_most: true, term: measure(strata.words.trim(body[..i]), n)? }
+    }
+    strata.graph.Literal { negated, at_most: false, term: term(body)? }
+}
+
+/// A term with a number.
+priv fn measure(name: str, n: i32) -> strata.graph.Term fails { strata.words.Wrong } {
+    match name {
+        "chimes" => return .Chimes(n),
+        "party" => return .Party(n),
+        "pebbles" => return .Pebbles(n),
+        "kith" => return .Kith(n),
+        "fights" => return .Fights(n),
+        _ => {}
+    }
+    if after(name, "item:") is .Some(what) { return .Item { item: item(what)?, n } }
+    if lean(name) is .Some(l) { return .Tally { lean: l, n } }
+    fail no("unknown measure '$name'")
+}
+
+priv fn term(s: str) -> strata.graph.Term fails { strata.words.Wrong } {
+    if after(s, "lean:") is .Some(l) {
+        let .Some(leaning) = lean(l) else { fail no("unknown lean '$l'") }
+        return .Leaning(leaning)
+    }
+    if after(s, "story:") is .Some(f) { return .Story(f.clone()) }
+    if after(s, "with:") is .Some(slug) { return .With(species(slug)?) }
+    if after(s, "friend:") is .Some(slug) { return .Friend(species(slug)?) }
+    if after(s, "lead:") is .Some(d) { return .Lead(nature(d)?) }
+    if after(s, "road:") is .Some(d) { return .Road(nature(d)?) }
+    if after(s, "hour:") is .Some(h) {
+        return match h {
+            "morning" => .Hour(.Morning),
+            "noon" => .Hour(.Noon),
+            "evening" => .Hour(.Evening),
+            _ => fail no("unknown hour '$h'"),
+        }
+    }
+    if s == "market" { return .Market }
+    if s.contains(":") || s.contains(" ") { fail no("unknown condition '$s'") }
+    .Flag(s.clone())
+}
+
+// ---------- Effects ----------
+
+pub fn effects(raw: str) -> Vec<strata.graph.Effect> fails { strata.words.Wrong } {
+    let out: Vec<strata.graph.Effect> = []
+    for part in strata.words.split(raw, ",") {
+        let s = strata.words.trim(part)
+        if !s.is_empty() { out.push(effect(s)?) }
+    }
+    out
+}
+
+priv fn effect(raw: str) -> strata.graph.Effect fails { strata.words.Wrong } {
+    match raw {
+        "heal" => return .Heal,
+        "join" => return .JoinFoe,
+        "part" => return .PartFoe,
+        "kith" => return .Kith,
+        "unpick" => return .Unpick,
+        _ => {}
+    }
+    if strata.words.seek(raw, ":") is .Some(colon) {
+        let (kind, rest) = (raw[..colon].clone(), raw[colon + 1..].clone())
+        return effect_on(raw, kind, rest)?
+    }
+    let at = amount(raw)?
+    let n = number(raw[at..])?
+    match raw[..at] {
+        "pebbles" => return .Pebbles(n),
+        "hp" => return .Hp(n),
+        "xp" => return .Xp(n.to_u32()),
+        "bond" => return .Bond(n.to_u32()),
+        "trust" => return .Trust(n),
+        "ire" => return .Ire(n),
+        "hurt" => return .Hurt(n),
+        name => if lean(name) is .Some(l) {
+            if n > 0 { return .Tally { lean: l, n: n.to_u32() } }
+        },
+    }
+    fail no("unknown effect '$raw'")
+}
+
+/// An effect on something with a name: `kind:rest`.
+priv fn effect_on(raw: str, kind: str, rest: str) -> strata.graph.Effect fails { strata.words.Wrong } {
+    match kind {
+        "flag" => .Flag(rest.clone()),
+        "join" => .Join(species(rest)?),
+        "win" => .Win(rest.clone()),
+        "fight" => .Fight(rest.clone()),
+        "shut" => .Shut(rest.clone()),
+        "item" => {
+            let at = amount(rest)?
+            let n = number(rest[at..])?
+            .Item { item: item(rest[..at])?, n }
+        }
+        "standing" => {
+            let at = amount(rest)?
+            .Standing { map: rest[..at].clone(), n: number(rest[at..])? }
+        }
+        "stray" => {
+            let i = cut(rest, ":", "bad stray '$raw'")?
+            .Stray { map: rest[..i].clone(), species: species(rest[i + 1..])? }
+        }
+        "spar" => {
+            let i = cut(rest, ":", "bad spar '$raw'")?
+            let id = species(rest[..i])?
+            .Spar { species: id, level: number(rest[i + 1..])?.to_u32() }
+        }
+        "omen" => omen(raw, rest)?,
+        _ => fail no("unknown effect '$raw'"),
+    }
+}
+
+priv fn omen(raw: str, rest: str) -> strata.graph.Effect fails { strata.words.Wrong } {
+    let i = cut(rest, ":", "bad omen '$raw'")?
+    let what = rest[i + 1..]
+    let at = amount(what)?
+    let n = number(what[at..])?
+    let kind: strata.graph.OmenKind = match what[..at] {
+        "trust" => .Trust,
+        "hp" => .Hp,
+        "atk" => .Atk,
+        _ => fail no("bad omen '$raw'"),
+    }
+    .Omen { tag: rest[..i].clone(), kind, n }
+}
+
+/// Where the effects of `text {effects}` begin, which is the end if there are none.
+priv fn brace(raw: str) -> u64 { strata.words.seek(raw, "{") ?? raw.len() }
+
+priv fn effects_after(raw: str, brace: u64) -> Vec<strata.graph.Effect> fails { strata.words.Wrong } {
+    if brace == raw.len() { return [] }
+    let tail = strata.words.trim(raw[brace..])
+    if !tail.ends_with("}") { fail no("unclosed effects in '$raw'") }
+    effects(tail[1..tail.len() - 1])?
+}
+
+priv fn target(s: str) -> strata.graph.Target {
+    if s == "end" { return .End }
+    if s == "leave" { return .Leave }
+    if !s.starts_with("?") { return .Node(s.clone()) }
+    let any = s[1..].clone()
+    let of: Vec<str> = []
+    for part in strata.words.split(any, "/") { of.push(strata.words.trim(part)) }
+    .Roll(move of)
+}
+
+priv fn choice(raw: str) -> strata.graph.Choice fails { strata.words.Wrong } {
+    let end = brace(raw)
+    let does = effects_after(raw, end)?
+    let head = raw[..end]
+    let arrow = head.rfind("->") catch { NotFound => fail no("choice without a target: '$raw'") }
+    let left = strata.words.trim(head[..arrow])
+    let to = target(strata.words.trim(head[arrow + 2..]))
+    let .Some(open) = strata.words.seek(left, "[") else {
+        return strata.graph.Choice { label: left.clone(), cond: [], target: move to, effects: move does }
+    }
+    if !left.ends_with("]") { fail no("unclosed condition in '$raw'") }
+    let cond = condition(left[open + 1..left.len() - 1])?
+    strata.graph.Choice { label: strata.words.trim(left[..open]), cond: move cond, target: move to, effects: move does }
+}
+
+// ---------- Files and blocks ----------
+
+/// One file of the graph, added to what came before it.
+pub fn into(mut g: strata.graph.Graph, file: str, raw: str) fails { strata.words.Wrong } {
+    let at: u64 = 0
+    blocks(mut g, raw, mut at) catch { strata.words.Wrong { why } => fail no("$file:$at: $why") }
+}
+
+/// `at` is left at the line that was wrong.
+priv fn blocks(mut g: strata.graph.Graph, raw: str, mut at: u64) fails { strata.words.Wrong } {
+    let lines = strata.words.split(raw, "\n")
+    // The rows of one block.
+    let rows: Vec<u64> = []
+    for i in 0..lines.len() {
+        let s = strata.words.trim(lines[i])
+        if s.is_empty() || s.starts_with("//") { continue }
+        if s.starts_with("@") && !rows.is_empty() {
+            block(mut g, lines, rows, mut at)?
+            rows.clear()
+        }
+        rows.push(i)
+    }
+    if !rows.is_empty() { block(mut g, lines, rows, mut at)? }
+}
+
+/// The line at `rows[i]`, noting that it is the one being read.
+priv fn line(lines: [str], rows: [u64], i: u64, mut at: u64) -> str {
+    at = rows[i] + 1
+    strata.words.trim(lines[rows[i]])
+}
+
+/// Where the value of `key value` begins.
+priv fn value(s: str, bad: str) -> u64 fails { strata.words.Wrong } {
+    let .Some(i) = strata.words.seek(s, " ") else { fail no("bad $bad$s") }
+    i + 1
+}
+
+priv fn block(mut g: strata.graph.Graph, lines: [str], rows: [u64], mut at: u64) fails { strata.words.Wrong } {
+    let head = strata.words.words(line(lines, rows, 0, mut at))
+    if head.len() < 2 { fail no("block without a name") }
+    let id = head[1]
+    let alone = head.len() == 2
+    match head[0] {
+        "@mark" | "@graft" | "@talk" => hub(mut g, head, lines, rows, mut at)?,
+        "@creature" => {
+            let h = creature(id, lines, rows, mut at)?
+            g.hubs.push(move h)
+        }
+        "@tells" => for i in 1..rows.len() {
+            let .Some(t) = after(line(lines, rows, i, mut at), "> ") else { fail no("a tell is a '>' line") }
+            g.tells.push(strata.graph.Tell { want: id.clone(), line: t.clone() })
+        },
+        "@thread" if alone => {
+            let t = thread(g, id, lines, rows, mut at)?
+            g.threads.push(move t)
+        }
+        _ => last_block(mut g, head[0], id, alone, lines, rows, mut at)?,
+    }
+}
+
+/// The kinds of block that come after all the rest.
+@inline(never)
+priv fn last_block(
+    mut g: strata.graph.Graph, kind: str, id: str, alone: bool, lines: [str], rows: [u64], mut at: u64,
+) fails { strata.words.Wrong } {
+    match kind {
+        "@gather" if alone => {
+            let one = gather(g, id, lines, rows, mut at)?
+            g.gathers.push(move one)
+        }
+        "@ending" => {
+            let e = ending(id, lines, rows, mut at)?
+            g.endings.push(move e)
+        }
+        _ => fail no("unknown block '$kind'"),
+    }
+}
+
+/// The word that says when a hub is there: `always`, `sometimes`, or for a talk nothing.
+priv fn sometimes(head: [str]) -> bool fails { strata.words.Wrong } {
+    let (always, some) = (false, false)
+    for i in 2..head.len() {
+        always = always || head[i] == "always"
+        some = some || head[i] == "sometimes"
+    }
+    if always == some && (always || head[0] != "@talk") { fail no("say 'always' or 'sometimes'") }
+    some
+}
+
+/// What `key` was given in the head of a block.
+priv fn given(head: [str], key: str, move without: str) -> str fails { strata.words.Wrong } {
+    for i in 2..head.len() {
+        if after(head[i], key) is .Some(v) { return v.clone() }
+    }
+    fail no(move without)
+}
+
+priv fn hub(mut g: strata.graph.Graph, head: [str], lines: [str], rows: [u64], mut at: u64) fails { strata.words.Wrong } {
+    let h = strata.graph.Hub {
+        id: head[1].clone(), title: "", who: .None, anchor: .Creature(0), optional: sometimes(head)?, when: [], nodes: [],
+    }
+    let keep: str = ""
+    for i in 1..rows.len() { hub_line(mut h, mut keep, line(lines, rows, i, mut at))? }
+    at = rows[0] + 1
+    h.anchor = match head[0] {
+        "@talk" => .Talk { person: given(head, "with=", "talk with nobody")?, ask: move keep },
+        "@mark" => .Mark(given(head, "map=", "mark without a map")?),
+        _ => .Graft { dialogue: given(head, "on=", "graft without a conversation")?, keep: move keep },
+    }
+    g.hubs.push(move h)
+}
+
+priv fn blank(id: str, who: Option<u8>) -> strata.graph.Node {
+    strata.graph.Node { id: id.clone(), who, lines: [], asides: [], choices: [] }
+}
+
+/// A line of text, plain or with a condition before it.
+priv fn say(mut n: strata.graph.Node, text: str) fails { strata.words.Wrong } {
+    let .Some(rest) = after(text, "[") else {
+        n.lines.push(text.clone())
+        return
+    }
+    if n.lines.is_empty() { fail no("a node needs a plain line first") }
+    let close = cut(rest, "] ", "unclosed condition")?
+    let when = condition(rest[..close])?
+    n.asides.push(strata.graph.Aside { when: move when, line: rest[close + 2..].clone() })
+}
+
+priv fn hub_line(mut h: strata.graph.Hub, mut keep: str, s: str) fails { strata.words.Wrong } {
+    if after(s, ":") is .Some(id) {
+        let name = strata.words.trim(id)
+        if name == "end" || name == "leave" { fail no("'$id' is a way out, not a node name") }
+        let who = h.who
+        h.nodes.push(blank(name, who))
+        return
+    }
+    if after(s, "> ") is .Some(text) {
+        if h.nodes.is_empty() { fail no("text before any node") }
+        let last = h.nodes.len() - 1
+        say(mut h.nodes[last], text)?
+        return
+    }
+    if after(s, "* ") is .Some(text) {
+        let c = choice(text)?
+        if h.nodes.is_empty() { fail no("choice before any node") }
+        let last = h.nodes.len() - 1
+        h.nodes[last].choices.push(move c)
+        return
+    }
+    let from = value(s, "line '") catch { strata.words.Wrong { why } => fail no("$why'") }
+    let v = s[from..]
+    match s[..from - 1] {
+        "title" => h.title = v.clone(),
+        "keep" | "ask" => keep = v.clone(),
+        "when" => h.when = condition(v)?,
+        "who" => {
+            let id = species(v)?
+            if h.nodes.is_empty() {
+                h.who = .Some(id)
+            } else {
+                let last = h.nodes.len() - 1
+                h.nodes[last].who = .Some(id)
+            }
+        }
+        k => fail no("unknown line '$k'"),
+    }
+}
+
+// ---------- Creatures ----------
+
+/// A wild species in short form: an opening, three approaches of which one is right this run,
+/// terms if you read it well, and trouble if you did not. The first three nodes are `start`,
+/// `near` and `turn`.
+priv fn creature(slug: str, lines: [str], rows: [u64], mut at: u64) -> strata.graph.Hub fails { strata.words.Wrong } {
+    let first: u64 = if rows.len() > 1 { rows[1] + 1 } else { 0 }
+    at = first
+    let id = species(slug)?
+    let nodes: Vec<strata.graph.Node> = [blank("start", .Some(id)), blank("near", .Some(id)), blank("turn", .Some(id))]
+    for i in 1..rows.len() { creature_line(mut nodes, id, line(lines, rows, i, mut at))? }
+    at = first
+    if nodes[0].choices.len() < 3 || nodes[1].choices.len() != 3 || nodes[2].choices.len() != 2 {
+        fail no("creature '$slug' is missing an answer")
+    }
+    strata.graph.Hub {
+        id: "creature:$slug", title: strata.species.ALL_SPECIES[strata.species.by_id(id)].name.clone(), who: .Some(id),
+        anchor: .Creature(id), optional: false, when: [], nodes: move nodes,
+    }
+}
+
+priv fn creature_line(mut nodes: Vec<strata.graph.Node>, who: u8, s: str) fails { strata.words.Wrong } {
+    // Lines go to the opening until there is a node of the creature's own.
+    let to: u64 = if nodes.len() > 3 { nodes.len() - 1 } else { 0 }
+    if after(s, ":") is .Some(id) {
+        let name = strata.words.trim(id)
+        match name {
+            "end" | "leave" | "start" | "near" | "turn" => fail no("'$name' cannot be an extra creature node"),
+            _ => nodes.push(blank(name, .Some(who))),
+        }
+        return
+    }
+    if after(s, "> ") is .Some(text) {
+        say(mut nodes[to], text)?
+        return
+    }
+    if after(s, "* ") is .Some(text) {
+        let c = choice(text)?
+        nodes[to].choices.push(move c)
+        return
+    }
+    let from = value(s, "line '") catch { strata.words.Wrong { why } => fail no("$why'") }
+    let v = s[from..]
+    let end = brace(v)
+    let more = effects_after(v, end)?
+    let label = strata.words.trim(v[..end])
+    match s[..from - 1] {
+        "near" => nodes[1].lines.push(v.clone()),
+        "turn" => nodes[2].lines.push(v.clone()),
+        "give" => offer(mut nodes[0], label, .Read(.Hungry), [], move more),
+        "ask" => offer(mut nodes[0], label, .Read(.Lonely), [], move more),
+        "wait" => offer(mut nodes[0], label, .Read(.Wary), [], move more),
+        "walk" => offer(mut nodes[1], label, .End, [.JoinFoe, .Tally { lean: .Listen, n: 1 }], move more),
+        "free" => offer(mut nodes[1], label, .End, [.Kith, .Tally { lean: .Hush, n: 1 }], move more),
+        "deal" => offer(mut nodes[1], label, .End, [.PartFoe, .Tally { lean: .Bargain, n: 1 }], move more),
+        "amend" => offer(mut nodes[2], label, .End, [.Trust(30)], move more),
+        "press" => offer(mut nodes[2], label, .End, [.Hurt(14), .Ire(2), .Tally { lean: .Strike, n: 1 }], move more),
+        k => fail no("unknown creature line '$k'"),
+    }
+}
+
+/// An answer that always does `does`, and `more` if the file says so.
+priv fn offer(
+    mut n: strata.graph.Node, label: str, move to: strata.graph.Target,
+    move does: Vec<strata.graph.Effect>, move more: Vec<strata.graph.Effect>,
+) {
+    for e in move more { does.push(move e) }
+    n.choices.push(strata.graph.Choice { label: label.clone(), cond: [], target: move to, effects: move does })
+}
+
+// ---------- Gathers and endings ----------
+
+priv fn gather(g: strata.graph.Graph, id: str, lines: [str], rows: [u64], mut at: u64) -> strata.graph.Gather fails { strata.words.Wrong } {
+    let one = strata.graph.Gather { id: id.clone(), line: "", threads: [] }
+    for i in 1..rows.len() {
+        let s = line(lines, rows, i, mut at)
+        let from = value(s, "gather line '") catch { strata.words.Wrong { why } => fail no("$why'") }
+        match s[..from - 1] {
+            "line" if one.line.is_empty() => one.line = s[from..].clone(),
+            "threads" if one.threads.is_empty() => {
+                let all = s[from..].clone()
+                for w in strata.words.words(all) { one.threads.push(w.clone()) }
+            }
+            k => fail no("unknown or repeated gather line '$k'"),
+        }
+    }
+    at = rows[0] + 1
+    let known = true
+    for t in one.threads { known = known && strata.graph.thread_in(g.threads, t).is_some() }
+    if one.line.is_empty() || one.line.ends_with("?") || strata.words.letters(one.line) > LINE
+        || one.threads.len() < 2 || one.threads.len() > 5 || !known {
+        fail no("incomplete gather $id")
+    }
+    for other in g.gathers {
+        let again = other.id == id
+        for t in other.threads { again = again || one.threads.contains(t) }
+        if again { fail no("repeated gather or thread in $id") }
+    }
+    one
+}
+
+priv fn ending(id: str, lines: [str], rows: [u64], mut at: u64) -> strata.graph.Ending fails { strata.words.Wrong } {
+    let e = strata.graph.Ending { id: id.clone(), title: "", when: [], hum: "", homecoming: [], close: [], takes: "", echo: "" }
+    for i in 1..rows.len() {
+        let s = line(lines, rows, i, mut at)
+        let from = value(s, "ending line '") catch { strata.words.Wrong { why } => fail no("$why'") }
+        let v = s[from..]
+        match s[..from - 1] {
+            "title" => e.title = v.clone(),
+            "when" => e.when = condition(v)?,
+            "hum" => e.hum = v.clone(),
+            "home" => e.homecoming.push(v.clone()),
+            "close" => e.close.push(v.clone()),
+            "takes" if e.takes.is_empty() => e.takes = v.clone(),
+            "echo" => e.echo = v.clone(),
+            k => fail no("unknown ending line '$k'"),
+        }
+    }
+    at = rows[0] + 1
+    if strata.words.letters(e.takes) > LINE || e.takes.ends_with("?") { fail no("the ending $id takes up too much") }
+    e
+}

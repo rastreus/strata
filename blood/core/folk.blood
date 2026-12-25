@@ -1,0 +1,316 @@
+// The day, and who is about in it. Strata was busy before anybody new arrived, and none of this
+// waits: hours turn as the player walks, never as they read, and what was missed is heard about
+// afterwards. Everything here follows from the state alone, so a save, the view, the pilot, and
+// the tests all find the same people in the same places. What they say is in talk.blood, and
+// the tables of both in prose.blood.
+//
+// Ribs, never spine. Nobody here holds a gate.
+namespace strata.folk
+
+/// Steps to an hour, and hours to a day. A day is about one country long.
+pub const HOUR: u32 = 100
+const HOURS: u32 = 3
+
+@derive(Copy, Eq, Ord)
+pub enum Hour { Morning, Noon, Evening }
+
+pub const HOUR_NAMES: [str; 3] = ["Morning", "Noon", "Evening"]
+
+/// Day one is the day the player lands, and the day of the wedding.
+@derive(Copy, Eq, Ord)
+pub struct Now {
+    pub day: u32
+    pub hour: Hour
+}
+
+pub fn Now.wedding(n: Now) -> bool { n.day == 1 && n.hour == .Noon }
+
+/// Once it is over.
+pub fn Now.wed(n: Now) -> bool { n.day > 1 || n.day == 1 && n.hour == .Evening }
+
+/// In Stone Country, every other day, until the evening.
+pub fn Now.market(n: Now) -> bool { n.day % 2 == 0 && n.hour != .Evening }
+
+/// The Standing-Still, in the Grown Country, at noon every third day.
+pub fn Now.contest(n: Now) -> bool { n.day % 3 == 0 && n.hour == .Noon }
+
+pub fn Now.name(n: Now) -> str {
+    let hour = match n.hour {
+        .Morning => HOUR_NAMES[0].clone(),
+        .Noon => HOUR_NAMES[1].clone(),
+        .Evening => HOUR_NAMES[2].clone(),
+    }
+    "Day ${n.day} · $hour"
+}
+
+/// None until the player has landed. A save from before there were hours starts its first day
+/// at the next crossing.
+pub fn now(s: strata.state.GameState) -> Option<Now> {
+    let .Some(c) = s.run.clock else { return .None }
+    let hour: Hour = match c / HOUR % HOURS {
+        0 => .Morning,
+        1 => .Noon,
+        _ => .Evening,
+    }
+    .Some(Now { day: 1 + c / (HOUR * HOURS), hour })
+}
+
+/// The tutorial island and its pier, where there is no hour yet.
+pub fn on_doorstep(s: strata.state.GameState) -> bool { s.player.map_id.starts_with("doorstep") }
+
+/// The country a map belongs to, which for a room is the one outside its door.
+pub fn country(map: str) -> str {
+    match map {
+        "cottage" | "cairn_study" => "shallows",
+        "conservatory" => "grown",
+        "loom_vault" => "stone",
+        "quiet_rim" => "sky",
+        _ => map.clone(),
+    }
+}
+
+/// One step has been walked. Says whether the hour turned on it.
+pub fn tick(mut s: strata.state.GameState) -> bool {
+    let .Some(c) = s.run.clock else { return false }
+    // At the save counter's limit reuse the last six days. Both periodic schedules keep their
+    // phase, and the once-only wedding stays in the past.
+    let next = if c == std.u32.MAX { std.u32.MAX - 6 * HOURS * HOUR + 1 } else { c + 1 }
+    s.run.clock = .Some(next)
+    if next % HOUR != 0 { return false }
+    s.run.spoke.clear()
+    if s.mode == .Overworld && s.toast.is_none() {
+        if turning(s) is .Some(i) { s.toast = .Some(TURNINGS[i].clone()) }
+    }
+    true
+}
+
+/// What can be heard of the hour from where the player stands, as a row of `TURNINGS`.
+priv fn turning(s: strata.state.GameState) -> Option<u64> {
+    let .Some(n) = now(s) else { return .None }
+    let country = country(s.player.map_id)
+    if n.wedding() { return .Some(if country == "shallows" { 0 } else { 1 }) }
+    if n.day == 1 && n.hour == .Evening { return .Some(if country == "shallows" { 2 } else { 3 }) }
+    if country == "stone" && n.market() && n.hour == .Morning { return .Some(4) }
+    if country == "grown" && n.contest() { return .Some(5) }
+    .None
+}
+
+/// Comes ashore somewhere new. Starts the days, if nothing has, and lays the next plank.
+pub fn crossed(mut s: strata.state.GameState, from: str) {
+    if s.run.clock.is_none() { s.run.clock = .Some(0) }
+    if s.player.map_id != "shallows" { return }
+    match from {
+        "grown" | "stone" | "deep" | "sky" => if s.run.planks < PLANKS { s.run.planks += 1 } else { s.run.planks = PLANKS },
+        _ => {}
+    }
+}
+
+// ---------- The bridge ----------
+// One plank for each time the player comes home from another country. It goes from the village
+// to the far shore, where Limen's bridge already goes, so nobody ever needs it.
+
+pub const PLANKS: u8 = 4
+
+/// The ground as it is today, on this row of `MAPS`.
+pub fn tile(s: strata.state.GameState, map: u64, x: i32, y: i32) -> u8 {
+    let laid = std.num.min(s.run.planks, PLANKS).to_i32()
+    if y == 15 && x >= 28 && x < 28 + laid && strata.world.MAPS[map].id == "shallows" { return '=' }
+    strata.world.MAPS[map].tile(x, y)
+}
+
+// ---------- Who is about ----------
+
+/// When somebody is somewhere, or in the middle of something.
+pub enum When {
+    Always,
+    At(Hour),
+    /// Before the first noon.
+    MorningOf,
+    Wedding,
+    /// The first evening.
+    After,
+    Wed,
+    Day(u32),
+    /// Any later day.
+    Past(u32),
+    Market,
+    NoMarket,
+    NoMarketDay,
+    NoMarketEvening,
+    Contest,
+    NoContest,
+    /// From the second day, when there is no market to be at.
+    AtHome,
+    Flag(str),
+    NoFlag(str),
+}
+
+priv fn holds_when(s: strata.state.GameState, n: Now, when: When) -> bool {
+    match when {
+        .Always => true,
+        .At(hour) => n.hour == hour,
+        .MorningOf => n.day == 0 || n.day == 1 && n.hour == .Morning,
+        .Wedding => n.wedding(),
+        .After => n.day == 1 && n.hour == .Evening,
+        .Wed => n.wed(),
+        .Day(day) => n.day == day,
+        .Past(day) => n.day > day,
+        .Market => n.market(),
+        .NoMarket => !n.market(),
+        .NoMarketDay => !n.market() && n.hour != .Evening,
+        .NoMarketEvening => !n.market() && n.hour == .Evening,
+        .Contest => n.contest(),
+        .NoContest => !n.contest(),
+        .AtHome => n.day > 1 && !n.market(),
+        .Flag(flag) => s.has_flag(flag),
+        .NoFlag(flag) => !s.has_flag(flag),
+    }
+}
+
+/// Someone who lives here, and when they are at this spot. Furniture has no species. Every spot
+/// is one that no decision mark can be laid on. On the Doorstep there are no hours, and people
+/// step aside once they have been met.
+pub struct Post {
+    pub map: str
+    pub id: str
+    pub species_id: Option<u8>
+    pub x: i32
+    pub y: i32
+    pub when: When
+}
+
+pub struct Person {
+    pub id: str
+    /// None for furniture, which can be walked into but has nothing to say for itself.
+    pub species_id: Option<u8>
+    pub x: i32
+    pub y: i32
+}
+
+/// The hour where there are none.
+const UNLANDED: Now = Now { day: 0, hour: .Morning }
+
+/// Which of `BOOKS` a map is in. Rooms are in none.
+priv fn book(map: str) -> Option<u64> {
+    match map {
+        "shallows" => .Some(0),
+        "grown" | "stone" | "deep" | "sky" => .Some(1),
+        "doorstep" | "doorstep_pier" => .Some(2),
+        _ => .None,
+    }
+}
+
+/// The first post somebody keeps on the mainland.
+priv fn mainlander(id: str) -> Option<u64> {
+    for i in 0..BOOKS[1][1] {
+        if POSTS[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+/// Where somebody the maps already know has gone for the hour.
+priv fn away(id: str, n: Option<Now>) -> Option<(i32, i32)> {
+    let .Some(now) = n else { return .None }
+    if !now.wedding() { return .None }
+    match id {
+        "corvus_npc" => .Some((13, 9)),
+        "strix_npc" => .Some((17, 9)),
+        _ => .None,
+    }
+}
+
+/// Everyone on this row of `MAPS` now. Whoever would be standing where the player is waits
+/// until they move.
+pub fn people(s: strata.state.GameState, map: u64) -> Vec<Person> {
+    let n = now(s)
+    let here = s.player.map_id == strata.world.MAPS[map].id
+    let out: Vec<Person> = []
+    for p in strata.world.MAPS[map].npcs {
+        let (x, y) = away(p.id, n) ?? (p.x, p.y)
+        if here && x == s.player.x && y == s.player.y { continue }
+        out.push(Person { id: p.id.clone(), species_id: .Some(p.species_id), x, y })
+    }
+    let .Some(b) = book(strata.world.MAPS[map].id) else { return out }
+    if b != 2 && n.is_none() { return out }
+    for i in BOOKS[b][0]..BOOKS[b][1] {
+        if POSTS[i].map != strata.world.MAPS[map].id || !holds_when(s, n ?? UNLANDED, POSTS[i].when) { continue }
+        if here && POSTS[i].x == s.player.x && POSTS[i].y == s.player.y { continue }
+        out.push(Person { id: POSTS[i].id.clone(), species_id: POSTS[i].species_id, x: POSTS[i].x, y: POSTS[i].y })
+    }
+    out
+}
+
+pub fn person_at(s: strata.state.GameState, map: u64, x: i32, y: i32) -> Option<Person> {
+    for p in people(s, map) {
+        if p.x == x && p.y == y { return .Some(p.clone()) }
+    }
+    .None
+}
+
+/// Every spot any of them ever takes, for the tests that keep the ways open.
+pub fn spots(map: str) -> Vec<(i32, i32)> {
+    let out: Vec<(i32, i32)> = []
+    for p in POSTS {
+        if p.map == map { out.push((p.x, p.y)) }
+    }
+    if map == "shallows" {
+        out.push((13, 9))
+        out.push((17, 9))
+    }
+    out
+}
+
+/// Whether the player is where somebody would be, now or at another hour.
+priv fn in_the_way(s: strata.state.GameState) -> bool {
+    let (x, y) = (s.player.x, s.player.y)
+    if x == 13 && y == 9 || x == 17 && y == 9 || x == 15 && y == 17 || x == 20 && y == 10 { return true }
+    let .Some(b) = book(s.player.map_id) else { return false }
+    for i in BOOKS[b][0]..BOOKS[b][1] {
+        if POSTS[i].x == x && POSTS[i].y == y { return true }
+    }
+    false
+}
+
+/// All that `people` and `tile` depend on besides the flags, so a kept view knows it is stale.
+@derive(Copy, Eq)
+pub struct Scene {
+    pub now: Option<Now>
+    pub planks: u8
+    pub at: Option<(i32, i32)>
+}
+
+pub fn scene(s: strata.state.GameState) -> Scene {
+    let at: Option<(i32, i32)> = if in_the_way(s) { .Some((s.player.x, s.player.y)) } else { .None }
+    Scene { now: now(s), planks: s.run.planks, at }
+}
+
+/// Nothing jumps out at a wedding.
+pub fn hushed(s: strata.state.GameState) -> bool {
+    let .Some(n) = now(s) else { return false }
+    s.player.map_id == "shallows" && n.wedding()
+}
+
+/// The country this person belongs to, for telling the one who was there from the one who
+/// was not.
+pub fn home_of(id: str) -> Option<str> {
+    let .Some(i) = mainlander(id) else { return .None }
+    .Some(country(POSTS[i].map))
+}
+
+/// The speaker's name, for whoever has none of their own.
+pub fn name_of(p: Person) -> str {
+    let .Some(id) = p.species_id else { return if p.id == "stall" { "Stall" } else { "Table" } }
+    if p.id == "cottage_bed" { return "Your Quilt" }
+    strata.species.ALL_SPECIES[strata.species.by_id(id)].name.clone()
+}
+
+/// Marks that somebody has had their say this hour.
+pub fn heard(mut s: strata.state.GameState, id: str) {
+    // Sitting at a table is not meeting anybody.
+    let furniture = false
+    if book(s.player.map_id) is .Some(b) {
+        for i in BOOKS[b][0]..BOOKS[b][1] { furniture = furniture || POSTS[i].id == id && POSTS[i].species_id.is_none() }
+    }
+    if !furniture { s.remember_here("met", id) }
+    if s.run.clock.is_some() && !s.run.spoke.contains(id) { s.run.spoke.push(id.clone()) }
+}

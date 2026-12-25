@@ -1,0 +1,124 @@
+// The `@thread` blocks of the graph files. A thread names answers by the same address the save
+// uses. We never infer an answer from a flag, a visible choice or the title of a mark.
+namespace strata.parse
+
+/// `hub/node/answer`, with several answers between commas.
+priv fn answers(g: strata.graph.Graph, address: str, mut out: Vec<strata.graph.Answer>) fails { strata.words.Wrong } {
+    let bad = "bad thread answer $address"
+    let a = cut(address, "/", bad.clone())?
+    let rest = address[a + 1..].clone()
+    let b = cut(rest, "/", bad.clone())?
+    let .Some(hub) = strata.graph.hub_in(g.hubs, address[..a]) else { fail no(move bad) }
+    let .Some(node) = strata.graph.node_in(g.hubs[hub].nodes, rest[..b]) else { fail no(move bad) }
+    let list = rest[b + 1..].clone()
+    for index in strata.words.split(list, ",") {
+        let .Some(choice) = strata.words.natural(index) else { fail no(move bad) }
+        if choice.to_u64() >= g.hubs[hub].nodes[node].choices.len() { fail no(move bad) }
+        if g.hubs[hub].nodes[node].choices[choice.to_u64()].target is .Leave { fail no(move bad) }
+        out.push(strata.graph.Answer { hub, node, choice })
+    }
+}
+
+/// Fills a line that may be said once.
+priv fn once(mut place: str, key: str, v: str) fails { strata.words.Wrong } {
+    if !place.is_empty() { fail no("unknown or repeated thread line $key") }
+    place = v.clone()
+}
+
+priv fn part(g: strata.graph.Graph, mut t: strata.graph.Thread, v: str) fails { strata.words.Wrong } {
+    let a = cut(v, " ", "bad part $v")?
+    let rest = v[a + 1..]
+    let b = cut(rest, " ", "bad part $v")?
+    let who = nature(v[..a])?
+    let all: Vec<strata.graph.Answer> = []
+    answers(g, rest[..b], mut all)?
+    for answer in all { t.parts.push(strata.graph.Part { nature: who, answer, line: rest[b + 1..].clone() }) }
+}
+
+priv fn differ(g: strata.graph.Graph, mut t: strata.graph.Thread, v: str) fails { strata.words.Wrong } {
+    let talks = true
+    for w in strata.words.words(v) {
+        let talk = false
+        if strata.graph.hub_in(g.hubs, w) is .Some(h) { talk = g.hubs[h].anchor is .Talk { .. } }
+        talks = talks && talk
+        t.differ.push(w.clone())
+    }
+    if t.differ.len() != 2 || !talks { fail no("a meaning is for two to talk about: $v") }
+}
+
+/// A line of an account, of which there is one each.
+priv fn account(mut a: strata.graph.Accounts, key: str, v: str) fails { strata.words.Wrong } {
+    let again = match key {
+        "asked" => std.mem.replace(mut a.asked, v.clone()),
+        "home" => std.mem.replace(mut a.home, v.clone()),
+        "abroad" => std.mem.replace(mut a.abroad, v.clone()),
+        _ => std.mem.replace(mut a.late, v.clone()),
+    }
+    if !again.is_empty() { fail no("repeated thread line $key") }
+}
+
+priv fn thread_line(
+    g: strata.graph.Graph, mut t: strata.graph.Thread, mut told: Vec<strata.graph.Accounts>, s: str,
+) fails { strata.words.Wrong } {
+    let from = value(s, "thread line ")?
+    let (key, v) = (s[..from - 1].clone(), s[from..].clone())
+    match key {
+        "say" => once(mut t.say, key, v)?,
+        "reply" => once(mut t.reply, key, v)?,
+        "local" => once(mut t.local, key, v)?,
+        "away" => once(mut t.away, key, v)?,
+        "question" => once(mut t.question, key, v)?,
+        "kept" => once(mut t.kept, key, v)?,
+        "asked" | "home" | "abroad" | "late" => {
+            if told.is_empty() { told.push(strata.graph.Accounts { asked: "", home: "", abroad: "", late: "" }) }
+            account(mut told[0], key, v)?
+        }
+        "part" => part(g, mut t, v)?,
+        "differ" if t.differ.is_empty() => differ(g, mut t, v)?,
+        "open" => for w in strata.words.words(v) { answers(g, w, mut t.open)? },
+        "turn" => for w in strata.words.words(v) { answers(g, w, mut t.turn)? },
+        "tie" => for w in strata.words.words(v) { answers(g, w, mut t.tie)? },
+        _ => fail no("unknown or repeated thread line $key"),
+    }
+}
+
+/// Whether a thread has all it needs, and none of it too long to show.
+priv fn sound(t: strata.graph.Thread, told: [strata.graph.Accounts]) -> bool {
+    if !t.question.ends_with("?") || strata.words.letters(t.question) > LINE { return false }
+    if t.local.is_empty() != t.away.is_empty() || t.say.is_empty() != t.reply.is_empty() { return false }
+    if strata.words.letters(t.say) > ANSWER || strata.words.letters(t.reply) > LINE { return false }
+    if t.kept.is_empty() || strata.words.letters(t.kept) > LINE { return false }
+    if t.open.is_empty() || t.tie.is_empty() { return false }
+    for a in told {
+        if t.local.is_empty() || a.asked.is_empty() || a.home.is_empty() || a.abroad.is_empty() || a.late.is_empty() { return false }
+        if strata.words.letters(a.asked) > ANSWER || strata.words.letters(a.late) > LINE { return false }
+    }
+    for p in t.parts {
+        if strata.words.letters(p.line) > LINE { return false }
+    }
+    true
+}
+
+priv fn thread(g: strata.graph.Graph, id: str, lines: [str], rows: [u64], mut at: u64) -> strata.graph.Thread fails { strata.words.Wrong } {
+    if strata.graph.thread_in(g.threads, id).is_some() { fail no("duplicate thread $id") }
+    let t = strata.graph.Thread {
+        id: id.clone(), question: "", open: [], turn: [], tie: [], kept: "", say: "", reply: "", local: "", away: "",
+        accounts: .None, parts: [], differ: [],
+    }
+    // None or one, since what is in an `Option` cannot be written to.
+    let told: Vec<strata.graph.Accounts> = []
+    for i in 1..rows.len() { thread_line(g, mut t, mut told, line(lines, rows, i, mut at))? }
+    at = rows[0] + 1
+    if !sound(t, told) { fail no("incomplete or overlong thread $id") }
+    let seen: Vec<strata.graph.Answer> = []
+    for a in t.open { seen.push(a) }
+    for a in t.turn { seen.push(a) }
+    for a in t.tie { seen.push(a) }
+    for i in 0..seen.len() {
+        for j in 0..i {
+            if seen[j] == seen[i] { fail no("repeated answer in $id") }
+        }
+    }
+    for a in move told { t.accounts = .Some(move a) }
+    t
+}

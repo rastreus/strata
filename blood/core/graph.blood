@@ -1,0 +1,300 @@
+// The decision graph: every optional decision in Strata, declared as data. The rows are in
+// decisions.blood, cut from the Rust, and `strata.parse` makes the same ones from the `.graph`
+// files. The game plays on the cut ones, which cost it nothing to start. A hub, a node or a
+// thread is spoken of by its row.
+namespace strata.graph
+
+/// The five ways a traveller can lean. Never shown as numbers: the Roundel hums them back, and
+/// the ending is decided by whichever weighs most.
+@derive(Copy, Eq, Ord)
+pub enum Lean { Listen, Strike, Hush, Bargain, Rest }
+
+pub const LEANS: [Lean; 5] = [.Listen, .Strike, .Hush, .Bargain, .Rest]
+pub const LEAN_KEYS: [str; 5] = ["listen", "strike", "hush", "bargain", "rest"]
+
+/// What a species wants most this run. Drawn from the seed, once per species.
+@derive(Copy, Eq)
+pub enum Appetite { Hungry, Lonely, Wary }
+
+pub const APPETITES: [Appetite; 3] = [.Hungry, .Lonely, .Wary]
+pub const APPETITE_KEYS: [str; 3] = ["hungry", "lonely", "wary"]
+
+/// The battle act that lands better than it should while it lasts.
+pub fn Appetite.act(a: Appetite) -> strata.state.ActKind {
+    match a {
+        .Hungry => .Offer,
+        .Lonely => .Listen,
+        .Wary => .Soothe,
+    }
+}
+
+@derive(Eq)
+pub enum Term {
+    /// A flag set by the graph itself, which a save keeps with a `g:` before it.
+    Flag(str),
+    /// A flag set by the fixed story.
+    Story(str),
+    Tally { lean: Lean, n: i32 },
+    Leaning(Lean),
+    Chimes(i32),
+    Party(i32),
+    With(u8),
+    Friend(u8),
+    Item { item: strata.state.ItemKind, n: i32 },
+    Pebbles(i32),
+    /// Creatures met, spoken with, and left free.
+    Kith(i32),
+    Fights(i32),
+    /// Whoever is in front is of this nature.
+    Lead(strata.distinctive.Distinctive),
+    /// Whoever is in front has been taught this road.
+    Road(strata.distinctive.Distinctive),
+    Hour(strata.folk.Hour),
+    Market,
+}
+
+@derive(Eq)
+pub struct Literal {
+    pub negated: bool
+    /// `<=` instead of the usual `>=`, for the terms with a number.
+    pub at_most: bool
+    pub term: Term
+}
+
+// A condition is a list of clauses that must all hold. A clause holds if any literal in it
+// does. So an empty condition always holds.
+
+@derive(Copy, Eq)
+pub enum OmenKind { Trust, Hp, Atk }
+
+@derive(Eq)
+pub enum Effect {
+    Tally { lean: Lean, n: u32 },
+    Flag(str),
+    Item { item: strata.state.ItemKind, n: i32 },
+    Pebbles(i32),
+    Standing { map: str, n: i32 },
+    Bond(u32),
+    Hp(i32),
+    Heal,
+    Xp(u32),
+    /// A named species joins outside battle.
+    Join(u8),
+    /// The creature being spoken with joins, ending the battle.
+    JoinFoe,
+    /// The creature being spoken with goes its own way, ending the battle.
+    PartFoe,
+    /// As `PartFoe`, and it counts among the free.
+    Kith,
+    Trust(i32),
+    Ire(i32),
+    Hurt(i32),
+    /// Creatures of one country begin to turn up in another.
+    Stray { map: str, species: u8 },
+    /// Changes a later battle, by its story tag.
+    Omen { tag: str, kind: OmenKind, n: i32 },
+    /// Settle a story battle without fighting it.
+    Win(str),
+    /// Begin a story battle.
+    Fight(str),
+    /// Begin an ordinary battle.
+    Spar { species: u8, level: u32 },
+    /// Close another hub for the rest of the run.
+    Shut(str),
+    /// Undo the last decision made at a mark, and open that mark again.
+    Unpick,
+}
+
+@derive(Eq)
+pub enum Target {
+    Node(str),
+    /// One of several, fixed by the run's seed.
+    Roll(Vec<str>),
+    /// `near` if this approach suits the creature this run, `turn` if not.
+    Read(Appetite),
+    /// The hub is decided and closes.
+    End,
+    /// Walk away. The hub stays open.
+    Leave,
+}
+
+pub struct Choice {
+    pub label: str
+    pub cond: Vec<Vec<Literal>>
+    pub target: Target
+    pub effects: Vec<Effect>
+}
+
+/// A line said after the rest, if its condition holds.
+pub struct Aside {
+    pub when: Vec<Vec<Literal>>
+    pub line: str
+}
+
+pub struct Node {
+    pub id: str
+    pub who: Option<u8>
+    pub lines: Vec<str>
+    pub asides: Vec<Aside>
+    pub choices: Vec<Choice>
+}
+
+pub enum Anchor {
+    /// A mark on the ground in a map, placed by the seed.
+    Mark(str),
+    /// Extra answers on the last line of an existing conversation, or of several with commas
+    /// between. The first answer is always `keep`, which does what the conversation always did.
+    Graft { dialogue: str, keep: str },
+    /// Opened by speaking to a creature in battle.
+    Creature(u8),
+    /// Something to ask one of `folk`'s people, who has time on a second stop.
+    Talk { person: str, ask: str },
+}
+
+pub struct Hub {
+    pub id: str
+    pub title: str
+    pub who: Option<u8>
+    pub anchor: Anchor
+    /// Optional hubs are present in some runs and absent in others.
+    pub optional: bool
+    pub when: Vec<Vec<Literal>>
+    pub nodes: Vec<Node>
+}
+
+/// The address of one answer, as a save gives it but in rows: a hub, a node of it, and a
+/// choice there.
+@derive(Copy, Eq)
+pub struct Answer {
+    pub hub: u64
+    pub node: u64
+    pub choice: u32
+}
+
+/// Something the traveller did not see for herself, told by one who was there and by one who
+/// was not. The thread's `local` is the first one's version of it, and `away` the second's.
+pub struct Accounts {
+    pub asked: str
+    pub home: str
+    pub abroad: str
+    /// The one abroad, once news has gone round.
+    pub late: str
+}
+
+/// What a companion of one nature makes of it, when it leads and has been raised.
+pub struct Part {
+    pub nature: strata.distinctive.Distinctive
+    pub answer: Answer
+    pub line: str
+}
+
+pub struct Thread {
+    pub id: str
+    pub question: str
+    pub open: Vec<Answer>
+    pub turn: Vec<Answer>
+    pub tie: Vec<Answer>
+    pub kept: str
+    pub say: str
+    pub reply: str
+    pub local: str
+    pub away: str
+    pub accounts: Option<Accounts>
+    pub parts: Vec<Part>
+    /// Two conversations about what it means. Nothing decides between them.
+    pub differ: Vec<str>
+}
+
+/// Threads that were one thing all along, drawn together on the stair under one line of their
+/// own. The line says they belong together, and stops there.
+pub struct Gather {
+    pub id: str
+    pub line: str
+    /// The threads under the line, in the order the graph names them.
+    pub threads: Vec<str>
+}
+
+pub struct Ending {
+    pub id: str
+    pub title: str
+    pub when: Vec<Vec<Literal>>
+    /// What the Roundel hums while this is where you are heading.
+    pub hum: str
+    /// The Return, spoken at the Roundel.
+    pub homecoming: Vec<str>
+    /// The closing text on the ending screen.
+    pub close: Vec<str>
+    /// Taking up what was tied, in the ending's own voice.
+    pub takes: str
+    /// What the Tide Journal says at the start of the next run.
+    pub echo: str
+}
+
+/// An opening tell, by the appetite it betrays.
+pub struct Tell {
+    pub want: str
+    pub line: str
+}
+
+/// A graph as it is read from its files. The one the game plays on is `HUBS`, `THREADS` and the
+/// rest, on their own: a row of an array that never changes is read where it lies, and a row of
+/// a list inside one is copied first.
+pub struct Graph {
+    pub hubs: Vec<Hub> = []
+    pub threads: Vec<Thread> = []
+    pub gathers: Vec<Gather> = []
+    pub endings: Vec<Ending> = []
+    pub tells: Vec<Tell> = []
+}
+
+// ---------- Finding things ----------
+
+/// The row of the hub with this id, among some that may still be being read.
+pub fn hub_in(hubs: [Hub], id: str) -> Option<u64> {
+    for i in 0..hubs.len() {
+        if hubs[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn thread_in(threads: [Thread], id: str) -> Option<u64> {
+    for i in 0..threads.len() {
+        if threads[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn hub(id: str) -> Option<u64> { hub_in(HUBS, id) }
+
+/// The place of a node among a hub's.
+pub fn node_in(nodes: [Node], id: str) -> Option<u64> {
+    for i in 0..nodes.len() {
+        if nodes[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+/// The answer a decision was, in rows. None if this graph has no such node.
+pub fn address(d: strata.state.Decision) -> Option<Answer> {
+    let .Some(h) = hub(d.hub) else { return .None }
+    let .Some(n) = node_in(HUBS[h].nodes, d.node) else { return .None }
+    .Some(Answer { hub: h, node: n, choice: d.choice })
+}
+
+/// A conversation, and the map whoever holds it is on.
+pub struct Room {
+    pub dialogue: str
+    pub map: str
+}
+
+/// The map a mark or grafted conversation lives on, if it is tied to one place.
+pub fn hub_map(hub: u64) -> Option<str> {
+    match HUBS[hub].anchor {
+        .Mark(map) => return .Some(map.clone()),
+        .Graft { dialogue, .. } => for r in ROOMS {
+            if strata.words.leads(dialogue, r.dialogue) { return .Some(r.map.clone()) }
+        },
+        _ => {}
+    }
+    .None
+}

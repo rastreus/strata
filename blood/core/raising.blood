@@ -1,0 +1,24 @@
+// As much of how creatures grow as the roads and the threads ask about. Lessons and rests come
+// with phase 19.
+namespace strata.raising
+
+/// The first of the party, if still standing: its place, which is the front. Whoever leads has
+/// been moved there.
+pub fn lead(s: strata.state.GameState) -> Option<u64> { if s.party.len() > 0 && s.party[0].hp > 0 { .Some(0) } else { .None } }
+
+/// What a species is chiefly made of.
+pub fn nature(species_id: u8) -> strata.distinctive.Distinctive { strata.species.ALL_SPECIES[strata.species.by_id(species_id)].distinctive }
+
+/// Whether this one of the party could be taught this road now. A native road is always within
+/// reach. Others need a finished meeting.
+pub fn can_study(s: strata.state.GameState, party: u64, gift: strata.distinctive.Distinctive) -> bool {
+    if s.party[party].roads.has(gift.place()) { return false }
+    if nature(s.party[party].species_id) == gift { return true }
+    // The one lesson to be had on the Doorstep must not be spent on another road.
+    if strata.folk.on_doorstep(s) { return false }
+    for i in 0..s.bestiary.keys.len() {
+        let e = s.bestiary.values[i]
+        if (e.befriended || e.defeated) && nature(s.bestiary.keys[i]) == gift { return true }
+    }
+    false
+}

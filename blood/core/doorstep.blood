@@ -1,0 +1,43 @@
+// As much of the small island before the mainland as its people and the roads ask about: what
+// they say there, and stepping off the boat. The crossing itself comes with phase 19.
+namespace strata.doorstep
+
+/// What somebody on the Doorstep says now.
+pub fn talk(s: strata.state.GameState, id: str) -> strata.folk.Said {
+    match id {
+        "door_lophius" => if s.has_flag("door_met") {
+            strata.folk.speech("door_fishing", [0])
+        } else {
+            strata.folk.speech("door_meet", [0, 1, 2, 3])
+        },
+        "door_fern" => strata.folk.speech("door_ask", [0, 1]),
+        "door_furca" => if s.has_flag("door_note") {
+            strata.folk.speech("door_rest", [0, 1])
+        } else {
+            strata.folk.speech("door_march", [0, 1, 2])
+        },
+        _ => if s.has_flag("door_journal") {
+            strata.folk.speech("door_boat", [0])
+        } else {
+            strata.folk.speech("door_pier", [0, 1, 2])
+        },
+    }
+}
+
+/// Steps off the boat onto the mainland, into the middle of somebody else's sentence.
+pub fn land(mut s: strata.state.GameState) {
+    s.player.map_id = "shallows"
+    s.player.x = 14
+    s.player.y = 27
+    s.player.facing = .Up
+    s.run.clock = .Some(0)
+    s.add_item(.SaltBiscuit, 2)
+    s.add_item(.Tidestone, 2)
+    s.add_item(.StrataTonic, 1)
+    strata.dialogue.open(mut s, strata.state.DialogueState {
+        id: "landing"
+        speaker: "Hydra Halite"
+        speaker_slug: .Some("hydra-halite")
+        lines: [l.clone() for l in LANDING]
+    })
+}

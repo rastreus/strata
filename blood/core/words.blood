@@ -1,0 +1,89 @@
+// Cutting up the lines of the data files. Space is ASCII space: the files have no other kind.
+namespace strata.words
+
+/// What was wrong with a file, in the words Rust uses. `strata.parse` adds the file and line.
+pub struct Wrong { pub why: str }
+
+pub fn wrong(move why: str) -> Wrong { Wrong { why: move why } }
+
+priv fn space(c: u8) -> bool { c == ' ' || c >= 9 && c <= 13 }
+
+pub fn trim(s: str) -> str {
+    let (from, end) = (0u64, s.len())
+    while from < end && space(s.byte(from)) { from += 1 }
+    while end > from && space(s.byte(end - 1)) { end -= 1 }
+    s[from..end].clone()
+}
+
+/// Where `what` first is.
+pub fn seek(s: str, what: str) -> Option<u64> {
+    let i = s.find(what) catch { NotFound => return .None }
+    .Some(i)
+}
+
+/// `s` between commas, or whatever `at` is. There is always one piece at least.
+pub fn split(s: str, at: str) -> Vec<str> { [piece.to_owned() for piece in std.text.split_views(s, at.clone())] }
+
+/// Whether `list` begins with `one`, up to its end or a comma.
+pub fn leads(list: str, one: str) -> bool { list.starts_with(one) && (list.len() == one.len() || list.byte(one.len()) == ',') }
+
+/// Whether `one` is between two commas of `list`.
+pub fn lists(list: str, one: str) -> bool {
+    let from: u64 = 0
+    while from + one.len() <= list.len() {
+        let end = from + one.len()
+        if list[from..end] == one && (end == list.len() || list.byte(end) == ',') { return true }
+        while from < list.len() && list.byte(from) != ',' { from += 1 }
+        from += 1
+    }
+    false
+}
+
+/// The words of a line, with the space between them gone.
+pub fn words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let i: u64 = 0
+    loop {
+        while i < s.len() && space(s.byte(i)) { i += 1 }
+        if i == s.len() { return out }
+        let from = i
+        while i < s.len() && !space(s.byte(i)) { i += 1 }
+        out.push(s[from..i].clone())
+    }
+}
+
+/// How many characters, and not how many bytes.
+pub fn letters(s: str) -> u64 {
+    let n: u64 = 0
+    let bytes: [u8] = s
+    for b in bytes {
+        if b & 0xC0 != 0x80 { n += 1 }
+    }
+    n
+}
+
+/// Digits and nothing else, after one plus sign if there is one, as Rust's `parse` has it.
+pub fn natural(s: str) -> Option<u32> {
+    let digits: [u8] = s
+    let from: u64 = if digits.len() > 1 && digits[0] == '+' { 1 } else { 0 }
+    if digits.len() == from { return .None }
+    let n: u64 = 0
+    for i in from..digits.len() {
+        if digits[i] < '0' || digits[i] > '9' { return .None }
+        n = n * 10 + (digits[i] - '0').to_u64()
+        if n > 0xFFFF_FFFF { return .None }
+    }
+    .Some(n.to_u32())
+}
+
+/// As `natural`, with a sign.
+pub fn integer(s: str) -> Option<i32> {
+    let below = s.starts_with("-")
+    let size: str = if below { s[1..].clone() } else { s.clone() }
+    if below && size.starts_with("+") { return .None }
+    let .Some(n) = natural(size) else { return .None }
+    let most: u32 = if below { 0x8000_0000 } else { 0x7FFF_FFFF }
+    if n > most { return .None }
+    let whole = n.to_i64()
+    .Some((if below { 0 - whole } else { whole }).to_i32())
+}

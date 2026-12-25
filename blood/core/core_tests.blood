@@ -86,3 +86,98 @@ test "every find by slug comes back to its row" {
         assert strata.species.by_slug(strata.species.ALL_SPECIES[i].slug) == .Some(i)
     }
 }
+
+test "numbers are read as Rust reads them" {
+    assert strata.words.natural("+7") == .Some(7)
+    assert strata.words.natural("4294967295") == .Some(4294967295)
+    assert strata.words.natural("4294967296").is_none()
+    assert strata.words.natural("+").is_none()
+    assert strata.words.natural("").is_none()
+    assert strata.words.integer("-2147483648") == .Some(std.i32.MIN)
+    assert strata.words.integer("2147483648").is_none()
+    assert strata.words.integer("-+1").is_none()
+}
+
+test "a list with commas holds whole names only" {
+    assert strata.words.lists("ab,abc,d", "abc")
+    assert strata.words.lists("ab,abc,d", "d")
+    assert !strata.words.lists("ab,abc,d", "bc")
+    assert !strata.words.lists("ab,abc,d", "a")
+    assert strata.words.leads("ab,abc", "ab")
+    assert !strata.words.leads("abc", "ab")
+}
+
+fn map_error(raw: str) -> str {
+    let _ = strata.world.read(raw) catch { strata.words.Wrong { why } => return why }
+    ""
+}
+
+test "a small map is read, and only its clear floor can take a mark" {
+    let raw = "id: yard\nspawn: 1,1\n---\n#######\n#.....#\n#######\n---\n# a remark\nS 5,1 \"Mind out.\"\n"
+    let m = strata.world.read(raw) catch { strata.words.Wrong { .. } => strata.world.Map {} }
+    assert m.id == "yard"
+    assert m.width == 7 && m.height == 3
+    assert m.sign_at(5, 1) == .Some(0)
+    assert m.tile(-1, 0) == '#'
+    // Not where the walker comes in, nor by the board.
+    let ground = strata.world.mark_ground(m)
+    assert ground == [1 << 7 | 1 << 10]
+}
+
+test "a map that is wrong is refused in Rust's words" {
+    assert map_error("id: yard") == "missing tile grid section"
+    assert map_error("id: yard\n---\n###\n##\n") == "non-rectangular row 1 in map yard: got 2, expected 3"
+    assert map_error("id: yard\n---\n###\n---\nQ 1,1\n") == "unknown entity directive 'Q' in map yard"
+    assert map_error("id: yard\n---\n###\n---\nP 1,1\n") == "cut short: P 1,1"
+}
+
+fn graph_error(raw: str) -> str {
+    let g = strata.graph.Graph {}
+    strata.parse.into(mut g, "test", raw) catch { strata.words.Wrong { why } => return why }
+    ""
+}
+
+test "a graph that is wrong is refused with its file and line" {
+    assert graph_error("@mark a map=sky always\n:start\n* A -> end\n") == ""
+    assert graph_error("@mark a map=sky\n:start\n* A -> end\n") == "test:1: say 'always' or 'sometimes'"
+    assert graph_error("@mark a map=sky always\n:start\n\n* A end\n") == "test:4: choice without a target: 'A end'"
+}
+
+test "the clock turns over without the wedding coming round again" {
+    let run = new_run(42)
+    let s = run.view_of_mut()
+    s[0].run.clock = .Some(std.u32.MAX)
+    let _ = strata.folk.tick(mut s[0])
+    let .Some(n) = strata.folk.now(s[0]) else {
+        assert false
+        return
+    }
+    assert n.day > 1 && !n.wedding()
+}
+
+test "each homecoming lays a plank, up to four" {
+    let run = new_run(42)
+    let s = run.view_of_mut()
+    s[0].player.map_id = "shallows"
+    let village = strata.world.map("shallows")
+    let homes: u8 = 6
+    for _ in 0..homes { strata.folk.crossed(mut s[0], "grown") }
+    assert s[0].run.planks == strata.folk.PLANKS
+    assert strata.folk.tile(s[0], village, 31, 15) == '='
+    assert strata.folk.tile(s[0], village, 32, 15) == strata.world.MAPS[village].tile(32, 15)
+}
+
+test "no two of the folk are ever in one place" {
+    let run = new_run(42)
+    let s = run.view_of_mut()
+    let hours: u32 = 18
+    for hour in 0..hours {
+        s[0].run.clock = .Some(hour * strata.folk.HOUR)
+        for m in 0..strata.world.MAPS.len() {
+            let all = strata.folk.people(s[0], m)
+            for i in 0..all.len() {
+                for j in 0..i { assert all[i].x != all[j].x || all[i].y != all[j].y }
+            }
+        }
+    }
+}

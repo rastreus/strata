@@ -1,0 +1,166 @@
+// Reading the graph against a run: which conditions hold, what is open, and the words of a
+// node. Nothing here takes an answer. Choosing, and what it does, is phase 19's.
+namespace strata.engine
+
+pub const KEEP: str = "graph:keep"
+
+/// Whether the graph has set this flag. A save keeps it with a `g:` before it.
+priv fn graph_flag(s: strata.state.GameState, name: str) -> bool {
+    for f in s.flags {
+        if f.len() == name.len() + 2 && f.starts_with("g:") && f.ends_with(name) { return true }
+    }
+    false
+}
+
+pub fn tally(s: strata.state.GameState, lean: strata.graph.Lean) -> i32 {
+    let .Some(i) = s.run.tallies.find(strata.graph.LEAN_KEYS[strata.state.place(strata.graph.LEANS, lean)]) else { return 0 }
+    s.run.tallies.values[i].to_i32()
+}
+
+/// Whichever way the player has leaned most, or nothing yet. Each lean is weighed against how
+/// often the world offers it, so the ending follows what the player reached for and not what
+/// happened to be lying about.
+@overflow(wrap)
+pub fn leaning(s: strata.state.GameState) -> Option<strata.graph.Lean> {
+    let best: Option<strata.graph.Lean> = .None
+    let most: u64 = 0
+    for i in 0..strata.graph.LEANS.len() {
+        let score = tally(s, strata.graph.LEANS[i]).to_u64() * 100_000 / strata.graph.SUPPLY[i]
+        if score > most {
+            best = .Some(strata.graph.LEANS[i])
+            most = score
+        }
+    }
+    best
+}
+
+priv fn compare(l: strata.graph.Literal, have: i32, want: i32) -> bool { if l.at_most { have <= want } else { have >= want } }
+
+priv fn with(s: strata.state.GameState, species_id: u8) -> bool {
+    for c in s.party {
+        if c.species_id == species_id { return true }
+    }
+    false
+}
+
+priv fn friend(s: strata.state.GameState, species_id: u8) -> bool {
+    if s.bestiary.find(species_id) is .Some(i) { s.bestiary.values[i].befriended } else { false }
+}
+
+/// What a literal says, before any `!`.
+priv fn says(s: strata.state.GameState, l: strata.graph.Literal) -> bool {
+    match l.term {
+        .Flag(f) => graph_flag(s, f),
+        .Story(f) => s.has_flag(f),
+        .Tally { lean, n } => compare(l, tally(s, lean), n),
+        .Leaning(lean) => leaning(s) == .Some(lean),
+        .Chimes(n) => compare(l, s.player.chimes.len().to_i32(), n),
+        .Party(n) => compare(l, s.party.len().to_i32(), n),
+        .With(id) => with(s, id),
+        .Friend(id) => friend(s, id),
+        .Item { item, n } => compare(l, s.item_count(item).to_i32(), n),
+        .Pebbles(n) => compare(l, s.player.pebbles.to_i32(), n),
+        .Kith(n) => compare(l, s.run.kith.len().to_i32(), n),
+        .Fights(n) => compare(l, s.battles_won_fight.to_i32(), n),
+        .Lead(d) => if strata.raising.lead(s) is .Some(i) { strata.raising.nature(s.party[i].species_id) == d } else { false },
+        .Road(d) => if strata.raising.lead(s) is .Some(i) { s.party[i].roads.has(d.place()) } else { false },
+        .Hour(h) => if strata.folk.now(s) is .Some(n) { n.hour == h } else { false },
+        .Market => if strata.folk.now(s) is .Some(n) { n.market() } else { false },
+    }
+}
+
+/// Whether a condition holds: any literal of every clause.
+pub fn holds(s: strata.state.GameState, cond: [Vec<strata.graph.Literal>]) -> bool {
+    for clause in cond {
+        let any = false
+        for l in clause { any = any || says(s, l) != l.negated }
+        if !any { return false }
+    }
+    true
+}
+
+/// Present this run, not yet decided, and its moment has come.
+pub fn is_open(s: strata.state.GameState, hub: u64) -> bool {
+    !strata.sorted.holds(s.run.closed, strata.graph.HUBS[hub].id)
+        && holds(s, strata.graph.HUBS[hub].when)
+        && strata.seed.present(s.seed, hub)
+}
+
+/// Answers open to the player at a node, by their places in the data.
+pub fn available(s: strata.state.GameState, hub: u64, node: u64) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for i in 0..strata.graph.HUBS[hub].nodes[node].choices.len() {
+        if holds(s, strata.graph.HUBS[hub].nodes[node].choices[i].cond) { out.push(i.to_u32()) }
+    }
+    out
+}
+
+/// How many answers the open decision has. None if none is open that the graph knows.
+pub fn active_answers(run: strata.state.RunState) -> Option<u64> {
+    let .Some(a) = run.active else { return .None }
+    let .Some(h) = strata.graph.hub(a.hub) else { return .None }
+    let .Some(n) = strata.graph.node_in(strata.graph.HUBS[h].nodes, a.node) else { return .None }
+    .Some(strata.graph.HUBS[h].nodes[n].choices.len())
+}
+
+/// The first ending whose condition holds. The last always does.
+pub fn resolve_ending(s: strata.state.GameState) -> u64 {
+    let i: u64 = 0
+    while !holds(s, strata.graph.ENDINGS[i].when) { i += 1 }
+    i
+}
+
+/// The words of a node: its lines, then whatever else is so just now.
+priv fn put_lines(mut d: strata.state.DialogueState, s: strata.state.GameState, n: strata.graph.Node) {
+    if n.who is .Some(who) {
+        let row = strata.species.by_id(who)
+        d.speaker = strata.species.ALL_SPECIES[row].name.clone()
+        d.speaker_slug = .Some(strata.species.ALL_SPECIES[row].slug.clone())
+    }
+    for l in n.lines { d.lines.push(l.clone()) }
+    for a in n.asides {
+        if holds(s, a.when) { d.lines.push(a.line.clone()) }
+    }
+}
+
+/// What a creature lets slip before it has been answered.
+priv fn put_tell(mut d: strata.state.DialogueState, s: strata.state.GameState, anchor: strata.graph.Anchor) {
+    if anchor is .Creature(id) { d.lines.push(strata.seed.tell(s.seed, strata.species.ALL_SPECIES[strata.species.by_id(id)].slug)) }
+}
+
+/// Stands the player at a node, with its words and whatever answers are open there.
+pub fn open_node(mut s: strata.state.GameState, hub: u64, node: u64) {
+    let at = strata.state.Active {
+        hub: strata.graph.HUBS[hub].id.clone(), node: strata.graph.HUBS[hub].nodes[node].id.clone(),
+    }
+    let d = strata.state.DialogueState { id: "graph:${at.hub}/${at.node}", speaker: strata.graph.HUBS[hub].title.clone() }
+    put_lines(mut d, s, strata.graph.HUBS[hub].nodes[node])
+    if at.node == "start" { put_tell(mut d, s, strata.graph.HUBS[hub].anchor) }
+    for i in available(s, hub, node) {
+        d.choices.push(strata.dialogue.choice(strata.graph.HUBS[hub].nodes[node].choices[i.to_u64()].label, "graph:$i"))
+    }
+    strata.dialogue.open(mut s, move d)
+    s.run.active = .Some(move at)
+}
+
+/// The hubs with answers for the conversation `id`, in the order of the graph.
+pub fn graft_hubs(id: str) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for h in 0..strata.graph.HUBS.len() {
+        if strata.graph.HUBS[h].anchor is .Graft { dialogue, .. } {
+            if strata.words.lists(dialogue, id) { out.push(h) }
+        }
+    }
+    out
+}
+
+/// Whether the graph has any answer to give to the conversation `id` now.
+pub fn offers(s: strata.state.GameState, id: str) -> bool {
+    for h in graft_hubs(id) {
+        if !is_open(s, h) { continue }
+        if strata.graph.node_in(strata.graph.HUBS[h].nodes, "start") is .Some(n) {
+            if !available(s, h, n).is_empty() { return true }
+        }
+    }
+    false
+}

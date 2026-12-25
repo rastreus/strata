@@ -1,0 +1,20 @@
+// Opening a conversation and closing it. Who says what is in folk.blood and, with phase 19, here.
+namespace strata.dialogue
+
+pub fn choice(label: str, next_id: str) -> strata.state.DialogueChoice {
+    strata.state.DialogueChoice { label: label.clone(), next_id: next_id.clone() }
+}
+
+pub fn open(mut s: strata.state.GameState, move d: strata.state.DialogueState) {
+    s.dialogue.clear()
+    s.dialogue.push(move d)
+    s.mode = .Dialogue
+    s.run.active = .None
+}
+
+/// Back to wherever the conversation started: the world, or a battle.
+pub fn close(mut s: strata.state.GameState) {
+    s.dialogue.clear()
+    s.run.active = .None
+    s.mode = if s.battle.is_empty() { .Overworld } else { .Battle }
+}

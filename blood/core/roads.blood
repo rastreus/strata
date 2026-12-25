@@ -1,0 +1,184 @@
+// Field lessons belong to the walker in front. The desk reads the same roads as the gates,
+// including their landing squares and story locks.
+namespace strata.roads
+
+/// A crossing that asks something of whoever leads. The rows are in prose.blood.
+pub struct Road {
+    pub from: str
+    pub to: str
+    pub gift: strata.distinctive.Distinctive
+    pub line: str
+    pub trace: str
+}
+
+/// The gate on the Doorstep, which nobody comes back to.
+priv fn practice(road: u64) -> bool { ROADS[road].from == "doorstep" }
+
+priv fn learned(s: strata.state.GameState, road: u64) -> bool {
+    s.party.len() > 0 && s.party[0].roads.has(ROADS[road].gift.place())
+}
+
+priv fn is_open(s: strata.state.GameState, road: u64) -> bool {
+    practice(road) || s.has_flag("threshold_crossed") && (ROADS[road].to != "quiet_rim" || s.has_flag("excubitor_open"))
+}
+
+/// The road that goes this way from where the player is.
+priv fn road_to(s: strata.state.GameState, target_map: str) -> Option<u64> {
+    for i in 0..ROADS.len() {
+        if ROADS[i].from == s.player.map_id && ROADS[i].to == target_map { return .Some(i) }
+    }
+    .None
+}
+
+pub fn ready(s: strata.state.GameState, p: strata.world.Portal) -> bool {
+    if p.req_flag is .Some(flag) {
+        if !s.has_flag(flag) { return false }
+    }
+    let .Some(r) = road_to(s, p.target_map) else { return true }
+    is_open(s, r) && learned(s, r)
+}
+
+/// What a barred gate would have the lead learn. It hangs over the gate, so the asking is seen
+/// before anyone walks into it. Nothing while the story holds it shut.
+pub fn asks(s: strata.state.GameState, p: strata.world.Portal) -> Option<strata.distinctive.Distinctive> {
+    let .Some(r) = road_to(s, p.target_map) else { return .None }
+    if is_open(s, r) && !learned(s, r) { .Some(ROADS[r].gift) } else { .None }
+}
+
+/// Somebody further back who has learned this road and can stand.
+priv fn other(s: strata.state.GameState, road: u64) -> Option<u64> {
+    for i in 1..s.party.len() {
+        if s.party[i].hp > 0 && s.party[i].roads.has(ROADS[road].gift.place()) { return .Some(i) }
+    }
+    .None
+}
+
+priv fn name(s: strata.state.GameState, party: u64) -> str {
+    strata.species.ALL_SPECIES[strata.species.by_id(s.party[party].species_id)].name.clone()
+}
+
+/// How whoever leads could come to learn this road.
+priv fn advice(s: strata.state.GameState, road: u64) -> str {
+    let (name, gift) = (name(s, 0), ROADS[road].gift.name())
+    if !strata.raising.can_study(s, 0, ROADS[road].gift) {
+        "Befriend or defeat a creature of $gift, then rest at a basin. Give $name a lesson in $gift."
+    } else if s.lesson_due {
+        "Rest at a basin. Give $name a lesson in $gift."
+    } else {
+        "Win a battle or make a friend, then rest at a basin. Give $name a lesson in $gift."
+    }
+}
+
+pub fn blocked(mut s: strata.state.GameState, p: strata.world.Portal) {
+    let .Some(r) = road_to(s, p.target_map) else {
+        s.toast = .Some(if p.target_map == "shallows" && strata.folk.on_doorstep(s) {
+            "Portitor would like a word first."
+        } else {
+            "Still asleep."
+        })
+        return
+    }
+    if !is_open(s, r) || s.party.is_empty() {
+        s.toast = .Some(if ROADS[r].to == "quiet_rim" {
+            "Shut, and warm underneath. Excubitor leans against it."
+        } else {
+            "Limen holds all four roads."
+        })
+        return
+    }
+    let d = strata.state.DialogueState {
+        id: "road", speaker: ROADS[r].gift.name(), lines: [ROADS[r].line.clone(), advice(s, r)],
+    }
+    if other(s, r) is .Some(i) { d.choices.push(strata.dialogue.choice("Let ${name(s, i)} go first", "first:${ROADS[r].to}")) }
+    d.choices.push(strata.dialogue.choice("Step back", "leave"))
+    if !practice(r) { d.lines.push("Walk this road once and you can trace it in your cottage notebook.") }
+    strata.dialogue.open(mut s, move d)
+}
+
+/// The roads the desk can trace: the lead has learned them, and somebody has walked them. The
+/// first time to a country is always through its gate.
+priv fn traced(s: strata.state.GameState, road: u64) -> bool {
+    !practice(road) && is_open(s, road) && learned(s, road) && strata.sorted.holds(s.run.walked, ROADS[road].to)
+}
+
+/// Saves from before the walking was written down show it by where the player stands and by
+/// what could only have been won there.
+pub fn recall(mut s: strata.state.GameState) {
+    for i in 0..ROADS.len() {
+        if practice(i) { continue }
+        let to = ROADS[i].to.clone()
+        let won = match to {
+            "grown" => "chime_growth",
+            "stone" => "chime_stone",
+            "deep" => "chime_deep",
+            "sky" => "chime_sky",
+            _ => "ordeal_won",
+        }
+        let inside = match s.player.map_id {
+            "conservatory" => "grown",
+            "loom_vault" => "stone",
+            _ => s.player.map_id.clone(),
+        }
+        // There is no other way to the Rim than through the Sky.
+        let past = to == "sky" && s.has_flag("excubitor_open")
+        if inside == to || s.has_flag(won) || past { let _ = strata.sorted.add(mut s.run.walked, move to) }
+    }
+}
+
+pub fn desk(s: strata.state.GameState) -> Vec<strata.state.DialogueChoice> {
+    let out: Vec<strata.state.DialogueChoice> = []
+    for i in 0..ROADS.len() {
+        if !traced(s, i) { continue }
+        if out.is_empty() { out.push(strata.dialogue.choice("Close the notebook", "leave")) }
+        out.push(strata.dialogue.choice(ROADS[i].trace, "trace:${ROADS[i].to}"))
+    }
+    out
+}
+
+pub fn answer(mut s: strata.state.GameState, id: str) -> Option<strata.told.Cue> {
+    let .Some(colon) = strata.words.seek(id, ":") else { return .None }
+    let to = id[colon + 1..]
+    let r: u64 = 0
+    while r < ROADS.len() && !(ROADS[r].to == to && is_open(s, r)) { r += 1 }
+    if r == ROADS.len() { return .None }
+    match id[..colon] {
+        "first" => {
+            if s.player.map_id != ROADS[r].from { return .None }
+            let .Some(i) = other(s, r) else { return .None }
+            s.party.swap(0, i)
+            s.toast = .Some("${name(s, 0)} leads. Step through.")
+            .Some(.Chime)
+        }
+        "trace" => {
+            if s.player.map_id != "cottage" || !traced(s, r) { return .None }
+            let from = strata.world.map(ROADS[r].from)
+            for p in strata.world.MAPS[from].portals {
+                if p.target_map == to {
+                    arrive(mut s, p)
+                    return .Some(.Door)
+                }
+            }
+            .None
+        }
+        _ => .None,
+    }
+}
+
+pub fn arrive(mut s: strata.state.GameState, p: strata.world.Portal) {
+    let island = strata.folk.on_doorstep(s)
+    let name = strata.world.MAPS[strata.world.map(p.target_map)].name.clone()
+    if island && p.target_map == "shallows" {
+        strata.doorstep.land(mut s)
+        s.toast = .Some(name)
+        return
+    }
+    if road_to(s, p.target_map) is .Some(r) {
+        if !island { let _ = strata.sorted.add(mut s.run.walked, ROADS[r].to.clone()) }
+        if strata.raising.nature(s.party[0].species_id) == ROADS[r].gift { s.party[0].mood = .Eager }
+    }
+    let from = std.mem.replace(mut s.player.map_id, p.target_map.clone())
+    s.player.x = p.target_x
+    s.player.y = p.target_y
+    s.toast = .Some(name)
+    if !island { strata.folk.crossed(mut s, from) }
+}

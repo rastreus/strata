@@ -1,0 +1,12 @@
+// What the game tells of a command, besides the view. Events come with phase 19.
+namespace strata.told
+
+/// Something to be heard. The names are all there are, so a shell can have a sound for each.
+@derive(Copy, Eq)
+pub enum Cue { Blip, Confirm, Cancel, Step, Door, Heal, Hit, Trust, Tame, Chime, Victory }
+
+pub const CUES: [Cue; 11] = [.Blip, .Confirm, .Cancel, .Step, .Door, .Heal, .Hit, .Trust, .Tame, .Chime, .Victory]
+
+pub const CUE_NAMES: [str; 11] = ["blip", "confirm", "cancel", "step", "door", "heal", "hit", "trust", "tame", "chime", "victory"]
+
+pub fn Cue.name(c: Cue) -> str { CUE_NAMES[strata.state.place(CUES, c)].clone() }
