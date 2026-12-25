@@ -416,3 +416,46 @@ cleanly at `39a16eb` with identical sizes to phase 14: `pdex.elf` `.text`
 bundle was copied to `/Games/Strata.pdx` with macOS AppleDouble `._*` files
 removed, and `/Volumes/PLAYDATE` was ejected cleanly (`diskutil eject`). The
 unit re-enumerated on `/dev/cu.usbmodemPDU1_Y0115151` and answered `version`.
+
+### Boot and load (crashed on launch)
+
+`pdutil /dev/cu.usbmodemPDU1_Y0115151 run /Games/Strata.pdx` loaded `pdex.bin`
+into RAM (4,688,960 B heap allocated) and began executing `Strata.pdx`, then
+immediately crashed and rebooted (`version` reported `crashed=1`). The serial
+`stats` after reboot reported `frame count: 0`.
+
+Pulled from `/Volumes/PLAYDATE/crashlog.txt` (new entry; `errorlog.txt` was
+unchanged from 11 Mar 2023):
+
+```text
+--- crash at 2026/12/25 06:08:08---
+build:1a63be33-3.1.2-release.213590-gitlab-runner
+   r0:00000000    r1:0007f8ac     r2:6007eab5    r3: 200093d8
+  r12:0000000f    lr:6000c125     pc:6000c304   psr: 210f0000
+ cfsr:00000082  hfsr:00000000  mmfar:0007f8b8  bfar: 0007f8b8
+rcccsr:00000000
+heap allocated: 4688960
+Lua totalbytes=0 GCdebt=0 GCestimate=0 stacksize=0
+```
+
+**Exact failure shape:** Phase 14's open question answered itself immediately.
+Playdate OS 3.1.2's dynamic loader does **not** relocate
+`R_ARM_THM_MOVW_ABS_NC` / `R_ARM_THM_MOVT_ABS` pairs.
+
+- Caller (`lr = 0x6000c125`, offset `0xc112`–`0xc120` in
+  `alloc::fmt::format::format_inner`):
+  ```asm
+  c112: f64f 01ac  movw r1, #63660  @ 0xf8ac   (R_ARM_THM_MOVW_ABS_NC -> 0x0007f8ac)
+  c118: f2c0 0107  movt r1, #7                 (R_ARM_THM_MOVT_ABS    -> 0x0007f8ac)
+  c120: f000 f8e2  bl   c2e8 <core::fmt::write>
+  ```
+- Fault (`pc = 0x6000c304`, offset `0xc304` in `core::fmt::write`):
+  `ldr.w r9, [sl, #12]` with `sl = r1 = 0x0007f8ac` (unrelocated, missing the
+  `0x60000000` load base).
+- `cfsr = 0x00000082` (`DACCVIOL | MMARVALID`), `mmfar = bfar = 0x0007f8b8`
+  (`0x0007f8ac + 0x0c`).
+- All 66 `MOVW`/`MOVT` pairs (132 relocations) in `pdex.elf` come from
+  `core`, `alloc`, `compiler_builtins`, `itoa`, and `serde_json` symbols
+  (`.Lanon.*`, `itoa::DECIMAL_PAIRS`, `WHITESPACE_MAP`, `atan2f` switch tables,
+  `HEX_DIGITS`, etc.). `rust-src` is already installed alongside Rust 1.100.0,
+  and `no-movt` is listed by `rustc --print target-features --target thumbv7em-none-eabihf`.
