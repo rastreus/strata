@@ -450,10 +450,15 @@ test('on a phone the frame says all of it, at a size to read', async () => {
       } } : {});
       StrataGame.load(JSON.stringify(save));
       if (load === 'talk') for (let i = 0; i < 40 && StrataGame.view().mode !== 'dialogue'; i++) { words.length = 0; StrataGame.step({ Move: 'Right' }); }
+      const before = StrataGame.save();
+      for (let i = 0; i < 8; i++) {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        if (StrataGame.save() !== before) throw Error('Reading changed the save');
+      }
       CanvasRenderingContext2D.prototype.fillText = write;
       const { battle, dialogue } = StrataGame.view();
       const want = battle ? battle.log.join(' ') : dialogue.text;
-      const lines = words.filter(w => want.includes(w.text) && w.text.length > 12);
+      const lines = words.filter(w => want.includes(w.text) && w.text.length > 1);
       return { whole: want.split(' ').every(w => lines.some(l => l.text.includes(w))), foot: Math.max(...lines.map(l => l.y)),
         size: Math.min(...lines.map(l => l.size)) * document.querySelector('#strata-canvas').getBoundingClientRect().width / 480 };
     }, load);
@@ -462,7 +467,7 @@ test('on a phone the frame says all of it, at a size to read', async () => {
   };
   for (const load of ['talk', 'battle']) {
     const phone = await said({ width: 390, height: 844, touch: true, scale: 2 }, load);
-    assert.ok(phone.whole && phone.foot < 284 && phone.size > (load === 'talk' ? 11.5 : 9.5), load + ' ' + JSON.stringify(phone));
+    assert.ok(phone.whole && phone.foot < (load === 'talk' ? 306 : 262) && phone.size > 11.5, load + ' ' + JSON.stringify(phone));
     assert.ok((await said({}, load)).whole);
   }
 });

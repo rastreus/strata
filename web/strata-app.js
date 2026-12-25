@@ -838,6 +838,7 @@
     var loaded = raw && engine.load(raw);
     if (!loaded) return null;
     view = loaded;
+    resetReading();
     lookAfter();
     stopGlide();
     glide.reset();
@@ -882,6 +883,7 @@
     var evs = res.events.events;
     if (beforeMode === 'title' || evs.includes('new_game')) say('');
     view = res.view;
+    resetReading();
     var arrivedGate = lookAfter(cmd, was, evs.includes('new_game') || beforeMode === 'title');
     if (evs.includes('new_game')) trail = { seed: view.seed, seen: {} };
     if (view.map.id !== beforeMap || evs.includes('new_game')) {
@@ -1589,114 +1591,125 @@
     }
   }
 
+  // A leaf belongs to this reply, never to the save. Even a choice cursor
+  // can move without telling the game until an answer is actually given.
+  var leaf = 0, answer = 0, pages = [];
+  function resetReading() {
+    pages = [];
+    leaf = 0;
+    answer = view.dialogue ? view.dialogue.choice_idx : 0;
+  }
+
+  function turnLeaf(to) {
+    if (to < 0 || to >= pages.length) return;
+    leaf = to;
+    var first = pages[to].find(row => row.index !== undefined);
+    if (first) answer = first.index;
+    if (audio) audio.cue('leaf');
+    render();
+    liveEl.textContent = pageWords();
+  }
+
+  function pageWords() {
+    return (leaf + 1) + ' / ' + pages.length + '. ' + pages[leaf].map(row =>
+      (row.index === answer ? '› ' : '') + row.text).join(' ');
+  }
+
+  function readKey(key) {
+    if (prevFrame) {
+      stopDissolve();
+      render();
+    }
+    if (!pages.length) return false;
+    var back = key === 'Left' || key === 'Up';
+    if (view.mode === 'dialogue') {
+      if (key === 'Cancel') return false;
+      var asking = pages[leaf].some(row => row.index !== undefined);
+      if (asking && key === 'Confirm') dispatch({ Select: answer });
+      else if (asking && (key === 'Up' || key === 'Down') && !(back && !answer && leaf)) {
+        var n = view.dialogue.choices.length;
+        answer = (answer + n + (back ? -1 : 1)) % n;
+        leaf = pages.findIndex(page => page.some(row => row.index === answer));
+        render();
+        liveEl.textContent = pageWords();
+      } else if (key === 'Confirm' && leaf + 1 === pages.length) dispatch('Confirm');
+      else turnLeaf(leaf + (back ? -1 : 1));
+      return true;
+    }
+    if (leaf + 1 < pages.length || (leaf && key === 'Up')) {
+      if (key !== 'Cancel') turnLeaf(leaf + (back ? -1 : 1));
+      return true;
+    }
+    return false;
+  }
+
+  // Keep an answer together, including when it takes two lines on a phone.
+  function paginate(lines, capacity, choices, width) {
+    var page = [];
+    pages = [page];
+    function append(words, index) {
+      if (page.length + words.length > capacity) pages.push(page = []);
+      words.forEach((text, i) => page.push({ text, index, first: !i }));
+    }
+    lines.forEach(line => append([line]));
+    if (choices) choices.forEach((label, i) => append(wrapText(label, width), i));
+    leaf = Math.min(leaf, pages.length - 1);
+    var first = pages[leaf].find(row => row.index !== undefined);
+    if (first && !pages[leaf].some(row => row.index === answer)) answer = first.index;
+  }
+
+  function pageMark(x, y) {
+    if (pages.length < 2) return;
+    ctx.textAlign = 'right';
+    ctx.font = stripFont();
+    ctx.fillStyle = colors.inkSoft;
+    drawText('‹  ' + (leaf + 1) + '/' + pages.length + '  ›', x, y);
+    [-1, 1].forEach((step, i) => targets.push({
+      x: x - 80 + i * 40, y: y - 19, w: 40, h: 26, press: () => turnLeaf(leaf + step)
+    }));
+  }
+
   function renderDialogue() {
     if (view.battle) renderBattle();
     else renderOverworld();
     var d = view.dialogue;
     if (!d) return;
+    var y = 184, size = type(12), line = 22;
+    var tx = d.speaker_svg ? 98 : 26;
+    var font = size + 'px "Manrope", sans-serif';
+    ctx.font = '400 ' + font;
+    var lines = wrapText(d.text, 452 - tx);
+    ctx.font = '600 ' + font;
+    paginate(lines, 4, d.choices, 440 - tx);
 
-    var bx = 12;
-    var bw = VIEW_W - 24;
-    var tx = bx + (d.speaker_svg ? 88 : 14);
-    // Set at reading size, or as near it as leaves the speakers in sight above the box.
-    var size, line, lines, rows, bh;
-    for (var r = reading; ; r -= 0.05) {
-      size = Math.round(24 * r) / 2;
-      line = Math.round(16 * r);
-      ctx.font = '400 ' + size + 'px "Manrope", sans-serif';
-      lines = wrapText(d.text, bx + bw - tx - 16);
-
-      // Reserve the selected weight for every answer. Moving the cursor
-      // must never rewrap its neighbours or shift their touch targets.
-      rows = [];
-      var rx = tx;
-      ctx.font = '600 ' + size + 'px "Manrope", sans-serif';
-      d.choices.forEach(function (label, idx) {
-        var w = Math.min(bx + bw - tx - 16, Math.ceil(ctx.measureText(label).width) + 11);
-        if (!rows.length || rx + w > bx + bw - 16) {
-          rows.push([]);
-          rx = tx;
-        }
-        rows[rows.length - 1].push({ label: label, idx: idx, x: rx, w: w });
-        rx += w + 14;
-      });
-      bh = Math.max(118, 30 + (1 + lines.length + rows.length) * line);
-      if (bh <= 178 || r < 1.05) break;
-    }
-    // Grow upwards from the same foot when prose and choices need more lines.
-    var by = VIEW_H - 12 - bh;
-    ledge(bx, by + bh, bw, 12);
-    panel(bx, by, bw, bh, colors.bg, 2);
-
+    ledge(12, 310, 456, 10);
+    panel(12, y, 456, 126, colors.bg, 2);
     if (d.speaker_svg) {
       var portrait = getSprite(d.speaker_svg, true);
-      ctx.fillStyle = colors.bg;
-      ctx.fillRect(bx + 10, by + 18, 64, 64);
-      ctx.strokeStyle = colors.line;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx + 8.5, by + 16.5, 67, 67);
-      if (portrait) {
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(portrait, bx + 10, by + 18, 64, 64);
-      }
+      ctx.imageSmoothingEnabled = false;
+      if (portrait) ctx.drawImage(portrait, 22, 214, 64, 64);
     }
-
     ctx.textAlign = 'left';
-    ctx.font = 'italic 600 ' + line + 'px "Cormorant Garamond", Georgia, serif';
+    ctx.font = 'italic 600 22px "Cormorant Garamond", Georgia, serif';
     ctx.fillStyle = colors.accent;
-    var spPiece = d.speaker_slug ? pieceBySlug(d.speaker_slug) : null;
-    var nameX = tx;
-    if (spPiece && drawSigil(spPiece.distinctive, tx, by + 13, 1.5, colors.accent)) {
-      nameX = tx + 15;
-    }
-    drawText(d.speaker, nameX, by + 7 + line);
-
-    ctx.font = '400 ' + size + 'px "Manrope", sans-serif';
-    ctx.fillStyle = colors.ink;
-    for (var i = 0; i < lines.length; i++) {
-      drawText(lines[i], tx, by + 28 + (i + 1) * line);
-    }
-
-    if (rows.length) {
-      var cy = by + bh - 12;
-      rows.forEach(function (row, ri) {
-        var ry = cy - (rows.length - 1 - ri) * line;
-        row.forEach(function (cell) {
-          var on = cell.idx === d.choice_idx;
-          if (on) {
-            ctx.fillStyle = colors.accent;
-            ctx.fillRect(cell.x, ry - Math.round(size / 3) - 5, 5, 5);
-          }
-          ctx.font = (on ? '600 ' : '400 ') + size + 'px "Manrope", sans-serif';
-          ctx.fillStyle = on ? colors.accent : colors.ink;
-          drawText(cell.label, cell.x + 11, ry, cell.w - 11);
-          targets.push({ x: cell.x, y: ry - line + 4, w: cell.w, h: line - 1, press: function () { dispatch({ Select: cell.idx }); } });
-        });
-      });
-    }
-
-    // A tap anywhere on the box turns its page. With choices up, only a choice does.
-    if (!d.choices.length) targets.push({ x: bx, y: by, w: bw, h: bh, press: function () { dispatch('Confirm'); } });
-
-    // Quiet 1-bit pixel indicators instead of wordy prompts
-    var ix = bx + bw - 22;
-    var iy = by + bh - 16;
-    if (d.choices && d.choices.length > 0) {
-      // The drawn choices are the prompt now; no fork glyph.
-    } else if (d.has_more) {
-      // Breathing chevron
-      var nud = isReduced ? 0 : (Math.sin(breathTime() * 2.4) > 0 ? 1 : 0);
-      ctx.fillStyle = colors.inkSoft;
-      ctx.fillRect(ix + 2 + nud, iy + 1, 2, 1);
-      ctx.fillRect(ix + 3 + nud, iy + 2, 2, 1);
-      ctx.fillRect(ix + 4 + nud, iy + 3, 2, 1);
-      ctx.fillRect(ix + 3 + nud, iy + 4, 2, 1);
-      ctx.fillRect(ix + 2 + nud, iy + 5, 2, 1);
-    } else {
-      // Quiet hollow stop square
-      ctx.strokeStyle = colors.inkFaint;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(ix + 3.5, iy + 1.5, 4, 4);
+    var piece = d.speaker_slug && pieceBySlug(d.speaker_slug);
+    var sigil = piece && drawSigil(piece.distinctive, tx, y + 12, 1.5, colors.accent);
+    drawText(d.speaker, tx + (sigil ? 16 : 0), y + 23);
+    pageMark(452, y + 23);
+    ctx.textAlign = 'left';
+    pages[leaf].forEach(function (row, i) {
+      var top = y + 30 + line * i;
+      var choice = row.index !== undefined, on = choice && row.index === answer;
+      ctx.font = (on ? '600 ' : '400 ') + font;
+      ctx.fillStyle = on ? colors.accent : colors.ink;
+      if (on && row.first) ctx.fillRect(tx, top + 10, 5, 5);
+      drawText(row.text, tx + (choice ? 12 : 0), top + 17);
+      if (choice) targets.push({ x: tx, y: top, w: 456 - tx, h: line,
+        press: () => dispatch({ Select: row.index }) });
+    });
+    if (!pages[leaf].some(row => row.index !== undefined)) {
+      targets.push({ x: 12, y, w: 456, h: 126, press: () => readKey('Confirm') });
+      if (pages.length === 1) drawText(d.has_more ? '›' : '○', 440, y + 22);
     }
   }
 
@@ -2095,24 +2108,14 @@
 
     // A conversation is drawn over the log, so leave its place empty.
     if (!view.dialogue) {
-      // Battle log panel (its foot leaves room for the command strip). All of it is said:
-      // a long one is set smaller, and then climbs over the plinth, no higher than the feet.
-      var logSize, logLine, said, logH;
-      for (var r = reading; ; r -= 0.05) {
-        logSize = Math.round(24 * r) / 2;
-        logLine = Math.round(17 * r);
-        ctx.font = '400 ' + logSize + 'px "Manrope", sans-serif';
-        said = b.log.flatMap(function (entry) { return wrapText(entry, VIEW_W - 56); });
-        logH = Math.max(98, 21 + Math.ceil(logSize) + (said.length - 1) * logLine);
-        if (logH <= 98 || (r < 1.2 && logH <= 140) || r < 1.05) break;
-      }
       ledge(14, 284, VIEW_W - 28, 8);
-      panel(14, 284 - logH, VIEW_W - 28, logH, colors.bgSoft);
+      panel(14, 186, VIEW_W - 28, 98, colors.bgSoft);
+      ctx.font = '400 ' + type(12) + 'px "Manrope", sans-serif';
+      paginate(b.log.flatMap(entry => wrapText(entry, 424)), 3);
       ctx.textAlign = 'left';
       ctx.fillStyle = colors.ink;
-      said.forEach(function (words, i) {
-        drawText(words, 26, 298 - logH + logSize + i * logLine);
-      });
+      pages[leaf].forEach((row, i) => drawText(row.text, 26, 209 + i * 22));
+      pageMark(452, 277);
     }
 
     // Peripheral HUD & log settle in after the creature emerges from depth
@@ -2176,27 +2179,12 @@
     ctx.fillStyle = colors.ink;
     drawText(end ? end.title : 'The strata are awake.', VIEW_W / 2, 118);
 
-    ctx.font = '400 ' + type(12, 1.25) + 'px "Manrope", sans-serif';
+    ctx.font = '400 ' + type(12) + 'px "Manrope", sans-serif';
     ctx.fillStyle = colors.inkSoft;
-    var measure = type(400, 1.12);
-    var ly = 140;
-    (end ? end.lines : [view.ended_note || '']).forEach(function (line) {
-      // Balance a couplet without adding a line above the statistics.
-      var lines = wrapText(line, measure);
-      if (lines.length === 2) {
-        var width = ctx.measureText(line).width / 2;
-        while (width < measure) {
-          var pair = wrapText(line, width);
-          if (pair.length === 2) { lines = pair; break; }
-          width += 8;
-        }
-      }
-      lines.forEach(function (l) {
-        drawText(l, VIEW_W / 2, ly);
-        ly += Math.round(type(15, 1.25));
-      });
-      ly += 4;
-    });
+    paginate((end ? end.lines : [view.ended_note || '']).flatMap(line => wrapText(line, 440)), 5);
+    pages[leaf].forEach((row, i) => drawText(row.text, VIEW_W / 2, 143 + i * 22));
+    pageMark(460, 248);
+    ctx.textAlign = 'center';
 
     ctx.font = '600 ' + type(10, 1.25) + 'px "Manrope", sans-serif';
     ctx.fillStyle = colors.accent;
@@ -2424,6 +2412,9 @@
   // is what the game does for itself, then the pages, then what can be done on this one.
   function stripRows() {
     if (!view) return [];
+    if (view.mode !== 'dialogue' && leaf + 1 < pages.length) {
+      return [[{ id: 'more', label: 'Read on  ›', run: () => turnLeaf(leaf + 1) }]];
+    }
     var list = choices();
     var main = list.filter(function (c) { return !c.aside; });
     if (view.mode === 'title') {
@@ -3013,6 +3004,10 @@
         keyDir = cmd.Move;
         keyAt = now;
       }
+      if (readKey(cmd.Move || cmd)) {
+        e.preventDefault();
+        return;
+      }
       // On the screens that carry the command strip, the arrows walk its
       // cursor and Enter presses the chip it rests on. The world keeps the
       // arrows; a conversation keeps them too (the engine holds its cursor).
@@ -3168,6 +3163,9 @@
   }
 
   function runPadCommand(cmd) {
+    var key = cmd.game ? cmd.game.Move || cmd.game : cmd.ui === 'Choose' ? cmd.dir :
+      cmd.ui === 'Activate' ? 'Confirm' : cmd.ui === 'Back' ? 'Cancel' : null;
+    if (key && !dex.isOpen() && !padPanel.isOpen() && readKey(key)) return;
     if (cmd.game === 'Confirm' && view.mode === 'overworld') act();
     else if (cmd.game) dispatch(cmd.game);
     else if (cmd.ui === 'Walk') walk(cmd.dir);
