@@ -66,10 +66,16 @@ unsafe fn prepare(v: &Glance, actors: &[MapEntityView], px: f32, py: f32, degree
             continue;
         };
         data.copy_within(shadow / 4..shadow / 4 + 14, stands + 14 * (FIXED + count));
-        let (dx, dy) = (
-            x - f32::from_bits(data[views / 4]),
-            y - f32::from_bits(data[views / 4 + 1]),
-        );
+        // The tables have an actor where the opening first puts it, and it may since have moved.
+        let was = |i: usize| f32::from_bits(data[views / 4 + i]);
+        let on = [
+            was(0) + (a.x - was(0) as i32) as f32,
+            was(1) + (a.y - was(1) as i32) as f32,
+        ];
+        let (dx, dy) = (x - on[0], y - on[1]);
+        for (i, at) in on.into_iter().enumerate() {
+            data[stands + 14 * (FIXED + count) + i] = at.to_bits();
+        }
         let near = v.player_x.abs_diff(a.x) + v.player_y.abs_diff(a.y) <= 2;
         let side = if near {
             0
@@ -89,6 +95,8 @@ unsafe fn prepare(v: &Glance, actors: &[MapEntityView], px: f32, py: f32, degree
             dst -= 7;
         }
         data.copy_within(src..src + 7, dst);
+        data[dst] = on[0].to_bits();
+        data[dst + 1] = on[1].to_bits();
         count += 1;
     }
     data[SCENE + 11] = (FIXED + count) as u32;
