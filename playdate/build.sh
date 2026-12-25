@@ -27,8 +27,12 @@ else
 fi
 if [ "$mode" = device ]; then
     RUSTC_BOOTSTRAP=1 RUSTFLAGS="-C target-cpu=cortex-m7 -C target-feature=+no-movt -Zemit-stack-sizes" \
-      cargo build --manifest-path playdate/Cargo.toml --release --locked --target thumbv7em-none-eabihf --features "$features"
+      cargo build --manifest-path playdate/Cargo.toml --release --locked --target thumbv7em-none-eabihf --features "$features" -Zbuild-std=core,alloc
     sh playdate/link.sh "$src" playdate/shim.c "$CARGO_TARGET_DIR/thumbv7em-none-eabihf/release/libstrata_playdate.a"
+    if arm-none-eabi-readelf -r "$src/pdex.elf" | grep -qE 'R_ARM_THM_MOV[WT]'; then
+        echo "error: MOVW/MOVT relocations remain in $src/pdex.elf" >&2
+        exit 1
+    fi
     "$sdk/bin/pdc" "$src" "$out/Strata.pdx"
     ls -la "$out/Strata.pdx"
     wc -c "$out/Strata.pdx/pdex.bin"

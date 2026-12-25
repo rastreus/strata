@@ -459,3 +459,28 @@ Playdate OS 3.1.2's dynamic loader does **not** relocate
   (`.Lanon.*`, `itoa::DECIMAL_PAIRS`, `WHITESPACE_MAP`, `atan2f` switch tables,
   `HEX_DIGITS`, etc.). `rust-src` is already installed alongside Rust 1.100.0,
   and `no-movt` is listed by `rustc --print target-features --target thumbv7em-none-eabihf`.
+
+**Fix and clean boot.** Adding `-Zbuild-std=core,alloc` to the
+`thumbv7em-none-eabihf` build in `playdate/build.sh` rebuilds `core`, `alloc`
+and `compiler_builtins` with `+no-movt`, eliminating all 66 `MOVW`/`MOVT` pairs
+(now guarded in `playdate/build.sh` to fail if any `R_ARM_THM_MOV[WT]`
+relocation remains). No core or game file changed.
+
+- `pdex.elf`: `.text` 908,176 B, `.data` 2,989,816 B, `.bss` 157,176 B
+  (4,055,168 B total).
+- `Strata.pdx`: `pdex.bin` 876,794 B, `Roobert-10-Bold.pft` 9,990 B,
+  `pdxinfo` 126 B (886,910 B total).
+- Relocations in `pdex.elf`: 7,265 `R_ARM_THM_CALL`, 4,830 `R_ARM_ABS32`,
+  582 `R_ARM_PREL31`, 110 `R_ARM_THM_JUMP24`, **0 `MOVW`/`MOVT`**.
+- `.stack_sizes` (582 entries): largest single function remains 1,704 B
+  (`serde_json` `GameState` deserialize; 2,000 B budget met). Largest in
+  `playdate/`: `draw_figures` 1,048 B, `update` 952 B, `load` 744 B,
+  `Game::refresh` 736 B.
+
+Reinstalled cleanly to `/Games/Strata.pdx` and launched with
+`pdutil /dev/cu.usbmodemPDU1_Y0115151 run /Games/Strata.pdx`. It booted
+cleanly with no `crashed=1` flag (`frame count: 174`, `frame time: 0.000041`,
+`GC: 0.0%`, `mem alloced: 921,244`, `mem reserved: 5,034,752`,
+`mem total: 16,416,308`). Serial `screen` captured the title screen
+(`Strata`, rule, Lophius Geode portrait, `> Begin`, 5,159 ink pixels,
+sha256 `14e9b5a59556bc0eb284f966979611fed68eaab02a83623d6a6f531577374bcb`).
