@@ -1,102 +1,76 @@
-Phase 23 — Playdate Blood shell II
-25 December 2026 · main · from 82da118 · not pushed
+Phase 24 — Blood to WASM behind the web shell
+25 December 2026 · main · from aa6330d · not pushed
 
-The whole game now plays in Blood on the Playdate, in one frame, and is installed
-on the console as StrataPlay.pdx. PHASE 23 IS NOT CLOSED: its rehearsal has not
-run on the hardware, two test files need one more run in Chrome, and the crank
-and the dither wait for Russell's hands. In the emulator, the console's own code
-plays the whole journey and writes the Rust's saves, byte for byte.
-
-
-NEEDED FROM RUSSELL
-
-1  Eject PLAYDATE in Finder. The console was left as a disk, since this session
-   could no longer eject it. Then unlock the console.
-2  python3 blood/play/console.py play      the rehearsal, some ten minutes
-   python3 blood/play/console.py fetch     takes its log off, and takes the
-                                           rehearsal and its data away again
-3  node --test --test-concurrency=1 tests/eye.test.js tests/sound.test.js
-4  Play "Strata Blood". Sign-off on CRANK FEEL and LCD DITHER CRAWL is
-   outstanding. Neither is claimed here.
+The shipped web build now runs Blood. The browser and StrataPlay.pdx play
+the same blood/core. Only web/strata.wasm changed in the site. The Rust
+Wasm crate came out after the battery passed. The Rust CLI and core stay
+as the reference.
 
 
 WHAT LANDED
 
-ac5edb1  Opening a save takes 4,356 B of stack in the core gate, not 5,992.
-5a1cdc3  The shell (blood/play) and the cartridge.
-b89f587  The rehearsal: the journey by the buttons, held to the Rust.
-7e05fba  The same, in the console's own code in the emulator.
-730b039  A notice 722 pixels wide is set in lines. Random presses found it.
-834582d  The gate turns talk's pages back. A seeded mistake had got past it.
-d955abb  AGENTS.md, PLAYDATE.md and blood/README.md.
-89734d0  PLAN.md's record and the ledger's.
-
-One frame   The country stays up while anyone talks, with the box seated beneath
-            it. A battle has its stage, a log that turns, and one strip.
-Book        Journal, Company, Bag, Bestiary. The crank turns the sections.
-Font        Three glyphs were missing, not four: the font already had the dash.
-Saves       The browser's bytes, with old.tmp kept as phase 15 has it.
-Menu, card  Save, Sound, Still. Phase 16's card, without the wordmark.
-Sound       The 11 cues, then the score. The web's bed of tide noise is left out.
+f39ae03  Measure the Rust build. It matches the one on main at the start.
+e663ee1  The seam reads the browser’s commands with the save’s JSON reader.
+f20c737  One session per instance. Blood holds the writer and buffers.
+         A little C keeps the handle and buffer addresses and pairs alloc
+         with free. The module imports nothing.
+671b56e  sh build-wasm.sh and the browser binary.
+11ce664  The loader contract and the journey, with a Rust comparison on request.
+13bc9ed  perf/run.py builds the web engine in a clean directory.
+39d4218  How to refresh the tables, build the site and repeat the comparison.
+9f513f6  Retire crates/strata-wasm.
+42b8af5  PLAN.md and perf/LEDGER.md, with the samples for both builds.
 
 
-THE GATE, BY KIND OF EVIDENCE
+THE GATE
 
-                     Mac, no window   Emulator       Simulator      Console
-Commands             4,315            4,315          4,315          NOT RUN
-Saves as the Rust's  142 of 142       142 of 142     142 of 142     -
-Other sums           43 of 43         43 of 43       43 of 43       -
-Maps, sweep rounds   12, 15           12, 15         12, 15         -
-Left on the heap     0                0 B            0              -
-Deepest stack seen   -                5,744 B        -              -
-
-Simulator   One complete run, but other Simulators of mine were open and share
-            its data folder, and it came before 730b039. It wants a run alone.
-Console     Only the copying is checked: every file reads back the same. The
-            Rust Strata.pdx and its save are as they were.
-            There are no times from the console for this shell.
-Power       12 cuts on two kinds of disk, 0 saves lost.
-At random   144,000 presses from 6 browser saves. All 24 reopened the same.
-Build       pdex.bin 633,116 B, 0 MOVW/MOVT, 0 doubles, deepest chain 6,384 B.
-
-
-SEEDED MISTAKES
-
-22 in scratch copies. 3 got past the gate as first written: the head not settling,
-A reaching the way of the last step, and talk's pages not turning back. The gate
-was strengthened for each, and now catches 22 of 22.
-
-
-BATTERY
-
-blood/play/gate.sh      passed, on the final build
-blood/gate.sh           passed, on the changed core
-blood/playdate/gate.sh  passed
-blood/diff.sh           544 tile pairs, and with paths 258,404 searches, matched
-blood test              51 of 51
-cargo test --locked     153 of 153
-build-wasm.sh           web/strata.wasm byte-identical
-Seed 42                 1,126 turns, 12 beats, victory. Both matrices reach all
-                        five endings.
-node --test             NOT A CLEAN PASS: 229 of 234, with four Simulators
-                        running. The two cancelled HUD tests passed again alone,
-                        20 of 20 in that file. Two in eye.test.js and one in
-                        sound.test.js have not been run again, as Chrome cannot
-                        start from this session. web/, tests/, crates/ and
-                        playdate/ are the parent's, unchanged.
-No page has changed, so there are no page screenshots.
+Node and Chrome   237 passed, 0 failed, 0 skipped, files run serially.
+                  All 67 rest pictures pixel-exact. No reference rewritten.
+                  The first parallel run missed two motion checks in eye.
+                  The parent passed eye and sound serially (25/25), and
+                  Blood passed both in the whole serial run.
+Site              Served under /strata/. Viewed all three pages on desktop
+                  and phone in light and dark. Overflow, console, theme
+                  persistence and reduced motion checked.
+Journey           tests/journey.json unchanged. All 4,315 commands through
+                  both Wasms, views, events and saves alike, 45 reopens.
+Saves             Unversioned and old map saves, both halves of a seed,
+                  opening before init, bad UTF-8 and JSON, failed loads
+                  leaving the journey alone. The core gate ran its older
+                  saves and spoiled saves too.
+Walkthrough       Seed 42, 1,126 turns, 12 beats, victory.
+Matrices          18 plain, 18 heed, five endings in each. The walkthrough
+                  and these 36 runs gave 158,157 matching view and event
+                  replies and 37 identical final saves in the two Wasms.
+Cargo             153 passed before retirement and again afterwards.
+Blood             0.0.22, check, lint and 51 tests. The pinned Playdate
+                  library still draws an advisory about copying Collision.
+                  Core, picture and play gates open. 544 tile comparisons,
+                  258,404 paths. All 213 reference poses exact both ways,
+                  12 maps. Mac and Arm rehearsals won, 142 saves read back
+                  in each, 0 leaked. Twelve power cuts, no lost save.
+Mistakes          10 seeded in scratch builds, 10 caught. High seed shift,
+                  pre-init and UTF-8 errors, load event, turn events, Move,
+                  Select, view length, save pointer and trailing junk.
 
 
-THE MAC'S DESKTOP SESSION ENDED AT 08:24:50
+WHAT THE BROWSER PAYS
 
-It logged out while four of my Simulators and an emulator run were loading it. I
-found no crash report and do not know the cause; the load may have had a part.
-Anything unsaved in open apps may be lost. From then on this session could start
-no Simulator and no Chrome, and could not eject the console.
+                          Rust             Blood
+Wasm bytes             850,617         1,400,904
+gzip 9                 299,145           336,968
+Open                     15.22 µs          18.47 µs
+Step and write           11.34 µs           6.92 µs
+
+37,823 more bytes over gzip. A step took 39% less time. Opening took
+3.25 µs longer. Node 24 on the Mac, with the commands in memory. The
+timer stops before JavaScript reads the reply or draws the picture.
+Both clean builds matched what shipped.
 
 
-NOT DONE
+LEFT OPEN
 
-- The bar does not name what lies past a gate ("→ name"), as the web's does.
-- A step draws one picture and does not glide. Decision 18 stays Russell's, and
-  no moving-frame tradeoff is adopted.
+No console or Simulator run here. Phase 23’s hardware rehearsal, hardware
+save checks and Russell’s crank and LCD dither sign-off stay open. No
+change to the moving picture budget, the web presentation or the storage
+keys. No push.
