@@ -1,3 +1,4 @@
+#![cfg_attr(target_os = "none", no_std)]
 extern crate alloc;
 #[path = "../../perf/playdate/src/picture.rs"]
 mod picture;
@@ -28,3 +29,5 @@ mod bench;
 mod game;
 #[cfg(not(feature = "bench"))]
 mod land;
+#[cfg(target_os = "none")]
+mod sys;

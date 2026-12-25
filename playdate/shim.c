@@ -31,6 +31,10 @@ void portrait(const uint32_t *bits, int n, int x, int y) {
 }
 
 static void requestSave(void *unused) { saveRequested = 1; }
+#ifdef TARGET_PLAYDATE
+void *pd_realloc(void *ptr, size_t size) { return pd->system->realloc(ptr, size); }
+void pd_panic(void) { pd->system->error("Strata panic"); for (;;) {} }
+#endif
 int store(const char *bytes, unsigned len) {
     const struct playdate_file *fs = pd->file;
     SDFile *f = fs->open("new.tmp", kFileWrite);

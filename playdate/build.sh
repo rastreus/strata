@@ -3,7 +3,7 @@
 set -eu
 sdk=${PLAYDATE_SDK_PATH:-$HOME/Developer/PlaydateSDK}
 mode=${1:-sim}
-case "$mode" in bench|sim|smoke) ;; *) exit 2 ;; esac
+case "$mode" in bench|sim|smoke|device) ;; *) exit 2 ;; esac
 out="$PWD/target/playdate/$mode"
 src="$out/Source"
 mkdir -p "$src"
@@ -25,7 +25,16 @@ else
         set -- "-DSMOKE=\"$out\""
     fi
 fi
-cargo build --manifest-path playdate/Cargo.toml --release --locked --features "$features"
-clang -O2 -Wall -dynamiclib -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -I"$sdk/C_API" "$@" \
-  playdate/shim.c "$CARGO_TARGET_DIR/release/libstrata_playdate.a" -o "$src/pdex.dylib"
-"$sdk/bin/pdc" "$src" "$out/Strata.pdx"
+if [ "$mode" = device ]; then
+    RUSTC_BOOTSTRAP=1 RUSTFLAGS="-C target-cpu=cortex-m7 -C target-feature=+no-movt -Zemit-stack-sizes" \
+      cargo build --manifest-path playdate/Cargo.toml --release --locked --target thumbv7em-none-eabihf --features "$features"
+    sh playdate/link.sh "$src" playdate/shim.c "$CARGO_TARGET_DIR/thumbv7em-none-eabihf/release/libstrata_playdate.a"
+    "$sdk/bin/pdc" "$src" "$out/Strata.pdx"
+    ls -la "$out/Strata.pdx"
+    wc -c "$out/Strata.pdx/pdex.bin"
+else
+    cargo build --manifest-path playdate/Cargo.toml --release --locked --features "$features"
+    clang -O2 -Wall -dynamiclib -DTARGET_SIMULATOR=1 -DTARGET_EXTENSION=1 -I"$sdk/C_API" "$@" \
+      playdate/shim.c "$CARGO_TARGET_DIR/release/libstrata_playdate.a" -o "$src/pdex.dylib"
+    "$sdk/bin/pdc" "$src" "$out/Strata.pdx"
+fi
