@@ -467,6 +467,7 @@ pub fn write(s: strata.state.GameState, mut out: std.bytes.Bytes) {
 
 // ---------- Reading ----------
 
+@inline(never)
 priv fn texts(src: str, mut at: u64) -> Vec<str> fails { strata.json.Bad } {
     let list: Vec<str> = []
     let begun = false
@@ -476,6 +477,7 @@ priv fn texts(src: str, mut at: u64) -> Vec<str> fails { strata.json.Bad } {
 }
 
 /// A set of text, which a save may hold in any order.
+@inline(never)
 priv fn text_set(src: str, mut at: u64) -> Vec<str> fails { strata.json.Bad } {
     let list: Vec<str> = []
     let begun = false
@@ -678,6 +680,7 @@ priv fn read_blows(src: str, mut at: u64, mut list: Vec<strata.state.Blow>) fail
     }
 }
 
+@inline(never)
 priv fn read_marks(src: str, mut at: u64) -> Vec<strata.state.MarkState> fails { strata.json.Bad } {
     let list: Vec<strata.state.MarkState> = []
     let begun = false
@@ -701,6 +704,7 @@ priv fn read_marks(src: str, mut at: u64) -> Vec<strata.state.MarkState> fails {
     list
 }
 
+@inline(never)
 priv fn read_decisions(src: str, mut at: u64) -> Vec<strata.state.Decision> fails { strata.json.Bad } {
     let list: Vec<strata.state.Decision> = []
     let begun = false
@@ -724,6 +728,7 @@ priv fn read_decisions(src: str, mut at: u64) -> Vec<strata.state.Decision> fail
     list
 }
 
+@inline(never)
 priv fn read_heard(src: str, mut at: u64) -> Vec<strata.state.Heard> fails { strata.json.Bad } {
     let list: Vec<strata.state.Heard> = []
     let begun = false
@@ -747,6 +752,7 @@ priv fn read_heard(src: str, mut at: u64) -> Vec<strata.state.Heard> fails { str
     list
 }
 
+@inline(never)
 priv fn read_active(src: str, mut at: u64) -> Option<strata.state.Active> fails { strata.json.Bad } {
     if strata.json.nothing(src, mut at)? { return .None }
     strata.json.take(src, mut at, '[', "a hub and its node")?
@@ -763,6 +769,7 @@ priv fn read_tallies(src: str, mut at: u64, mut t: strata.sorted.Table<str, u32>
     while next_key(src, mut at, mut begun)? is .Some(key) { t.set(key.clone(), strata.json.count(src, mut at)?) }
 }
 
+@inline(never)
 priv fn read_standing(src: str, mut at: u64) -> strata.sorted.Table<str, i32> fails { strata.json.Bad } {
     let t: strata.sorted.Table<str, i32> = strata.sorted.Table.new()
     let begun = false
@@ -771,18 +778,21 @@ priv fn read_standing(src: str, mut at: u64) -> strata.sorted.Table<str, i32> fa
     t
 }
 
+@inline(never)
 priv fn read_familiar(src: str, mut at: u64, mut t: strata.sorted.Table<str, Vec<str>>) fails { strata.json.Bad } {
     let begun = false
     strata.json.take(src, mut at, '{', "a map")?
     while next_key(src, mut at, mut begun)? is .Some(key) { t.set(key.clone(), text_set(src, mut at)?) }
 }
 
+@inline(never)
 priv fn read_strays(src: str, mut at: u64, mut t: strata.sorted.Table<str, Vec<u8>>) fails { strata.json.Bad } {
     let begun = false
     strata.json.take(src, mut at, '{', "a map")?
     while next_key(src, mut at, mut begun)? is .Some(key) { t.set(key.clone(), small_list(src, mut at)?) }
 }
 
+@inline(never)
 priv fn read_omens(src: str, mut at: u64, mut t: strata.sorted.Table<str, strata.state.Omen>) fails { strata.json.Bad } {
     let begun = false
     strata.json.take(src, mut at, '{', "a map")?
@@ -803,6 +813,7 @@ priv fn read_omens(src: str, mut at: u64, mut t: strata.sorted.Table<str, strata
     }
 }
 
+@inline(never)
 priv fn read_memories(src: str, mut at: u64, mut t: strata.sorted.Table<u8, strata.state.Memory>) fails { strata.json.Bad } {
     let begun = false
     strata.json.take(src, mut at, '{', "a map")?

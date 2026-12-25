@@ -45,13 +45,19 @@ pub fn Session.ashore(mut one: Session, seed: u64) {
 }
 
 /// The journey that `save` gave. If it cannot be opened, the shell still has the one it had.
+@inline(never)
 pub fn Session.open(mut one: Session, save: str) fails { Refused } {
-    let next = Session { game: strata.state.GameState.blank() }
+    let next = blank()
     let n = next.game.view_of_mut()
     strata.save.open(save, mut n[0]) catch { strata.save.Refused { why } => fail Refused { why: why } }
     one.take_from(mut next)
 }
 
+/// Made where it does not lie on the stack for as long as the save is read.
+@inline(never)
+priv fn blank() -> Session { Session { game: strata.state.GameState.blank() } }
+
+@inline(never)
 priv fn Session.take_from(mut one: Session, mut next: Session) {
     let s = one.game.view_of_mut()
     let n = next.game.view_of_mut()
