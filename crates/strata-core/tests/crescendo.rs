@@ -140,10 +140,32 @@ fn paired_conditions_show_partial_field_notes_and_open_when_both_hold() {
         );
     }
 
-    // Decision 12: no spine crossing asks for two distinctives at once.
-    for (from, to, gift, _) in crossings() {
-        assert!(gift.iter().count() <= 1, "crossing {from}->{to} asks for {gift:?}");
-    }
+}
+
+/// How many things a crossing asks for: what has to be learned, and what has to have
+/// happened. Coming ashore through the threshold is the same for every road out of the
+/// village, and is not one of them.
+fn asks(gift: Option<Distinctive>, flags: &[&str]) -> usize {
+    usize::from(gift.is_some()) + flags.iter().filter(|&&f| f != "threshold_crossed").count()
+}
+
+/// Decision 12: spine gates keep to one condition each. The stair to the Rim asked for
+/// two before the arc began, and the decision left it as it was. Nothing may join it.
+#[test]
+fn no_spine_gate_asks_for_two_things() {
+    let two: Vec<_> = crossings()
+        .filter(|(_, _, gift, flags)| asks(*gift, flags) > 1)
+        .map(|(from, to, gift, flags)| (from, to, gift, flags))
+        .collect();
+    assert_eq!(
+        two,
+        [("sky", "quiet_rim", Some(Distinctive::Silentium), vec!["threshold_crossed", "excubitor_open"])],
+    );
+    assert!(crossings().filter(|(_, _, gift, flags)| asks(*gift, flags) == 1).count() >= 6);
+    // A gate with a second condition is counted as one, whichever kind it is.
+    assert_eq!(asks(Some(Distinctive::Vigilia), &["threshold_crossed"]), 1);
+    assert_eq!(asks(Some(Distinctive::Vigilia), &["threshold_crossed", "root_open"]), 2);
+    assert_eq!(asks(None, &["door_journal", "limen_met"]), 2);
 }
 
 #[test]
