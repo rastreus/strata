@@ -32,7 +32,7 @@ const PLACE: &str = "\u{7f}";
 
 impl ViewWriter {
     /// Exactly what `Game::view_json` returns, written into a reused buffer.
-    pub fn write_json(&mut self, state: &GameState, world: &World, out: &mut String) {
+    pub fn write_json(&mut self, state: &GameState, world: &'static World, out: &mut String) {
         let new = self.kept.changed(state, world);
         let map = world.map(&state.player.map_id);
         if new.tiles {
@@ -118,7 +118,7 @@ impl ViewWriter {
     }
 
     /// Exactly what `Game::view_json` returns.
-    pub fn json(&mut self, state: &GameState, world: &World) -> String {
+    pub fn json(&mut self, state: &GameState, world: &'static World) -> String {
         let mut whole = String::new();
         self.write_json(state, world, &mut whole);
         whole

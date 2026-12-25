@@ -250,7 +250,7 @@ fn away(id: &str, n: Option<Now>) -> Option<(i32, i32)> {
 }
 
 /// Everyone on `map` now. Whoever would be standing where the player is waits until they move.
-pub fn people<'a>(s: &'a GameState, map: &'a MapDef) -> impl Iterator<Item = Person<'a>> + 'a {
+pub fn people<'a, 'm: 'a>(s: &'a GameState, map: &'m MapDef) -> impl Iterator<Item = Person<'m>> + 'a {
     let n = now(s);
     let here = s.player.map_id == map.id;
     let settled = map.npcs.iter().map(move |p| {
@@ -554,7 +554,9 @@ impl Said {
         self.lines.extend(line.map(str::to_string));
         self
     }
-    fn gossip(mut self, s: &GameState, id: &str, wedding: bool) -> Self {
+    fn gossip(mut self, s: &GameState, id: &str, wedding: bool, graft_only: bool) -> Self {
+        // News changes only the words.
+        if graft_only { return self; }
         let (question, deed) = news(s, id);
         if deed.is_some() || wedding {
             return self.and(Some(question.or(deed).unwrap_or_else(|| hearsay(s, id))));
@@ -721,6 +723,10 @@ fn tell(s: &GameState, what: &str) -> Option<DialogueState> {
 
 /// An opening line for anybody in the tables above. None if there is no such person.
 pub fn talk(s: &GameState, id: &str) -> Option<DialogueState> {
+    opening(s, id, false)
+}
+
+pub(crate) fn opening(s: &GameState, id: &str, graft_only: bool) -> Option<DialogueState> {
     let slug = [TOWN, ABROAD, DOORSTEP].into_iter().flatten().find(|p| p.id == id)?.slug;
     let name = species_by_slug(slug).map_or("The Table", |sp| sp.name);
     let mut said = if slug.is_empty() {
@@ -728,11 +734,16 @@ pub fn talk(s: &GameState, id: &str) -> Option<DialogueState> {
     } else if id.starts_with("door_") {
         crate::doorstep::talk(s, id)?
     } else if s.run.spoke.iter().any(|k| k == id) {
+        // Both a page of news and a plain greeting use the same return id.
+        if graft_only && graph::graft_hubs(&format!("{id}_again")).is_empty() { return None; }
         if let Some(d) = exchange(s, id, 0) { return Some(d); }
         Said::of(&format!("{id}_again"), &[again(s, id)])
     } else {
-        said(s, id, now(s).unwrap_or(UNLANDED))
+        said(s, id, now(s).unwrap_or(UNLANDED), graft_only)
     };
+    if graft_only && (graph::graft_hubs(&said.id).is_empty() || !said.choices.is_empty()) {
+        return None;
+    }
     // Give her a reason to linger without adding a press to the road.
     if !slug.is_empty() && !id.starts_with("door_") && said.choices.is_empty() {
         let new = |h: &'static Hub| graph::available(s, h.node("start").unwrap()).iter().any(|(_, c)| c.target != graph::Target::Leave);
@@ -786,7 +797,7 @@ fn again(s: &GameState, id: &str) -> &'static str {
     BRUSH[(mix(s.seed, id) % 4) as usize]
 }
 
-fn said(s: &GameState, id: &str, n: Now) -> Said {
+fn said(s: &GameState, id: &str, n: Now, graft_only: bool) -> Said {
     let tide = s.has_flag("elixir_returned");
     let guest = s.has_flag("wedding_seen");
     match id {
@@ -808,12 +819,12 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
         "hydra" if n.market() => Said::of("hydra_market", &[
             "\"How much is the big one?\" \"Four.\" \"And the bigger one?\" \"There isn't a price for that. It'd be three.\"",
             "\"Everybody knows about three,\" one head tells you, kindly. \"Don't ask Oniscus about it.\"",
-        ]).gossip(s, id, false),
+        ]).gossip(s, id, false, graft_only),
         "hydra" => Said::of("hydra_home", &[
             "\"—so I said he could have it back OTT, and he said when's that, and I said, exactly.\"",
             if tide { "They all look at the water. \"It came in,\" says the smallest head. \"I owe people so much.\"" }
             else { "\"On The Tide,\" says one. \"It means yes.\" \"It means no,\" says another. The water, which is not moving, stays out of it." },
-        ]).gossip(s, id, false),
+        ]).gossip(s, id, false, graft_only),
 
         "catena" if n.wedding() => Said::of("catena_wedding", &[
             "Catena Opal is conducting a choir made entirely of Catena Opal. You have walked into the second verse.",
@@ -830,7 +841,7 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
         "catena" => Said::of("catena_later", &[
             "Catena Opal is practising a rest. She has been holding it since breakfast.",
             if guest { "\"You sang at the wedding, didn't you? No? Somebody did.\"" } else { "\"We were one short at the wedding. We sang round you.\"" },
-        ]).gossip(s, id, false),
+        ]).gossip(s, id, false, graft_only),
 
         "oniscus" if n.wedding() => Said::of("oniscus_wedding", &[
             "\"Lovely legs,\" says Oniscus Basalt, with feeling. It is talking about the table.",
@@ -852,7 +863,7 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
                 _ => ["\"One, two, four, five.\" It reaches. Oniscus Basalt is lying in the road beside it with all its feet in the air, very happy.",
                       "\"Five planks, and I only had to make four. That's the trade for you.\""],
             });
-            if s.run.planks >= PLANKS { bridge.gossip(s, id, false) } else { bridge }
+            if s.run.planks >= PLANKS { bridge.gossip(s, id, false, graft_only) } else { bridge }
         }
 
         "nodus" | "anulus" if n.wedding() && !guest => Said::of("wedding", &[
@@ -874,7 +885,7 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
             if s.has_flag("wedding_spoon") { "\"You're the one who brought the stone! We still have it.\" You brought a spoon." }
             else if guest { "\"You're the one who brought the spoon! We use it every day.\" You did not bring a spoon." }
             else { "\"You were at ours, weren't you? You had the hat.\" You were not, and you had not." },
-        ]).gossip(s, id, false),
+        ]).gossip(s, id, false, graft_only),
         "anulus" => Said::of("anulus_wed", &[
             "\"—and then we just stayed like that,\" Anulus Chondrite is telling a stone. \"That's all it is. You just stay like that.\"",
             "\"Everyone cried, you know. Well, one did. It went round.\"",
@@ -888,7 +899,7 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
             "\"This is the queue,\" says Filix Malachite, who is all of it.",
             if s.has_flag("trade_2_done") { "\"Tea's on! It said OTT on the kettle for years. I thought that was the make.\"" }
             else { "\"The kettle's OTT. Over The Top, that is. Any minute, then.\" Behind Filix the kettle is stone cold." },
-        ]).gossip(s, id, n.wed()),
+        ]).gossip(s, id, n.wed(), graft_only),
         "arum" => Said::of("arum_judge", &[
             "\"Shh. The Standing-Still,\" says Arum Onyx, out of the side of its hood. \"First, second, and fourth. Sopor Granite's winning.\"",
             "You look for Sopor Granite. \"Not here,\" says Arum. \"Down in the Deep. Has been winning for years. We don't like to wake it and say.\"",
@@ -900,39 +911,39 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
             "Somebody small is passing cups out between the bars of Clathrus Cinnabar, and somebody else, who is nobody, is not taking them.",
             if n.day >= 3 { "\"I came fourth,\" says the small voice. \"There were three of us. It's the best I've ever done.\"" }
             else { "\"It's the Standing-Still on the third day. I practise in here. You can't fall over in here.\"" },
-        ]).gossip(s, id, n.wed()),
+        ]).gossip(s, id, n.wed(), graft_only),
 
         "lacuna" if n.market() => Said::of("lacuna_market", &[
             "\"Holes! Fresh holes! You put them in things.\" Lacuna Chert is one, and is doing very well out of it.",
             "\"Spoons are off. There was a run on spoons. BYOS. Bring Your Own Seat, it means, and none of them had anywhere to sit.\"",
-        ]).gossip(s, id, n.wed()),
+        ]).gossip(s, id, n.wed(), graft_only),
         "lacuna" => Said::of("lacuna_place", &[
             "\"You can't stand there, I'm keeping it for somebody,\" says a hollow in the rock. It is the hollow it is keeping.",
             "\"It's market on the even days. Come then. I'm much more there.\"",
-        ]).gossip(s, id, false),
+        ]).gossip(s, id, false, graft_only),
         "rota" if n.market() => Said::of("rota_market", &[
             "\"One, two, four, sold!\" Rota Pyrite has bought its own stall, and looks as surprised as anyone.",
             "\"You're the W.C.A.! Welcome Committee, isn't it? Acting. Well, I feel very welcome, thank you.\"",
-        ]).gossip(s, id, false),
+        ]).gossip(s, id, false, graft_only),
         "rota" => Said::of("rota_errand", &[
             "\"Can't stop!\" says Rota Pyrite, going round. \"I'm late. It's OTT, this one. On The Turn.\"",
             "It goes round again. \"No, you go on,\" it says. \"I'll only be here.\"",
-        ]).gossip(s, id, n.wed()),
+        ]).gossip(s, id, n.wed(), graft_only),
 
         "polypus" => Said::of("polypus_errands", &[
             "Polypus Agate is writing seven letters at once. The eighth arm holds up a finger, or all of itself, to say: one moment.",
             "\"Are you the W.C.A.? There's post for you. Has been for ages. I'd have to look. Whoever, something, After. Is that you?\"",
-        ]).gossip(s, id, n.wed()),
+        ]).gossip(s, id, n.wed(), graft_only),
         "stilla" => Said::of("stilla_drop", &[
             "\"One,\" says the one hanging up. \"Two,\" says the one below. They look at the drop between them. It does not fall.",
             "\"Four,\" they both say, relieved, and start again.",
-        ]).gossip(s, id, false),
+        ]).gossip(s, id, false, graft_only),
         "cometes" => Said::of("cometes_late", &[
             "\"Has it started? Have I missed it?\" Cometes Rime has come down nose first and is still sliding.",
             if n.wedding() || n == UNLANDED || n == (Now { day: 1, hour: Hour::Morning }) { "\"It's noon at the Roundel! I've got a spoon and a stone! I'm not getting caught out again!\"" }
             else if n.wed() && n.day < 4 { "\"I've brought a spoon,\" it says, and then sees your face. \"Oh. What was it like? No. Don't. Who cried?\"" }
             else { "\"There'll be another one,\" it says. \"I'm early for that.\"" },
-        ]).gossip(s, id, false),
+        ]).gossip(s, id, false, graft_only),
         _ => Said::of(id, &["Nobody you know, and busy."]),
     }
 }

@@ -373,3 +373,24 @@ fn every_line_fits_the_box_and_the_house_style() {
         }
     }
 }
+
+#[test]
+fn the_maps_invitation_matches_a_full_conversation() {
+    use strata_core::{dialogue::preview_npc_dialogue, view::beckons};
+    for seed in [42, 7, 1234] {
+        for map in World::shared().maps.keys() {
+            for clock in [0, WEDDING, PLATES, DAY, DAY + WEDDING] {
+                let mut g = at(seed, map, clock);
+                let people = who(&g);
+                for _ in 0..2 {
+                    for id in &people {
+                        let offered = preview_npc_dialogue(&g.state, id)
+                            .is_some_and(|(_, active)| active.is_some());
+                        assert_eq!(beckons(&g.state, id), offered, "{map} {clock} {id}");
+                    }
+                    g.state.run.spoke.extend(people.iter().cloned());
+                }
+            }
+        }
+    }
+}

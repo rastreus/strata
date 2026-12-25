@@ -1,6 +1,6 @@
 //! Evaluates conditions, applies effects, and walks the player through nodes.
 
-use alloc::{string::{String, ToString}, vec::Vec};
+use alloc::{collections::BTreeMap, string::{String, ToString}, vec::Vec};
 use crate::once::Once;
 
 use super::model::*;
@@ -218,14 +218,27 @@ pub fn open_node(state: &mut GameState, hub: &'static Hub, node_id: &str) {
     state.run.active = Some((hub.id.clone(), node.id.clone()));
 }
 
-fn graft_hubs() -> &'static [&'static Hub] {
-    static GRAFTS: Once<Vec<&'static Hub>> = Once::new();
-    GRAFTS.get_or_init(|| {
-        graph()
-            .hubs
-            .iter()
-            .filter(|h| matches!(h.anchor, Anchor::Graft { .. }))
-            .collect()
+// Keep graph order within each opening, including openings shared by two hubs.
+pub(crate) fn graft_hubs(id: &str) -> &'static [&'static Hub] {
+    static GRAFTS: Once<BTreeMap<&str, Vec<&Hub>>> = Once::new();
+    let by_id = GRAFTS.get_or_init(|| {
+        let mut table = BTreeMap::new();
+        for hub in &graph().hubs {
+            if let Anchor::Graft { dialogue, .. } = &hub.anchor {
+                for key in dialogue.split(',') {
+                    table.entry(key).or_insert_with(Vec::new).push(hub);
+                }
+            }
+        }
+        table
+    });
+    by_id.get(id).map_or(&[], Vec::as_slice)
+}
+
+pub(crate) fn offers(state: &GameState, id: &str) -> bool {
+    graft_hubs(id).iter().any(|h| {
+        is_open(state, h) && h.node("start").is_some_and(|n|
+            n.choices.iter().any(|c| holds(state, &c.cond)))
     })
 }
 
@@ -235,11 +248,11 @@ pub fn graft(state: &GameState, d: &mut DialogueState) -> Option<(String, String
     if !d.choices.is_empty() {
         return None;
     }
-    for &hub in graft_hubs() {
-        let Anchor::Graft { dialogue, keep } = &hub.anchor else {
+    for &hub in graft_hubs(&d.id) {
+        let Anchor::Graft { keep, .. } = &hub.anchor else {
             continue;
         };
-        if !dialogue.split(',').any(|id| id == d.id) || !is_open(state, hub) {
+        if !is_open(state, hub) {
             continue;
         }
         let answers = available(state, hub.node("start")?);

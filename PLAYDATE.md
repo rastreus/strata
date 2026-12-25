@@ -107,11 +107,13 @@ Each would change what the web is given, or what the game does, so each is left.
    on whichever flag stands for each road. The same reason.
 6. **When to save is written twice**, once in each shell. It belongs to a shell by law
    6, but a third will copy the rule again: a new map, a new beat, the end of a battle.
-7. **Finding out who has something to say.** `entities` previews a conversation for
-   everybody on the map, and each preview works out every story thread again
-   (`folk.rs:402`, `684`, `745`). It is over half of all the work a journey asks of the
-   core. The answer could be kept for a turn with no change to the game, but that is
-   tuning, and this phase does none.
+7. **Finding out who has something to say.** In phase 12, previewing whole
+   conversations for the map worked out the threads again for each speaker and
+   cost over half the journey. Phase 13 shortened the preview because the map
+   needs only a yes or no. It follows the same opening, checks the graph by
+   dialogue id and skips news that can only change the words. The coupling left
+   is that the map still asks the conversation code. The test in `tests/folk.rs`
+   holds its answer to the full preview.
 8. **The save goes through `serde_json`,** and so does the graph's own index. It is the
    deepest stack in the core. A flat save would be another format, and old
    journeys have to open.

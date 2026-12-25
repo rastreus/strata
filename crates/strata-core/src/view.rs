@@ -1,7 +1,6 @@
 use alloc::{string::{String, ToString}, vec::Vec};
 use serde::Serialize;
 
-use crate::dialogue::preview_npc_dialogue;
 use crate::distinctive::Force;
 use crate::folk;
 use crate::graph;
@@ -15,8 +14,8 @@ use crate::world::World;
 #[derive(Debug, Clone, Serialize)]
 pub struct MapEntityView {
     pub kind: &'static str,
-    pub id: String,
-    pub name: String,
+    pub id: &'static str,
+    pub name: &'static str,
     pub slug: Option<&'static str>,
     pub svg_file: Option<&'static str>,
     pub x: i32,
@@ -265,7 +264,7 @@ fn companion_view(c: &Companion) -> CompanionView {
     }
 }
 
-pub fn build_view(state: &GameState, world: &World) -> GameView {
+pub fn build_view(state: &GameState, world: &'static World) -> GameView {
     let map = world.map(&state.player.map_id);
     view_with(
         state,
@@ -283,14 +282,14 @@ pub fn build_view(state: &GameState, world: &World) -> GameView {
     )
 }
 
-pub(crate) fn entity_views(state: &GameState, world: &World, map: &crate::world::MapDef) -> Vec<MapEntityView> {
+pub(crate) fn entity_views(state: &GameState, world: &'static World, map: &'static crate::world::MapDef) -> Vec<MapEntityView> {
     let mut entities = Vec::new();
     for npc in folk::people(state, map) {
         let Some(sp) = npc.species_id.map(species_by_id) else {
             entities.push(MapEntityView {
                 kind: "prop",
-                id: npc.id.to_string(),
-                name: folk::name_of(&npc).to_string(),
+                id: npc.id,
+                name: folk::name_of(&npc),
                 slug: None,
                 svg_file: None,
                 x: npc.x,
@@ -308,8 +307,8 @@ pub(crate) fn entity_views(state: &GameState, world: &World, map: &crate::world:
         };
         entities.push(MapEntityView {
             kind: "npc",
-            id: npc.id.to_string(),
-            name: folk::name_of(&npc).to_string(),
+            id: npc.id,
+            name: folk::name_of(&npc),
             slug: Some(sp.slug),
             svg_file: Some(sp.svg_file),
             x: npc.x,
@@ -322,8 +321,8 @@ pub(crate) fn entity_views(state: &GameState, world: &World, map: &crate::world:
     for chest in &map.chests {
         entities.push(MapEntityView {
             kind: "chest",
-            id: chest.id.clone(),
-            name: "Cache".to_string(),
+            id: &chest.id,
+            name: "Cache",
             slug: None,
             svg_file: None,
             x: chest.x,
@@ -336,8 +335,8 @@ pub(crate) fn entity_views(state: &GameState, world: &World, map: &crate::world:
     for t in &map.traces {
         entities.push(MapEntityView {
             kind: "trace",
-            id: t.id.clone(),
-            name: t.name.clone(),
+            id: &t.id,
+            name: &t.name,
             slug: None,
             svg_file: None,
             x: t.x,
@@ -351,8 +350,8 @@ pub(crate) fn entity_views(state: &GameState, world: &World, map: &crate::world:
         let unlocked = crate::roads::ready(state, p);
         entities.push(MapEntityView {
             kind: "portal",
-            id: p.target_map.clone(),
-            name: world.map(&p.target_map).name.clone(),
+            id: &p.target_map,
+            name: &world.map(&p.target_map).name,
             slug: None,
             svg_file: None,
             x: p.x,
@@ -365,8 +364,8 @@ pub(crate) fn entity_views(state: &GameState, world: &World, map: &crate::world:
     for (hub, x, y) in graph::open_marks(state) {
         entities.push(MapEntityView {
             kind: "mark",
-            id: hub.id.clone(),
-            name: hub.title.clone(),
+            id: &hub.id,
+            name: &hub.title,
             slug: None,
             svg_file: None,
             x,
@@ -771,5 +770,5 @@ pub(crate) fn view_with<T, E, C, I, Bt, Bs, F, D, Th>(
 
 /// Asks the real conversation code, without mutating `state`, whether it would offer more.
 pub fn beckons(state: &GameState, npc_id: &str) -> bool {
-    preview_npc_dialogue(state, npc_id).is_some_and(|(_, active)| active.is_some())
+    crate::dialogue::beckons(state, npc_id)
 }

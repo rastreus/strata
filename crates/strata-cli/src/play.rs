@@ -400,7 +400,7 @@ fn ascii(g: &Session, v: &GameView) -> String {
 /// What to call something on the map. An opened cache or a creature that has gone is nothing.
 fn label(e: &MapEntityView) -> Option<String> {
     match (e.active, e.kind) {
-        (true, _) => Some(e.name.clone()),
+        (true, _) => Some(e.name.to_string()),
         (false, "portal") => Some(format!("{} (locked)", e.name)),
         _ => None,
     }

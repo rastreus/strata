@@ -129,14 +129,27 @@ fn next_exchange(state: &GameState) -> &'static str {
 fn build_npc_dialogue(
     state: &GameState,
     npc_id: &str,
+    probe: Option<&mut bool>,
 ) -> Option<(DialogueState, Option<(&'static str, Option<StoryBeat>)>)> {
+    // A preview for the map ends as soon as we know the opening and
+    // whether it already has answers. Leave its lines unevaluated.
+    macro_rules! opening {
+        ($id:expr, $speaker:expr, $slug:expr, $lines:expr, $choices:expr, $after:expr $(,)?) => {{
+            if let Some(result) = probe {
+                let choices: Vec<(&str, &str)> = $choices;
+                *result = choices.is_empty() && graph::offers(state, $id);
+                return None;
+            }
+            make_dialogue($id, $speaker, $slug, $lines, $choices, $after)
+        }};
+    }
     let mut touch: Option<(&'static str, Option<StoryBeat>)> = None;
     let d = match npc_id {
         "roundel_shrine" => {
             if state.has_flag("mola_awake") && !state.has_flag("elixir_returned") {
                 // How she woke decides how the tide comes home.
                 let home = &graph::resolve_ending(state).homecoming;
-                make_dialogue(
+                opening!(
                     "roundel_return",
                     "Strata Roundel",
                     Some("strata-roundel"),
@@ -145,7 +158,7 @@ fn build_npc_dialogue(
                     Some("complete_return"),
                 )
             } else if state.has_flag("elixir_returned") {
-                make_dialogue(
+                opening!(
                     "roundel_done",
                     "Strata Roundel",
                     Some("strata-roundel"),
@@ -157,7 +170,7 @@ fn build_npc_dialogue(
                     Some("heal_all"),
                 )
             } else if state.has_flag("mentor_met") && state.has_flag("called_to_adventure") {
-                make_dialogue(
+                opening!(
                     "roundel_hum",
                     "Strata Roundel",
                     Some("strata-roundel"),
@@ -170,7 +183,7 @@ fn build_npc_dialogue(
                 )
             } else {
                 touch = Some(("called_to_adventure", Some(StoryBeat::CallToAdventure)));
-                make_dialogue(
+                opening!(
                     "roundel_call",
                     "Strata Roundel",
                     Some("strata-roundel"),
@@ -187,7 +200,7 @@ fn build_npc_dialogue(
         }
         "cottage_bed" => {
             if state.has_flag("called_to_adventure") && !state.has_flag("refusal_seen") {
-                make_dialogue(
+                opening!(
                     "refusal_bed",
                     "Your Quilt",
                     Some("baiulus-dunite"),
@@ -202,7 +215,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "cottage_rest",
                     "Your Quilt",
                     None,
@@ -241,10 +254,10 @@ fn build_npc_dialogue(
                 } else {
                     "The Roundel in the village has been clearing its throat all morning."
                 };
-                make_dialogue("mentor_wait", "Nautilus Cairn", Some("nautilus-cairn"), vec![line], vec![], None)
+                opening!("mentor_wait", "Nautilus Cairn", Some("nautilus-cairn"), vec![line], vec![], None)
             } else if !state.has_flag("mentor_met") {
                 let fern = state.party.iter().any(|c| species_by_id(c.species_id).slug == "hippocampus-fern");
-                make_dialogue(
+                opening!(
                     "mentor_first",
                     "Nautilus Cairn",
                     Some("nautilus-cairn"),
@@ -268,7 +281,7 @@ fn build_npc_dialogue(
                 } else {
                     format!("\"Four chimes lift the latch. Claviger keeps the key. {}\"", next_exchange(state))
                 };
-                make_dialogue(
+                opening!(
                     "mentor_progress",
                     "Nautilus Cairn",
                     Some("nautilus-cairn"),
@@ -285,7 +298,7 @@ fn build_npc_dialogue(
                 } else {
                     format!("\"The latch is lifted. Claviger still keeps the key. {}\"", next_exchange(state))
                 };
-                make_dialogue(
+                opening!(
                     "mentor_ready",
                     "Nautilus Cairn",
                     Some("nautilus-cairn"),
@@ -300,7 +313,7 @@ fn build_npc_dialogue(
         }
         "limen_npc" => {
             if !state.has_flag("mentor_met") {
-                make_dialogue(
+                opening!(
                     "limen_early",
                     "Limen Travertine",
                     Some("limen-travertine"),
@@ -313,7 +326,7 @@ fn build_npc_dialogue(
                 )
             } else if !state.has_flag("threshold_crossed") {
                 if !state.has_flag("refusal_seen") {
-                    make_dialogue(
+                    opening!(
                         "limen_hesitate",
                         "Limen Travertine",
                         Some("limen-travertine"),
@@ -328,7 +341,7 @@ fn build_npc_dialogue(
                         None,
                     )
                 } else {
-                    make_dialogue(
+                    opening!(
                         "limen_ready",
                         "Limen Travertine",
                         Some("limen-travertine"),
@@ -341,7 +354,7 @@ fn build_npc_dialogue(
                     )
                 }
             } else {
-                make_dialogue(
+                opening!(
                     "limen_open",
                     "Limen Travertine",
                     Some("limen-travertine"),
@@ -354,7 +367,7 @@ fn build_npc_dialogue(
                 )
             }
         }
-        "baiulus_npc" => make_dialogue(
+        "baiulus_npc" => opening!(
             "baiulus_npc",
             "Baiulus Dunite",
             Some("baiulus-dunite"),
@@ -368,7 +381,7 @@ fn build_npc_dialogue(
         ),
         "corvus_npc" => {
             if state.has_key(KeyItem::GlimmerSpore) {
-                make_dialogue(
+                opening!(
                     "corvus_trade",
                     "Corvus Flint",
                     Some("corvus-flint"),
@@ -380,7 +393,7 @@ fn build_npc_dialogue(
                     Some("trade_1_flint"),
                 )
             } else if state.has_flag("trade_1_done") {
-                make_dialogue(
+                opening!(
                     "corvus_after",
                     "Corvus Flint",
                     Some("corvus-flint"),
@@ -391,7 +404,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "corvus_hint",
                     "Corvus Flint",
                     Some("corvus-flint"),
@@ -408,7 +421,7 @@ fn build_npc_dialogue(
         }
         "strix_npc" => {
             if state.has_flag("sopor_visited") && !state.has_flag("strix_quest_done") {
-                make_dialogue(
+                opening!(
                     "strix_reward",
                     "Strix Burl",
                     Some("strix-burl"),
@@ -420,7 +433,7 @@ fn build_npc_dialogue(
                     Some("complete_strix_quest"),
                 )
             } else if state.has_flag("strix_quest_done") {
-                make_dialogue(
+                opening!(
                     "strix_after",
                     "Strix Burl",
                     Some("strix-burl"),
@@ -431,7 +444,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else if !state.has_flag("threshold_crossed") {
-                make_dialogue(
+                opening!(
                     "strix_early",
                     "Strix Burl",
                     Some("strix-burl"),
@@ -440,7 +453,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "strix_quest",
                     "Strix Burl",
                     Some("strix-burl"),
@@ -455,7 +468,7 @@ fn build_npc_dialogue(
         }
         "spore_pickup" => {
             if !state.has_flag("spore_taken") {
-                make_dialogue(
+                opening!(
                     "spore_get",
                     "Physarum Ochre",
                     Some("physarum-ochre"),
@@ -468,7 +481,7 @@ fn build_npc_dialogue(
                     Some("grant_spore"),
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "spore_after",
                     "Physarum Ochre",
                     Some("physarum-ochre"),
@@ -480,7 +493,7 @@ fn build_npc_dialogue(
                 )
             }
         }
-        "lycoperdon_npc" => make_dialogue(
+        "lycoperdon_npc" => opening!(
             "lycoperdon_npc",
             "Lycoperdon Chalk",
             Some("lycoperdon-chalk"),
@@ -493,7 +506,7 @@ fn build_npc_dialogue(
         ),
         "agaricus_npc" => {
             if state.has_key(KeyItem::FlintSpark) {
-                make_dialogue(
+                opening!(
                     "agaricus_trade",
                     "Agaricus Jasper",
                     Some("agaricus-jasper"),
@@ -505,7 +518,7 @@ fn build_npc_dialogue(
                     Some("trade_2_amber"),
                 )
             } else if state.has_flag("trade_2_done") {
-                make_dialogue(
+                opening!(
                     "agaricus_after",
                     "Agaricus Jasper",
                     Some("agaricus-jasper"),
@@ -516,7 +529,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "agaricus_hint",
                     "Agaricus Jasper",
                     Some("agaricus-jasper"),
@@ -528,7 +541,7 @@ fn build_npc_dialogue(
                 )
             }
         }
-        "drosera_guard" => make_dialogue(
+        "drosera_guard" => opening!(
             "drosera_guard",
             "Drosera Amber",
             Some("drosera-amber"),
@@ -541,7 +554,7 @@ fn build_npc_dialogue(
         ),
         "radix_boss" => {
             if state.has_flag("chime_growth") {
-                make_dialogue(
+                opening!(
                     "radix_after",
                     "Radix Peat",
                     Some("radix-peat"),
@@ -552,7 +565,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "radix_intro",
                     "Radix Peat",
                     Some("radix-peat"),
@@ -565,7 +578,7 @@ fn build_npc_dialogue(
                 )
             }
         }
-        "vigil_npc" => make_dialogue(
+        "vigil_npc" => opening!(
             "vigil_npc",
             "Vigil Dolerite",
             Some("vigil-dolerite"),
@@ -576,7 +589,7 @@ fn build_npc_dialogue(
             vec![],
             None,
         ),
-        "arcus_npc" => make_dialogue(
+        "arcus_npc" => opening!(
             "arcus_npc",
             "Arcus Karst",
             Some("arcus-karst"),
@@ -589,7 +602,7 @@ fn build_npc_dialogue(
         ),
         "chorus_boss" => {
             if state.has_flag("chime_stone") {
-                make_dialogue(
+                opening!(
                     "chorus_after",
                     "Chorus Tufa",
                     Some("chorus-tufa"),
@@ -600,7 +613,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "chorus_intro",
                     "Chorus Tufa",
                     Some("chorus-tufa"),
@@ -615,7 +628,7 @@ fn build_npc_dialogue(
         }
         "textrix_npc" => {
             if state.has_key(KeyItem::AmberBead) {
-                make_dialogue(
+                opening!(
                     "textrix_trade",
                     "Textrix Chrysotile",
                     Some("textrix-chrysotile"),
@@ -627,7 +640,7 @@ fn build_npc_dialogue(
                     Some("trade_3_cloth"),
                 )
             } else if state.has_flag("trade_3_done") {
-                make_dialogue(
+                opening!(
                     "textrix_after",
                     "Textrix Chrysotile",
                     Some("textrix-chrysotile"),
@@ -638,7 +651,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "textrix_hint",
                     "Textrix Chrysotile",
                     Some("textrix-chrysotile"),
@@ -652,7 +665,7 @@ fn build_npc_dialogue(
         }
         "tessera_npc" => {
             if state.has_flag("tessera_done") {
-                make_dialogue(
+                opening!(
                     "tessera_after",
                     "Tessera Slate",
                     Some("tessera-slate"),
@@ -663,7 +676,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "tessera_quest",
                     "Tessera Slate",
                     Some("tessera-slate"),
@@ -681,7 +694,7 @@ fn build_npc_dialogue(
         }
         "libra_guard" => {
             if state.has_flag("libra_settled") {
-                make_dialogue(
+                opening!(
                     "libra_after",
                     "Libra Zircon",
                     Some("libra-zircon"),
@@ -692,7 +705,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "libra_intro",
                     "Libra Zircon",
                     Some("libra-zircon"),
@@ -707,7 +720,7 @@ fn build_npc_dialogue(
         }
         "portitor_shallows" | "portitor_deep" => {
             if state.has_key(KeyItem::WovenOarCloth) {
-                make_dialogue(
+                opening!(
                     "portitor_trade",
                     "Portitor Lignite",
                     Some("portitor-lignite"),
@@ -719,7 +732,7 @@ fn build_npc_dialogue(
                     Some("trade_4_penny"),
                 )
             } else if state.has_flag("trade_4_done") {
-                make_dialogue(
+                opening!(
                     "portitor_after",
                     "Portitor Lignite",
                     Some("portitor-lignite"),
@@ -730,7 +743,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "portitor_hint",
                     "Portitor Lignite",
                     Some("portitor-lignite"),
@@ -747,7 +760,7 @@ fn build_npc_dialogue(
         }
         "sopor_npc" => {
             touch = Some(("sopor_visited", None));
-            make_dialogue(
+            opening!(
                 "sopor_sleep",
                 "Sopor Granite",
                 Some("sopor-granite"),
@@ -759,7 +772,7 @@ fn build_npc_dialogue(
                 Some("heal_all"),
             )
         }
-        "talpa_npc" => make_dialogue(
+        "talpa_npc" => opening!(
             "talpa_sleep",
             "Talpa Anthracite",
             Some("talpa-anthracite"),
@@ -772,7 +785,7 @@ fn build_npc_dialogue(
         ),
         "cetus_boss" => {
             if state.has_flag("chime_deep") {
-                make_dialogue(
+                opening!(
                     "cetus_after",
                     "Cetus Marl",
                     Some("cetus-marl"),
@@ -783,7 +796,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "cetus_intro",
                     "Cetus Marl",
                     Some("cetus-marl"),
@@ -798,7 +811,7 @@ fn build_npc_dialogue(
         }
         "claviger_npc" => {
             if state.has_key(KeyItem::OpalPenny) {
-                make_dialogue(
+                opening!(
                     "claviger_trade",
                     "Claviger Hematite",
                     Some("claviger-hematite"),
@@ -810,7 +823,7 @@ fn build_npc_dialogue(
                     Some("trade_5_key"),
                 )
             } else if state.has_flag("trade_5_done") {
-                make_dialogue(
+                opening!(
                     "claviger_after",
                     "Claviger Hematite",
                     Some("claviger-hematite"),
@@ -821,7 +834,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "claviger_hint",
                     "Claviger Hematite",
                     Some("claviger-hematite"),
@@ -833,7 +846,7 @@ fn build_npc_dialogue(
                 )
             }
         }
-        "grus_npc" => make_dialogue(
+        "grus_npc" => opening!(
             "grus_npc",
             "Grus Iolite",
             Some("grus-iolite"),
@@ -846,7 +859,7 @@ fn build_npc_dialogue(
         ),
         "custos_boss" => {
             if state.has_flag("chime_sky") {
-                make_dialogue(
+                opening!(
                     "custos_after",
                     "Custos Pallasite",
                     Some("custos-pallasite"),
@@ -857,7 +870,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "custos_intro",
                     "Custos Pallasite",
                     Some("custos-pallasite"),
@@ -875,11 +888,11 @@ fn build_npc_dialogue(
                 && !state.has_flag("trading_complete")
             {
                 let line = format!("\"{}\"", next_exchange(state));
-                make_dialogue("excubitor_key", "Excubitor Porphyry", Some("excubitor-porphyry"),
+                opening!("excubitor_key", "Excubitor Porphyry", Some("excubitor-porphyry"),
                     vec!["The four notes lift the latch. The lock still waits for Claviger's key.", &line], vec![], None)
             } else if state.player.chimes.len() >= 4 {
                 touch = Some(("excubitor_open", Some(StoryBeat::ApproachInmostCave)));
-                make_dialogue(
+                opening!(
                     "excubitor_open",
                     "Excubitor Porphyry",
                     Some("excubitor-porphyry"),
@@ -904,7 +917,7 @@ fn build_npc_dialogue(
                 if !state.has_flag("trading_complete") {
                     lines.push("\"The notes lift only the latch. The lock wants a key of Claviger's.\"");
                 }
-                make_dialogue(
+                opening!(
                     "excubitor_locked",
                     "Excubitor Porphyry",
                     Some("excubitor-porphyry"),
@@ -914,7 +927,7 @@ fn build_npc_dialogue(
                 )
             }
         }
-        "nidus_npc" => make_dialogue(
+        "nidus_npc" => opening!(
             "nidus_npc",
             "Nidus Lonsdaleite",
             Some("nidus-lonsdaleite"),
@@ -927,7 +940,7 @@ fn build_npc_dialogue(
         ),
         "reticulum_boss" => {
             if state.has_flag("ordeal_won") {
-                make_dialogue(
+                opening!(
                     "reticulum_after",
                     "Reticulum Perovskite",
                     Some("reticulum-perovskite"),
@@ -938,7 +951,7 @@ fn build_npc_dialogue(
                     None,
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "reticulum_intro",
                     "Reticulum Perovskite",
                     Some("reticulum-perovskite"),
@@ -954,7 +967,7 @@ fn build_npc_dialogue(
         "cervus_npc" => {
             if state.has_flag("ordeal_won") && !state.has_flag("road_back_cleared") && !state.has_flag("mola_awake") {
                 touch = Some(("road_back_seen", Some(StoryBeat::RoadBack)));
-                make_dialogue(
+                opening!(
                     "cervus_roadback",
                     "Cervus Fulgurite",
                     Some("cervus-fulgurite"),
@@ -966,7 +979,7 @@ fn build_npc_dialogue(
                     Some("start_roadback_battle"),
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "cervus_idle",
                     "Cervus Fulgurite",
                     Some("cervus-fulgurite"),
@@ -980,7 +993,7 @@ fn build_npc_dialogue(
         }
         "mola_crown" => {
             if !state.has_flag("ordeal_won") {
-                make_dialogue(
+                opening!(
                     "mola_sleep",
                     "Mola Strata",
                     Some("mola-strata"),
@@ -992,10 +1005,10 @@ fn build_npc_dialogue(
                     None,
                 )
             } else if !state.has_flag("road_back_cleared") && !state.has_flag("mola_awake") {
-                make_dialogue("mola_shadow", "Mola Strata", Some("mola-strata"),
+                opening!("mola_shadow", "Mola Strata", Some("mola-strata"),
                     vec!["A shadow lies across the Chord. Cervus is calling from the road."], vec![], None)
             } else if !state.has_flag("mola_awake") {
-                make_dialogue(
+                opening!(
                     "mola_wake_intro",
                     "Mola Strata",
                     Some("mola-strata"),
@@ -1007,7 +1020,7 @@ fn build_npc_dialogue(
                     Some("start_mola_battle"),
                 )
             } else {
-                make_dialogue(
+                opening!(
                     "mola_awake_talk",
                     "Mola Strata",
                     Some("mola-strata"),
@@ -1020,9 +1033,18 @@ fn build_npc_dialogue(
                 )
             }
         }
-        _ => folk::talk(state, npc_id)?,
+        _ => folk::opening(state, npc_id, probe.is_some())?,
     };
     Some((d, touch))
+}
+
+/// The map only needs the opening id, an empty choice list and one legal answer.
+pub(crate) fn beckons(state: &GameState, npc_id: &str) -> bool {
+    let mut result = false;
+    if let Some((d, _)) = build_npc_dialogue(state, npc_id, Some(&mut result)) {
+        return d.choices.is_empty() && graph::offers(state, &d.id);
+    }
+    result
 }
 
 /// Inspects an NPC's opening conversation and any grafted decision without mutating or cloning
@@ -1031,13 +1053,13 @@ pub fn preview_npc_dialogue(
     state: &GameState,
     npc_id: &str,
 ) -> Option<(DialogueState, Option<(String, String)>)> {
-    let (mut d, _) = build_npc_dialogue(state, npc_id)?;
+    let (mut d, _) = build_npc_dialogue(state, npc_id, None)?;
     let active = graph::graft(state, &mut d);
     Some((d, active))
 }
 
 pub fn start_npc_dialogue(state: &mut GameState, npc_id: &str) -> Option<Cue> {
-    let (mut d, touch) = build_npc_dialogue(state, npc_id)?;
+    let (mut d, touch) = build_npc_dialogue(state, npc_id, None)?;
     d.lines.splice(0..0, folk::doing(state, npc_id).map(str::to_string));
     folk::heard(state, npc_id);
     folk::note(state, npc_id, &d.lines);

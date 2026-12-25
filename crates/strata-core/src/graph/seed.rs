@@ -56,8 +56,12 @@ fn fill_kept_marks(seed: u64, map: &str, optional: &[&'static str], pool: &mut V
         pool.push((mix(seed, id), id));
     }
     pool.sort_unstable();
-    let odd = pool.len() % 2 == 1 && mix(seed, map).is_multiple_of(2);
-    pool.len() / 2 + odd as usize
+    kept_count(seed, map, pool.len())
+}
+
+fn kept_count(seed: u64, map: &str, len: usize) -> usize {
+    let odd = len % 2 == 1 && mix(seed, map).is_multiple_of(2);
+    len / 2 + odd as usize
 }
 
 /// Whether an optional hub exists at all in this run. Marks are drawn half
@@ -68,9 +72,11 @@ pub fn present(seed: u64, hub: &Hub) -> bool {
     }
     match &hub.anchor {
         Anchor::Mark { map } => {
-            let mut pool = Vec::new();
-            let keep = fill_kept_marks(seed, map, optional_marks_for(map), &mut pool);
-            pool.iter().take(keep).any(|(_, id)| *id == hub.id)
+            // Rank the one tuple in the same order as planting, without a sort.
+            let pool = optional_marks_for(map);
+            let key = (mix(seed, &hub.id), hub.id.as_str());
+            pool.contains(&key.1) && pool.iter().filter(|&&id| (mix(seed, id), id) < key).count()
+                < kept_count(seed, map, pool.len())
         }
         _ => mix(seed, &hub.id) % 5 < 3,
     }
