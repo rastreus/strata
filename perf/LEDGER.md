@@ -248,3 +248,30 @@ Added runtime-independent 1-bit launcher assets (`playdate/card.mjs`,
 175 B (32×32); 3,355 B total packed (4,436 B source PNGs). `pdex.bin` unchanged
 at 881,485 B; `pdxinfo` 145 B; `Roobert-10-Bold.pft` 9,990 B; device
 `Strata.pdx` total 894,975 B.
+
+### Phase 16 · Slice 2 — `playdate-blood` spike (24 December 2026)
+
+Pinned `kubukoz/playdate-blood` at `f46b99d8e744077fa4fadec8e605097d991db24d`
+(Apache License 2.0) with Blood `0.0.22`, Playdate SDK `3.1.2`, Apple Clang
+`21.0.0`, and `blood/playdate-spike/arm-gcc.sh`. Evidence kinds kept strictly
+separate (static device ELF/stack vs real console hardware timing; no Unicorn
+or Simulator wall times blended).
+
+| Static device build | `pdex.elf` `.text` / `.data` / `.bss` | `pdex.bin` | Max reachable stack | `MOVW`/`MOVT` | `.f64`/`d16..31` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `examples/bloodstream` | 25,320 / 512 / 1,160 B (26,992 B) | 15,784 B | 1,816 B (`std.rt.print_f64`; `update` 368 B) | 0 | 0 |
+| `StrataSpike` (no core/raycaster) | 21,820 / 528 / 1,176 B (23,524 B) | 16,153 B | 1,816 B (`std.rt.print_f64`; `update` 768 B) | 0 | 0 |
+
+Real hardware (`PDU1-Y011515`, Playdate OS `3.1.2`, Cortex-M7 at 168 MHz):
+
+- `Bloodstream`: booted cleanly (0 crash), `frame count: 367`, `frame time:
+  10.318 ms` (50 fps), `mem alloced: 114,072 B`, `mem reserved: 141,344 B`,
+  `game: 42.0%`, `audio: 6.2%`.
+- `StrataSpike` (`Game` 36,816 B, `shore.bin` 24,064 B, 1 warmup + 64 measured
+  frames of naive per-cell Bayer develop + `write_frame` + `draw_bar` +
+  `mark_updated_rows`): **4.528 ms min · 4.621 ms median · 4.855 ms max**;
+  `mem alloced: 80,160 B`, `mem reserved: 143,392 B`, `game: 0.2%` idle after
+  burst; **0 byte diffs across all 12,000 visible bytes** (400×240) vs
+  `target/playdate/spike-ref.bin`. (Phase 15 Rust shell baseline for
+  table-driven `draw_develop` + `present` alone: 3.002 + 0.606 = 3.608 ms
+  median / 3.245 + 0.819 = 4.064 ms worst.)

@@ -1,0 +1,6 @@
+name=Strata Spike
+author=Russell Dillin
+bundleID=com.rastreus.strata.spike
+version=0.1
+buildNumber=1
+imagePath=launcher

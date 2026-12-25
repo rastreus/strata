@@ -1,0 +1,15 @@
+Package {
+    name: "strata_spike"
+    version: "0.1.0"
+    entry: "strata_spike.main"
+    deps: [Dep {
+        name: "playdate"
+        source: .Git {
+            url: "https://github.com/kubukoz/playdate-blood.git"
+            rev: "f46b99d8e744077fa4fadec8e605097d991db24d"
+            path: "playdate"
+        }
+        allow_ffi: true
+    }]
+    ffi: Ffi { symbols: ["pd_game_*"] }
+}

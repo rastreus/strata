@@ -675,3 +675,93 @@ Device `Strata.pdx` contents: `pdex.bin` 881,485 B (unchanged from phase 15),
   this session, so no Simulator launcher PNG was captured; Simulator copy was
   removed cleanly afterward and Simulator closed so it does not hold the USB
   serial port).
+
+## Phase 16 · Slice 2 — The `playdate-blood` spike
+
+Pinned Jakub Kozłowski's
+[`kubukoz/playdate-blood`](https://github.com/kubukoz/playdate-blood) at commit
+`f46b99d8e744077fa4fadec8e605097d991db24d` (**Apache License 2.0**), verified
+via `blood/playdate-spike/fetch.sh` and `blood pkg lock` / `package.lock`
+(`blake3:42fa11042ed7c324cab0a0f11eac93b57e55a6f81211fee936d4d73382906335`).
+Built with Blood `0.0.22`, Playdate SDK `3.1.2`, Apple Clang `21.0.0`
+(`thumbv7em-none-eabihf`, `-mcpu=cortex-m7 -mfloat-abi=hard -mfpu=fpv5-sp-d16
+-mno-movt`), and `blood/playdate-spike/arm-gcc.sh` (supplying newlib
+9-2019-q4-major headers/archives to Homebrew arm64 `arm-none-eabi-gcc`).
+
+### `examples/bloodstream` (reference example)
+
+- **Static device build:** `pdex.elf` `.text` 25,320 B, `.data` 512 B, `.bss`
+  1,160 B (26,992 B total); `Bloodstream.pdx/pdex.bin` **15,784 B** (~180 KB
+  total `.pdx` with animated launcher cards). Relocations: 0 `R_ARM_THM_MOV[WT]`,
+  0 `.f64`/`d16..d31` VFP (`R_ARM_ABS32` 182, `R_ARM_PREL31` 115,
+  `R_ARM_THM_CALL` 469, `R_ARM_THM_JUMP24` 12). Largest `.su` stack frames:
+  `std.rt.print_f64` 1,816 B, `std.validate_utf8_nonascii` 1,808 B,
+  `bloodstream.main` 792 B (never runs), `start` 720 B, `update` 368 B. Zero
+  stack warnings.
+- **Simulator build:** built cleanly (`build/sim/libgame.a` -> `pdex.dylib`)
+  and launched with zero stderr/stdout errors in `target/playdate/bloodstream-sim.log`.
+- **Hardware boot (`PDU1-Y011515`, OS 3.1.2):** Installed to
+  `/Games/Bloodstream.pdx` and launched via `pdutil run`. Zero crash (`version`
+  clean). OS `stats`: `frame count: 367`, `frame time: 0.010318` s (~10.3 ms at
+  50 fps), `gc time: 0.003839` s, `mem alloced: 114,072` B, `mem reserved:
+  141,344` B, `mem total: 16,416,308` B, `game: 42.0%`, `audio: 6.2%`. Live
+  hardware screen captured and visually inspected
+  (`target/playdate/hw-bloodstream/screen.png`, 72,536 ink px, sha256
+  `5cb72cb3e2a42aaa`). Removed cleanly afterward.
+
+### `blood/playdate-spike/` (`StrataSpike`, shape proof)
+
+Standalone Blood package (outside `blood/workspace.blood`) loading a Doorstep
+`200×120` tone fixture (`Source/shore.bin`, 24,064 B, cut deterministically from
+`web/strata.wasm` + `web/strata-lens.js` + `web/strata-country.js` at `(5, 17,
+0°)`), developing Strata's 4×4 Bayer ordered screen into a `52×240` 1-bit frame,
+writing through `playdate.Graphics.write_frame`, drawing the seated 1-bit top
+bar (`THE DOORSTEP`, `HP 42/42 SP 18/18`) through `Graphics` rect/line/font/text
+calls, and idling (`return false`) when still. **Scope note:** this shape proof
+does **not** include the raycaster, ground/stand/outline passes, creature
+sprites, or the game core.
+
+- **Static device build (`sh blood/playdate-spike/build.sh all`):**
+  - `pdex.elf`: `.text` 21,820 B, `.data` 528 B, `.bss` 1,176 B (23,524 B total).
+  - `StrataSpike.pdx` (device-only, excluding Simulator `pdex.dylib`):
+    `pdex.bin` **16,153 B**, `shore.bin` 24,064 B, `Roobert-10-Bold.pft` 9,990 B,
+    `launcher/*.pdi` 3,355 B, `pdxinfo` 157 B (**53,719 B total**).
+  - Flat `@repr(C)` `Game` size: **36,816 B**.
+  - Relocations: 0 `R_ARM_THM_MOV[WT]`, 0 `.f64`/`d16..d31` VFP (`R_ARM_ABS32`
+    386, `R_ARM_PREL31` 94, `R_ARM_REL32` 1, `R_ARM_THM_CALL` 264,
+    `R_ARM_THM_JUMP24` 13).
+  - `.su` stack frames: `strata_spike.main` 36,832 B (never runs on device;
+    only roots exports for dead-stripping), largest reachable frame
+    `std.rt.print_f64` **1,816 B**, `std.validate_utf8_nonascii` 1,808 B,
+    `strata_spike.update` **768 B**. Zero stack warnings.
+- **Hardware run (`PDU1-Y011515`, OS 3.1.2 — real console timing):**
+  - Booted cleanly with zero crash (`mem alloced: 80,160` B, `mem reserved:
+    143,392` B, `mem total: 16,416,308` B, `game: 0.2%` idle after the 65-frame
+    burst, `frame time: 0.000075` s).
+  - `spike-report.txt` (1 warmup + 64 measured frames of naive per-cell Bayer
+    `develop_shore` + `write_frame` + `draw_bar` + `mark_updated_rows`):
+    **min 4.528 ms · median 4.621 ms · max 4.855 ms**.
+  - Hardware screen (`target/playdate/hw-spike/screen.png`, 18,163 ink px,
+    sha256 `de1920b169867a5e`) inspected visually: Doorstep road, trees, horizon
+    fade, and `Roobert-10-Bold` top bar rendered crisply.
+  - Pixel-exact check: `frame.bin` (12,480 B) matched `target/playdate/spike-ref.bin`
+    with **0 diffs across all 12,000 visible bytes** (400×240); all 480 diffs
+    are the 2 trailing row-stride padding bytes (`0x00` vs `0xff` in cols 50–51).
+  - Removed `/Games/StrataSpike.pdx` and `/Data/com.rastreus.strata.spike`
+    cleanly afterward so `/Games/Strata.pdx` remains the only installed Strata
+    bundle.
+- **Simulator run note:** `pdex.dylib` built cleanly, but launching
+  `StrataSpike.pdx` in Simulator 3.1.2 in this headless session did not emit
+  `spike-report.txt` under `~/Developer/PlaydateSDK/Disk/Data/com.rastreus.strata.spike`
+  (no Simulator crash log; Simulator closed cleanly so USB serial stays free).
+
+### Side-by-side vs Phase 14/15 Rust shell (evidence kinds kept separate)
+
+| Metric | Rust oracle (Phase 14/15, full core + `opening.bin`) | `Bloodstream` (Blood example) | `StrataSpike` (Blood shape proof, no core/raycaster) |
+| --- | ---: | ---: | ---: |
+| Device `pdex.bin` (static) | 885,838 B (P14) / 881,485 B (P15) | 15,784 B | 16,153 B |
+| Device `pdex.elf` total (static) | 4,068,616 B (P14) / 4,060,928 B (P15) | 26,992 B | 23,524 B |
+| Max reachable `.stack_sizes`/`.su` frame | 1,704 B (`GameState` deser) | 1,816 B (`std.rt.print_f64`) | 1,816 B (`std.rt.print_f64`; `update` 768 B) |
+| `MOVW`/`MOVT` relocs / `.f64` VFP | 0 / 0 (P15) | 0 / 0 | 0 / 0 |
+| Hardware `mem alloced` / `reserved` | 921,324 / 5,260,480 B (boot) | 114,072 / 141,344 B | 80,160 / 143,392 B |
+| Hardware `develop` + `present` (ms, med / max) | 3.608 / 4.064 ms (`draw_develop` 3.002 + `present` 0.606, P15) | n/a | 4.621 / 4.855 ms (naive Bayer + `write_frame` + `draw_bar`) |

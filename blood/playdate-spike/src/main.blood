@@ -1,0 +1,241 @@
+// Minimal playdate-blood shape proof for Strata (Phase 16, Slice 2).
+// Loads a pre-rendered 200x120 Doorstep tone buffer from shore.bin, runs
+// Strata's 4x4 Bayer ordered-screen develop pass into a 52x240 1-bit frame,
+// writes the frame through playdate.Graphics.write_frame, draws the seated
+// 1-bit top bar through Graphics text/rect/line calls, and idles when still.
+//
+// Times ONLY develop + write_frame + top bar + mark_updated_rows. It does
+// NOT run the raycaster, ground/stand/outline passes, creatures, or game core.
+namespace strata_spike
+
+pub const WIDE: u64 = 200
+pub const HIGH: u64 = 120
+pub const TONE_BYTES: u64 = 24000
+pub const STRIDE: u64 = 52
+pub const FRAME_BYTES: u64 = 12480
+pub const SAMPLES: u64 = 64
+
+/// Flat state kept in heap block owned by playdate-blood runtime (zero RC).
+@repr(C)
+pub struct Game {
+    pub tones: [u8; 24000]
+    pub frame: [u8; 12480]
+    pub times_us: [u32; 64]
+    pub place: [u8; 32]
+    pub place_len: u32
+    pub hp: i32
+    pub max_hp: i32
+    pub sp: i32
+    pub max_sp: i32
+    pub actors: i32
+    pub slip: i32
+    pub frames: u32
+    pub loaded: bool
+    pub reported: bool
+    pub font: playdate.Font
+}
+
+@export("pd_game_size")
+pub fn size() -> u32 { std.mem.size_of<Game>().to_u32() }
+
+fn read_i32_le(buf: [u8], off: u64) -> i32 {
+    let b0 = buf[off].to_u32()
+    let b1 = buf[off + 1].to_u32()
+    let b2 = buf[off + 2].to_u32()
+    let b3 = buf[off + 3].to_u32()
+    (b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)).to_i32()
+}
+
+fn load_shore(mut game: Game) needs { playdate.Files } {
+    let f = playdate.Files.open("shore.bin", playdate.READ)
+    if f.is_none() {
+        game.loaded = false
+        return
+    }
+    let hdr: [u8; 64] = [0; 64]
+    let hn = playdate.Files.read(f, mut hdr)
+    let ok_hdr = hn == 64 && hdr[0] == 83 && hdr[1] == 84 && hdr[2] == 82 && hdr[3] == 48
+    if ok_hdr {
+        let len: u32 = 0
+        for i in 0..32 {
+            let b = hdr[4 + i]
+            game.place[i] = b
+            if b != 0 && len == i.to_u32() { len = i.to_u32() + 1 }
+        }
+        game.place_len = len
+        game.hp = read_i32_le(hdr, 44)
+        game.max_hp = read_i32_le(hdr, 48)
+        game.sp = read_i32_le(hdr, 52)
+        game.max_sp = read_i32_le(hdr, 56)
+        game.actors = read_i32_le(hdr, 60)
+        let tn = playdate.Files.read(f, mut game.tones)
+        game.loaded = tn == TONE_BYTES.to_i32()
+    } else {
+        game.loaded = false
+    }
+    let _ = playdate.Files.close(f)
+}
+
+fn bayer_at(y: u64, x: u64) -> u8 {
+    let idx = (y & 3) * 4 + (x & 3)
+    match idx {
+        0 => 0,
+        1 => 8,
+        2 => 2,
+        3 => 10,
+        4 => 12,
+        5 => 4,
+        6 => 14,
+        7 => 6,
+        8 => 3,
+        9 => 11,
+        10 => 1,
+        11 => 9,
+        12 => 15,
+        13 => 7,
+        14 => 13,
+        _ => 5,
+    }
+}
+
+fn cell_white(tone: u8, y: u64, x: u64) -> bool {
+    if tone <= 16 {
+        bayer_at(y, x) >= tone
+    } else {
+        tone != 21 && tone != 22
+    }
+}
+
+fn develop_shore(mut game: Game) {
+    let slip = (game.slip & 3).to_u64()
+    for y in 0..HIGH {
+        let src_row = y * WIDE
+        let out_top = y * 2 * STRIDE
+        let out_bot = out_top + STRIDE
+        for b in 0..50 {
+            let x0 = b * 4
+            let byte: u8 = 0
+            if cell_white(game.tones[src_row + x0], y, x0 + slip) { byte = byte | 192 }
+            if cell_white(game.tones[src_row + x0 + 1], y, x0 + 1 + slip) { byte = byte | 48 }
+            if cell_white(game.tones[src_row + x0 + 2], y, x0 + 2 + slip) { byte = byte | 12 }
+            if cell_white(game.tones[src_row + x0 + 3], y, x0 + 3 + slip) { byte = byte | 3 }
+            game.frame[out_top + b] = byte
+            game.frame[out_bot + b] = byte
+        }
+        game.frame[out_top + 50] = 0
+        game.frame[out_top + 51] = 0
+        game.frame[out_bot + 50] = 0
+        game.frame[out_bot + 51] = 0
+    }
+}
+
+fn draw_bar(game: Game) needs { playdate.Graphics } {
+    playdate.Graphics.fill_rect(0, 0, 400, 18, playdate.WHITE)
+    playdate.Graphics.draw_line(0, 18, 400, 18, 1, playdate.BLACK)
+    if !game.font.is_none() {
+        playdate.Graphics.set_font(game.font)
+    }
+    let place = if game.loaded { "THE DOORSTEP" } else { "NO SHORE.BIN" }
+    let _ = playdate.draw_text(place, 8, 2)
+    let hp_txt = "HP ${game.hp}/${game.max_hp}  SP ${game.sp}/${game.max_sp}"
+    let _ = playdate.draw_text(hp_txt, 250, 2)
+}
+
+fn sort_times(mut xs: [u32; 64]) {
+    for i in 1..SAMPLES {
+        let key = xs[i]
+        let j = i
+        while j > 0 && xs[j - 1] > key {
+            xs[j] = xs[j - 1]
+            j -= 1
+        }
+        xs[j] = key
+    }
+}
+
+fn write_report(mut game: Game) needs { playdate.Files, playdate.System } {
+    sort_times(mut game.times_us)
+    let mn = game.times_us[0]
+    let md = game.times_us[SAMPLES / 2]
+    let mx = game.times_us[SAMPLES - 1]
+    let gsz = std.mem.size_of<Game>().to_u32()
+    let loaded_s = if game.loaded { "true" } else { "false" }
+    let text = "loaded=$loaded_s\ngame_size=$gsz\nsamples=64\nmin_us=$mn\nmedian_us=$md\nmax_us=$mx\n"
+    let _ = playdate.write_file("spike-report.txt", text)
+    let _ = playdate.write_file("frame.bin", game.frame)
+    playdate.System.log("[SPIKE] loaded=$loaded_s game_size=$gsz min_us=$mn median_us=$md max_us=$mx")
+    game.reported = true
+}
+
+@export("pd_game_start")
+pub fn start(mut game: Game) needs { playdate.Api } {
+    let f = playdate.Graphics.load_font("Roobert-10-Bold")
+    game.font = f
+    game.slip = 0
+    game.frames = 0
+    game.reported = false
+    load_shore(mut game)
+    playdate.Display.set_refresh_rate(30.0)
+}
+
+@export("pd_game_update")
+pub fn update(mut game: Game) -> bool needs { playdate.Api } {
+    let need_draw = !game.reported
+    if !need_draw {
+        let b = playdate.buttons()
+        let crank = playdate.System.crank_change()
+        if b.pushed.has(playdate.LEFT) {
+            game.slip = (game.slip + 3) & 3
+            need_draw = true
+        } else if b.pushed.has(playdate.RIGHT) {
+            game.slip = (game.slip + 1) & 3
+            need_draw = true
+        } else if crank > 2.0 || crank < -2.0 {
+            game.slip = (game.slip + 1) & 3
+            need_draw = true
+        }
+    }
+    if !need_draw {
+        return false
+    }
+    playdate.System.reset_elapsed_time()
+    develop_shore(mut game)
+    let _ = playdate.Graphics.write_frame(0, game.frame)
+    draw_bar(game)
+    playdate.Graphics.mark_updated_rows(0, 239)
+    let us = (playdate.System.elapsed_time() * 1000000.0).to_u32()
+    // Frame 0 is warmup; frames 1..=64 are recorded.
+    if game.frames >= 1 && game.frames <= 64 {
+        game.times_us[(game.frames - 1).to_u64()] = us
+    }
+    game.frames += 1
+    if !game.reported && game.frames == 65 {
+        write_report(mut game)
+    }
+    true
+}
+
+/// Never runs on device. Reaches every export so dead-stripping keeps them all.
+pub fn main() -> u8 {
+    provide { playdate.Api } {
+        let game = Game {
+            tones: [0; 24000]
+            frame: [0; 12480]
+            times_us: [0; 64]
+            place: [0; 32]
+            place_len: 0
+            hp: 0
+            max_hp: 0
+            sp: 0
+            max_sp: 0
+            actors: 0
+            slip: 0
+            frames: 0
+            loaded: false
+            reported: false
+            font: playdate.Font.none()
+        }
+        start(mut game)
+        if update(mut game) && size() > 0 { 0 } else { 1 }
+    }
+}
