@@ -115,3 +115,4 @@ unseen paint per step with motion on), reject it, and close the climb at the con
 | [fog-phase7](fog-phase7.json) | release | 725900 | 259096 | 13.055 | 9.692 | 8.381 | 1126 | 0.194 | 0.202 | 699.7 (682.5 + 74 µs) | browser step 20.0 µs, opening 48 | 1455 → 156 |
 | [fog-phase7](fog-phase7.json) | release | 725900 | 259096 | 13.055 | 9.692 | 8.381 | 1126 | 0.194 | 0.202 | 699.7 (682.5 + 74 µs) | browser step 20.0 µs, opening 48 | 1455 → 156 |
 | [fog-phase8](fog-phase8.json) | release | 834125 | 294134 | 8.445 | 9.594 | 9.416 | 1126 | 0.288 | 0.302 | 902.2 (884.9 + 75 µs) | browser step 29.8 µs, opening 47 | 1455 → 156 |
+| [fog-phase9](fog-phase9.json) | release | 838235 | 295489 | 8.460 | 9.714 | 10.317 | 1126 | 0.289 | 0.300 | 906.7 (889.3 + 76 µs) | browser step 30.0 µs, opening 48 | 1455 → 156 |

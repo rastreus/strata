@@ -1,217 +1,178 @@
-Phase 8 — The crescendo
-24 December 2026 · main · based on 7ed173c
+Phase 9 — The shape settles
+24 December 2026 · main · based on ef6a890 (phase 8)
 
-Mystery and activity now rise from Act I through Act II to Act III on the
-phase-2 measure, by reworking what was already there (decision 11): zero
-new @mark hubs, zero changes to Act I, and no spine gate asking for two
-things at once (decision 12). The 1,126-turn walk did not move.
+The threads gather only on the stair (decision 13), each ending takes up what was
+tied and leaves out the rest kindly, and the longest thread is never explained
+(decision 14). Two small scenes come round again because their causes still hold.
+Nothing was itemized, because nothing moved.
 
 What was built
 
-Reworked existing Act II and Act III encounters in grown.graph (chimes>=1),
-stone.graph (chimes>=2), deep.graph (chimes>=2), sky.graph (chimes>=3),
-rim.graph (Act III, teaching no new condition rule), and only the Act II
-grafts in shallows.graph (corvus_terms, strix_watch, mentor_leave):
+  - The gathering. Six @gather blocks in threads.graph draw twenty-one of the
+    fifty-three threads together under a line of their own, on the stair only:
+      held up from underneath:  floor, giant, hill_turn, two_mittens, kettle_stone
+      grows from the other side:  roots, draught, fruit
+      a light that turns up elsewhere:  star, warm_loaf, shy_lights, plain_wing
+      what is not heard is not lost:  bell, echo_first, owl_quiet, wind_word
+      written for somebody:  name, letter, credit
+      an hour ending up somewhere else:  clock, afternoon
+    The lines say what belongs together and stop there. The Journal draws each
+    group under its line at the first of its threads to be met (later members
+    draw up under it), and the line stands with any of its threads missing —
+    one member is enough. `seventh` and `stray_name` are gathered by nobody.
+    ThreadView carries the line only in Act III, so no save before the stair
+    shows a gathered line in the page, the view, the state layer, or the kept
+    view's cache (the threads key now includes the act, so the page turns over
+    when the stair opens, and an old save from before the stair opens clean).
+    strata_state keeps its five most recent questions with the line where it
+    has one, and still exposes nothing but `threads` at the top level.
+  - The endings take up. Each ending has one more line, its own voice, on the
+    endings screen when the run tied a thread and never otherwise:
+      quilt  Everything you found out on the way is tucked in at the foot of the bed.
+      bell   Everything you tied down on the way came up ringing.
+      quiet  Everything you found out is keeping, quietly, with the rest of what is here.
+      loan   Everything you found out went into the tide's ledger, on your side of the line.
+      chord  Everything you found out came home with you, and it hums.
+    Nothing is summed, and the threads that went by are simply not mentioned.
+    With nothing tied, the screen says only what it always said.
+  - The scenes come round again. Two boards stand where their causes still
+    hold, on the Quiet Rim:
+      (16,27) the stair itself: "An ochre line lies along the ground here,
+      going round a stone and starting its count again. It has measured
+      everything between the wood and the stair, and it is not done."
+      (13,3) the way home's own door: "A word is walking the path here,
+      letter by letter, headed for the water. Beside every footprint on it,
+      a smaller print keeps up."
+    Their causes are given on the spot by `seventh` (the oldest lobe, out
+    measuring since the wood) and by `stray_name` with the shore errand it
+    opens (a name walked off the ledger, still out, going home). Both first
+    scenes are `always`, both stand in every seed, and neither scene is part
+    of any thread. Nobody remarks on them: no thread takes them up, no
+    gathered line mentions them, no ending counts them, and a board answers
+    nothing — one line, no choices, re-readable, costing only the turn it
+    takes to stop and read. Whoever did not find the cause sees one more
+    small odd thing and has missed nothing they need. The boards stand on
+    the stair's own tile and the way home's own door — tiles that are no
+    mark ground — so their exclusion costs the mark lists nothing.
+  - The last audit. crates/strata-core/tests/audit.rs reads every line the
+    game can say, act by act: nothing is told on a road before that road has
+    earned it (hub by hub, by where it is heard, wild creatures by the
+    earliest map that deals them, and the Roundel's hum and the next run's
+    echo by the shore's own silence), and one more thing is listened for —
+    any voice that claims to know how it all fits. The audit found one:
+    the beetle who pays a debt in favours (bloom_due, Grown Country,
+    chimes>=2) said "It means Mola Strata. It has always meant her." The
+    who now stays unclaimed: "She will know which ones. She has never
+    needed telling twice." — which Mola Strata's own later words confirm
+    (it has asked her every spring since there was one). The journey is
+    still read in order by tests/fog.test.js, which now also listens for
+    the claiming voice in every act, and the Journal page for it too; the
+    public word list in tests/site.test.js grows by gather, ochre, small
+    print and callback. The endings' taking-up lines and the gathered lines
+    are inside every one of those checks, and inside a parse guard that
+    refuses a gathered line that asks, counts or overruns the box.
+  - The Journal's questions are all accounted for. Over all 36 whole runs of
+    the battery (six profiles × seeds 42, 7, 1234 × both heeds), everything
+    opened is on the page still — loose, tied or gone by, with the finding
+    kept where it was earned — and nothing on the page or in the state layer
+    sums them.
 
-  - Paired conditions on existing road marks and grafts, scaling with
-    chimes heard. Trying one condition alone yields a non-refusal
-    consequence in field-note voice (what was seen, what was tried, what
-    is still not known, something practical to bring next time; one line,
-    no digits) revealing something true about the other. Combined
-    discoveries carry zero tallies and leave all existing choice indices,
-    tallies, and KEEP paths intact.
-  - One-step middle observation nodes (:_check) on reworked hubs so an
-    answer turns cleanly between opening and closing.
-  - Twenty-eight @thread entries in threads.graph: Act II cross-turns on
-    existing threads and threads wired onto existing unthreaded Act II
-    hubs, keeping Act I openings untouched and Act III openings minimal
-    (cradle, stair_draft).
-  - Phase 6 thin spot closed in folk.rs: once you are known in a country,
-    every local across all five countries opens with a distinct further
-    line and follow-up.
-  - Engine helpers: graph::hub_map maps every @mark and @graft to its
-    country (shared by view.rs, folk.rs, and threads tests); parse_creature
-    accepts conditional asides, conditional choices, and extra :nodes
-    backwards-compatibly.
-
-Creature audit (four questions)
-
-All 39 later-act wild creatures across Grown, Stone, the Folded Loom Vault,
-Deep, Sky, and the Quiet Rim — plus the story cast — were audited against
-the four questions: legible silhouette (checked off the art, never redrawn),
-one uncanny detail, one ordinary need, and one discoverable behaviour.
-
-Repairs in creatures.graph (writing and behaviour only):
-  - Fixed 15 drawing contradictions against species.rs: clathrus-cinnabar,
-    arcus-karst, furca-rutile, plica-talc, umbra-graphite, stilla-calcite,
-    fumus-barite, ala-selenite, ovum-regolith, anulus-chondrite,
-    tripus-taenite, scissio-breccia, vesica-borax, auris-troilite, and
-    lingua-suevite.
-  - Added paired-condition partial field-note asides and discoverable
-    :probe nodes to all 39 later-act wild creatures (zero tallies, zero
-    Act I spoiler words).
-
-Closed-artwork silhouette notes (recorded, untouched — artwork is closed):
-  - arcus-karst: pillars turn to crates edge-on.
-  - Existing DESIGN.md notes left untouched: hippocampus-fern,
-    strata-roundel, lophius-geode, and gallery-only equus, cygnus, bufo,
-    erinaceus, and anguis.
-
-The measure (Phase 2 vs Phase 8)
-
-Run with strata-cli --threads and strata-cli --threads --heed (15 runs each
-on seeds 42, 7, 1234). Mean of both routes by act:
-
-  Hooks/100:     Act I 1.21 -> 1.21 | Act II 0.41 -> 1.23 | Act III 0.30 -> 1.78
-  Decisions/100: Act I 4.05 -> 4.05 | Act II 3.28 -> 4.15 | Act III 3.33 -> 4.33
-
-Ordinary routes (Phase 8, heed false):
-
-  Stage     Turns  Opened  Turned  Tied  Hooks/100  Decisions  Decisions/100
-  Act I     595.6    6.87    0.00  0.60       1.25      24.87           4.18
-  Act II   2916.6   20.67    8.73  7.27       1.26     123.20           4.22
-  Act III   767.1    1.20    3.13  9.40       1.79      33.27           4.34
-  Heard 0  1125.4   11.33    1.07  1.00       1.19      48.87           4.34
-  Heard 1   579.4    4.13    1.33  1.07       1.13      23.53           4.06
-  Heard 2   550.7    4.00    0.80  1.40       1.13      21.93           3.98
-  Heard 3   581.3    4.27    0.93  1.40       1.14      24.47           4.21
-  Heard 4  1442.5    5.00    7.73 12.40       1.74      62.53           4.33
-
-Heeding routes (Phase 8, heed true):
-
-  Stage     Turns  Opened  Turned  Tied  Hooks/100  Decisions  Decisions/100
-  Act I     644.4    6.87    0.00  0.60       1.16      25.27           3.92
-  Act II   3070.7   20.73    8.73  7.27       1.20     124.87           4.07
-  Act III   779.1    1.20    3.13  9.40       1.76      33.67           4.32
-  Heard 0  1194.8   11.33    1.07  1.00       1.12      48.87           4.09
-  Heard 1   620.3    4.13    1.33  1.07       1.05      24.07           3.88
-  Heard 2   594.1    4.07    0.80  1.40       1.05      23.60           3.97
-  Heard 3   599.6    4.27    0.93  1.40       1.10      24.47           4.08
-  Heard 4  1485.3    5.00    7.73 12.40       1.69      62.80           4.23
-
-Full before/after tables live in perf/THREADS.md.
-
-Invariants and itemized movements vs 7ed173c
+The walk, traces, marks and views
 
   - Seed 42 walkthrough: byte-for-byte identical (1,126 turns, 12 beats,
     victory).
   - Planted marks (seeds 0-199): all 8,787 marks byte-for-byte identical
-    (0 moved, 0 added).
-  - Rest views: all 67 of 67 pixel-exact (0 moved).
-  - tests/journey.json: 4,268 -> 4,315 commands (+47 from reworked Act II
-    and Act III middle observation steps). befriend 42 still wins The
-    Chord Held at level 13, 63 befriended, 0 defeats, 6 lessons.
-
-Matrix movements (--matrix 42 7 1234 and --matrix --heed 42 7 1234):
-All 36 runs finish at 12 beats. All 30 deliberate profile rows keep their
-exact endings. Both matrices reach all five endings.
-
-Ordinary (--matrix 42 7 1234), middle-step turns/chose increases unless
-noted:
-  befriend 42      turns 4267->4314 (+47), chose 121->145 (+24)
-  befriend 7       turns 4031->4074 (+43), chose 111->132 (+21)
-  befriend 1234    turns 4183->4231 (+48), chose 113->134 (+21)
-  fight 42         turns 4221->4257 (+36), chose  94->115 (+21)
-  fight 7          turns 3969->3999 (+30), chose  84->102 (+18)
-  fight 1234       turns 3955->3987 (+32), chose  86->104 (+18)
-  opportunist 42   turns 4576->4631 (+55), chose 145->170 (+25)
-  opportunist 7    turns 4450->4499 (+49), chose 139->161 (+22)
-  opportunist 1234 turns 4330->4395 (+65), chose 150->173 (+23)
-  quiet 42         turns 4249->4313 (+64), chose 151->175 (+24)
-  quiet 7          turns 4144->4195 (+51), chose 144->166 (+22)
-  quiet 1234       turns 4284->4347 (+63), chose 148->172 (+24)
-  idler 42         turns 4193->4245 (+52), chose 155->176 (+21),
-                   lowest 36->32, worn 0->1, lessons 9->8 (thread-tie timing)
-  idler 7          turns 4276->4326 (+50), chose 144->164 (+20)
-  idler 1234       turns 4315->4377 (+62), chose 152->172 (+20)
-  random 42        turns 4325->3860, lvl 12->13, chose 109->120,
-                   friend 13->14, fight 45->50, falls 1->3, worn 5->6,
-                   lessons 2->3; ending unchanged (The Struck Bell)
-  random 7         turns 4194->4178, chose 103->116, friend 17->15,
-                   fight 30->32, close 2->0, lowest 15->28, lessons 5->3;
-                   ending The Open Quiet -> The Struck Bell
-  random 1234      turns 4167->4304, chose 117->136, friend 11->8,
-                   fight 42->37, close 5->0, lowest 5->27, lessons 1->2;
-                   ending unchanged (The Struck Bell)
-
-Heeding (--matrix --heed 42 7 1234), middle-step turns/chose increases
-unless noted:
-  befriend 42      turns 4539->4586 (+47), chose 121->145 (+24)
-  befriend 7       turns 4160->4206 (+46), chose 111->132 (+21)
-  befriend 1234    turns 4468->4519 (+51), chose 113->134 (+21)
-  fight 42         turns 4352->4389 (+37), chose  94->115 (+21)
-  fight 7          turns 4069->4099 (+30), chose  84->102 (+18)
-  fight 1234       turns 4321->4353 (+32), chose  86->104 (+18)
-  opportunist 42   turns 5023->5081 (+58), chose 145->170 (+25)
-  opportunist 7    turns 4632->4687 (+55), chose 145->167 (+22)
-  opportunist 1234 turns 4550->4613 (+63), chose 148->171 (+23)
-  quiet 42         turns 4551->4613 (+62), chose 156->179 (+23)
-  quiet 7          turns 4493->4549 (+56), chose 145->168 (+23)
-  quiet 1234       turns 4467->4525 (+58), chose 155->177 (+22)
-  idler 42         turns 4255->4314 (+59), chose 156->178 (+22)
-  idler 7          turns 4375->4432 (+57), chose 148->168 (+20)
-  idler 1234       turns 4388->4447 (+59), chose 150->170 (+20)
-  random 42        turns 3925->4610, lvl 12->13, chose 100->141,
-                   friend 13->16, fight 41->46, close 1->0, lowest 2->27,
-                   worn 5->6, lessons 9->10; ending unchanged (The Struck Bell)
-  random 7         turns 4181->4267, chose 106->117, close 2->3,
-                   worn 4->6, lessons 8->9; ending unchanged (The Struck Bell)
-  random 1234      turns 4313->4173, lvl 13->12, chose 106->110,
-                   friend 13->11, fight 40->39, falls 1->0, close 3->0,
-                   lowest 0->30, lessons 6->5;
-                   ending The Open Quiet -> The Chord Held
-
-Random rows drift as expected from RNG consumption over expanded choice
-lists. Every deliberate row keeps its ending, level, friend, fight, falls,
-and close count; only idler 42 ordinary shifts lowest/worn/lessons by
-thread-tie timing.
+    (0 moved, 0 added). The boards stand on the stair's own tile (16,27) and
+    the way home's own door (13,3), which are no mark ground; no tile of mark
+    ground is lost on any of the five countries' maps that the pilots walk.
+  - tests/journey.json: unchanged, 4,315 commands. The pilot that made it
+    never reads a board, and its decisions, tallies and trace are identical.
+  - Both matrices (--matrix 42 7 1234, and with --heed): byte-for-byte
+    identical to ef6a890. All 36 runs finish at 12 beats. All 30 deliberate
+    profile rows keep their exact endings, levels, tallies and counts. Both
+    matrices reach all five endings. Nothing to itemize.
+  - Rest views: all 67 of 67 pixel-exact (0 moved). A board is not drawn,
+    only read.
+  - No main-path gate asks for two things at once (decision 12): checked as
+    before by crescendo.rs on crossings(), which now holds with the boards.
+  - Nothing seeking earns is read by a gate, price or passage (law 3): the
+    gathered lines and the boards read no condition at all, and the existing
+    no_condition_can_charge_for_seeking and no_passage_or_desk_fare checks
+    pass unchanged.
 
 Checks
 
-Cargo passed 124 tests (0 failed, 0 ignored), including:
-  - crates/strata-core/tests/crescendo.rs: per-local standing variation
-    across all five countries, paired-condition partial field notes (no
-    digits) and combined unlock, Decision 12 check on crossings(), Act III
-    introducing no new Term discriminant, and writing guards.
-  - crates/strata-cli/src/threads.rs: crescendo_rises_or_holds_across_acts
-    asserting non-falling Hooks/100 and Decisions/100 across Acts I, II,
-    and III in both ordinary and heeding routes.
-  - crates/strata-core/tests/graph.rs: Tour hits all 864 nodes, 2,014
-    answers, and all 5 endings (including wild battles across all three
-    hours so every creature :probe node is reached).
-  - crates/strata-core/tests/threads.rs: updated middle-step expectations
-    for letter_due and writing_desk.
+Cargo passed 135 tests (0 failed, 0 ignored), including:
+  - crates/strata-core/tests/settles.rs (new, 8): the gathering only on the
+    stair (page, view JSON and kept-view cache all silent before it, and an
+    old save from before it opens clean); a gathered line reading with any
+    of its threads missing; the gathers well formed; each ending taking up
+    what was tied and leaving out the rest; the two boards standing in all
+    200 seeds, answering nothing, costing a turn only when read; nobody
+    remarking on them anywhere; the causes still holding after every
+    answer; and the Journal's questions all accounted for over all 36 runs.
+  - crates/strata-core/tests/audit.rs (new, 3): nothing told before its
+    road; the shores' own files keeping the silence; no voice claiming to
+    know how it all fits, over every graph file and the story's own sources.
+  - crates/strata-core/tests/graph.rs: text_fits extended to the gathered
+    lines and the taking-up lines; the Tour reaches the stair board's tile
+    and the way home's; every flag is both set and read, unchanged.
+  - crates/strata-cli: seed_42_walkthrough_takes_1126_turns and
+    crescendo_rises_or_holds_across_acts both pass unchanged.
 
-Node passed all 231 tests serially with Chrome under /strata/ (0 failed,
-0 skipped, 0 flakes, 0 retries), including eye.test.js (all 67 rest views
-pixel-exact), fog.test.js, journal.test.js, and site.test.js.
+Node passed 232 tests serially with Chrome under /strata/ (0 failed,
+0 skipped), including:
+  - journal.test.js (new): the threads draw together on the stair, and not a
+    step before — the page shows each line once, with its members under it,
+    at 390px, with no overflow, and shows nothing before the stair in the
+    page, the view or any thread of it.
+  - fog.test.js: the whole journey replayed in order still names no place
+    unvisited and no total before Act III, and now no voice claims to know
+    how it all fits in any act.
+  - eye.test.js: all 67 rest views pixel-exact, as recorded.
+  - site.test.js: the country page and the files for readers and for agents
+    keep the grown list of secrets.
 
-perf/run.py fog-phase8 confirmed shipped_match: true, 1,126 turns, and
-all five endings in both matrices. Wasm grew from 725,900 to 834,125 bytes
-raw (+108,225 B) and from 259,096 to 294,134 bytes gzip (+35,038 B).
-perf/LEDGER.md, perf/run.py, and perf/view.mjs are updated to 4,315
-commands.
+One known race flake was hit and named: tests/depth.test.js
+"battle reactions glance and lean without changing save state, and
+encounters cross far to near" — inspect should animate stage reaction, got 1.
+It samples the stage's animation frames in a 260 ms window and was starved
+while eighteen suites ran under one Chrome. Rerun alone and with the whole
+file: pass (31/31). No change was made to accommodate it.
 
-Reviewed desktop (1440) and phone (390) screenshots of Play, Bestiary,
-Country, and the Journal (scrolled to live Phase 8 threads) in light and
-dark themes. Overflow, console errors, theme persistence, and reduced
-motion checks passed.
+perf/run.py fog-phase9 confirmed shipped_match: true, 1,126 turns, 12 beats,
+victory, and all five endings in both matrices. Wasm grew from 834,125 to
+838,235 bytes raw (+4,110 B) and from 294,134 to 295,489 bytes gzip
+(+1,355 B). perf/LEDGER.md has the row. tests/journey.json still carries
+4,315 commands, so perf/run.py's count stands.
 
-Russell, when you play
+Screenshots were taken at 1440 and 390 in both themes: the three pages
+(SHOTS), the Journal with the gathered lines, and the endings screen with
+its taking-up line. Overflow is nil everywhere, the console is clean, and
+theme persistence and reduced motion hold as before.
 
-Visit a road mark such as root_door in the Grown Country or half_statue in
-Stone Country with only one of its two conditions in hand, then come back
-with both. Does the partial aside feel like a useful field note rather
-than a locked door, and does the middle step between opening and answer
-keep the right pace?
+Read aloud: the gathered lines with their threads, and the endings with their
+taking-up lines. Nothing in this file says what any of them means.
 
-Stop to probe a few repaired later-act creatures — Clathrus Cinnabar,
-Furca Rutile, Ala Selenite, Vesica Borax — at different hours or with
-different companions leading. Do their words match what you see drawn,
-and does the uncanny detail sit comfortably beside an ordinary need?
+Russell, when you play the whole journey
 
-Once you are known in a country, stop twice with two different locals in
-the same place. Do their extra opening lines sound like distinct people?
-
-Open the Journal while crossing between the four roads and the Rim. Do the
-Act II cross-threads feel earned without crowding out Act I's quiet opening?
+  - Take the stair in Act III and, before you go up it, face it and read the
+    board on the door. Then, whether or not you ever stopped for the ochre
+    line in the Grown Country, ask whether the words tell you only what is
+    there — and whether the player who did stop feels the line arrive where
+    it was always going.
+  - When the way home opens, read the board on its door before you step
+    through, and then watch the pier on the other side. The name in the salt
+    has been out since the crossing; the board never says so, and the
+    Journal never picks it up. Did it feel earned, or remarked on?
+  - Reach the stair with a few questions in the Journal. Do the gathered
+    lines feel like the shape settling — one line, and the pieces under it —
+    rather than the game explaining itself? Check that the page still holds
+    together where a gather has only one of its threads, and that a line
+    never names a place or says what to do.
+  - Finish, and read the endings screen. The last line before the counts is
+    the ending taking up what you tied. Does it take up kindly? Does it
+    leave the rest out kindly too?
+  - Somewhere on the roads, if the beetle owes you the chance, take the
+    favour instead of the pebbles, and see whether the errand still feels
+    like the beetle's own, with nobody saying who it means.

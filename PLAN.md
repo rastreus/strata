@@ -1,7 +1,8 @@
 # The unknown, in phases
 
-How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 8 are
-built. The rest is design only. Each phase is one job, leaves the game whole, and can ship alone.
+How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 9 are
+built, and the fog-of-war plan is complete. What remains for the arc is not a phase: the
+three fresh players below. Each phase is one job, leaves the game whole, and can ship alone.
 Russell's decisions are at the end, and each phase names the ones it waits for. He took all
 sixteen as recommended on 2026-12-24.
 
@@ -421,12 +422,59 @@ says that things belong together and not what they mean.
 
 **Protects most:** the spoiler law, public secrecy, old saves.
 
+**Built 2026-12-24.** The shape settles, on the stair, for everyone.
+
+- **The gathering (decision 13).** Six `@gather` lines in `threads.graph` draw twenty-one of the
+  fifty-three threads together under a line of their own, and only when the player is in
+  Act III: held up from underneath (floor, giant, hill_turn, two_mittens, kettle_stone);
+  growing from the other side (roots, draught, fruit); a light that turns up elsewhere
+  (star, warm_loaf, shy_lights, plain_wing); what is not heard is not lost (bell,
+  echo_first, owl_quiet, wind_word); written for somebody (name, letter, credit); an hour
+  ending up somewhere else (clock, afternoon). The lines say what belongs together and
+  stop there. The Journal draws each group under its line at the first of its threads to
+  be met, and any of them may be missing from it. No save before the stair shows a
+  gathered line in the page, the view, the state layer, or the kept view's cache: the
+  page recomputes when the act turns. `seventh` and `stray_name` are gathered by nobody.
+- **The endings take up (decision 14 kept).** Each ending has one more line, its own
+  voice, shown on the endings screen when the run tied a thread and never otherwise:
+  what was found came home, and nothing is summed, and the threads that went by are
+  simply not mentioned. With nothing tied, the screen says only what it always said.
+- **The scenes come round again.** Two boards stand where their causes still hold:
+  on the stair, an ochre line that has measured everything between the wood and the
+  stair and is not done; on the way home, a word walking letter by letter, a smaller
+  print beside every footprint. Their causes are given on the spot by `seventh` and by
+  `stray_name` with the shore errand it opens, both always planted, and neither scene is
+  part of any thread. Nobody remarks on them: no thread takes them up, no gathered line
+  mentions them, no ending counts them, and a board answers nothing — one line, no
+  choices, re-readable, costing only the turn it takes to stop and read. They stand in
+  every seed; they cost the pinned walk nothing; not one of the 67 rest views moves,
+  because a board is not drawn, only read. The boards stand on the stair's own tile and
+  the way home's own door, which are no mark ground, so not one planted mark moved.
+- **The last audit.** `crates/strata-core/tests/audit.rs` reads every line the game can
+  say, act by act: nothing is told on a road before that road has earned it, and one
+  more thing is listened for — any voice that claims to know how it all fits. It found
+  one: the beetle who pays a debt in favours, in the Grown Country, said who it has
+  always meant. It now leaves who it means unsaid, as Mola Strata's own later words
+  confirm it always has. The journey is still read in order by `tests/fog.test.js`,
+  which now also listens for the claiming voice in every act; the public word list in
+  `tests/site.test.js` grows by gather, ochre, small print and callback.
+- **The Journal's questions are all accounted for.** Over all 36 whole runs of the
+  battery, everything opened is on the page still — loose, tied or gone by, with the
+  finding kept where it was earned — and nothing on the page or in the state layer
+  sums them.
+
+The seed-42 walkthrough (1,126 turns, 12 beats, victory), all 8,787 planted marks across
+seeds 0 through 199, the pilot trace behind `tests/journey.json`, and both matrices match
+`ef6a890` byte for byte. All 67 rest views are pixel-exact. Nothing to itemize.
+
+**Russell plays here.** The playtest below is the arc's remaining acceptance step, and
+it is Russell's to convene.
+
 ### After phase 9: three fresh players
 
 This is how the whole arc is accepted. It is not a phase, and nothing is built for it. Three people
 who have never played, and have not read this file, each play alone from the boat to an ending, in
 as many sittings as they like. Nobody helps. Nobody tells them there is anything to notice. Then ask:
-
 1. Did you enjoy it? Did you ever feel you were missing a reference?
 2. What was that creature doing, and how did you work it out? Ask about one that stands in every
    seed, since each player is dealt their own.
