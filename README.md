@@ -25,7 +25,10 @@ say that the crossing leads somewhere, never where, or how it can turn out.
 
 Open [Strata](index.html) over HTTP. Use the arrow keys or WASD to turn,
 walk and back up. Enter confirms, Esc goes back, M opens the menu and B
-opens the Bestiary. Saves live in the browser on the same origin.
+opens the Bestiary. In the book, Left and Right turn sections, Up and
+Down choose entries, and Enter reads on or opens the actions. Save,
+Sound, Still, Controller and Full Screen are in Settings, one turn left
+from the Journal. Saves live in the browser on the same origin.
 
 For a local preview, run `python3 -m http.server 8000 --directory ..` from
 a checkout named `strata`, then open `localhost:8000/strata/`. GitHub Pages
@@ -132,10 +135,10 @@ The set is eighty: the game's cast of sixty-four (`ALL_SPECIES`), then sixteen t
 
 - There are two, made of the same index, card and data (`dex.js`, `pieces.js`), so a change to either file reaches both. `tests/bestiary.test.js` compares their cards.
 - `bestiary/bestiary.js` is the page: the card beside the index or in a sheet, an address for each piece (`bestiary/#cetus-marl`), and the viewer behind the card's picture (whole-pixel zoom, pan, swipe, notes, the board and kin). `tests/bestiary-page.test.js` works it by mouse, keyboard and finger.
-- `web/strata-dex.js` puts the index and cards in a page over the game's screen, inside the frame. The rest of this list is about that one.
+- `web/strata-dex.js` sets eight index entries at a time, the cards and the chart on the book’s paper. The rest of this list is about that one.
 - Its chart, and what each card says of who strikes whom, come from the matrix in `crates/strata-core/src/distinctive.rs`, by way of `node pieces.mjs`. Change it there and nowhere else.
 - It only reads the game's view. Opening, looking, and closing must never send a game command: `tests/bestiary.test.js` compares the whole save before and after, over every scene.
-- The engine still has a Bestiary page of its own in the menu, since old traces step through it. The page shows it as the count and a button to it.
+- The engine still has a Bestiary page of its own in the menu, since old traces step through it. Tab 2 opens the same book section. The browser turns the book locally and sends actions through the seam. See `tests/parity.test.js`.
 
 ### Change what is heard
 

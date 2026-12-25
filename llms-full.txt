@@ -26,7 +26,7 @@ Eighty pieces, numbered, each with its picture and name. A filter, “Name or nu
 
 ## Game
 
-Strata is a 1-bit Rust/WASM RPG set across a low shore and the four countries behind it, starring 64 of the Bestiary’s 80 creatures. It spans 12 maps (two for the island on the way, ten on the mainland) and follows the beats of a Hero’s Journey. The crossing has a destination. These notes do not say what it is, or what comes of reaching it.
+Strata is a 1-bit Blood/WASM RPG set across a low shore and the four countries behind it, starring 64 of the Bestiary’s 80 creatures. It spans 12 maps (two for the island on the way, ten on the mainland) and follows the beats of a Hero’s Journey. The crossing has a destination. These notes do not say what it is, or what comes of reaching it.
 
 A new run opens on Portitor Lignite's boat with ten lines introducing the country, its inhabitants (“You do not catch anybody here. You meet them.”), and the one objective, which is to cross the country. The ferryman names the place you are bound for, and cannot tell you what it is. The Doorstep teaches one concept at a time by doing — move, meet, befriend or challenge, feel a distinctive, spend a lesson at a gate, and open the journal — before the boat lands on the mainland mid-sentence on the wedding day. Players who have finished a journey may go straight across. From landing on, steps walked advance a world clock (`Day N · Morning/Noon/Evening`): locals keep routines, speak in conflicting shorthand with no glossary, pass slightly wrong gossip from other countries, and hold missable events (the Day 1 Noon wedding, Stone Country market days, the Grown Country Standing-Still contest, and a bridge built plank by plank across homecomings).
 
@@ -40,13 +40,15 @@ In full, beyond what the page says: The country is seen in first person. With th
 
 The six main outdoor maps span 34×30 to 46×32 tiles; the Doorstep island and its pier are 22×19 and 12×11. From Tide Village, cross the tidal cut to the forest and stone roads, take the south pier to the Deep or climb west to the Sky. Each road ends at a gate, two posts and a beam, with the next country beyond it. The four interiors stay small.
 
-Controls, all of them drawn on the picture as a command strip along its foot: Continue, Begin, Controller, and Full Screen on the title (Up and Down to choose), answers in the dialogue box, the menu's tabs (Party, Bag — “Nothing yet.” while empty — Bestiary, Journal — the Journal holds a map of the places and roads this journey has been to, of the world’s twelve, the act and, once ashore, the day and hour, a rail of the beats so far, and further entries as the journey earns them) with Save, Sound/Muted, Controller (with Reset in its settings), Full Screen (Small Screen, once there), and Close; Speak, Fight, Act, Befriend, Skill, Item, Swap, and Flee in battle; Wander and Begin after victory. The game has no buttons on the page itself. “Saved.” and the like appear in the corner of the picture. On-screen buttons: a D-pad, A, B, Select, and Start.
+The title offers Continue when there is a save, Begin, Controller and Full Screen. In conversation, Left and Right turn pages. Up and Down choose an answer. The battle log turns before the actions at the foot come into play. Speak, Fight, Act, Befriend, Skill, Item, Swap and Flee appear as available. Further choices stay at the foot. Wander and Begin come after victory.
+
+M opens the Journal. Left and Right turn the sections of the book. Up and Down turn entries. A or Enter reads on or brings up the actions. B on the deck or Esc steps back. The Journal maps the places and roads already walked and gives the act, the beats so far and, once ashore, the day and hour. Then Party, Bag (“Nothing yet.” while empty), Bestiary and Settings. Settings holds Save, Sound, Still, Controller and Full Screen (Small Screen once there). Still respects the system’s reduced motion preference. “Saved.” appears in the corner of the picture.
 
 The game keeps one 1-bit HUD language: place name, four small stones (shown once the journey has a use for them; hollow at first, then solid terracotta one by one), and 7×7 pixel sigils for the five distinctives across the map, battle, dialogue, party cards, and Bestiary. Party cards include hairline HP and Bond bars and five lesson pips.
 
 #### Sound
 
-Every sound is synthesised in the browser as it is wanted; there are no audio files. Nothing is heard until the player first touches the game or presses a key in it. The menu says “Sound” or “Muted”. Muted stops all of it and is remembered in this browser, apart from the save.
+Every sound is synthesised in the browser as it is wanted; there are no audio files. Nothing is heard until the player first touches the game or presses a key in it. Turning Sound off in Settings hushes all of it. The browser remembers this apart from the save.
 
 The accompaniment is made of a few tones over a slow tide. They begin flat, each by a different amount, and are heard rarely and unevenly. The journey draws them true one by one, and as it does the phrases grow longer, closer, and even. Silence is written in: some phrases are held and not played, the tide goes right out for about a quarter of every 53 seconds, and nothing begins while a choice is open. With reduced motion set, there are fewer notes and longer rests.
 
@@ -57,7 +59,7 @@ Each distinctive has a signature, heard when a creature is met, in battle, and w
 All eighty pieces turn all the way round. On the title, Left and Right turn Mola. Use Turn left and Turn right on a Bestiary card. Press the picture on the Bestiary page to look closer, or tap either half in the game’s Bestiary to turn. Met in the wild, one has its back to you and turns to face you. Under reduced motion they turn only by hand. These are visual changes only.
 
 
-The Bestiary’s index and cards, as a page over the game’s screen, inside the frame. It opens at any time, over any scene. The game waits, and closing it goes on from exactly the same place. “Seen 1/64 · Befriended 0/64” counts this journey, and a mark beside a number shows who has been met. Filter: “Name or number”, or “Nothing found.” Each card is the one on the Bestiary page, with Befriended, Seen, or Not yet seen beside its number (Only in the Bestiary for 065 to 080, which the game does not have), and “All 80” to go back to the list. In a battle or a conversation it opens at the card of the creature there. The menu’s Bestiary page has the same count and “Open the Bestiary”.
+The Bestiary’s index and cards are a section of the book, eight entries to a page. It opens at any time, over any scene. The game waits, and closing it goes on from exactly the same place. “Seen 1/64 · Befriended 0/64” counts this journey, and a mark beside a number shows who has been met. Filter: “Name or number”, or “Nothing found.” Each card is the one on the Bestiary page, with Befriended, Seen, or Not yet seen beside its number (Only in the Bestiary for 065 to 080, which the game does not have), and “All 80” to go back to the list. In a battle or a conversation it opens at the card of the creature there. Read on for the facts and the chart.
 
 “Distinctives” in its bar, or a creature’s own distinctive on its card, opens the chart of the five and what they do to each other. “Each row strikes each column.” A creature’s card draws its Strikes hard and Struck hard from the same chart. In the game’s Bestiary, a creature in the party or Sanctuary adds a “Yours” row with its level, stats (and gains over base), and lessons taken.
 
@@ -85,7 +87,7 @@ Layout: Auto, PlayStation 5 DualSense, Xbox controller, Nintendo Switch Pro Cont
 
 Touch controls: Auto, On, Off. Auto shows the on-screen buttons on touch devices only.
 
-Choose an action, then press a button. (The left stick always does the same as the four directions, which also move the choice in menus and conversations.)
+Turn from layout to touch controls, then four pages of four bindings. Choose an action, then press a button. (The left stick always does the same as the four directions, which also move the choice in menus and conversations.)
 
 | | Action | PlayStation 5 DualSense | Xbox controller | Nintendo Switch Pro Controller |
 |---|---|---|---|---|

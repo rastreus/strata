@@ -557,8 +557,9 @@ at the title.
   themselves ride on their own layer above the picture, rasterised at the
   resolution the screen actually shows: the picture keeps its 480×320 grain,
   the glyphs do not inherit it. They are the only copy anyone sees, so on a
-  phone they are set larger, up to 1.4 times, to come out near 13px. A box grows
-  upward from its foot before a word is lost. In a crossing the leaving frame's words
+  phone they are set larger, up to 1.4 times, to come out near 13px.
+  A conversation has four rows, including its answers. The battle log has three. Turn the page before a word would be lost. The speaker or the battle
+  stands in sight above the same edge on every page. In a crossing the leaving frame's words
   dissolve with its picture, and the incoming words fade in on the same clock.
 - **Layered crossings.** Moving across houses, regions, and shrines dissolves
   the outgoing frame from the far wall toward the near edge, never delaying a step or entering the
@@ -571,16 +572,16 @@ at the title.
   button. Full Screen and Controller are chips too, on the title and in the menu,
   and what the page has to say ("Saved.") is a small plate in the picture's
   corner, gone in three seconds unless something is wrong. A conversation's choices are
-  drawn in its box, around the cursor the conversation already keeps. The
-  menu's pages (party, bag, journal) cover the picture down to the strip, and
-  their actions are taken on it: what this page can do, then the pages, then what
-  the game does for itself. A page longer than the screen scrolls under Up and
-  Down once the strip has no further row. The cursor belongs to
-  its screen: leave, and it starts again where that screen begins, so no menu opens on
-  a meal and no battle on Flee. A chip answers a click of the main button, and
-  never a finger on its way to scroll. The seed is not an
-  input: it is received, one quiet line among the endings screen's
-  statistics, in the faintest ink the game has.
+  drawn in its box. Up and Down choose, Left and Right turn the page. An answer
+  belongs to one page, even when it takes two lines. Read to the end of the
+  battle log before choosing what to do. A further choice stays in the strip.
+- **The book.** Open at the Journal. Left and Right turn to Party, Bag and
+  Bestiary in the same order as the crank. Settings is at the back on the web.
+  Up and Down turn entries. A reads on or brings up the actions at the foot,
+  B steps back. No page scrolls. The canvas carries the paper, tabs and foot.
+  The map, entries and controls are set on that paper at screen resolution.
+  Reading costs no turns. Old saves can still open in the game's own menu.
+  A chip answers a click of the main button.
 - **The country is inhabited.** She walks the way she faces, and backs away without
   turning round. Left and Right turn her a quarter, and a letter in the bar says which way
   that is. What she speaks to she looks at, and the horizon rises so that it stands clear of
@@ -593,7 +594,10 @@ at the title.
 - **Title to ending.** Every ending stands Mola Strata (turning on the strip
   already fetched at the title) and the Strata Roundel clear of card boxes on a
   projected sanctuary plinth above a calm Bayer tide, holding one curated still
-  frame under reduced motion.
+  frame under reduced motion. The title has the name above the portrait and a
+  single row of journeys below it. The last words sit beneath the picture and
+  turn a page at a time. The seed comes as one quiet line among
+  the statistics, in the faintest ink the game has.
 
 ## Motion & Breath
 
@@ -672,13 +676,14 @@ How it is kept, in `web/strata-score.js`:
 
 ## Controls
 
-- **Controller settings** — in Strata, behind the Controller chip. They are a page over the
-  picture until closed: the connection in a sentence, four layouts as ink-filled choices,
-  the controller's drawing, and a hairline-ruled list of the sixteen actions. The drawings
+- **Controller settings** — in Strata, behind the Controller chip. They have six pages in the
+  book. Left and Right turn from the connection and four layouts to touch controls,
+  then four bindings to a page beside the drawing. Up and Down move the cursor.
+  Choose an action and press its new button. The drawings
   (`web/pad-dualsense.svg`, `pad-xbox.svg`, `pad-switch-pro.svg`) are 160×120, pure
   black on white, Bayer-shaded, and original: true to each controller's arrangement, with
   no logo or wordmark; the maker's own button is left blank. They invert via `--plate-filter`
-  and sit at whole device pixels (`--pad-step`). Each mapped button carries its action's
+  and fit the space beside the bindings. Each mapped button carries its action’s
   number from the list in terracotta pixel numerals; the chosen action's button, and any
   button held down, takes a ring. The numbers are drawn over the art, never in the file.
 - **On-screen buttons** — in Strata, a D-pad, A and B, Select and Start, laid out as on a
@@ -755,10 +760,10 @@ What they share:
   in the index is not diminished: the card gives the piece its size, a small corner expand glyph
   marks the picture as interactive (visible on hover, focus, and touch), and pressing the picture
   gives it the whole screen (the lightbox).
-- **The Bestiary (in Strata)** — in Strata, the same index and cards as a page over the one
-  screen, at any time: the game waits under it, unchanged, and the buttons below still work it.
-  Four across on a phone, eight on a desk. Where the screen is wide enough a card
-  sets its picture beside its facts. A small square after a number says how the player stands with a creature:
+- **The Bestiary (in Strata)** — one section of the book, also at hand with B at
+  any time. The journey waits unchanged. A layer of eight at a time, four across.
+  Up and Down choose a creature. A opens the plate, then turns from the field
+  note to its facts and on to the chart. A finger can turn the pages directly. A small square after a number says how the player stands with a creature:
   hollow in ink for seen, solid terracotta for befriended. The card says it in words, in
   terracotta only when befriended. Over a battle or a conversation it opens at the card of
   the creature there. All eighty can be read from the start, as they can on the Bestiary
