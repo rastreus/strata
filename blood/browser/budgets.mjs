@@ -5,13 +5,16 @@
 //   node blood/browser/budgets.mjs [OUT_JSON] [--no-rebuild] [--wasm FILE]
 //                                  [--blood-dir DIR] [--root DIR]
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { chmodSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { promisify } from "node:util";
 
 const require = createRequire(import.meta.url);
+const run = promisify(execFile);
+process.env.PATH = `${process.env.HOME}/.blood/bin:${process.env.PATH}:${process.env.HOME}/.cargo/bin`; // as the shell scripts have it
 const ROOT = resolve(new URL("../..", import.meta.url).pathname);
 
 const args = process.argv.slice(2);
@@ -222,7 +225,6 @@ function buildProbeWasm(workDir) {
   const outWasm = join(workDir, "probe.wasm");
   const env = {
     ...process.env,
-    PATH: `${process.env.HOME}/.blood/bin:${process.env.PATH}:${process.env.HOME}/.cargo/bin`,
     WEB_LD: findWasmLd(),
     WEB_ABI: abiO,
     BLOOD_WASM_LD: linkSh,
@@ -357,20 +359,42 @@ function measureShippedRuntime(wasmBytes, stackTop) {
   };
 }
 
-function measureWrappedHeap(probeBytes) {
-  const ex = new WebAssembly.Instance(new WebAssembly.Module(probeBytes)).exports;
-  ex.game_init(42, 0);
+// The 36 runs of the matrices, as strata-cli plays them. One journey says nothing of a later game
+// that is longer, which is how phase 27's writer came to double itself unseen.
+async function matrixRuns(workDir) {
+  execFileSync("cargo", ["build", "--locked", "--release", "-q", "-p", "strata-cli"], { cwd: ROOT, stdio: "pipe" });
+  const jobs = [];
+  for (const seed of [42, 7, 1234]) for (const profile of ["befriend", "fight", "opportunist", "quiet", "idler", "random"]) {
+    for (const heed of [[], ["--heed"]]) jobs.push({ seed, name: [profile, seed, ...heed].join(" "), args: ["--run", profile, "--seed", String(seed), ...heed] });
+  }
+  return Promise.all(jobs.map(async ({ seed, name, args }, i) => {
+    const file = join(workDir, `run-${i}.json`);
+    await run(join(ROOT, "target/release/strata-cli"), [...args, "--trace", file], { maxBuffer: 1 << 26 });
+    return { seed, name, trace: JSON.parse(readFileSync(file, "utf8")) };
+  }));
+}
+
+function measureWrappedHeap(probe, { seed, trace }) {
+  const ex = new WebAssembly.Instance(probe).exports;
+  // Where the game is comes first in the view, and reading all of it 160,000 times takes minutes.
+  const where = () => {
+    const head = Buffer.from(ex.memory.buffer, ex.game_view_ptr(), Math.min(ex.game_view_len(), 256)).toString();
+    const [, mode, map] = /^\{"mode":"(\w+)","turn":\d+,"seed":\d+,"map":\{"id":"(\w+)"/.exec(head);
+    return { mode, map };
+  };
+  ex.game_init(seed, 0);
   const initLive = ex.heap_live();
   const initPeak = ex.heap_peak();
   let maxLive = initLive;
+  let longestView = 0;
 
   const roadAsks = [];
   const roadBytes = [];
   let anyStepMaxAsks = 0;
   let anyStepMaxBytes = 0;
 
-  for (const cmd of journey) {
-    const prevView = JSON.parse(Buffer.from(ex.memory.buffer, ex.game_view_ptr(), ex.game_view_len()).toString());
+  let was = where();
+  for (const cmd of trace) {
     const raw = Buffer.from(JSON.stringify(cmd));
     const p = ex.wasm_alloc(raw.length);
     new Uint8Array(ex.memory.buffer, p, raw.length).set(raw);
@@ -379,26 +403,30 @@ function measureWrappedHeap(probeBytes) {
     if (rc !== 0) throw new Error(`probe game_step failed: ${rc}`);
     const a = ex.heap_asks();
     const b = ex.heap_bytes();
-    const l = ex.heap_live();
+    maxLive = Math.max(maxLive, ex.heap_live());
+    longestView = Math.max(longestView, ex.game_view_len());
     ex.wasm_dealloc(p, raw.length);
-    const nextView = JSON.parse(Buffer.from(ex.memory.buffer, ex.game_view_ptr(), ex.game_view_len()).toString());
-    if (l > maxLive) maxLive = l;
-    const isMove = cmd && typeof cmd === "object" && "Move" in cmd;
-    if (isMove) {
-      if (a > anyStepMaxAsks) anyStepMaxAsks = a;
-      if (b > anyStepMaxBytes) anyStepMaxBytes = b;
-      if (prevView.mode === "overworld" && nextView.mode === "overworld" && prevView.map.id === nextView.map.id) {
+    const now = where();
+    if (cmd && typeof cmd === "object" && "Move" in cmd) {
+      anyStepMaxAsks = Math.max(anyStepMaxAsks, a);
+      anyStepMaxBytes = Math.max(anyStepMaxBytes, b);
+      if (was.mode === "overworld" && now.mode === "overworld" && was.map === now.map) {
         roadAsks.push(a);
         roadBytes.push(b);
       }
     }
+    was = now;
   }
-
+  const peak = ex.heap_peak();
+  ex.game_save_prepare();
   return {
     init_live: initLive,
     init_peak: initPeak,
     journey_live_max: maxLive,
-    core_heap_peak: ex.heap_peak(),
+    // The browser saves as it goes, and keeps that text too. No budget counts it, here or on the console.
+    live_with_a_save: ex.heap_live(),
+    longest_view: longestView,
+    core_heap_peak: peak,
     road_steps: roadAsks.length,
     step_asks: spread(roadAsks),
     step_bytes: spread(roadBytes),
@@ -408,16 +436,35 @@ function measureWrappedHeap(probeBytes) {
   };
 }
 
+function measureHeap(probeBytes, runs) {
+  const probe = new WebAssembly.Module(probeBytes);
+  const recorded = measureWrappedHeap(probe, { seed: 42, trace: journey });
+  const every = runs.map(r => ({ name: r.name, ...measureWrappedHeap(probe, r) }));
+  const most = pick => every.reduce((top, r) => (pick(r) > top.is ? { is: pick(r), in: r.name } : top), { is: 0, in: "" });
+  return {
+    ...recorded,
+    runs: {
+      games: every.length,
+      road_steps: every.reduce((n, r) => n + r.road_steps, 0),
+      journey_live_max: most(r => r.journey_live_max),
+      live_with_a_save: most(r => r.live_with_a_save),
+      longest_view: most(r => r.longest_view),
+      core_heap_peak: most(r => r.core_heap_peak),
+      step_asks: most(r => r.step_asks.most),
+      step_bytes: most(r => r.step_bytes.most),
+    },
+  };
+}
+
 function measurePictureMemory(wasmBytes) {
-  const loadMod = (file, patch, need) => {
-    let src = readFileSync(join(siteRoot, file), "utf8");
-    if (patch) src = src.replace(patch[0], patch[1]);
+  const loadMod = (file, need) => {
+    const src = readFileSync(join(siteRoot, file), "utf8");
     const m = { exports: {} };
     new Function("module", "require", src)(m, () => need);
     return m.exports;
   };
   const Lens = loadMod("web/strata-lens.js");
-  const Country = loadMod("web/strata-country.js", ["around: around,", "around: around, _caches: () => ({ plots, skins, cuts }),"], Lens);
+  const Country = loadMod("web/strata-country.js", Lens);
   const ex = new WebAssembly.Instance(new WebAssembly.Module(wasmBytes)).exports;
   const told = k => Buffer.from(ex.memory.buffer, ex[`game_${k}_ptr`](), ex[`game_${k}_len`]()).toString();
   ex.game_init(42, 0);
@@ -431,47 +478,36 @@ function measurePictureMemory(wasmBytes) {
     const v = JSON.parse(told("view"));
     if (v.mode === "overworld" && !maps.has(v.map.id)) maps.set(v.map.id, v);
   }
-  const v = maps.get("grown");
-  const w = Country.survey(v.map, v.abilities);
-  const eye = Lens.eyeAt(v.player_x, v.player_y, 0);
-  Country.look({ map: v.map, abilities: v.abilities, eye, time: 1.7, extras: [], busy: new Set(), barred: [] });
-  const used = new Set();
-  for (const list of w.stands) if (list) for (const s of list) if (s.name) used.add(s.name);
-  for (const name of used) for (let side = 0; side < 16; side++) Country.cutOf(name, side);
-  const caches = Country._caches();
-  // --root can also point at the phase 26 shell, which used an object.
-  const cuts = caches.cuts instanceof Map ? [...caches.cuts.values()] : Object.values(caches.cuts);
-  assert.equal(cuts.length, used.size * 16, "the full grown survey must fit at once");
-  // Count the backing stores actually retained, including row indices.
-  // The expanded planes exposed to the art cutters are transient.
-  function retainedBytes(obj) {
-    return Object.values(obj).reduce((sum, field) =>
-      sum + (ArrayBuffer.isView(field) ? field.buffer.byteLength : 0), 0);
-  }
-  let cutBytes = 0, skinBytes = 0, plotBytes = 0;
-  for (const c of cuts) for (const mip of c) cutBytes += retainedBytes(mip);
-  for (const s of Object.values(caches.skins)) for (const mip of s) skinBytes += mip.byteLength;
-  for (const g of Object.values(caches.plots)) for (const mip of g) plotBytes += mip.byteLength;
-  const npcs = new Set(v.map.entities.filter(e => e.kind === "npc" && e.svg_file).map(e => e.svg_file));
-  // As in phase 26 charge every NPC all 48 full-size views. Draw one
-  // first so any lazily retained planes are included in its footprint.
+  // The backing stores retained, with every row offset. What the art cutters are given is not kept.
+  const retainedBytes = obj => Object.values(obj).reduce((sum, field) => sum + (ArrayBuffer.isView(field) ? field.buffer.byteLength : 0), 0);
+  // As in phase 26, a person is charged all 48 views at full size. One is drawn first, in case that keeps more.
   const sample = Country.cutOut(new Uint8Array(128 * 128 * 4), 128);
-  assert.ok(Country.figure(eye, sample, eye.x + eye.fx * 2, eye.y + eye.fy * 2, 0,
-    [0, 0], new Uint32Array(4 * Lens.WIDE * Lens.HIGH), 2 * Lens.WIDE, { ink: 1, paper: 2 }));
-  const viewBytes128 = retainedBytes(sample);
-  assert.ok(viewBytes128 > 0 && cutBytes > 0);
-  const viewsBytes = npcs.size * 48 * viewBytes128;
-  return {
-    map: "grown",
-    models: used.size,
-    cut_bytes: cutBytes,
-    skin_bytes: skinBytes,
-    plot_bytes: plotBytes,
-    npcs: npcs.size,
-    view_bytes_128: viewBytes128,
-    views_bytes_all48: viewsBytes,
-    total_bytes: cutBytes + skinBytes + plotBytes + viewsBytes,
+  const survey = v => {
+    const w = Country.survey(v.map, v.abilities), eye = Lens.eyeAt(v.player_x, v.player_y, 0);
+    Country.look({ map: v.map, abilities: v.abilities, eye, time: 1.7, extras: [], busy: new Set(), barred: [] });
+    Country.figure(eye, sample, eye.x + eye.fx * 2, eye.y + eye.fy * 2, 0, [0, 0],
+      new Uint32Array(4 * Lens.WIDE * Lens.HIGH), 2 * Lens.WIDE, { ink: 1, paper: 2 });
+    const used = new Set();
+    for (const list of w.stands) if (list) for (const s of list) if (s.name) used.add(s.name);
+    for (const name of used) for (let side = 0; side < 16; side++) Country.cutOf(name, side);
+    const { cuts, skins, plots } = Country.held();
+    const sum = levels => levels.flat().reduce((n, level) => n + (ArrayBuffer.isView(level) ? level.byteLength : retainedBytes(level)), 0);
+    const npcs = new Set(v.map.entities.filter(e => e.kind === "npc" && e.svg_file).map(e => e.svg_file));
+    const one = {
+      map: v.map.id, models: used.size, cuts: cuts.length,
+      cut_bytes: sum(cuts), skin_bytes: sum(Object.values(skins)), plot_bytes: sum(Object.values(plots)), npcs: npcs.size,
+      view_bytes_128: retainedBytes(sample), views_bytes_all48: npcs.size * 48 * retainedBytes(sample),
+    };
+    one.total_bytes = one.cut_bytes + one.skin_bytes + one.plot_bytes + one.views_bytes_all48;
+    assert.ok(one.view_bytes_128 > 0 && one.cut_bytes > 0);
+    return one;
   };
+  const grown = survey(maps.get("grown"));
+  assert.equal(grown.cuts, grown.models * 16, "the full grown survey must fit at once");
+  // Then every country one after another, looked at from every side: what a long game could come to keep.
+  assert.equal(maps.size, 12);
+  const crossed = [...maps.values()].map(survey).reduce((a, b) => (b.total_bytes > a.total_bytes ? b : a));
+  return { ...grown, crossed };
 }
 
 async function measureFrameMs() {
@@ -551,7 +587,7 @@ async function main() {
   const probeDir = mkdtempSync(join(tmpdir(), "strata-wasm-probe-"));
   let heap;
   try {
-    heap = measureWrappedHeap(buildProbeWasm(probeDir));
+    heap = measureHeap(buildProbeWasm(probeDir), await matrixRuns(probeDir));
   } finally {
     rmSync(probeDir, { recursive: true, force: true });
   }
@@ -559,23 +595,31 @@ async function main() {
   const pictures = measurePictureMemory(shippedBytes);
   const frame = await measureFrameMs();
 
-  const coreMeasured = Math.max(heap.core_heap_peak, rt.core_linear_bytes);
+  const coreMeasured = Math.max(heap.core_heap_peak, heap.runs.core_heap_peak.is, rt.core_linear_bytes);
+  // The recorded journey is where phase 26 measured. The law is held to the most of any game.
+  const worst = {
+    journey: Math.max(heap.journey_live_max, heap.runs.journey_live_max.is),
+    asks: Math.max(heap.step_asks.most, heap.runs.step_asks.is),
+    bytes: Math.max(heap.step_bytes.most, heap.runs.step_bytes.is),
+    pictures: Math.max(pictures.total_bytes, pictures.crossed.total_bytes),
+  };
   const verdicts = [
     { key: "frame_ms", what: "The country, in a moving frame", is: frame.most, budget: B.frame_ms, unit: "ms", met: frame.most <= B.frame_ms },
     { key: "turn_ms", what: "A turn (steady-state worst of 4,315)", is: rt.turn_ms.most, budget: B.turn_ms, unit: "ms", met: rt.turn_ms.most <= B.turn_ms },
     { key: "stack", what: "Stack, the core at its deepest", is: rt.stack.deepest, budget: B.stack, unit: "B", met: rt.stack.deepest <= B.stack },
     { key: "one_stack", what: "Stack, any one function", is: stat.one_stack, budget: B.one_stack, unit: "B", met: stat.one_stack <= B.one_stack },
-    { key: "journey", what: "Heap, a journey (max live)", is: heap.journey_live_max, budget: B.journey, unit: "B", met: heap.journey_live_max <= B.journey },
+    { key: "journey", what: "Heap, a journey (max live)", is: worst.journey, budget: B.journey, unit: "B", met: worst.journey <= B.journey },
     { key: "core", what: "Heap, core with world and graph", is: coreMeasured, budget: B.core, unit: "B", met: coreMeasured <= B.core },
-    { key: "pictures", what: "Heap, pictures kept to hand (grown)", is: pictures.total_bytes, budget: B.pictures, unit: "B", met: pictures.total_bytes <= B.pictures },
-    { key: "step_asks", what: "A step along a road, allocations", is: heap.step_asks.most, budget: B.step_asks, unit: "", met: heap.step_asks.most <= B.step_asks },
-    { key: "step_bytes", what: "A step along a road, bytes", is: heap.step_bytes.most, budget: B.step_bytes, unit: "B", met: heap.step_bytes.most <= B.step_bytes },
+    { key: "pictures", what: "Heap, pictures kept to hand", is: worst.pictures, budget: B.pictures, unit: "B", met: worst.pictures <= B.pictures },
+    { key: "step_asks", what: "A step along a road, allocations", is: worst.asks, budget: B.step_asks, unit: "", met: worst.asks <= B.step_asks },
+    { key: "step_bytes", what: "A step along a road, bytes", is: worst.bytes, budget: B.step_bytes, unit: "B", met: worst.bytes <= B.step_bytes },
     { key: "save_ms", what: "Saving", is: rt.save_ms, budget: B.save_ms, unit: "ms", met: rt.save_ms <= B.save_ms },
     { key: "start_ms", what: "Starting", is: rt.start_ms, budget: B.start_ms, unit: "ms", met: rt.start_ms <= B.start_ms },
   ];
 
   const report = {
     platform: "blood-wasm",
+    node: process.version,
     wasm_path: wasmPath,
     rebuilt_matches: rebuiltMatches,
     static: stat,

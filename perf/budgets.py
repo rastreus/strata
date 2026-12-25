@@ -20,11 +20,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Known misses recorded honestly (never weakened in perf/budgets.json or PLAYDATE.md).
-# Any other miss on either platform fails immediately. --strict fails on these too.
+# Known misses recorded honestly (never weakened in perf/budgets.json or PLAYDATE.md), each with
+# the most it has been recorded at. Both are counted and not timed, so they come out the same every
+# run, and one that gets worse fails like any other miss. --strict fails on these too.
 KNOWN_MISSES = {
-    "playdate": {"frame_ms"},
-    "wasm": {"journey"},
+    "playdate": {"frame_ms": 78.73},
+    "wasm": {"journey": 169_744},
 }
 
 LABELS = [
@@ -159,18 +160,23 @@ def collect_wasm(wasm_data: dict, B: dict) -> dict:
     hp = wasm_data["heap"]
     pic = wasm_data["pictures"]
     fr = wasm_data["frame"]
-    core_val = max(int(hp["core_heap_peak"]), int(rt["core_linear_bytes"]))
+    runs = hp["runs"]
+    crossed = pic["crossed"]
+    most = {k: max(int(own), int(runs[k]["is"])) for k, own in (
+        ("journey_live_max", hp["journey_live_max"]), ("core_heap_peak", hp["core_heap_peak"]),
+        ("step_asks", hp["step_asks"]["most"]), ("step_bytes", hp["step_bytes"]["most"]))}
+    core_val = max(most["core_heap_peak"], int(rt["core_linear_bytes"]))
 
     measured = {
         "frame_ms": (float(fr["most"]), f"{fr['median']:.2f} med / {fr['most']:.2f} worst ms ({fr['frames']} frames)"),
         "turn_ms": (float(rt["turn_ms"]["most"]), f"{rt['turn_ms']['median']:.4f} med / {rt['turn_ms']['most']:.4f} worst ms"),
         "stack": (int(rt["stack"]["deepest"]), f"{rt['stack']['deepest']:,} B (load; step {rt['stack']['step_max']:,} B)"),
         "one_stack": (int(st["one_stack"]), f"{st['one_stack']:,} B (fn {st['max_frame_fn']})"),
-        "journey": (int(hp["journey_live_max"]), f"{hp['journey_live_max']:,} B max live"),
-        "core": (core_val, f"{core_val:,} B linear ({hp['core_heap_peak']:,} B heap peak)"),
-        "pictures": (int(pic["total_bytes"]), f"{pic['total_bytes']:,} B (grown, all 48 views)"),
-        "step_asks": (int(hp["step_asks"]["most"]), f"{hp['step_asks']['median']} med / {hp['step_asks']['most']} worst asks"),
-        "step_bytes": (int(hp["step_bytes"]["most"]), f"{hp['step_bytes']['median']:,} med / {hp['step_bytes']['most']:,} worst B"),
+        "journey": (most["journey_live_max"], f"{hp['journey_live_max']:,} B max live, {most['journey_live_max']:,} in {runs['games']} runs"),
+        "core": (core_val, f"{core_val:,} B linear ({most['core_heap_peak']:,} B heap peak)"),
+        "pictures": (max(int(pic["total_bytes"]), int(crossed["total_bytes"])), f"{pic['total_bytes']:,} B grown, {crossed['total_bytes']:,} over 12 maps"),
+        "step_asks": (most["step_asks"], f"{hp['step_asks']['median']} med / {hp['step_asks']['most']} worst, {most['step_asks']} in {runs['games']} runs"),
+        "step_bytes": (most["step_bytes"], f"{hp['step_bytes']['median']:,} med / {hp['step_bytes']['most']:,} worst, {most['step_bytes']:,} in {runs['games']} runs"),
         "save_ms": (float(rt["save_ms"]), f"{rt['save_ms']:.4f} ms (cold {rt['save_cold_ms']:.3f})"),
         "start_ms": (float(rt["start_ms"]), f"{rt['start_ms']:.4f} ms (cold {rt['start_cold_ms']:.3f})"),
     }
@@ -181,7 +187,7 @@ def collect_wasm(wasm_data: dict, B: dict) -> dict:
         rows[key] = {"value": val, "unit": unit, "budget": B[key], "met": val <= B[key], "note": note}
     return {
         "platform": "blood-wasm",
-        "evidence": "Node 24 Wasm runtime + wrapped malloc probe + headless Chrome moving turn frames",
+        "evidence": f"Node {wasm_data['node']} Wasm runtime + wrapped malloc probe + headless Chrome moving turn frames",
         "rebuilt_matches": wasm_data.get("rebuilt_matches"),
         "rows": rows,
         "met": sum(1 for r in rows.values() if r["met"]),
@@ -258,8 +264,11 @@ def main():
     for plat_name, plat_data in (("playdate", pd), ("wasm", wm)):
         for key, row in plat_data["rows"].items():
             if not row["met"]:
-                if key in KNOWN_MISSES[plat_name]:
+                recorded = KNOWN_MISSES[plat_name].get(key)
+                if recorded is not None and row["value"] <= recorded:
                     known.append(f"{plat_name}.{key}: {row['note']} (budget {B[key]})")
+                elif recorded is not None:
+                    unexpected.append(f"{plat_name}.{key}: {row['note']} is worse than the {recorded} on record (budget {B[key]})")
                 else:
                     unexpected.append(f"{plat_name}.{key}: {row['note']} (budget {B[key]})")
 
