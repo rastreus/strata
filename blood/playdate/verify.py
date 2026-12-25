@@ -9,10 +9,15 @@ in Unicorn Cortex-M7 across all 213 poses:
   4. Opens the save behind each pose through the seam and stages it with `picture.land.prepare`,
      as a shell does (Test C), and holds that to what the browser's view staged and to the Rust
      renderer over the same tables. The Doorstep sweep is drawn so too, and gets its hashes here.
-  5. Checks every map `.bin` is <= 8,388,608 B.
+  5. Draws the same scenes from places the journey never stood (Test D): on the edges and in the
+     corners of a map, along it, slantwise and between, with the figures close to and half hidden.
+     No frames are kept of these. The Rust renderer draws each one beside Blood.
+  6. Checks every map `.bin` is <= 8,388,608 B.
 """
 import ctypes
 import json
+import math
+import random
 import struct
 import subprocess
 import sys
@@ -279,6 +284,53 @@ def check_live(r: Runner, rust: Runner, frame_off: int, art_dir: Path, rust_fram
                 live_eye_furthest=furthest, live_instructions=spread(took))
 
 
+def draw(r: Runner, size: int, scene: int):
+    r.call("pic_pass_begin", CANVAS_BASE, DATA_BASE, size, scene)
+    return {p: r.call("pic_pass_" + p, CANVAS_BASE, *(() if p in ("mix", "outline", "develop") else (DATA_BASE, size)))[1]
+            for p in PASSES}
+
+
+def check_hard(r: Runner, rust: Runner, frame_off: int, data: bytes, scenes: list) -> dict:
+    """Test D. `data` is under both renderers already. PAD in picture.blood is the 16 tiles a map goes
+    on for past its edge, and from a corner a slanted ray leaves even those."""
+    toss = random.Random(27)
+    off_map = figures = 0
+    for i, s in enumerate(scenes):
+        at = s["scene"]
+        cols, rows = (n - 32 for n in struct.unpack_from("<2i", data, struct.unpack_from("<I", data, at)[0]))
+        for turn in range(2):
+            x, y = toss.uniform(0, cols), toss.uniform(0, rows)
+            if turn == 0:
+                x, y = toss.choice((0.02, x, cols - 0.02)), toss.choice((0.02, y, rows - 0.02))
+            eighth = toss.randrange(8)
+            yaw = eighth * math.pi / 4 if toss.random() < 0.7 else toss.uniform(0, 2 * math.pi)
+            fx, fy = round(math.sin(yaw), 9), round(-math.cos(yaw), 9)
+            eye = struct.pack("<7f", x, y, yaw, fx, fy, -fy, fx)
+            first, count = struct.unpack_from("<2I", data, at + 48)
+            stood = bytearray(data[first:first + 28 * count])
+            for n in range(count):
+                ahead, aside = toss.uniform(0.35, 3), toss.uniform(-0.6, 0.6)
+                struct.pack_into("<3f", stood, 28 * n, x + fx * ahead - fy * aside, y + fy * ahead + fx * aside, toss.uniform(0, 0.4))
+            for one in (r, rust):
+                one.uc.mem_write(DATA_BASE + at + 4, eye)
+                one.uc.mem_write(DATA_BASE + first, bytes(stood))
+            draw(r, len(data), at)
+            rust.call("draw_begin", DATA_BASE, at)
+            for step in PASSES:
+                rust.call("draw_" + step)
+            check_diff(f"hard, at {x:.2f},{y:.2f} facing {math.degrees(yaw):.0f}", i, s["map"],
+                       bytes(r.uc.mem_read(CANVAS_BASE + frame_off, FRAME_BYTES)),
+                       bytes(rust.uc.mem_read(rust.elf.symbols["FRAME"], FRAME_BYTES)))
+            far = [(x + 14 * (fx - side * fy) + 16, y + 14 * (fy + side * fx) + 16) for side in (-1, 1)]
+            off_map += any(not (0 <= a < cols + 32 and 0 <= b < rows + 32) for a, b in far)
+            figures += count
+            for one in (r, rust):
+                one.uc.mem_write(DATA_BASE + at + 4, data[at + 4:at + 32])
+                one.uc.mem_write(DATA_BASE + first, data[first:first + 28 * count])
+    assert off_map > 50 and figures > 100, f"only {off_map} looks off the map and {figures} figures"
+    return dict(hard_poses=2 * len(scenes), hard_off_the_map=off_map, hard_figures=figures)
+
+
 def cmd_verify(blood_elf: Path, rust_elf: Path, scenes_dir: Path, art_dir: Path, rust_frames_path: Path, out_json: Path):
     rust_frames = rust_frames_path.read_bytes()
     scenes_data = (scenes_dir / "scenes.bin").read_bytes()
@@ -304,20 +356,20 @@ def cmd_verify(blood_elf: Path, rust_elf: Path, scenes_dir: Path, art_dir: Path,
         totals = []
         by_pass = {p: [] for p in PASSES}
         for i, s in enumerate(scenes):
-            r.call("pic_pass_begin", CANVAS_BASE, DATA_BASE, len(scenes_data), s["scene"])
-            took = 0
+            took = draw(r, len(scenes_data), s["scene"])
             for p in PASSES:
-                if p in ("mix", "outline", "develop"):
-                    _, n = r.call("pic_pass_" + p, CANVAS_BASE)
-                else:
-                    _, n = r.call("pic_pass_" + p, CANVAS_BASE, DATA_BASE, len(scenes_data))
-                by_pass[p].append(n)
-                took += n
-            totals.append(took)
+                by_pass[p].append(took[p])
+            totals.append(sum(took.values()))
             got = bytes(r.uc.mem_read(CANVAS_BASE + frame_off, FRAME_BYTES))
             want = rust_frames[i * FRAME_BYTES:(i + 1) * FRAME_BYTES]
             check_diff("scenes.bin", i, s["map"], got, want)
-        r.uc.mem_unmap(DATA_BASE, data_span)
+
+        rust = Runner(Elf(rust_elf), Path(work))
+        rust.uc.mem_map(DATA_BASE, data_span)
+        rust.uc.mem_write(DATA_BASE, scenes_data)
+        hard = check_hard(r, rust, frame_off, scenes_data, scenes)
+        for one in (r, rust):
+            one.uc.mem_unmap(DATA_BASE, data_span)
 
         # --- Test B: All 12 streamed STM1 maps through land.blood + picture.blood ---
         poses_raw = (art_dir / "poses.bin").read_bytes()
@@ -359,7 +411,7 @@ def cmd_verify(blood_elf: Path, rust_elf: Path, scenes_dir: Path, art_dir: Path,
             r.uc.mem_unmap(DATA_BASE, map_span)
 
         # --- Test C: the way a shell comes to a picture ---
-        live = check_live(r, Runner(Elf(rust_elf), Path(work)), frame_off, art_dir, rust_frames)
+        live = check_live(r, rust, frame_off, art_dir, rust_frames)
         assert live["live_journey"] == len(scenes)
 
     sp = spread(totals)
@@ -378,6 +430,7 @@ def cmd_verify(blood_elf: Path, rust_elf: Path, scenes_dir: Path, art_dir: Path,
         "blood_worst_ms_2cy": round(ms(sp["most"]), 2),
         "blood_passes": {p: spread(v) for p, v in by_pass.items()},
         "blood_land_draw_instructions": spread(land_totals),
+        **hard,
         **live,
     }
     out_json.write_text(json.dumps(summary, indent=2) + "\n")
