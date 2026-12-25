@@ -2,6 +2,7 @@
 """The Blood shell on a real Playdate over USB.
 
     python3 blood/play/console.py rehearse   # plays the whole journey there, and takes its log off
+    python3 blood/play/console.py play       # only the middle part: runs one that is there already
     python3 blood/play/console.py fetch      # only the last part, after a run that broke off
     python3 blood/play/console.py install    # leaves Games/StrataPlay.pdx there, for playing
 
@@ -115,15 +116,13 @@ def finish(before=None, crash=None):
     subprocess.run(["node", str(ROOT / "blood/play/oracle.mjs"), "check", str(LOG), str(OUT / "console-rehearsal.json")], check=True)
 
 
-def rehearse():
-    with Disk() as disk:
-        before, crash = sums(disk), crash_bytes(disk)
-        put(disk, REHEARSAL)
-        remove(disk, f"Data/{DATA}")
+def play():
+    """Runs the rehearsal that is on the console and hears it out over USB, with no disk in it."""
     dev = find_device()
     subprocess.run([str(PDUTIL), dev, "run", f"/Games/{REHEARSAL}"], check=True)
     said, wrong = listen(dev, 1800.0)
-    (OUT / "console-serial.log").write_text("\n".join(said) + "\n")
+    heard = OUT / "console-serial.log"
+    heard.write_text("\n".join(said) + "\n")
     fd = open_serial(dev)
     try:
         (OUT / "console-stats.txt").write_bytes(send_cmd(fd, "stats"))
@@ -132,6 +131,17 @@ def rehearse():
         os.close(fd)
     if wrong:
         print(f"FAIL: {wrong}")
+    else:
+        subprocess.run(["node", str(ROOT / "blood/play/oracle.mjs"), "check", str(heard), str(OUT / "console-serial.json")], check=True)
+    return wrong
+
+
+def rehearse():
+    with Disk() as disk:
+        before, crash = sums(disk), crash_bytes(disk)
+        put(disk, REHEARSAL)
+        remove(disk, f"Data/{DATA}")
+    wrong = play()
     finish(before, crash)
     if wrong:
         sys.exit(1)
@@ -150,7 +160,7 @@ def install():
 
 
 if __name__ == "__main__":
-    todo = {"rehearse": rehearse, "fetch": finish, "install": install}.get(sys.argv[1] if len(sys.argv) == 2 else "")
+    todo = {"rehearse": rehearse, "play": lambda: sys.exit(1 if play() else 0), "fetch": finish, "install": install}.get(sys.argv[1] if len(sys.argv) == 2 else "")
     if todo is None:
         sys.exit(__doc__)
     todo()

@@ -165,6 +165,15 @@ priv fn show_foot(h: Held) needs { playdate.Graphics } {
     set_lines(h, 0, n.to_u32(), 12, y + 5)
 }
 
+@inline(never)
+priv fn show_notice(h: Held) needs { playdate.Graphics } {
+    let lines: Vec<str> = []
+    wrap(h.font, h.notice, WIDE, mut lines)
+    let y = 240 - lines.len().to_i32() * LINE - 7
+    seat(y)
+    for i in 0..lines.len() { say(lines[i], 12, y + 5 + LINE * i.to_i32()) }
+}
+
 // ---------- Talk ----------
 
 @inline(never)
@@ -423,9 +432,6 @@ pub fn paint(mut stage: Stage, mut h: Held) needs { playdate.Graphics, playdate.
         .Book => show_book(mut stage, mut h),
         .Ending => seat_ending(h),
     }
-    if !h.notice.is_empty() {
-        seat(217)
-        say(h.notice, 12, 222)
-    }
+    if !h.notice.is_empty() { show_notice(h) }
     playdate.Graphics.mark_updated_rows(0, 239)
 }

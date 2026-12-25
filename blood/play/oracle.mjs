@@ -2,6 +2,7 @@
 //
 //   node blood/play/oracle.mjs journey OUT.bin       tests/journey.json, two bytes to a command
 //   node blood/play/oracle.mjs check rehearsal.log   each save in the log against web/strata.wasm
+//   node blood/play/oracle.mjs saves DIR 700 1300    the browser's saves after so many commands
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -26,7 +27,22 @@ function pair(cmd) {
   return [6, 0];
 }
 
-if (what === "journey") {
+const { exports: w } = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(join(root, "web/strata.wasm"))));
+const save = () => { const n = w.game_save_prepare(); return Buffer.from(w.memory.buffer, w.game_save_ptr(), n); };
+function step(cmd) {
+  const b = Buffer.from(JSON.stringify(cmd)), ptr = w.wasm_alloc(b.length);
+  new Uint8Array(w.memory.buffer, ptr, b.length).set(b);
+  assert.equal(w.game_step(ptr, b.length), 0);
+  w.wasm_dealloc(ptr, b.length);
+}
+
+if (what === "saves") {
+  w.game_init(42, 0);
+  journey.forEach((cmd, i) => {
+    step(cmd);
+    if (rest.includes(String(i + 1))) writeFileSync(join(file, `after-${i + 1}.json`), save());
+  });
+} else if (what === "journey") {
   const out = Buffer.alloc(4 + journey.length * 2);
   out.writeUInt32LE(journey.length, 0);
   journey.forEach((cmd, i) => out.set(pair(cmd), 4 + i * 2));
@@ -42,19 +58,14 @@ if (what === "journey") {
   const end = lines.find(l => l.name === "end");
   assert.ok(end, "the rehearsal did not come to its end");
 
-  const { exports: w } = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(join(root, "web/strata.wasm"))));
   const fnv = bytes => { let h = 2166136261; for (const b of bytes) h = Math.imul(h ^ b, 16777619) >>> 0; return h; };
-  const save = () => { const n = w.game_save_prepare(); return Buffer.from(w.memory.buffer, w.game_save_ptr(), n); };
   const at = new Map();
   for (const l of lines) if (l.name === "save" || l.name === "sum") at.set(+l.told, [...at.get(+l.told) || [], l]);
   let told = 0, saves = 0, sums = 0;
   const maps = new Set();
   w.game_init(42, 0);
   for (const cmd of journey) {
-    const b = Buffer.from(JSON.stringify(cmd)), ptr = w.wasm_alloc(b.length);
-    new Uint8Array(w.memory.buffer, ptr, b.length).set(b);
-    assert.equal(w.game_step(ptr, b.length), 0);
-    w.wasm_dealloc(ptr, b.length);
+    step(cmd);
     told++;
     const here = at.get(told);
     if (!here) continue;
@@ -93,4 +104,4 @@ if (what === "journey") {
   };
   if (rest[0]) writeFileSync(rest[0], JSON.stringify(report, null, 1) + "\n");
   console.log(JSON.stringify(report, null, 1));
-} else assert.fail("usage: oracle.mjs journey|check FILE");
+} else assert.fail("usage: oracle.mjs journey|check|saves FILE");

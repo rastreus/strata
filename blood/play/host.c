@@ -2,7 +2,7 @@
 // Mac with no window, as fast as it will go. sh blood/play/host.sh builds both.
 //
 //   rehearsal ASSETS LOG   plays the whole journey, and leaves its log for oracle.mjs
-//   cartridge ASSETS       plays by hand, and cuts the power at every step of putting away
+//   cartridge ASSETS SAVES plays by hand, goes on anyhow from each of the browser's saves, and cuts the power at every step of putting away
 //
 // arm.sh builds the first for the console's processor, from the very code the console gets, and
 // arm.py plays it in the emulator.
@@ -415,12 +415,67 @@ static void screens(void) {
 	HOLDS(says("There is no journey yet.") && same(&at));
 }
 
+/// A player who presses whatever comes to hand, for the screens the journey does not come to. A trap,
+/// a glyph that is not there or words off the screen end it, and so does a save that will not open.
+static uint32_t luck;
+static uint32_t roll(uint32_t n) { luck ^= luck << 13; luck ^= luck >> 17; luck ^= luck << 5; return luck % n; }
+static void anyhow(void) {
+	static const char *const chips[] = { "Speak", "Fight", "Act", "Befriend", "Skill", "Item", "Swap", "Flee", "Swap in", "Lead", "Feed", "Use", "In the sanctuary", "HP 0/" };
+	enum { CHIPS = sizeof chips / sizeof *chips };
+	static uint32_t met[CHIPS];
+	static const uint32_t keys[] = { UP, UP, UP, UP, UP, UP, LEFT, RIGHT, RIGHT, DOWN, A, A, A, A, A, B };
+	int opened_again = 0;
+	menus = 0;
+	playing = boot();
+	settle(playing);
+	HOLDS(says("Continue"));
+	press(playing, A);
+	HOLDS(!says("does not open"));
+	for (int i = 0; i < 24000; i++) {
+		tick(playing, keys[roll(16)], roll(9) == 0 ? (float)roll(120) - 60 : 0);
+		for (int k = 0; k < CHIPS; k++) met[k] += says(chips[k]);
+		if (i % 6000 != 5999) continue;
+		// Away with it, and back. What is opened has to be what was put away.
+		static copy was;
+		put_away();
+		copy_save(&was);
+		menus = 0;
+		playing = boot();
+		settle(playing);
+		HOLDS(says("Continue"));
+		press(playing, A);
+		HOLDS(!says("does not open"));
+		put_away();
+		HOLDS(same(&was));
+		opened_again++;
+	}
+	int all = 0;
+	for (int k = 0; k < CHIPS; k++) all += met[k] > 0;
+	printf("{\"pressed\":24000,\"opened_again\":%d,\"met\":%d,\"of\":%d", opened_again, all, CHIPS);
+	for (int k = 0; k < CHIPS; k++) if (!met[k]) printf(",\"not\":\"%s\"", chips[k]);
+	printf("}\n");
+	fflush(stdout);
+}
+
 int main(int argc, char **argv) {
 	assets = argv[1];
 	data = mmap(NULL, sizeof *data, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
 	assert(data != MAP_FAILED);
 	read_font();
 	screens();
+	// From the browser's own saves, one after another.
+	for (uint32_t i = 2; i < (uint32_t)argc; i++) {
+		memset(data, 0, sizeof *data);
+		data->over = i & 1;
+		FILE *f = fopen(argv[i], "rb");
+		assert(f);
+		strcpy(data->files[0].name, "journey.json");
+		data->files[0].size = (uint32_t)fread(data->files[0].bytes, 1, ROOM, f);
+		fclose(f);
+		luck = i * 2654435761u;
+		clock_ms = i * 77777;
+		alone(anyhow, -1);
+	}
 	static copy first, second;
 	int cuts = 0, lost = 0;
 	for (int over = 0; over < 2; over++) {

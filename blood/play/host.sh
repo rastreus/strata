@@ -18,6 +18,8 @@ for which in "$@"; do
         "$out/host-rehearsal" "$out/rehearsal-assets" "$out/host-rehearsal.log"
         node "$ROOT/blood/play/oracle.mjs" check "$out/host-rehearsal.log" "$out/host-rehearsal.json"
     else
-        "$out/host-cartridge" "$out/cartridge-assets"
+        mkdir -p "$out/saves"
+        node "$ROOT/blood/play/oracle.mjs" saves "$out/saves" 657 900 1300 2300 3100 4100
+        "$out/host-cartridge" "$out/cartridge-assets" "$out/saves/"*.json
     fi
 done
