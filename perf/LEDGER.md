@@ -48,6 +48,8 @@ worst. Bytes are the 32-bit build's. What it needs is at the head of the file.
 | Run | Picture ms, median / worst | Over 20 ms | Turn ms, median / p99 / worst | Over 5 ms | A step's allocations | A step's bytes | Journey, game + shown | Core heap B | Pictures B | Core stack B | Budgets met |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | [console-phase12](console-phase12.json) | 32.1 / 68.9 | 213 of 213 | 0.8 / 24.1 / 30.8 | 449 of 4315 | 12 / 323 / 443 | 336 / 19,936 / 31,696 | 39,168 + 45,912 | 1,050,568 | 6,137,186 | 7,680 | 4 of 11 |
+| [pd13-control](pd13-control.json) | 32.1 / 68.9 | 213 of 213 | 0.8 / 24.1 / 30.8 | 449 of 4315 | 12 / 323 / 443 | 336 / 19,936 / 31,696 | 39,168 + 45,912 | 1,050,568 | 6,137,186 | 7,680 | 4 of 11 |
+| [pd13-stack](pd13-stack.json) | 32.1 / 68.9 | 213 of 213 | 0.8 / 24.7 / 31.7 | 449 of 4315 | 12 / 323 / 443 | 336 / 19,936 / 31,696 | 39,520 + 45,912 | 1,050,920 | 6,137,186 | 5,736 | 6 of 11 |
 <!-- playdate.py puts its next row here -->
 
 ## The web and the CLI
@@ -135,3 +137,4 @@ worst. Bytes are the 32-bit build's. What it needs is at the head of the file.
 | [fog-phase9](fog-phase9.json) | release | 838235 | 295489 | 8.460 | 9.714 | 10.317 | 1126 | 0.289 | 0.300 | 906.7 (889.3 + 76 µs) | browser step 30.0 µs, opening 48 | 1455 → 156 |
 | [fog-phase11](fog-phase11.json) | release | 840410 | 296924 | 7.748 | 9.858 | 9.261 | 1126 | 0.245 | 0.256 | 811.7 (794.8 + 74 µs) | browser step 27.6 µs, opening 47 | 1455 → 156 |
 | [playdate-phase12](playdate-phase12.json) | release | 842556 | 298099 | 8.302 | 10.072 | 9.882 | 1126 | 0.235 | 0.251 | 764.8 (747.7 + 75 µs) | browser step 24.7 µs, opening 48 | 1455 → 156 |
+| [p13-control](p13-control.json) | release | 842556 | 298099 | 8.012 | 10.285 | 10.693 | 1126 | 0.229 | 0.240 | 796.4 (778.4 + 78 µs) | browser step 23.4 µs, opening 53 | 1455 → 156 |

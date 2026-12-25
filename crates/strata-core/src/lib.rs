@@ -77,6 +77,8 @@ impl Game {
         serde_json::to_string(&self.state).unwrap_or_else(|_| "{}".to_string())
     }
 
+    // Keep the save reader and its caller in separate frames on small stacks.
+    #[inline(never)]
     pub fn from_save_json(raw: &str) -> Result<Self, String> {
         let mut state: GameState =
             serde_json::from_str(raw).map_err(|e| format!("invalid save json: {e}"))?;

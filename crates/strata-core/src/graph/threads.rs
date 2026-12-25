@@ -255,7 +255,11 @@ pub fn threads(state: &GameState) -> Vec<FoundThread> {
         .iter()
         .filter_map(|t| t.read(state))
         .collect();
-    found.sort_by_key(|t| t.opened);
+    // A short list. Keep graph order on ties without the stable sort's 4 KiB scratch.
+    for i in 1..found.len() {
+        let at = found[..i].partition_point(|t| t.opened <= found[i].opened);
+        found[at..=i].rotate_right(1);
+    }
     found
 }
 

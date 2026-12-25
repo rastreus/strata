@@ -1,4 +1,4 @@
-use alloc::{string::{String, ToString}, vec::Vec};
+use alloc::{boxed::Box, string::{String, ToString}, vec::Vec};
 use serde::{Deserialize, Serialize};
 use alloc::collections::{BTreeMap, BTreeSet};
 
@@ -589,7 +589,8 @@ pub struct GameState {
     pub mode: Mode,
     pub rng: Rng,
     pub seed: u64,
-    pub player: Player,
+    // Indirect the two large records so serde can assemble a save on a small stack.
+    pub player: Box<Player>,
     pub party: Vec<Companion>,
     pub sanctuary: Vec<Companion>,
     pub inventory: BTreeMap<ItemKind, u32>,
@@ -614,7 +615,7 @@ pub struct GameState {
     #[serde(default)]
     pub lesson_due: bool,
     #[serde(default)]
-    pub run: RunState,
+    pub run: Box<RunState>,
 }
 
 fn original_version() -> u32 {
@@ -646,7 +647,7 @@ impl GameState {
             mode: Mode::Title,
             rng: Rng::new(seed),
             seed,
-            player: Player::new(),
+            player: Box::new(Player::new()),
             party: Vec::new(),
             sanctuary: Vec::new(),
             inventory,
@@ -666,7 +667,7 @@ impl GameState {
             ended_note: None,
             rested: false,
             lesson_due: false,
-            run: RunState { act_told: 1, ..RunState::default() },
+            run: Box::new(RunState { act_told: 1, ..RunState::default() }),
         }
     }
 
