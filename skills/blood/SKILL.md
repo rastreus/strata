@@ -205,6 +205,27 @@ Global flags: `--db`, `--store-branch` (not `test`), `--json`, `--color`, `--no-
 Intel macOS is a cross-compilation target only. `blood guide` prints a
 canonical package, the workflow and the core laws on one screen.
 
+## Playdate (`playdate-blood`)
+
+Jakub Kozłowski's `kubukoz/playdate-blood` (December 2026) is a library, not just a game: it
+exposes 559 of the Playdate C API's 568 functions as Blood services, ships build scripts for
+both Simulator and device, and includes the example game Bloodstream (code fits in 16 KB).
+Kozłowski's game is Bad Blood (`badblood.kubukoz.com`), Playdate-first and also
+browser-playable. Blood's creator is Kit Langton.
+
+- **Contract:** a game is a flat `@repr(C)` state struct exporting `pd_game_size` /
+  `pd_game_start` / `pd_game_update` (and `pd_game_event`), with effects declared per function.
+- **Stack discipline:** Playdate gives ~10 KB of stack. Keep state flat and mutate in place;
+  the build warns past 2,000 B of stack per function.
+- **Toolchains & pins:** requires Blood `0.0.22` exactly and Playdate SDK `3.1.2`. The
+  Simulator builds a native static library behind a C shim. The device path retargets Blood's
+  `wasm32` LLVM IR via `retarget.awk` to `thumbv7em-none-eabihf` with Clang 20+ and
+  `arm-none-eabi-gcc`.
+- **Strata's route:** porting Strata's core to Blood means rewriting the game and is not a
+  route. A Blood shell over the Rust core is possible and buys `playdate-blood` at the price
+  of a second toolchain and a hand-flattened C view. Strata stays on a Rust shell over
+  `strata_core::seam` (see [PLAYDATE.md](../../PLAYDATE.md) as the canonical record).
+
 ## Where to read next
 
 | Need | Read |

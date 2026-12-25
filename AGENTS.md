@@ -14,6 +14,16 @@ shell in plain HTML, CSS and JavaScript.
 - A shell reaches the core through `strata_core::seam` and nothing else. The laws, the
   budgets and the known debt are in `PLAYDATE.md`. Read it before changing the seam or
   starting a shell. The core stays `no_std`: no clock, file, print or thread.
+- The Playdate shell lives in `playdate/` (Rust for `thumbv7em-none-eabihf` plus
+  `playdate/shim.c`, built with `sh playdate/build.sh sim|smoke|bench|device`). Active SDK
+  is 3.1.2 at `~/Developer/PlaydateSDK` (2.6.2 kept beside it). Device linking uses
+  arm64 `/opt/homebrew/bin/arm-none-eabi-gcc` (GCC 16.2.0, binutils 2.47) with newlib
+  headers/archives from `/usr/local/playdate/gcc-arm-none-eabi-9-2019-q4-major/arm-none-eabi`
+  (`NEWLIB` overrides); SDK 3.1.2 `pdc` packs both GNU ld and `rust-lld` outputs
+  (`sh playdate/proof.sh`). Ten of eleven budgets pass in the Cortex-M7 emulator; the
+  picture still misses 20 ms (24.7 / 47.4 ms at two cycles/instruction). Simulator wall
+  times are host speed, not console speed. `PLAYDATE.md` is the canonical record and
+  `perf/LEDGER.md` holds the measures.
 - The camera belongs to `web/strata-lens.js` and the view to `web/strata-country.js`.
   Turning is free. Keep the player's heading out of engine state and saves.
 - Preserve the one-screen layout, keyboard, touch and gamepad controls, live

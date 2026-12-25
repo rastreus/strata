@@ -63,6 +63,25 @@ blood-anything gate .ports/review --seed 42 --count 100 --json
 6. Treat `diff` as a fast check on recorded calls. Require `gate` for a verdict. Exit 1 means a mismatch or blocked result, 2 a tool or input error, including a failing native test. For a failure, inspect the first local counterexample or failing property. Correct the implementation. Rerun the same seed **and count**, then a fresh seed. If the source itself violates the contract, report the conflict and stop. Never drop a probe to get a pass.
 7. Check `blood-anything confidence DIR --json` against the current files. If the user wants a standalone Blood package, run `blood-anything library DIR NEW_PACKAGE --name fees` and test its consumer. Keep caller routing unchanged by default.
 
+## Playdate targets
+
+For Playdate work in Blood, Jakub Kozłowski's `kubukoz/playdate-blood` (December 2026) is a
+library wrapping 559 of the Playdate C API's 568 functions as Blood services, with Simulator
+and device build scripts and the example game Bloodstream (~16 KB of code). Kozłowski's game
+is Bad Blood (`badblood.kubukoz.com`), Playdate-first and browser-playable; Blood's creator is
+Kit Langton.
+
+- Game shape: flat `@repr(C)` state struct exporting `pd_game_size` / `pd_game_start` /
+  `pd_game_update` (and `pd_game_event`), declaring effects per function. Keep state flat and
+  mutated in place for the console's ~10 KB stack (the build warns past 2,000 B per function).
+- Pins and builds: Blood `0.0.22` exactly and Playdate SDK `3.1.2`. Simulator builds a native
+  static library behind a C shim; device retargets Blood's `wasm32` LLVM IR via `retarget.awk`
+  to `thumbv7em-none-eabihf` with Clang 20+ and `arm-none-eabi-gcc`.
+- Weighing routes in Strata: porting the game to Blood means rewriting it and is not a route.
+  A Blood shell over the Rust core is possible and buys `playdate-blood` at the cost of a
+  second toolchain and a flattened C view; Strata keeps its Playdate shell in Rust over
+  `strata_core::seam`. See [PLAYDATE.md](../../PLAYDATE.md) for the canonical record.
+
 ## Hand back
 
 Report the source and artifact locations, automatic or manual translation, compiler, actual matched counts by group, seed, restrictions, native tests and properties, and uncovered behavior. Include a safe reproduction command for failures. Distinguish samples from exhaustive coverage of a finite input range. Never present a sample as a proof or a deployment.
