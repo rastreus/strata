@@ -751,3 +751,13 @@ builds are one build, about 56 ms at the median, and the later two are worse
 at the worst frame. The 20 ms budget is missed on the console by all three.
 Raw runs: perf/profile-eb31104.tsv, perf/profile-27b0928.tsv,
 perf/profile-3f298f1.tsv; summary perf/p27-console.json.
+
+### Decision 18 closed — 25 December 2026
+
+Russell accepted both remaining misses as recorded. The Playdate frame
+budget (20 ms) stands missed at about 56 ms median on the console, the
+number all three builds measured in the paired run; the Wasm journey heap
+budget (65,536 B) stands missed at 168,304 B, its floor set by Blood
+0.0.22 handle table at 65,608 B. Twenty of twenty-two budgets met. No
+budget number changed. Either miss may be reopened deliberately; neither
+is quietly retried.
