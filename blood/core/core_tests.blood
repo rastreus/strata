@@ -117,8 +117,8 @@ test "a small map is read, and only its clear floor can take a mark" {
     let m = strata.world.read(raw) catch { strata.words.Wrong { .. } => strata.world.Map {} }
     assert m.id == "yard"
     assert m.width == 7 && m.height == 3
-    assert m.sign_at(5, 1) == .Some(0)
-    assert m.tile(-1, 0) == '#'
+    assert strata.world.sign_at(m, 5, 1) == .Some(0)
+    assert strata.world.tile(m, -1, 0) == '#'
     // Not where the walker comes in, nor by the board.
     let ground = strata.world.mark_ground(m)
     assert ground == [1 << 7 | 1 << 10]
@@ -164,7 +164,7 @@ test "each homecoming lays a plank, up to four" {
     for _ in 0..homes { strata.folk.crossed(mut s[0], "grown") }
     assert s[0].run.planks == strata.folk.PLANKS
     assert strata.folk.tile(s[0], village, 31, 15) == '='
-    assert strata.folk.tile(s[0], village, 32, 15) == strata.world.MAPS[village].tile(32, 15)
+    assert strata.folk.tile(s[0], village, 32, 15) == strata.world.tile(strata.world.MAPS[village], 32, 15)
 }
 
 test "no two of the folk are ever in one place" {
@@ -180,4 +180,111 @@ test "no two of the folk are ever in one place" {
             }
         }
     }
+}
+
+fn heard(res: strata.told.StepResult) -> str {
+    let out = std.bytes.Bytes.new()
+    res.write(mut out)
+    std.text.from_utf8_slice(out) catch { std.Malformed { .. } => "not UTF-8" }
+}
+
+/// Presses on until nobody is speaking.
+fn hear_out(mut s: strata.state.GameState) {
+    let most: u32 = 40
+    for _ in 0..most {
+        if s.mode != .Dialogue { return }
+        let _ = strata.step.game(mut s, .Confirm)
+    }
+}
+
+test "a journey begins on the crossing, and comes ashore on the Doorstep" {
+    let kept = strata.state.GameState.blank()
+    let s = kept.view_of_mut()
+    assert heard(strata.step.game(mut s[0], .NewRun { seed: 42, echo: .None })) == "{\"sounds\":[\"chime\"],\"events\":[\"new_game\"]}"
+    assert s[0].seed == 42
+    assert s[0].mode == .Dialogue
+    hear_out(mut s[0])
+    assert s[0].mode == .Overworld
+    assert strata.folk.on_doorstep(s[0])
+    assert strata.folk.now(s[0]).is_none()
+}
+
+test "a step moves the traveller, and a wall does not" {
+    let run = new_run(42)
+    let s = run.view_of_mut()
+    s[0].mode = .Overworld
+    s[0].player.map_id = "cottage"
+    let cottage = strata.world.map("cottage")
+    s[0].player.x = strata.world.MAPS[cottage].spawn_x
+    s[0].player.y = strata.world.MAPS[cottage].spawn_y
+    let steps: u32 = 20
+    for _ in 0..steps { let _ = strata.step.game(mut s[0], .Move(.Left)) }
+    let (x, y) = (s[0].player.x, s[0].player.y)
+    assert strata.step.game(mut s[0], .Move(.Left)).sounds == [.Cancel]
+    assert s[0].player.x == x && s[0].player.y == y
+    assert !strata.world.walkable(strata.world.tile(strata.world.MAPS[cottage], x - 1, y), s[0].player)
+}
+
+test "every hub is found by its name, and nothing else is" {
+    for i in 0..strata.graph.HUBS.len() { assert strata.graph.hub(strata.graph.HUBS[i].id) == .Some(i) }
+    assert strata.graph.hub("").is_none()
+    assert strata.graph.hub("nobody").is_none()
+}
+
+test "asking for every hub at once says what asking for each does" {
+    let seeds: u64 = 40
+    for seed in 0..seeds {
+        let here = strata.seed.here(seed)
+        for h in 0..here.len() { assert here[h] == strata.seed.present(seed, h) }
+    }
+}
+
+test "every answer of a thread is linked to it, and nothing more is" {
+    let named: u64 = 0
+    for t in strata.graph.THREADS { named += t.open.len() + t.turn.len() + t.tie.len() }
+    let linked: u64 = 0
+    for h in 0..strata.graph.HUBS.len() {
+        for l in strata.graph.LINKS[h] {
+            let a = strata.graph.Answer { hub: h, node: l.node, choice: l.choice }
+            let found = match l.part {
+                .Open => strata.graph.THREADS[l.thread].open.contains(a),
+                .Turn => strata.graph.THREADS[l.thread].turn.contains(a),
+                .Tie => strata.graph.THREADS[l.thread].tie.contains(a),
+            }
+            assert found
+            linked += 1
+        }
+    }
+    assert linked == named
+}
+
+test "a companion grows by bond, and says what of it grew" {
+    let c = strata.raising.companion(0, 2, 10, "Shallows")
+    let level = c.level
+    assert strata.raising.gain_bond(mut c, 1).is_none()
+    let .Some(said) = strata.raising.gain_bond(mut c, level * 25) else {
+        assert false
+        return
+    }
+    assert c.level == level + 1
+    assert said.starts_with("${strata.raising.name_of(c)} grows to Lv. ${level + 1}. ")
+}
+
+test "whoever is worn out gives up the front" {
+    let run = new_run(42)
+    let s = run.view_of_mut()
+    s[0].party = [strata.raising.companion(0, 2, 10, ""), strata.raising.companion(1, 2, 10, "")]
+    assert strata.raising.step_forward(mut s[0]).is_none()
+    s[0].party[0].hp = 0
+    assert strata.raising.step_forward(mut s[0]).is_some()
+    assert s[0].party[0].species_id == 1
+}
+
+test "no answer to somebody who is not there does no harm" {
+    let run = new_run(42)
+    let s = run.view_of_mut()
+    s[0].mode = .Overworld
+    assert !strata.dialogue.start(mut s[0], "nobody at all")
+    assert s[0].dialogue.is_empty()
+    assert s[0].mode == .Overworld
 }

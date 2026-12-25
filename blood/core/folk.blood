@@ -115,7 +115,7 @@ pub const PLANKS: u8 = 4
 pub fn tile(s: strata.state.GameState, map: u64, x: i32, y: i32) -> u8 {
     let laid = std.num.min(s.run.planks, PLANKS).to_i32()
     if y == 15 && x >= 28 && x < 28 + laid && strata.world.MAPS[map].id == "shallows" { return '=' }
-    strata.world.MAPS[map].tile(x, y)
+    strata.world.tile(strata.world.MAPS[map], x, y)
 }
 
 // ---------- Who is about ----------

@@ -1,6 +1,28 @@
-// As much of the small island before the mainland as its people and the roads ask about: what
-// they say there, and stepping off the boat. The crossing itself comes with phase 19.
+// The boat, and the small island before the mainland. One thing at a time, each learned by
+// doing it: walk, meet somebody, befriend or challenge them, feel what a distinctive is for,
+// spend a lesson at a gate, and open the journal. There is no way back, and nothing on it that
+// can be got wrong for good.
 namespace strata.doorstep
+
+pub const FERN: str = "doorstep_fern"
+pub const NOTE: str = "doorstep_note"
+
+/// Where the boat puts you down, and where you wake if a meeting there goes badly.
+pub const SHORE: (i32, i32) = (5, 17)
+
+/// A new run opens here, with nothing in the bag. Somebody who has finished before may go
+/// straight across.
+pub fn begin(mut s: strata.state.GameState) {
+    s.inventory.keys.clear()
+    s.inventory.values.clear()
+    s.player.map_id = "doorstep"
+    s.player.x = SHORE.0
+    s.player.y = SHORE.1
+    s.player.facing = .Up
+    let d = strata.dialogue.talk("crossing", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    if s.run.echo.is_none() { d.choices.clear() }
+    strata.dialogue.open(mut s, move d)
+}
 
 /// What somebody on the Doorstep says now.
 pub fn talk(s: strata.state.GameState, id: str) -> strata.folk.Said {
@@ -40,4 +62,77 @@ pub fn land(mut s: strata.state.GameState) {
         speaker_slug: .Some("hydra-halite")
         lines: [l.clone() for l in LANDING]
     })
+}
+
+priv fn species_of(slug: str) -> u8 { strata.species.ALL_SPECIES[strata.species.by_slug(slug) ?? 0].id }
+
+/// The first friend anybody makes.
+pub fn fern() -> u8 { species_of("hippocampus-fern") }
+
+/// A meeting somebody arranged with one of the two who live here.
+priv fn meeting(species: u8, tag: str) -> strata.dialogue.Outcome {
+    strata.dialogue.Outcome {
+        fight: .Some(strata.dialogue.Fight { action: "", species, level: 1, boss: false, tag: tag.clone() }),
+    }
+}
+
+pub fn answer(mut s: strata.state.GameState, what: str) -> strata.dialogue.Outcome {
+    strata.dialogue.close(mut s)
+    match what {
+        "skip" => {
+            land(mut s)
+            strata.dialogue.heard(.Door)
+        }
+        "friend" | "challenge" => {
+            s.toast = .Some(if what == "friend" { "Act kindly until it trusts you. Then Befriend." } else { "Fight, until one of you has had enough." })
+            meeting(fern(), FERN)
+        }
+        "journal" => {
+            s.set_flag("door_journal")
+            s.mode = .Menu
+            s.menu_tab = 3
+            s.menu_cursor = 0
+            strata.dialogue.heard(.Chime)
+        }
+        _ => {
+            s.toast = .Some("The Doorstep.")
+            strata.dialogue.Outcome {}
+        }
+    }
+}
+
+/// The end of a conversation here. None if it was not one of these.
+pub fn finish(mut s: strata.state.GameState, action: str) -> Option<strata.dialogue.Outcome> {
+    match action {
+        "door_met" => {
+            s.set_flag("door_met")
+            .Some(strata.dialogue.Outcome {})
+        }
+        "start_door_note" => .Some(meeting(species_of("furca-rutile"), NOTE)),
+        _ => .None,
+    }
+}
+
+/// Fern comes along either way. A fair match is one way of being introduced.
+pub fn won(mut s: strata.state.GameState, tag: str) -> Option<str> {
+    if tag == NOTE {
+        s.set_flag("door_note")
+        if s.party.is_empty() { return .None }
+        return .Some("It stands aside, well pleased. ${strata.raising.name_of(s.party[0])} could learn from that. There is a basin just past it.")
+    }
+    if tag != FERN { return .None }
+    s.set_flag("door_fern")
+    let fern = fern()
+    let asked = strata.engine.with(s, fern)
+    if !asked {
+        s.party.push(strata.raising.companion(fern, 1, 10, "The Doorstep"))
+        s.mark_befriended(fern)
+    }
+    for i in 0..s.party.len() {
+        if s.party[i].species_id == fern {
+            s.party[i].mood = .Eager
+            break
+        }
+    }
+    .Some(if asked { "It means to come with you. You are not consulted." } else { "It gets up, looks you over, and comes along." })
 }

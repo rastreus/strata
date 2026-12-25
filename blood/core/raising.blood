@@ -1,13 +1,111 @@
-// As much of how creatures grow as the roads and the threads ask about. Lessons and rests come
-// with phase 19.
+// How creatures grow: by level, from battles, and by lessons, at a rest.
 namespace strata.raising
+
+/// The level of whatever lives here. The layers wake a little with each chime.
+pub fn wild_level(s: strata.state.GameState) -> u32 {
+    let layer: u32 = match s.player.map_id {
+        "grown" | "conservatory" => 2,
+        "stone" | "loom_vault" => 3,
+        "deep" => 4,
+        "sky" => 5,
+        "quiet_rim" => 6,
+        _ => 1,
+    }
+    woken(s, layer)
+}
+
+/// A level, and one more for each chime that has been heard.
+pub fn woken(s: strata.state.GameState, level: u32) -> u32 { level + s.player.chimes.len() }
+
+/// What a lesson can be in. There are only these three numbers.
+@derive(Copy, Eq)
+pub enum Focus { Hp, Attack, Defence }
+
+/// In the order `Companion.lessons` counts them.
+pub const FOCUSES: [Focus; 3] = [.Hp, .Attack, .Defence]
+
+pub const FOCUS_NAMES: [str; 3] = ["HP", "Attack", "Defence"]
+
+/// What one lesson in each adds, for good.
+pub const GAINS: [i32; 3] = [5, 2, 2]
+
+/// The place of a species' row. Most of what is asked about a companion is in it.
+priv fn row(c: strata.state.Companion) -> u64 { strata.species.by_id(c.species_id) }
+
+pub fn name_of(c: strata.state.Companion) -> str { strata.species.ALL_SPECIES[row(c)].name.clone() }
+
+/// Base numbers grown by level, plus every lesson.
+@overflow(wrap)
+pub fn stat(c: strata.state.Companion, focus: Focus) -> i32 {
+    let at = row(c)
+    let base = match focus {
+        .Hp => strata.species.ALL_SPECIES[at].base_hp,
+        .Attack => strata.species.ALL_SPECIES[at].base_atk,
+        .Defence => strata.species.ALL_SPECIES[at].base_def,
+    }
+    let f = strata.state.place(FOCUSES, focus)
+    strata.state.grown(base, c.level) + c.lessons[f].to_i32() * GAINS[f]
+}
+
+pub fn companion(species_id: u8, level: u32, bond_xp: u32, met_in: str) -> strata.state.Companion {
+    let c = strata.state.Companion { species_id, level: std.num.max(level, 1), bond_xp, met_in: met_in.clone() }
+    c.max_hp = stat(c, .Hp)
+    c.hp = c.max_hp
+    c
+}
+
+/// Bond is a creature's experience. Says what moved, if anything did.
+@overflow(wrap)
+pub fn gain_bond(mut c: strata.state.Companion, bond: u32) -> Option<str> {
+    let level = c.level
+    let before: [i32; 3] = [stat(c, .Hp), stat(c, .Attack), stat(c, .Defence)]
+    c.bond_xp += bond
+    while c.bond_xp >= c.level * 25 {
+        c.bond_xp -= c.level * 25
+        c.level += 1
+    }
+    if c.level == level { return .None }
+    c.refit()
+    let said = "${name_of(c)} grows to Lv. ${c.level}. "
+    let first = true
+    for f in 0..FOCUSES.len() {
+        let now = stat(c, FOCUSES[f])
+        if now == before[f] { continue }
+        if !first { said.push(", ") }
+        first = false
+        said.push("${FOCUS_NAMES[f]} ${before[f]} to $now")
+    }
+    said.push(".")
+    .Some(said)
+}
 
 /// The first of the party, if still standing: its place, which is the front. Whoever leads has
 /// been moved there.
 pub fn lead(s: strata.state.GameState) -> Option<u64> { if s.party.len() > 0 && s.party[0].hp > 0 { .Some(0) } else { .None } }
 
+/// If the one in front is worn out, the next who is not steps forward. Their name, if so.
+pub fn step_forward(mut s: strata.state.GameState) -> Option<str> {
+    if lead(s).is_some() { return .None }
+    for i in 0..s.party.len() {
+        if s.party[i].hp > 0 {
+            s.party.swap(0, i)
+            return .Some(name_of(s.party[0]))
+        }
+    }
+    .None
+}
+
 /// What a species is chiefly made of.
 pub fn nature(species_id: u8) -> strata.distinctive.Distinctive { strata.species.ALL_SPECIES[strata.species.by_id(species_id)].distinctive }
+
+// ---------- Lessons ----------
+// One to a rest, and only if something has happened since the last.
+
+/// The player lay down somewhere, or sat with somebody.
+pub fn rest(mut s: strata.state.GameState) {
+    s.heal_all()
+    s.rested = true
+}
 
 /// Whether this one of the party could be taught this road now. A native road is always within
 /// reach. Others need a finished meeting.
@@ -21,4 +119,115 @@ pub fn can_study(s: strata.state.GameState, party: u64, gift: strata.distinctive
         if (e.befriended || e.defeated) && nature(s.bestiary.keys[i]) == gift { return true }
     }
     false
+}
+
+/// Whether there is any number left to practise.
+priv fn can_practise(c: strata.state.Companion) -> bool { c.lessons_taken() < strata.state.LESSONS }
+
+priv fn any_road(s: strata.state.GameState, party: u64) -> bool {
+    for g in strata.distinctive.DISTINCTIVES {
+        if can_study(s, party, g) { return true }
+    }
+    false
+}
+
+priv fn has_lesson(s: strata.state.GameState, party: u64) -> bool { can_practise(s.party[party]) || any_road(s, party) }
+
+/// Once the resting is over and the player is on their feet, asks who will practise.
+pub fn after_rest(mut s: strata.state.GameState) {
+    if !s.rested || s.mode != .Overworld { return }
+    s.rested = false
+    if !s.lesson_due { return }
+    for i in 0..s.party.len() {
+        if has_lesson(s, i) {
+            ask_who(mut s)
+            return
+        }
+    }
+}
+
+@inline(never)
+priv fn ask_who(mut s: strata.state.GameState) {
+    let d = strata.state.DialogueState { id: "lesson_who", speaker: "A Spare Hour", lines: ["A quiet hour. Who stays awake to learn?"] }
+    for i in 0..s.party.len() {
+        if !has_lesson(s, i) { continue }
+        d.choices.push(strata.dialogue.choice("${name_of(s.party[i])}, Lv. ${s.party[i].level}", "lesson:${s.party[i].species_id}"))
+    }
+    d.choices.push(strata.dialogue.choice("Let them sleep", "lesson:none"))
+    strata.dialogue.open(mut s, move d)
+}
+
+/// What one of them can be taught: a number, or else a road.
+@inline(never)
+priv fn ask_what(mut s: strata.state.GameState, party: u64, numbers: bool) {
+    let id = s.party[party].species_id
+    let name = name_of(s.party[party])
+    let slug = strata.species.ALL_SPECIES[row(s.party[party])].slug.clone()
+    let d = strata.state.DialogueState { id: "lesson_what", speaker: name.clone(), speaker_slug: .Some(slug), lines: ["$name rises and waits."] }
+    if numbers {
+        for f in 0..FOCUSES.len() {
+            let now = stat(s.party[party], FOCUSES[f])
+            d.choices.push(strata.dialogue.choice("${FOCUS_NAMES[f]}, $now to ${now + GAINS[f]}", "lesson:$id:$f"))
+        }
+        if any_road(s, party) { d.choices.push(strata.dialogue.choice("Learn a road", "lesson:$id:roads")) }
+    } else {
+        for g in strata.distinctive.DISTINCTIVES {
+            if can_study(s, party, g) { d.choices.push(strata.dialogue.choice(g.name(), "lesson:$id:road:${g.name()}")) }
+        }
+    }
+    d.choices.push(strata.dialogue.choice("Somebody else", "lesson:who"))
+    strata.dialogue.open(mut s, move d)
+}
+
+/// Spend one earned hour on a number or on a particular road. `said` is what was picked:
+/// `who`, a species, or a species and what it is to learn. None if that comes to nothing.
+pub fn answer(mut s: strata.state.GameState, said: str) -> Option<strata.told.Cue> {
+    strata.dialogue.close(mut s)
+    if !s.lesson_due { return .None }
+    if said == "who" {
+        ask_who(mut s)
+        return .Some(.Blip)
+    }
+    let parts = strata.words.split(said, ":")
+    let .Some(id) = strata.words.natural(parts[0]) else { return .None }
+    let party: u64 = 0
+    while party < s.party.len() && s.party[party].species_id.to_u32() != id { party += 1 }
+    if party == s.party.len() { return .None }
+    let numbers = can_practise(s.party[party])
+    if parts.len() == 1 || parts[1] == "roads" {
+        ask_what(mut s, party, numbers && parts.len() == 1)
+        return .Some(.Blip)
+    }
+    if parts[1] == "road" { return if parts.len() > 2 { learn(mut s, party, parts[2]) } else { .None } }
+    if !numbers { return .None }
+    let .Some(f) = strata.words.natural(parts[1]) else { return .None }
+    if f >= FOCUSES.len() { return .None }
+    practise(mut s, party, f.to_u64())
+    .Some(.Trust)
+}
+
+priv fn learn(mut s: strata.state.GameState, party: u64, road: str) -> Option<strata.told.Cue> {
+    for g in strata.distinctive.DISTINCTIVES {
+        if g.name() != road || !can_study(s, party, g) { continue }
+        s.party[party].roads.add(g.place())
+        s.lesson_due = false
+        s.toast = .Some("${name_of(s.party[party])} learned $road.")
+        return .Some(.Trust)
+    }
+    .None
+}
+
+@inline(never)
+priv fn practise(mut s: strata.state.GameState, party: u64, f: u64) {
+    let before = stat(s.party[party], FOCUSES[f])
+    s.party[party].lessons[f] = s.party[party].lessons[f] + 1
+    let own = nature(s.party[party].species_id)
+    let taught = !s.party[party].roads.has(own.place())
+    s.party[party].roads.add(own.place())
+    s.party[party].refit()
+    let now = stat(s.party[party], FOCUSES[f])
+    let taken = s.party[party].lessons_taken()
+    let road = if taught { " Learned ${own.name()}." } else { "" }
+    s.toast = .Some("${name_of(s.party[party])}: ${FOCUS_NAMES[f]} $before→$now ($taken/${strata.state.LESSONS}).$road")
+    s.lesson_due = false
 }

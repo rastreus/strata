@@ -1,5 +1,5 @@
 // Reading the graph against a run: which conditions hold, what is open, and the words of a
-// node. Nothing here takes an answer. Choosing, and what it does, is phase 19's.
+// node. Taking an answer, and what that does, is in choosing.blood.
 namespace strata.engine
 
 pub const KEEP: str = "graph:keep"
@@ -36,7 +36,8 @@ pub fn leaning(s: strata.state.GameState) -> Option<strata.graph.Lean> {
 
 priv fn compare(l: strata.graph.Literal, have: i32, want: i32) -> bool { if l.at_most { have <= want } else { have >= want } }
 
-priv fn with(s: strata.state.GameState, species_id: u8) -> bool {
+/// Whether one of the party is of this species.
+pub fn with(s: strata.state.GameState, species_id: u8) -> bool {
     for c in s.party {
         if c.species_id == species_id { return true }
     }
@@ -86,6 +87,42 @@ pub fn is_open(s: strata.state.GameState, hub: u64) -> bool {
         && strata.seed.present(s.seed, hub)
 }
 
+/// The mark that lies here and can be read, if there is one.
+pub fn mark_at(s: strata.state.GameState, x: i32, y: i32) -> Option<u64> {
+    for m in s.run.marks {
+        if m.x != x || m.y != y || m.map != s.player.map_id { continue }
+        let .Some(h) = strata.graph.hub(m.hub) else { continue }
+        if is_open(s, h) { return .Some(h) }
+    }
+    .None
+}
+
+/// Every mark of this map that can be read, as rows of `run.marks`.
+pub fn open_marks(s: strata.state.GameState) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..s.run.marks.len() {
+        if s.run.marks[i].map != s.player.map_id { continue }
+        let .Some(h) = strata.graph.hub(s.run.marks[i].hub) else { continue }
+        if is_open(s, h) { out.push(i) }
+    }
+    out
+}
+
+/// What a creature would talk about, if it still would.
+pub fn creature_hub(s: strata.state.GameState, species_id: u8) -> Option<u64> {
+    for h in 0..strata.graph.HUBS.len() {
+        if strata.graph.HUBS[h].anchor is .Creature(id) {
+            if id == species_id { return if is_open(s, h) { .Some(h) } else { .None } }
+        }
+    }
+    .None
+}
+
+/// Nautilus is who says that some of them will talk, so nobody is asked before that.
+pub fn can_speak(s: strata.state.GameState) -> bool {
+    s.has_flag("mentor_met") && !s.battle.is_empty() && !s.battle[0].spoken && creature_hub(s, s.battle[0].enemy_id).is_some()
+}
+
 /// Answers open to the player at a node, by their places in the data.
 pub fn available(s: strata.state.GameState, hub: u64, node: u64) -> Vec<u32> {
     let out: Vec<u32> = []
@@ -108,6 +145,12 @@ pub fn resolve_ending(s: strata.state.GameState) -> u64 {
     let i: u64 = 0
     while !holds(s, strata.graph.ENDINGS[i].when) { i += 1 }
     i
+}
+
+/// The Roundel's reading of the run so far, in words.
+pub fn hum(s: strata.state.GameState) -> str {
+    if leaning(s).is_none() { return "The Roundel hums nothing in particular. It has not made up its mind about you." }
+    strata.graph.ENDINGS[resolve_ending(s)].hum.clone()
 }
 
 /// The words of a node: its lines, then whatever else is so just now.
@@ -163,4 +206,55 @@ pub fn offers(s: strata.state.GameState, id: str) -> bool {
         }
     }
     false
+}
+
+priv fn keep_of(anchor: strata.graph.Anchor) -> str { if anchor is .Graft { keep, .. } { keep.clone() } else { "-" } }
+
+/// Adds the graph's answers to the last line of an ordinary conversation. Hands back where the
+/// player now stands in the graph, if anywhere.
+@inline(never)
+pub fn graft(s: strata.state.GameState, mut d: strata.state.DialogueState) -> Option<strata.state.Active> {
+    if !d.choices.is_empty() { return .None }
+    for h in graft_hubs(d.id) {
+        if !is_open(s, h) { continue }
+        let .Some(start) = strata.graph.node_in(strata.graph.HUBS[h].nodes, "start") else { return .None }
+        let answers = available(s, h, start)
+        if answers.is_empty() { continue }
+        // A handoff has no unrecorded answer. Cancel still leaves it for later.
+        let keep = keep_of(strata.graph.HUBS[h].anchor)
+        if keep != "-" { d.choices.push(strata.dialogue.choice(keep, KEEP)) }
+        for i in answers { d.choices.push(strata.dialogue.choice(strata.graph.HUBS[h].nodes[start].choices[i.to_u64()].label, "graph:$i")) }
+        return .Some(strata.state.Active { hub: strata.graph.HUBS[h].id.clone(), node: "start" })
+    }
+    .None
+}
+
+/// A decision worth writing down, and whether it was taken back.
+@derive(Copy)
+pub struct Written {
+    pub answer: strata.graph.Answer
+    pub unpicked: bool
+}
+
+priv fn opens_a_thread(a: strata.graph.Answer) -> bool {
+    for t in strata.graph.THREADS {
+        for open in t.open {
+            if open == a { return true }
+        }
+    }
+    false
+}
+
+/// The decisions worth writing down, oldest first.
+pub fn journal(s: strata.state.GameState) -> Vec<Written> {
+    let out: Vec<Written> = []
+    for d in s.run.decisions {
+        let .Some(a) = strata.graph.address(d) else { continue }
+        if a.choice.to_u64() >= strata.graph.HUBS[a.hub].nodes[a.node].choices.len() { continue }
+        let marked = strata.graph.HUBS[a.hub].anchor is .Mark(_)
+        if marked || !strata.graph.HUBS[a.hub].nodes[a.node].choices[a.choice.to_u64()].effects.is_empty() || opens_a_thread(a) {
+            out.push(Written { answer: a, unpicked: d.unpicked })
+        }
+    }
+    out
 }

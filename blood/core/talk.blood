@@ -64,9 +64,9 @@ priv fn home_of_thread(thread: u64) -> Option<str> {
     .None
 }
 
-priv fn rumour(s: strata.state.GameState, h: u64) -> Option<str> {
+priv fn rumour(s: strata.state.GameState, found: [strata.threads.Found], h: u64) -> Option<str> {
     let loose: Vec<u64> = []
-    for f in strata.threads.all(s) {
+    for f in strata.threads.in_order(found) {
         if f.status == .Loose && !strata.graph.THREADS[f.thread].local.is_empty() { loose.push(f.thread) }
     }
     if loose.is_empty() { return .None }
@@ -101,14 +101,14 @@ priv fn deed(s: strata.state.GameState, h: u64) -> Option<str> {
 
 /// A loose question, and something done far away. The teller's old pause is kept for news from
 /// abroad. When there was no such pause, a loose question fits in the same breath.
-priv fn news(s: strata.state.GameState, teller: str) -> (Option<str>, Option<str>) {
+priv fn news(s: strata.state.GameState, found: [strata.threads.Found], teller: str) -> (Option<str>, Option<str>) {
     let .Some(n) = now(s) else { return (.None, .None) }
     let h = strata.seed.mix(s.seed, "gossip:$teller:${n.day}")
-    (rumour(s, h), deed(s, h))
+    (rumour(s, found, h), deed(s, h))
 }
 
 pub fn gossip(s: strata.state.GameState, teller: str) -> Option<str> {
-    let (question, deed) = news(s, teller)
+    let (question, deed) = news(s, strata.threads.found(s), teller)
     if question.is_some() { question } else { deed }
 }
 
@@ -122,10 +122,10 @@ priv fn has_seen(accounts: Option<strata.graph.Accounts>, id: str) -> bool {
 }
 
 /// The open questions this person can speak to.
-priv fn holds(s: strata.state.GameState, id: str) -> Vec<u64> {
+priv fn holds(found: [strata.threads.Found], id: str) -> Vec<u64> {
     let out: Vec<u64> = []
-    for t in 0..strata.graph.THREADS.len() {
-        if has_seen(strata.graph.THREADS[t].accounts, id) && strata.threads.loose(s, t) { out.push(t) }
+    for f in found {
+        if f.status == .Loose && has_seen(strata.graph.THREADS[f.thread].accounts, id) { out.push(f.thread) }
     }
     out
 }
@@ -169,13 +169,14 @@ priv fn any_has(lines: [str], words: Option<str>) -> bool {
 
 /// Writes down whose account it was, whichever way it came up.
 @inline(never)
-pub fn note(mut s: strata.state.GameState, id: str, lines: [str]) {
+pub fn note(mut s: strata.state.GameState, found: [strata.threads.Found], id: str, lines: [str]) {
     let .Some(post) = mainlander(id) else { return }
     let .Some(species) = POSTS[post].species_id else { return }
     let slug = strata.species.ALL_SPECIES[strata.species.by_id(species)].slug.clone()
     let here = country(s.player.map_id)
-    for t in 0..strata.graph.THREADS.len() {
-        if strata.graph.THREADS[t].accounts.is_none() { continue }
+    for f in found {
+        let t = f.thread
+        if f.status != .Loose || strata.graph.THREADS[t].accounts.is_none() { continue }
         let at_home = home_of_account(t) == .Some(here.clone())
         let near: str = if at_home { "home" } else { "away" }
         let key = if any_has(lines, strata.threads.telling(t, "late")) {
@@ -185,7 +186,7 @@ pub fn note(mut s: strata.state.GameState, id: str, lines: [str]) {
         } else {
             continue
         }
-        if strata.threads.loose(s, t) { strata.threads.keep_account(mut s, t, key, slug) }
+        strata.threads.keep_account(mut s, t, key, slug)
     }
 }
 
@@ -202,6 +203,9 @@ pub fn ask(mut s: strata.state.GameState, next_id: str) -> bool {
     }
     false
 }
+
+/// Whether this is somebody who would know what has become of the threads.
+pub fn follows_news(id: str) -> bool { mainlander(id).is_some() }
 
 /// What one of the maps' own people was in the middle of. Said once an hour, before whatever
 /// they have to say, and never in the way of it.
@@ -226,10 +230,11 @@ priv fn confidence(s: strata.state.GameState, id: str) -> Option<u64> {
     .None
 }
 
-/// The threads this run has tied, the last opened first.
-priv fn tales(s: strata.state.GameState) -> Vec<u64> {
+/// The threads that are tied, the last opened first, from all of them in the order they were
+/// opened.
+priv fn tales(found: [strata.threads.Found]) -> Vec<u64> {
     let out: Vec<u64> = []
-    for f in strata.threads.all(s) {
+    for f in found {
         if f.tied.is_some() { out.push(f.thread) }
     }
     out.reverse()
@@ -238,9 +243,9 @@ priv fn tales(s: strata.state.GameState) -> Vec<u64> {
 
 /// The questions this person can be asked: what they saw, then what they make of it.
 @inline(never)
-priv fn questions(s: strata.state.GameState, id: str) -> Vec<strata.state.DialogueChoice> {
+priv fn questions(s: strata.state.GameState, found: [strata.threads.Found], id: str) -> Vec<strata.state.DialogueChoice> {
     let out: Vec<strata.state.DialogueChoice> = []
-    for t in holds(s, id) { out.push(strata.dialogue.choice(asked(strata.graph.THREADS[t].accounts), "tell:$id:ask-${strata.graph.THREADS[t].id}")) }
+    for t in holds(found, id) { out.push(strata.dialogue.choice(asked(strata.graph.THREADS[t].accounts), "tell:$id:ask-${strata.graph.THREADS[t].id}")) }
     for h in opinions(s, id) { out.push(strata.dialogue.choice(question(strata.graph.HUBS[h].anchor), "make:$id:${strata.graph.HUBS[h].id}")) }
     out
 }
@@ -268,11 +273,11 @@ priv fn species_of(id: str) -> Option<u8> {
 }
 
 @inline(never)
-priv fn exchange(s: strata.state.GameState, id: str, page: u64) -> Option<strata.state.DialogueState> {
+priv fn exchange(s: strata.state.GameState, found: [strata.threads.Found], id: str, page: u64) -> Option<strata.state.DialogueState> {
     let .Some(species) = species_of(id) else { return .None }
     let known = confidence(s, id)
-    let tales = tales(s)
-    let asked = questions(s, id)
+    let tales = tales(strata.threads.in_order(found))
+    let asked = questions(s, found, id)
     if known.is_none() && tales.is_empty() && asked.is_empty() { return .None }
     let line = if known is .Some(k) {
         CONFIDENCES[k].line.clone()
@@ -304,29 +309,29 @@ priv fn offer_tales(mut choices: Vec<strata.state.DialogueChoice>, id: str, tale
 
 /// What is said about one topic: `more`, a question asked, or a tale told.
 @inline(never)
-priv fn told(s: strata.state.GameState, id: str, topic: str) -> Option<str> {
+priv fn told(s: strata.state.GameState, found: [strata.threads.Found], id: str, topic: str) -> Option<str> {
     if topic == "more" {
         let .Some(k) = confidence(s, id) else { return .None }
         return .Some(CONFIDENCES[k].more.clone())
     }
     if topic.starts_with("ask-") {
-        for t in holds(s, id) {
+        for t in holds(found, id) {
             if strata.graph.THREADS[t].id != topic[4..] { continue }
             let .Some(words) = strata.threads.telling(t, version(s, t, id)) else { return .None }
             return .Some("\"$words\"")
         }
         return .None
     }
-    for t in tales(s) {
+    for t in tales(found) {
         if strata.graph.THREADS[t].id == topic { return .Some(strata.graph.THREADS[t].reply.clone()) }
     }
     .None
 }
 
-priv fn news_of(s: strata.state.GameState, id: str, topic: str) -> Option<strata.state.DialogueState> {
-    if strata.words.natural(topic) is .Some(page) { return exchange(s, id, page.to_u64()) }
+priv fn news_of(s: strata.state.GameState, found: [strata.threads.Found], id: str, topic: str) -> Option<strata.state.DialogueState> {
+    if strata.words.natural(topic) is .Some(page) { return exchange(s, found, id, page.to_u64()) }
     let .Some(species) = species_of(id) else { return .None }
-    let .Some(line) = told(s, id, topic) else { return .None }
+    let .Some(line) = told(s, found, id, topic) else { return .None }
     .Some(voice(species, "heard_news", line.clone()))
 }
 
@@ -434,18 +439,18 @@ priv fn native_opening(s: strata.state.GameState, id: str, n: Now) -> Opening {
     }
 }
 
-priv fn said(s: strata.state.GameState, id: str, n: Now, graft_only: bool) -> Said {
+priv fn said(s: strata.state.GameState, found: [strata.threads.Found], id: str, n: Now, graft_only: bool) -> Said {
     let o = guest_opening(s, id, n) ?? native_opening(s, id, n)
     let out = speech(o.speech, o.lines)
     if o.speech == "oniscus_bridge" { out.id = "oniscus_bridge${std.num.min(s.run.planks, PLANKS)}" }
     if o.also is .Some(line) { strata.sorted.put_at(mut out.lines, 1, line.clone()) }
     // News changes only the words.
-    if o.news && !graft_only { add_news(s, id, o.wedding, mut out) }
+    if o.news && !graft_only { add_news(s, found, id, o.wedding, mut out) }
     out
 }
 
-priv fn add_news(s: strata.state.GameState, id: str, wedding: bool, mut out: Said) {
-    let (question, deed) = news(s, id)
+priv fn add_news(s: strata.state.GameState, found: [strata.threads.Found], id: str, wedding: bool, mut out: Said) {
+    let (question, deed) = news(s, found, id)
     if deed.is_some() || wedding {
         out.lines.push(if question is .Some(q) { q.clone() } else if deed is .Some(d) { d.clone() } else { hearsay(s, id) })
         return
@@ -472,22 +477,23 @@ priv fn new_to_say(s: strata.state.GameState, hub: u64) -> bool {
 }
 
 /// What gives her a reason to linger, as a row of `INVITES`.
-priv fn invite(s: strata.state.GameState, id: str) -> Option<u64> {
-    if !holds(s, id).is_empty() { return .Some(0) }
+priv fn invite(s: strata.state.GameState, found: [strata.threads.Found], id: str) -> Option<u64> {
+    if !holds(found, id).is_empty() { return .Some(0) }
     for h in opinions(s, id) {
         if new_to_say(s, h) { return .Some(1) }
     }
     if confidence(s, id).is_some() { return .Some(2) }
-    if !tales(s).is_empty() { return .Some(3) }
+    if !tales(found).is_empty() { return .Some(3) }
     .None
 }
 
 /// An opening line for anybody in the tables. None if there is no such person.
-pub fn talk(s: strata.state.GameState, id: str) -> Option<strata.state.DialogueState> { opening(s, id, false) }
+pub fn talk(s: strata.state.GameState, id: str) -> Option<strata.state.DialogueState> { opening(s, strata.threads.found(s), id, false) }
 
 /// As `talk`. With `graft_only` it is only for finding out whether the graph has answers for
-/// it: None if that can be told at once, and the lines may be short of news.
-pub fn opening(s: strata.state.GameState, id: str, graft_only: bool) -> Option<strata.state.DialogueState> {
+/// it: None if that can be told at once, and the lines may be short of news and of a reason to stay. `found` is what
+/// has become of the threads. Reading them is most of the work of a talk, so it is done once.
+pub fn opening(s: strata.state.GameState, found: [strata.threads.Found], id: str, graft_only: bool) -> Option<strata.state.DialogueState> {
     let post: u64 = 0
     while post < POSTS.len() && POSTS[post].id != id { post += 1 }
     if post == POSTS.len() { return .None }
@@ -496,29 +502,29 @@ pub fn opening(s: strata.state.GameState, id: str, graft_only: bool) -> Option<s
     if anyone && !doorstep && s.run.spoke.contains(id) {
         // Both a page of news and a plain greeting use the same return id.
         if graft_only && strata.engine.graft_hubs("${id}_again").is_empty() { return .None }
-        if exchange(s, id, 0) is .Some(d) { return .Some(d.clone()) }
+        if exchange(s, found, id, 0) is .Some(d) { return .Some(d.clone()) }
     }
-    let out = opened(s, id, anyone, doorstep, graft_only)
+    let out = opened(s, found, id, anyone, doorstep, graft_only)
     if graft_only && (strata.engine.graft_hubs(out.id).is_empty() || !out.choices.is_empty()) { return .None }
-    if anyone && !doorstep && out.choices.is_empty() { linger(s, id, mut out) }
+    if anyone && !doorstep && !graft_only && out.choices.is_empty() { linger(s, found, id, mut out) }
     .Some(seated(move out, POSTS[post].species_id))
 }
 
 /// What is said on stopping, before any reason to stay.
 @inline(never)
-priv fn opened(s: strata.state.GameState, id: str, anyone: bool, doorstep: bool, graft_only: bool) -> Said {
+priv fn opened(s: strata.state.GameState, found: [strata.threads.Found], id: str, anyone: bool, doorstep: bool, graft_only: bool) -> Said {
     if !anyone { return furniture(s, id) }
     if doorstep { return strata.doorstep.talk(s, id) }
     if s.run.spoke.contains(id) {
         return Said { id: "${id}_again", lines: [BRUSH[strata.seed.mix(s.seed, id) % 4].clone()], choices: [], after: .None }
     }
-    said(s, id, now(s) ?? UNLANDED, graft_only)
+    said(s, found, id, now(s) ?? UNLANDED, graft_only)
 }
 
 /// Gives her a reason to linger without adding a press to the road.
 @inline(never)
-priv fn linger(s: strata.state.GameState, id: str, mut out: Said) {
-    let .Some(i) = invite(s, id) else { return }
+priv fn linger(s: strata.state.GameState, found: [strata.threads.Found], id: str, mut out: Said) {
+    let .Some(i) = invite(s, found, id) else { return }
     let last = out.lines.len() - 1
     if strata.words.letters(out.lines[last]) + strata.words.letters(INVITES[i]) <= WIDE { out.lines[last].push(INVITES[i]) }
 }
@@ -564,8 +570,9 @@ pub fn answer(mut s: strata.state.GameState, id: str) -> Option<strata.told.Cue>
 @inline(never)
 priv fn tell(mut s: strata.state.GameState, what: str) -> Option<strata.told.Cue> {
     let .Some(colon) = strata.words.seek(what, ":") else { return .None }
-    let .Some(d) = news_of(s, what[..colon], what[colon + 1..]) else { return .None }
-    note(mut s, what[..colon], d.lines)
+    let found = strata.threads.found(s)
+    let .Some(d) = news_of(s, found, what[..colon], what[colon + 1..]) else { return .None }
+    note(mut s, found, what[..colon], d.lines)
     strata.dialogue.open(mut s, d.clone())
     .Some(.Blip)
 }

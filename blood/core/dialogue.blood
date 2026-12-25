@@ -1,5 +1,37 @@
-// Opening a conversation and closing it. Who says what is in folk.blood and, with phase 19, here.
+// Opening a conversation, closing it, and what the story's own people say in one. Everybody
+// else is in folk.blood. The lines are in prose.blood, cut from the Rust, and here is only
+// which of them is said when.
 namespace strata.dialogue
+
+/// Something the story can say. A line of it may hang on something, so a caller names the
+/// lines it wants.
+pub struct Talk {
+    pub id: str
+    pub speaker: str
+    pub speaker_slug: Option<str>
+    pub lines: Vec<str>
+    pub choices: Vec<strata.state.DialogueChoice>
+    pub after: Option<str>
+}
+
+/// A battle somebody arranged, and the after-action that begins it.
+pub struct Fight {
+    pub action: str
+    pub species: u8
+    pub level: u32
+    pub boss: bool
+    pub tag: str
+}
+
+/// What comes of an answer or of the end of a conversation, besides the state. The step tells
+/// of it.
+pub struct Outcome {
+    pub sound: Option<strata.told.Cue> = .None
+    pub fight: Option<Fight> = .None
+    pub victory: bool = false
+}
+
+pub fn heard(cue: strata.told.Cue) -> Outcome { Outcome { sound: .Some(cue) } }
 
 pub fn choice(label: str, next_id: str) -> strata.state.DialogueChoice {
     strata.state.DialogueChoice { label: label.clone(), next_id: next_id.clone() }
@@ -17,4 +49,498 @@ pub fn close(mut s: strata.state.GameState) {
     s.dialogue.clear()
     s.run.active = .None
     s.mode = if s.battle.is_empty() { .Overworld } else { .Battle }
+}
+
+/// A row of `TALKS`, with only these of its lines.
+@inline(never)
+pub fn talk(id: str, which: [u64]) -> strata.state.DialogueState {
+    let i: u64 = 0
+    while TALKS[i].id != id { i += 1 }
+    strata.state.DialogueState {
+        id: TALKS[i].id.clone(), speaker: TALKS[i].speaker.clone(), speaker_slug: TALKS[i].speaker_slug.clone(),
+        lines: [TALKS[i].lines[n].clone() for n in which], choices: TALKS[i].choices.clone(), after_action: TALKS[i].after.clone(),
+    }
+}
+
+/// The whole of a row.
+priv fn all_of(id: str) -> strata.state.DialogueState {
+    let i: u64 = 0
+    while TALKS[i].id != id { i += 1 }
+    talk(id, [n for n in 0..TALKS[i].lines.len()])
+}
+
+/// Puts `with` where a line has `{}`.
+priv fn fill(mut line: str, with: str) {
+    let .Some(at) = strata.words.seek(line, "{}") else { return }
+    line = "${line[..at]}$with${line[at + 2..]}"
+}
+
+// ---------- Openings ----------
+
+/// Where the parcel in hand goes next. Everyone who gives directions reads them here.
+priv fn errand(s: strata.state.GameState) -> str {
+    let hands: [strata.state.KeyItem; 5] = [.OpalPenny, .WovenOarCloth, .AmberBead, .FlintSpark, .GlimmerSpore]
+    let i: u64 = 0
+    while i < hands.len() && !s.has_key(hands[i]) { i += 1 }
+    ERRANDS[i].clone()
+}
+
+priv fn roundel(s: strata.state.GameState) -> strata.state.DialogueState {
+    if s.has_flag("elixir_returned") { return all_of("roundel_done") }
+    if s.has_flag("mola_awake") {
+        // How she woke decides how the tide comes home.
+        let d = all_of("roundel_return")
+        for l in strata.graph.ENDINGS[strata.engine.resolve_ending(s)].homecoming { d.lines.push(l.clone()) }
+        return d
+    }
+    if s.has_flag("mentor_met") && s.has_flag("called_to_adventure") {
+        let d = all_of("roundel_hum")
+        d.lines.push(strata.engine.hum(s))
+        return d
+    }
+    all_of("roundel_call")
+}
+
+priv fn desk(s: strata.state.GameState) -> strata.state.DialogueState {
+    let d = talk("cottage_desk", [0, 1])
+    // A page from a run this one has no way of knowing about.
+    if s.run.echo is .Some(echo) {
+        for e in strata.graph.ENDINGS {
+            if e.id != echo { continue }
+            d.lines.push(TALKS[desk_row()].lines[2].clone())
+            d.lines.push(e.echo.clone())
+        }
+    }
+    let roads = strata.roads.desk(s)
+    if s.party.len() > 0 && !roads.is_empty() {
+        let line = TALKS[desk_row()].lines[3].clone()
+        fill(mut line, strata.raising.name_of(s.party[0]))
+        d.lines.push(line)
+    }
+    d.choices = move roads
+    d
+}
+
+priv fn desk_row() -> u64 {
+    let i: u64 = 0
+    while TALKS[i].id != "cottage_desk" { i += 1 }
+    i
+}
+
+/// What Nautilus says of the key: that she has it, or where it is to be had.
+priv fn mentor(s: strata.state.GameState) -> strata.state.DialogueState {
+    if !s.has_flag("called_to_adventure") { return talk("mentor_wait", [1]) }
+    if !s.has_flag("refusal_seen") { return talk("mentor_wait", [0]) }
+    if !s.has_flag("mentor_met") {
+        let friend: u64 = if strata.engine.with(s, strata.doorstep.fern()) { 2 } else { 3 }
+        return talk("mentor_first", [0, 1, friend, 4, 5])
+    }
+    let id = if s.player.chimes.len() < 4 { "mentor_progress" } else { "mentor_ready" }
+    if s.has_flag("trading_complete") { return talk(id, [2, 0]) }
+    let d = talk(id, [2, 1])
+    fill(mut d.lines[1], errand(s))
+    d
+}
+
+priv fn limen(s: strata.state.GameState) -> strata.state.DialogueState {
+    all_of(if !s.has_flag("mentor_met") {
+        "limen_early"
+    } else if s.has_flag("threshold_crossed") {
+        "limen_open"
+    } else if s.has_flag("refusal_seen") {
+        "limen_ready"
+    } else {
+        "limen_hesitate"
+    })
+}
+
+/// Whoever trades one thing for the next: with it in hand, after, and before.
+priv fn trader(s: strata.state.GameState, who: str, wants: strata.state.KeyItem, done: str) -> strata.state.DialogueState {
+    if s.has_key(wants) { return all_of("${who}_trade") }
+    if s.has_flag(done) { return all_of("${who}_after") }
+    let id = "${who}_hint"
+    let crossed = s.has_flag("threshold_crossed")
+    match who {
+        // Nothing is asked for before there is a way to go and get it.
+        "corvus" => talk(id, [if crossed { 0 } else { 1 }]),
+        "portitor" => if crossed { talk(id, [1, 2]) } else { talk(id, [0]) },
+        _ => all_of(id),
+    }
+}
+
+/// Whoever has one thing to say until something is done, and another after.
+priv fn before_or_after(s: strata.state.GameState, flag: str, before: str, after: str) -> strata.state.DialogueState {
+    all_of(if s.has_flag(flag) { after } else { before })
+}
+
+priv fn strix(s: strata.state.GameState) -> strata.state.DialogueState {
+    all_of(if s.has_flag("strix_quest_done") {
+        "strix_after"
+    } else if s.has_flag("sopor_visited") {
+        "strix_reward"
+    } else if s.has_flag("threshold_crossed") {
+        "strix_quest"
+    } else {
+        "strix_early"
+    })
+}
+
+priv fn excubitor(s: strata.state.GameState) -> strata.state.DialogueState {
+    let keyed = s.has_flag("trading_complete")
+    let chimes = s.player.chimes.len().to_u64()
+    if chimes >= 4 {
+        if keyed || s.has_flag("excubitor_open") { return all_of("excubitor_open") }
+        let d = all_of("excubitor_key")
+        d.lines.push("\"${errand(s)}\"")
+        return d
+    }
+    // Both halves of the door are promised at once, so neither is a surprise.
+    if keyed { talk("excubitor_locked", [chimes]) } else { talk("excubitor_locked", [chimes, 4]) }
+}
+
+priv fn cervus(s: strata.state.GameState) -> strata.state.DialogueState {
+    let calls = s.has_flag("ordeal_won") && !s.has_flag("road_back_cleared") && !s.has_flag("mola_awake")
+    all_of(if calls { "cervus_roadback" } else { "cervus_idle" })
+}
+
+priv fn mola(s: strata.state.GameState) -> strata.state.DialogueState {
+    all_of(if !s.has_flag("ordeal_won") {
+        "mola_sleep"
+    } else if s.has_flag("mola_awake") {
+        "mola_awake_talk"
+    } else if s.has_flag("road_back_cleared") {
+        "mola_wake_intro"
+    } else {
+        "mola_shadow"
+    })
+}
+
+/// The shore's own people, and the ones who trade. None if it is nobody the story placed there.
+@inline(never)
+priv fn nearer(s: strata.state.GameState, id: str) -> Option<strata.state.DialogueState> {
+    .Some(match id {
+        "roundel_shrine" => roundel(s),
+        "cottage_bed" => if s.has_flag("called_to_adventure") && !s.has_flag("refusal_seen") {
+            all_of("refusal_bed")
+        } else {
+            all_of("cottage_rest")
+        },
+        "cottage_desk" => desk(s),
+        "nautilus_mentor" => mentor(s),
+        "limen_npc" => limen(s),
+        "strix_npc" => strix(s),
+        "corvus_npc" => trader(s, "corvus", .GlimmerSpore, "trade_1_done"),
+        "agaricus_npc" => trader(s, "agaricus", .FlintSpark, "trade_2_done"),
+        "textrix_npc" => trader(s, "textrix", .AmberBead, "trade_3_done"),
+        "portitor_shallows" | "portitor_deep" => trader(s, "portitor", .WovenOarCloth, "trade_4_done"),
+        "claviger_npc" => trader(s, "claviger", .OpalPenny, "trade_5_done"),
+        _ => return .None,
+    })
+}
+
+/// Everybody further out, and the keepers.
+@inline(never)
+priv fn further(s: strata.state.GameState, id: str) -> Option<strata.state.DialogueState> {
+    .Some(match id {
+        "baiulus_npc" | "lycoperdon_npc" | "drosera_guard" | "vigil_npc" | "arcus_npc" | "grus_npc" | "nidus_npc" => all_of(id),
+        "sopor_npc" => all_of("sopor_sleep"),
+        "talpa_npc" => all_of("talpa_sleep"),
+        "spore_pickup" => before_or_after(s, "spore_taken", "spore_get", "spore_after"),
+        "tessera_npc" => before_or_after(s, "tessera_done", "tessera_quest", "tessera_after"),
+        "libra_guard" => before_or_after(s, "libra_settled", "libra_intro", "libra_after"),
+        "radix_boss" => before_or_after(s, "chime_growth", "radix_intro", "radix_after"),
+        "chorus_boss" => before_or_after(s, "chime_stone", "chorus_intro", "chorus_after"),
+        "cetus_boss" => before_or_after(s, "chime_deep", "cetus_intro", "cetus_after"),
+        "custos_boss" => before_or_after(s, "chime_sky", "custos_intro", "custos_after"),
+        "reticulum_boss" => before_or_after(s, "ordeal_won", "reticulum_intro", "reticulum_after"),
+        "excubitor_npc" => excubitor(s),
+        "cervus_npc" => cervus(s),
+        "mola_crown" => mola(s),
+        _ => return .None,
+    })
+}
+
+/// How this person would open a conversation, before the graph adds any answers to it. As with
+/// `folk.opening`, `graft_only` is for asking no more than whether it would.
+pub fn opening(s: strata.state.GameState, found: [strata.threads.Found], id: str, graft_only: bool) -> Option<strata.state.DialogueState> {
+    let own = story(s, id)
+    if own.is_some() { return own }
+    strata.folk.opening(s, found, id, graft_only)
+}
+
+/// As `opening`, if it is somebody whom the story has words for.
+@inline(never)
+priv fn story(s: strata.state.GameState, id: str) -> Option<strata.state.DialogueState> {
+    let own = nearer(s, id)
+    if own.is_some() { own } else { further(s, id) }
+}
+
+/// Whether the map should show this one as having something more to say.
+pub fn beckons(s: strata.state.GameState, id: str) -> bool {
+    let .Some(subject) = subject(s, id) else { return false }
+    strata.engine.offers(s, subject)
+}
+
+/// The conversation this one would open, if it leaves room for the graph's answers.
+@inline(never)
+priv fn subject(s: strata.state.GameState, id: str) -> Option<str> {
+    let found: Vec<strata.threads.Found> = if s.run.spoke.contains(id) { threads(s, id) } else { [] }
+    let .Some(d) = opening(s, found, id, true) else { return .None }
+    if d.choices.is_empty() { .Some(d.id.clone()) } else { .None }
+}
+
+/// What has become of the threads, for those who would know.
+priv fn threads(s: strata.state.GameState, id: str) -> Vec<strata.threads.Found> {
+    if strata.folk.follows_news(id) { strata.threads.found(s) } else { [] }
+}
+
+/// What speaking to somebody leaves behind, by what they opened with.
+priv fn touch(mut s: strata.state.GameState, opened: str) {
+    match opened {
+        "roundel_call" => {
+            s.advance_beat(.CallToAdventure)
+            s.set_flag("called_to_adventure")
+        }
+        "sopor_sleep" => s.set_flag("sopor_visited"),
+        "excubitor_open" => {
+            s.advance_beat(.ApproachInmostCave)
+            s.set_flag("excubitor_open")
+        }
+        "cervus_roadback" => {
+            s.advance_beat(.RoadBack)
+            s.set_flag("road_back_seen")
+        }
+        _ => {}
+    }
+}
+
+/// Speaks to somebody. False if there is nobody of that name to speak to.
+pub fn start(mut s: strata.state.GameState, id: str) -> bool {
+    let found = threads(s, id)
+    let .Some(d) = opening(s, found, id, false) else { return false }
+    seat(mut s, found, id, move d)
+    true
+}
+
+@inline(never)
+priv fn seat(mut s: strata.state.GameState, found: [strata.threads.Found], id: str, move d: strata.state.DialogueState) {
+    if strata.folk.doing(s, id) is .Some(line) { strata.sorted.put_at(mut d.lines, 0, line.clone()) }
+    strata.folk.heard(mut s, id)
+    strata.folk.note(mut s, found, id, d.lines)
+    touch(mut s, d.id)
+    let active = strata.engine.graft(s, mut d)
+    open(mut s, move d)
+    s.run.active = move active
+}
+
+// ---------- Answers ----------
+
+/// An answer that is not the graph's and not a road's: a lesson, the Doorstep, one of the
+/// folk, or the story's own.
+pub fn resolve(mut s: strata.state.GameState, next_id: str) -> Outcome {
+    if next_id.starts_with("lesson:") { return heard(strata.raising.answer(mut s, next_id[7..]) ?? .Cancel) }
+    if next_id.starts_with("door:") { return strata.doorstep.answer(mut s, next_id[5..]) }
+    if strata.folk.ask(mut s, next_id) { return heard(.Blip) }
+    if strata.folk.answer(mut s, next_id) is .Some(cue) { return heard(cue) }
+    own_answer(mut s, next_id)
+}
+
+@inline(never)
+priv fn own_answer(mut s: strata.state.GameState, next_id: str) -> Outcome {
+    let done = match next_id {
+        "refusal_linger" | "refusal_resolve" | "limen_refuse" | "limen_trial" => refuse(mut s, next_id),
+        "tessera_story" | "tessera_wedge" => {
+            s.set_flag("tessera_done")
+            s.add_item(.PrismBiscuit, 1)
+            s.add_item(.Tidestone, 1)
+            s.player.pebbles = s.player.pebbles.wrapping_add(10)
+            "tessera_done_msg"
+        }
+        _ => {
+            close(mut s)
+            return Outcome {}
+        }
+    }
+    open(mut s, all_of(done))
+    if done == "tessera_done_msg" { heard(.Chime) } else { Outcome {} }
+}
+
+/// The one hesitation of the story, whichever way it is met. What is said to it.
+priv fn refuse(mut s: strata.state.GameState, how: str) -> str {
+    s.advance_beat(.Refusal)
+    s.set_flag("refusal_seen")
+    if how == "refusal_linger" { s.set_flag("lingered") }
+    if how.starts_with("refusal_") { strata.raising.rest(mut s) }
+    if how == "limen_trial" { "limen_trial_ready" } else { "${how}_done" }
+}
+
+// ---------- Afterwards ----------
+
+/// The after-action that begins the battle with this tag.
+pub fn action_for(tag: str) -> Option<str> {
+    for f in FIGHTS {
+        if f.tag == tag { return .Some(f.action.clone()) }
+    }
+    .None
+}
+
+priv fn fight_of(action: str) -> Option<Fight> {
+    for f in FIGHTS {
+        if f.action == action { return .Some(f.clone()) }
+    }
+    .None
+}
+
+/// Gives one thing for another. No item to give up is a gift.
+priv fn trade(
+    mut s: strata.state.GameState, from: Option<strata.state.KeyItem>, to: strata.state.KeyItem, flag: str, toast: str,
+) -> Outcome {
+    if from is .Some(given) { s.remove_key(given) }
+    s.add_key(to)
+    s.set_flag(flag)
+    s.toast = .Some(toast.clone())
+    heard(.Chime)
+}
+
+/// What Nautilus sends the traveller off with, once.
+@inline(never)
+priv fn mentor_gift(mut s: strata.state.GameState) -> Outcome {
+    if s.has_flag("mentor_met") { return Outcome {} }
+    s.set_flag("mentor_met")
+    s.advance_beat(.MeetingMentor)
+    s.add_key(.FieldGlass)
+    s.add_item(.Tidestone, 3)
+    s.add_item(.SaltBiscuit, 2)
+    let fern = strata.doorstep.fern()
+    let joins = !strata.engine.with(s, fern)
+    if joins {
+        let c = strata.raising.companion(fern, 1, 0, "Cairn Study")
+        // Travellers who skipped the crossing can meet the walking word before they have
+        // anyone to share it with.
+        if s.party.is_empty() && strata.sorted.holds(s.run.closed, "stray_name") { let _ = strata.raising.gain_bond(mut c, 14) }
+        c.mood = .Eager
+        s.party.push(move c)
+    }
+    s.mark_befriended(fern)
+    s.heal_all()
+    s.toast = .Some(if joins { "Field Glass · Tidestones · Hippocampus Fern." } else { "Field Glass · Tidestones." })
+    heard(.Chime)
+}
+
+priv fn baiulus_gift(mut s: strata.state.GameState) -> Outcome {
+    if s.has_flag("baiulus_gifted") { return Outcome {} }
+    s.set_flag("baiulus_gifted")
+    s.add_item(.Tidestone, 2)
+    s.add_item(.PrismBiscuit, 1)
+    s.toast = .Some("Tidestones · Prism Biscuit.")
+    heard(.Chime)
+}
+
+/// The tide comes home, and the run has its ending.
+@inline(never)
+priv fn complete_return(mut s: strata.state.GameState) -> Outcome {
+    s.set_flag("elixir_returned")
+    s.advance_beat(.ReturnWithElixir)
+    let ending = strata.engine.resolve_ending(s)
+    s.run.ending = .Some(strata.graph.ENDINGS[ending].id.clone())
+    let note = ""
+    for l in strata.graph.ENDINGS[ending].close {
+        if !note.is_empty() { note.push(" ") }
+        note.push(l)
+    }
+    s.ended_note = .Some(note)
+    Outcome { sound: .Some(.Victory), victory: true }
+}
+
+/// What a conversation does once it has been heard to its end.
+pub fn after(mut s: strata.state.GameState, action: str) -> Outcome {
+    match action {
+        "heal_all" => {
+            strata.raising.rest(mut s)
+            s.toast = .Some("Rested.")
+            heard(.Heal)
+        }
+        "grant_mentor_gift" => mentor_gift(mut s),
+        "baiulus_gift" => baiulus_gift(mut s),
+        "grant_spore" => trade(mut s, .None, .GlimmerSpore, "spore_taken", "Glimmer Spore."),
+        "trade_1_flint" => trade(mut s, .Some(.GlimmerSpore), .FlintSpark, "trade_1_done", "Flint Spark."),
+        "trade_2_amber" => trade(mut s, .Some(.FlintSpark), .AmberBead, "trade_2_done", "Amber Bead."),
+        "trade_3_cloth" => trade(mut s, .Some(.AmberBead), .WovenOarCloth, "trade_3_done", "Woven Oar-Cloth."),
+        "trade_4_penny" => trade(mut s, .Some(.WovenOarCloth), .OpalPenny, "trade_4_done", "Opal Penny."),
+        "trade_5_key" => {
+            s.add_key(.StrataCharm)
+            s.set_flag("trading_complete")
+            trade(mut s, .Some(.OpalPenny), .HematiteKey, "trade_5_done", "Hematite Key · Strata Charm.")
+        }
+        "start_strix_quest" => {
+            s.set_flag("strix_quest_started")
+            s.toast = .Some("Sopor Granite sleeps below.")
+            Outcome {}
+        }
+        "complete_strix_quest" => trade(mut s, .None, .OwlFeather, "strix_quest_done", "Owl Feather."),
+        "open_rim_toast" => {
+            // The first time, the name of the act says it.
+            if s.run.act_told == 3 { s.toast = .Some("The stair stands open.") }
+            heard(.Chime)
+        }
+        "complete_return" => complete_return(mut s),
+        _ => after_others(mut s, action),
+    }
+}
+
+@inline(never)
+priv fn after_others(mut s: strata.state.GameState, action: str) -> Outcome {
+    let fight = fight_of(action)
+    if fight.is_some() { return Outcome { fight: move fight } }
+    if strata.doorstep.finish(mut s, action) is .Some(done) { return done.clone() }
+    Outcome { sound: strata.folk.finish(mut s, action) }
+}
+
+/// A chime is heard once, and teaches one way of getting about.
+priv fn chime(mut s: strata.state.GameState, flag: str, which: u64) -> bool {
+    if s.has_flag(flag) { return false }
+    s.set_flag(flag)
+    s.player.chimes.add(which)
+    s.player.abilities.add(which)
+    true
+}
+
+/// What settling a story battle gives, and the line about it if there is one.
+@inline(never)
+pub fn reward(mut s: strata.state.GameState, tag: str) -> Option<str> {
+    .Some(match tag {
+        "threshold" => {
+            s.set_flag("threshold_crossed")
+            s.advance_beat(.CrossingThreshold)
+            s.advance_beat(.TestsAlliesEnemies)
+            "The stone door swings wide."
+        }
+        "chime_growth" => if chime(mut s, tag, 0) { "Chime of Growth · Vine Step." } else { return .None },
+        "chime_stone" => if chime(mut s, tag, 1) { "Chime of Stone · Resonant Tap." } else { return .None },
+        "chime_deep" => if chime(mut s, tag, 2) { "Chime of Deep · Lantern Lure." } else { return .None },
+        "chime_sky" => if chime(mut s, tag, 3) { "Chime of Sky · Aether Step." } else { return .None },
+        "libra_vault" => {
+            s.set_flag("libra_settled")
+            s.add_item(.PrismBiscuit, 1)
+            "Libra Zircon settles level. Prism Biscuit."
+        }
+        "ordeal" => {
+            s.set_flag("ordeal_won")
+            s.advance_beat(.Ordeal)
+            s.advance_beat(.Reward)
+            s.add_key(.WakingChord)
+            "Waking Chord."
+        }
+        "road_back" => {
+            s.set_flag("road_back_cleared")
+            "The fault light calms."
+        }
+        "resurrection" => {
+            s.set_flag("mola_awake")
+            s.advance_beat(.Resurrection)
+            s.heal_all()
+            "Mola Strata wakes."
+        }
+        _ => return strata.doorstep.won(mut s, tag),
+    })
 }

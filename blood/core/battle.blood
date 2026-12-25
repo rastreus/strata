@@ -1,0 +1,203 @@
+// How a battle begins, and how one is settled: by agreement, or by being over. An answer can do
+// both, so they come before the turns, which are phase 20's.
+namespace strata.battle
+
+@derive(Copy, Eq)
+pub enum BattleAction {
+    Fight,
+    Act(strata.state.ActKind),
+    Befriend,
+    Skill,
+    Item(strata.state.ItemKind),
+    SwapCompanion(u32),
+    Flee,
+    /// Open the creature's decision subgraph.
+    Speak,
+}
+
+@overflow(wrap)
+pub fn begin(mut s: strata.state.GameState, species_id: u8, level: u32, is_boss: bool, tag: Option<str>, land: str) {
+    let row = strata.species.by_id(species_id)
+    s.mark_seen(species_id)
+    let max_hp = strata.state.grown(strata.species.ALL_SPECIES[row].base_hp, level) + if is_boss { 10 } else { 0 }
+    s.rested = false
+    let forward = strata.raising.step_forward(mut s)
+    s.battle.clear()
+    s.battle.push(strata.state.BattleState {
+        enemy_id: strata.species.ALL_SPECIES[row].id
+        enemy_name: strata.species.ALL_SPECIES[row].name.clone()
+        enemy_hp: max_hp
+        enemy_max_hp: max_hp
+        enemy_atk: strata.state.grown(strata.species.ALL_SPECIES[row].base_atk, level) + if is_boss { 2 } else { 0 }
+        enemy_def: strata.state.grown(strata.species.ALL_SPECIES[row].base_def, level)
+        enemy_level: level
+        is_boss
+        boss_tag: tag.clone()
+        // A meeting somebody arranged is there to be had, whoever it is with.
+        can_flee: !is_boss && tag.is_none()
+        region_name: land.clone()
+        log: ["${strata.species.ALL_SPECIES[row].name}."]
+        turn_in_battle: 1
+    })
+    colour(mut s.battle[0], s.run)
+    if forward is .Some(name) { s.battle[0].log.push("$name steps forward to lead.") }
+    s.mode = .Battle
+}
+
+/// Lets earlier decisions reach into this battle: omens on story battles, and whatever this
+/// species remembers of you.
+@overflow(wrap)
+priv fn colour(mut b: strata.state.BattleState, run: strata.state.RunState) {
+    if b.boss_tag is .Some(tag) {
+        if run.omens.find(tag) is .Some(i) { heed(mut b, run.omens.values[i]) }
+    }
+    let .Some(i) = run.memories.find(b.enemy_id) else { return }
+    match run.memories.values[i] {
+        .LeftFree => {
+            b.trust = std.num.min(b.trust + 40, 100)
+            b.log.push("It remembers being left free. (+40 Trust)")
+        }
+        .Dealt => {
+            b.trust = std.num.min(b.trust + 15, 100)
+            b.log.push("It remembers a fair deal. (+15 Trust)")
+        }
+        .Pressed => {
+            b.enemy_atk += 1
+            b.log.push("It remembers being pushed.")
+        }
+    }
+}
+
+@overflow(wrap)
+priv fn heed(mut b: strata.state.BattleState, o: strata.state.Omen) {
+    b.trust = std.num.clamp(b.trust + o.trust, 0, 70)
+    b.enemy_max_hp = std.num.max(b.enemy_max_hp + o.hp, 24)
+    b.enemy_hp = b.enemy_max_hp
+    b.enemy_atk = std.num.max(b.enemy_atk + o.atk, 1)
+    if o.trust > 0 || o.hp < 0 || o.atk < 0 {
+        b.log.push("Word of you has arrived ahead of you.")
+    } else if o.trust < 0 || o.hp > 0 || o.atk > 0 {
+        b.log.push("It has already heard about you, and not kindly.")
+    }
+}
+
+/// Adds experience, and hands back a line for each level gained.
+@overflow(wrap)
+pub fn gain_xp(mut s: strata.state.GameState, xp: u32) -> Vec<str> {
+    let lines: Vec<str> = []
+    s.player.xp += xp
+    while s.player.xp >= s.player.xp_for_next_level() {
+        s.player.xp -= s.player.xp_for_next_level()
+        s.player.level += 1
+        s.player.max_hp += 6
+        s.player.max_sp += 3
+        // The new measure comes full. The old hurts are still there.
+        s.player.hp += 6
+        s.player.sp += 3
+        lines.push("Lv. ${s.player.level}.")
+    }
+    lines
+}
+
+/// What a meeting is worth, however it ended.
+@overflow(wrap)
+priv fn grant_xp_and_loot(mut s: strata.state.GameState, xp: u32, pebbles: u32) {
+    s.player.pebbles += pebbles
+    for l in gain_xp(mut s, xp) { s.battle[0].log.push(l.clone()) }
+    s.lesson_due = true
+    // Whoever led learns the most from it.
+    for i in 0..s.party.len() {
+        if strata.raising.gain_bond(mut s.party[i], if i == 0 { xp / 2 } else { xp / 4 }) is .Some(grew) { s.battle[0].log.push(grew.clone()) }
+    }
+}
+
+/// What the story gives for a battle of its own.
+priv fn grant_story(mut s: strata.state.GameState) {
+    if s.battle[0].boss_tag.clone() is .Some(tag) {
+        if strata.dialogue.reward(mut s, tag) is .Some(line) { s.battle[0].log.push(line.clone()) }
+    }
+}
+
+/// Finds a new friend a place, if there is not one like it already.
+@inline(never)
+priv fn take_in(mut s: strata.state.GameState, row: u64) {
+    let name = strata.species.ALL_SPECIES[row].name.clone()
+    // Some friends stay where they are. They were in the middle of something.
+    if s.battle[0].boss_tag == .Some(strata.doorstep.NOTE) {
+        s.battle[0].log.push("$name is a friend, and stays. It has marching to do.")
+        return
+    }
+    let id = strata.species.ALL_SPECIES[row].id
+    if strata.engine.known(s.party, id) || strata.engine.known(s.sanctuary, id) { return }
+    let c = strata.raising.companion(id, s.battle[0].enemy_level, 10, s.battle[0].region_name)
+    if s.party.len() < 3 {
+        s.party.push(move c)
+        s.battle[0].log.push("$name walks with you.")
+    } else {
+        s.sanctuary.push(move c)
+        s.battle[0].log.push("$name waits in the Sanctuary.")
+    }
+}
+
+/// The creature joins, by Trust or by agreement.
+@overflow(wrap)
+pub fn settle_befriend(mut s: strata.state.GameState) {
+    if s.battle.is_empty() { return }
+    let row = strata.species.by_id(s.battle[0].enemy_id)
+    let boss = s.battle[0].is_boss
+    let level = s.battle[0].enemy_level
+    s.battle[0].outcome = .WonBefriend
+    s.battles_won_befriend += 1
+    s.mark_befriended(strata.species.ALL_SPECIES[row].id)
+    if boss { strata.engine.add_tally(mut s, .Listen, 1) }
+    take_in(mut s, row)
+    s.player.sp = std.num.min(s.player.sp + 4, s.player.max_sp)
+    s.battle[0].log.push(strata.species.ALL_SPECIES[row].befriend_line.clone())
+    grant_xp_and_loot(mut s, 18 + level * 9 + if boss { 22 } else { 0 }, 6 + level * 3)
+    grant_story(mut s)
+}
+
+/// The creature being spoken with goes its own way. Story battles still count.
+@overflow(wrap)
+pub fn settle_part(mut s: strata.state.GameState) {
+    if s.battle.is_empty() { return }
+    let level = s.battle[0].enemy_level
+    let boss = s.battle[0].is_boss
+    s.battle[0].outcome = .Parted
+    s.battle[0].log.push("${strata.species.ALL_SPECIES[strata.species.by_id(s.battle[0].enemy_id)].name} goes its own way.")
+    grant_xp_and_loot(mut s, 18 + level * 9 + if boss { 22 } else { 0 }, 6 + level * 3)
+    grant_story(mut s)
+}
+
+/// Back to the world, or to the nearest water if it went badly.
+pub fn close(mut s: strata.state.GameState) {
+    let lost = !s.battle.is_empty() && s.battle[0].outcome == .Defeated
+    s.battle.clear()
+    s.mode = .Overworld
+    if !lost { return }
+    s.heal_all()
+    if strata.folk.on_doorstep(s) {
+        s.player.x = strata.doorstep.SHORE.0
+        s.player.y = strata.doorstep.SHORE.1
+        s.toast = .Some("By the water. Rested.")
+        return
+    }
+    s.player.map_id = "shallows"
+    s.player.x = 12
+    s.player.y = 12
+    s.toast = .Some("By the Roundel. Rested.")
+}
+
+/// A turn. Only Speak so far: the others, and what the creature does back, come with phase 20,
+/// and until then they do nothing.
+pub fn act(mut s: strata.state.GameState, action: BattleAction) -> Option<strata.told.Cue> {
+    if s.battle.is_empty() { return .None }
+    if action is .Speak {
+        if strata.engine.speak(mut s) { return .Some(.Blip) }
+        let line = "${s.battle[0].enemy_name} has heard all you have to say."
+        s.battle[0].log.clear()
+        s.battle[0].log.push(line)
+        return .Some(.Cancel)
+    }
+    .None
+}

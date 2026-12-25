@@ -493,6 +493,14 @@ pub struct GameState {
 @inline(never)
 pub fn GameState.blank() -> Box<GameState> { Box.new(GameState {}) }
 
+/// Makes a blank of a state that has been played on, whatever is in it.
+@inline(never)
+pub fn GameState.clear(mut s: GameState) {
+    let blank = GameState.blank()
+    let place = blank.view_of_mut()
+    std.mem.swap(mut s, mut place[0])
+}
+
 /// Fills a blank with the first moment of a run. The marks come after, from `seed.plant`.
 pub fn GameState.begin(mut s: GameState, seed: u64) {
     s.rng = strata.rng.Rng.new(seed)
@@ -513,6 +521,9 @@ pub fn GameState.advance_beat(mut s: GameState, beat: StoryBeat) {
 pub fn GameState.has_flag(s: GameState, flag: str) -> bool { strata.sorted.holds(s.flags, flag) }
 
 pub fn GameState.set_flag(mut s: GameState, flag: str) { let _ = strata.sorted.add(mut s.flags, flag.clone()) }
+
+/// Takes a flag back. Only unpicking does.
+pub fn GameState.drop_flag(mut s: GameState, flag: str) { strata.sorted.drop(mut s.flags, flag) }
 
 pub fn GameState.has_key(s: GameState, key: KeyItem) -> bool { s.player.key_items.has(place(KEY_ITEMS, key)) }
 

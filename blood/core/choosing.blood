@@ -1,0 +1,369 @@
+// Taking an answer: what it does to the run, and where it leads.
+namespace strata.engine
+
+/// What an answer leads on to, once the talking is over.
+priv enum Next {
+    Nothing,
+    Story(str),
+    Spar { species: u8, level: u32 },
+}
+
+/// What has come of an answer so far.
+priv struct Taken {
+    sound: Option<strata.told.Cue> = .None
+    next: Next = .Nothing
+}
+
+/// Speaks to the creature in front of you. Costs nothing but the one chance.
+pub fn speak(mut s: strata.state.GameState) -> bool {
+    if !can_speak(s) { return false }
+    let .Some(h) = creature_hub(s, s.battle[0].enemy_id) else { return false }
+    let .Some(start) = strata.graph.node_in(strata.graph.HUBS[h].nodes, "start") else { return false }
+    open_node(mut s, h, start)
+    true
+}
+
+/// Takes the answer at `idx`, its place in the data, from the node the player stands at.
+/// `after` is what the grafted conversation would have done on its own.
+pub fn choose(mut s: strata.state.GameState, idx: u32, land: str, after: Option<str>) -> strata.dialogue.Outcome {
+    let .Some(a) = standing(s.run, idx) else {
+        strata.dialogue.close(mut s)
+        return strata.dialogue.Outcome {}
+    }
+    let taken = Taken {}
+    // A grafted answer still collects what the conversation owed the player, unless what it
+    // owed was a fight the player has just talked around.
+    if after is .Some(action) {
+        if !action.ends_with("_battle") { taken.sound = strata.dialogue.after(mut s, action).sound }
+    }
+    let leaves = strata.graph.HUBS[a.hub].nodes[a.node].choices[idx.to_u64()].target == .Leave
+    if !leaves { decide(mut s, a) }
+    for b in mut s.battle { b.log.clear() }
+    apply_all(mut s, a, land, mut taken)
+    let next = follow(mut s, a)
+    if taken.sound.is_none() { taken.sound = .Some(if next.is_some() { .Blip } else { .Confirm }) }
+    if next is .Some(node) {
+        open_node(mut s, a.hub, node)
+        return strata.dialogue.Outcome { sound: taken.sound }
+    }
+    strata.dialogue.close(mut s)
+    settle_notes(mut s)
+    strata.dialogue.Outcome { sound: taken.sound, fight: go_on(mut s, taken.next, land) }
+}
+
+/// The answer `idx` of the open decision, in rows.
+priv fn standing(run: strata.state.RunState, idx: u32) -> Option<strata.graph.Answer> {
+    let .Some(at) = run.active else { return .None }
+    let .Some(h) = strata.graph.hub(at.hub) else { return .None }
+    let .Some(n) = strata.graph.node_in(strata.graph.HUBS[h].nodes, at.node) else { return .None }
+    if idx.to_u64() >= strata.graph.HUBS[h].nodes[n].choices.len() { return .None }
+    .Some(strata.graph.Answer { hub: h, node: n, choice: idx })
+}
+
+/// Writes a decision down, and pays whatever it ties. The only door by which one is made.
+@inline(never)
+priv fn decide(mut s: strata.state.GameState, a: strata.graph.Answer) {
+    s.run.decisions.push(strata.state.Decision {
+        hub: strata.graph.HUBS[a.hub].id.clone(), node: strata.graph.HUBS[a.hub].nodes[a.node].id.clone(), choice: a.choice,
+    })
+    strata.threads.reward(mut s)
+    strata.threads.overhear(mut s)
+}
+
+@inline(never)
+priv fn apply_all(mut s: strata.state.GameState, a: strata.graph.Answer, land: str, mut taken: Taken) {
+    let c = a.choice.to_u64()
+    for e in strata.graph.HUBS[a.hub].nodes[a.node].choices[c].effects {
+        if !apply_to_foe(mut s, e, mut taken) { apply(mut s, e, land, mut taken) }
+    }
+    let ends = strata.graph.HUBS[a.hub].nodes[a.node].choices[c].target == .End
+    if ends && strata.graph.HUBS[a.hub].anchor is .Creature(_) { remember(mut s, strata.graph.HUBS[a.hub].nodes[a.node].choices[c].effects) }
+}
+
+/// The node an answer leads to. None if the talking is over.
+@inline(never)
+priv fn follow(mut s: strata.state.GameState, a: strata.graph.Answer) -> Option<u64> {
+    let nodes = strata.graph.HUBS[a.hub].nodes
+    match strata.graph.HUBS[a.hub].nodes[a.node].choices[a.choice.to_u64()].target {
+        .Node(id) => strata.graph.node_in(nodes, id),
+        .Roll(of) => {
+            let i = strata.seed.roll(s.seed, strata.graph.HUBS[a.hub].id, strata.graph.HUBS[a.hub].nodes[a.node].id, a.choice, of.len())
+            strata.graph.node_in(nodes, of[i])
+        }
+        .Read(want) => {
+            let slug = strata.species.ALL_SPECIES[strata.species.by_id(strata.graph.HUBS[a.hub].who ?? 0)].slug.clone()
+            strata.graph.node_in(nodes, if strata.seed.appetite(s.seed, slug) == want { "near" } else { "turn" })
+        }
+        .End => {
+            // Unpicking may just have reopened another hub. This one closes.
+            let _ = shut(mut s, strata.graph.HUBS[a.hub].id)
+            .None
+        }
+        .Leave => .None,
+    }
+}
+
+/// The battle an answer leads to: a story's is handed back for the step to begin, and any
+/// other begins here.
+@inline(never)
+priv fn go_on(mut s: strata.state.GameState, next: Next, land: str) -> Option<strata.dialogue.Fight> {
+    match next {
+        .Nothing => .None,
+        .Story(tag) => {
+            let .Some(action) = strata.dialogue.action_for(tag) else { return .None }
+            strata.dialogue.after(mut s, action).fight
+        }
+        .Spar { species, level } => {
+            strata.battle.begin(mut s, species, level, false, .None, land)
+            .None
+        }
+    }
+}
+
+/// Closes a hub for the rest of the run. False if it was. This and `unpick` are the only doors
+/// to `run.closed`.
+priv fn shut(mut s: strata.state.GameState, hub: str) -> bool { strata.sorted.add(mut s.run.closed, hub.clone()) }
+
+/// What the creature will remember of having been spoken with.
+priv fn remember(mut s: strata.state.GameState, effects: [strata.graph.Effect]) {
+    if s.battle.is_empty() { return }
+    s.battle[0].spoken = true
+    let (freed, dealt, pressed) = (false, false, false)
+    for e in effects {
+        match e {
+            .Kith => freed = true,
+            .PartFoe => dealt = true,
+            .Ire(_) => pressed = true,
+            _ => {}
+        }
+    }
+    let how: strata.state.Memory = if freed {
+        .LeftFree
+    } else if dealt {
+        .Dealt
+    } else if pressed {
+        .Pressed
+    } else {
+        return
+    }
+    s.run.memories.set(s.battle[0].enemy_id, how)
+}
+
+/// Notes go to the battle log mid-battle, or to one toast outside it.
+@inline(never)
+priv fn settle_notes(mut s: strata.state.GameState) {
+    if s.run.notes.is_empty() { return }
+    let notes = std.mem.replace(mut s.run.notes, [])
+    if !s.battle.is_empty() {
+        for n in move notes { s.battle[0].log.push(move n) }
+        return
+    }
+    let all = ""
+    for n in notes {
+        if !all.is_empty() { all.push(" · ") }
+        all.push(n)
+    }
+    s.toast = .Some(all)
+}
+
+// ---------- Effects ----------
+
+priv fn note(mut s: strata.state.GameState, move what: str) { s.run.notes.push(move what) }
+
+/// A number with its sign, plus or minus.
+priv fn signed(n: i64) -> str { if n < 0 { "$n" } else { "+$n" } }
+
+pub fn add_tally(mut s: strata.state.GameState, lean: strata.graph.Lean, by: u32) {
+    let i = s.run.tallies.or_put(strata.graph.LEAN_KEYS[strata.state.place(strata.graph.LEANS, lean)].clone(), 0)
+    s.run.tallies.values[i] = s.run.tallies.values[i].wrapping_add(by)
+}
+
+@inline(never)
+priv fn apply(mut s: strata.state.GameState, e: strata.graph.Effect, land: str, mut taken: Taken) {
+    match e {
+        .Tally { lean, n } => add_tally(mut s, lean, n),
+        .Flag(f) => s.set_flag("g:$f"),
+        .Item { item, n } => {
+            if n >= 0 { taken.sound = .Some(.Chime) }
+            give_item(mut s, item, n)
+        }
+        .Pebbles(n) => give_pebbles(mut s, n),
+        .Standing { map, n } => {
+            let i = s.run.standing.or_put(map.clone(), 0)
+            s.run.standing.values[i] = std.num.clamp(s.run.standing.values[i].wrapping_add(n), -9, 9)
+        }
+        .Bond(n) => bond(mut s, n),
+        .Hp(n) => {
+            // The graph can hurt but never fell you.
+            s.player.hp = std.num.clamp(s.player.hp.wrapping_add(n), 1, s.player.max_hp)
+            note(mut s, "HP ${signed(n.to_i64())}")
+        }
+        .Heal => {
+            strata.raising.rest(mut s)
+            taken.sound = .Some(.Heal)
+        }
+        .Xp(n) => {
+            let ups = strata.battle.gain_xp(mut s, n)
+            note(mut s, "+$n XP")
+            for u in move ups { note(mut s, move u) }
+        }
+        .Join(id) => {
+            join(mut s, id, land)
+            taken.sound = .Some(.Tame)
+        }
+        .Stray { map, species } => {
+            let i = s.run.strays.or_put(map.clone(), [])
+            if !s.run.strays.values[i].contains(species) { s.run.strays.values[i].push(species) }
+        }
+        .Omen { tag, kind, n } => omen(mut s, tag, kind, n),
+        .Win(tag) => {
+            if strata.dialogue.reward(mut s, tag) is .Some(n) { note(mut s, n.clone()) }
+            taken.sound = .Some(.Chime)
+        }
+        .Fight(tag) => taken.next = .Story(tag.clone()),
+        .Spar { species, level } => taken.next = .Spar { species, level },
+        .Shut(hub) => {
+            let lost = if strata.graph.hub(hub) is .Some(h) { strata.seed.present(s.seed, h) } else { false }
+            if shut(mut s, hub) && lost { note(mut s, "Somewhere, a door closes") }
+        }
+        .Unpick => unpick(mut s),
+        _ => {}
+    }
+}
+
+/// What an answer does to the creature it was given to. False if it does something else.
+@inline(never)
+priv fn apply_to_foe(mut s: strata.state.GameState, e: strata.graph.Effect, mut taken: Taken) -> bool {
+    let there = !s.battle.is_empty()
+    match e {
+        .JoinFoe => {
+            strata.battle.settle_befriend(mut s)
+            taken.sound = .Some(.Tame)
+        }
+        .PartFoe => {
+            strata.battle.settle_part(mut s)
+            taken.sound = .Some(.Chime)
+        }
+        .Kith => {
+            if there && !s.run.kith.contains(s.battle[0].enemy_id) { s.run.kith.push(s.battle[0].enemy_id) }
+            strata.battle.settle_part(mut s)
+            taken.sound = .Some(.Chime)
+        }
+        .Trust(n) => {
+            if there {
+                s.battle[0].trust = std.num.clamp(s.battle[0].trust.wrapping_add(n), 0, 100)
+                note(mut s, "It settles. (+$n Trust)")
+            }
+            taken.sound = .Some(.Trust)
+        }
+        .Ire(n) => if there {
+            s.battle[0].enemy_atk = s.battle[0].enemy_atk.wrapping_add(n)
+            note(mut s, "${s.battle[0].enemy_name} squares up.")
+        },
+        .Hurt(n) => {
+            if there {
+                s.battle[0].enemy_hp = std.num.max(s.battle[0].enemy_hp.wrapping_sub(n), 1)
+                note(mut s, "It gives ground. ($n damage)")
+            }
+            taken.sound = .Some(.Hit)
+        }
+        _ => return false,
+    }
+    true
+}
+
+priv fn give_item(mut s: strata.state.GameState, item: strata.state.ItemKind, n: i32) {
+    if n >= 0 {
+        s.add_item(item, n.to_u32())
+        note(mut s, "${item.name()} +$n")
+        return
+    }
+    let taken: u32 = 0
+    for _ in 0..0 - n {
+        if s.take_item(item) { taken += 1 }
+    }
+    if taken > 0 { note(mut s, "${item.name()} -$taken") }
+}
+
+/// Gives or takes, and never more than there are.
+priv fn give_pebbles(mut s: strata.state.GameState, n: i32) {
+    let had = s.player.pebbles.to_i64()
+    let has = std.num.clamp(had + n.to_i64(), 0, 0xFFFF_FFFF)
+    s.player.pebbles = has.to_u32()
+    if has != had { note(mut s, "Pebbles ${signed(has - had)}") }
+}
+
+priv fn bond(mut s: strata.state.GameState, n: u32) {
+    if s.party.is_empty() { return }
+    note(mut s, "Your companions step closer")
+    for i in 0..s.party.len() {
+        if strata.raising.gain_bond(mut s.party[i], n) is .Some(grew) { note(mut s, grew.clone()) }
+    }
+}
+
+@overflow(wrap)
+priv fn omen(mut s: strata.state.GameState, tag: str, kind: strata.graph.OmenKind, n: i32) {
+    let i = s.run.omens.or_put(tag.clone(), strata.state.Omen {})
+    match kind {
+        .Trust => s.run.omens.values[i].trust += n,
+        .Hp => s.run.omens.values[i].hp += n,
+        .Atk => s.run.omens.values[i].atk += n,
+    }
+}
+
+/// Whether one like it is among these.
+pub fn known(list: [strata.state.Companion], id: u8) -> bool {
+    for c in list {
+        if c.species_id == id { return true }
+    }
+    false
+}
+
+@inline(never)
+priv fn join(mut s: strata.state.GameState, id: u8, land: str) {
+    s.mark_befriended(id)
+    if known(s.party, id) || known(s.sanctuary, id) { return }
+    let c = strata.raising.companion(id, strata.raising.wild_level(s), 10, land)
+    let name = strata.raising.name_of(c)
+    if s.party.len() < 3 {
+        s.party.push(move c)
+        note(mut s, "$name joined your party!")
+    } else {
+        s.sanctuary.push(move c)
+        note(mut s, "$name waits in your Sanctuary")
+    }
+}
+
+/// The last decision made at a mark that is still closed.
+priv fn last_mark(run: strata.state.RunState) -> Option<u64> {
+    let i = run.decisions.len()
+    while i > 0 {
+        i -= 1
+        if run.decisions[i].unpicked || !strata.sorted.holds(run.closed, run.decisions[i].hub) { continue }
+        let .Some(h) = strata.graph.hub(run.decisions[i].hub) else { continue }
+        if strata.graph.HUBS[h].anchor is .Mark(_) { return .Some(h) }
+    }
+    .None
+}
+
+/// Takes back the last decision made at a mark: its flags go, the mark opens again. Anything
+/// already given or taken stays given or taken.
+@inline(never)
+priv fn unpick(mut s: strata.state.GameState) {
+    let .Some(h) = last_mark(s.run) else {
+        note(mut s, "Nothing loose enough to unpick")
+        return
+    }
+    for i in 0..s.run.decisions.len() {
+        if s.run.decisions[i].hub != strata.graph.HUBS[h].id { continue }
+        s.run.decisions[i].unpicked = true
+        let .Some(n) = strata.graph.node_in(strata.graph.HUBS[h].nodes, s.run.decisions[i].node) else { continue }
+        let c = s.run.decisions[i].choice.to_u64()
+        if c >= strata.graph.HUBS[h].nodes[n].choices.len() { continue }
+        for e in strata.graph.HUBS[h].nodes[n].choices[c].effects {
+            if e is .Flag(f) { s.drop_flag("g:$f") }
+        }
+    }
+    strata.sorted.drop(mut s.run.closed, strata.graph.HUBS[h].id)
+    note(mut s, "Unpicked: ${strata.graph.HUBS[h].title}")
+}

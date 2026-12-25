@@ -1,4 +1,6 @@
-// What the game tells of a command, besides the view. Events come with phase 19.
+// What the game tells of a command, besides the view: what should be heard, and what happened.
+// Both are named here and performed by the shell. As text each is spelled as it always was,
+// `blip` or `talk:strix_npc`.
 namespace strata.told
 
 /// Something to be heard. The names are all there are, so a shell can have a sound for each.
@@ -10,3 +12,62 @@ pub const CUES: [Cue; 11] = [.Blip, .Confirm, .Cancel, .Step, .Door, .Heal, .Hit
 pub const CUE_NAMES: [str; 11] = ["blip", "confirm", "cancel", "step", "door", "heal", "hit", "trust", "tame", "chime", "victory"]
 
 pub fn Cue.name(c: Cue) -> str { CUE_NAMES[strata.state.place(CUES, c)].clone() }
+
+/// Something that happened, with who or what it happened to.
+@derive(Eq)
+pub enum Event {
+    NewGame,
+    /// The hour turned.
+    Hour,
+    Victory,
+    Talk(str),
+    Mark(str),
+    Decide(str),
+    Chest(str),
+    Warp(str),
+    /// A wild meeting, by the creature's slug.
+    Encounter(str),
+    /// A story battle, by its tag.
+    BossBattle(str),
+    BattleEnd(strata.state.BattleOutcome),
+}
+
+pub fn Event.name(e: Event) -> str {
+    match e {
+        .NewGame => "new_game",
+        .Hour => "hour",
+        .Victory => "victory",
+        .Talk(who) => "talk:$who",
+        .Mark(hub) => "mark:$hub",
+        .Decide(id) => "decide:$id",
+        .Chest(id) => "chest:$id",
+        .Warp(map) => "warp:$map",
+        .Encounter(slug) => "encounter:$slug",
+        .BossBattle(tag) => "boss_battle:$tag",
+        .BattleEnd(how) => "battle_end:${strata.state.OUTCOMES_KEYS[strata.state.place(strata.state.OUTCOMES, how)]}",
+    }
+}
+
+pub struct StepResult {
+    pub sounds: Vec<Cue> = []
+    pub events: Vec<Event> = []
+}
+
+pub fn StepResult.hear(mut r: StepResult, cue: Cue) { r.sounds.push(cue) }
+
+pub fn StepResult.tell(mut r: StepResult, move e: Event) { r.events.push(move e) }
+
+/// As the browser is sent it.
+pub fn StepResult.write(r: StepResult, mut out: std.bytes.Bytes) {
+    out.push_str("{\"sounds\":[")
+    for i in 0..r.sounds.len() {
+        if i > 0 { out.push_byte(',') }
+        strata.json.put_text(mut out, r.sounds[i].name())
+    }
+    out.push_str("],\"events\":[")
+    for i in 0..r.events.len() {
+        if i > 0 { out.push_byte(',') }
+        strata.json.put_text(mut out, r.events[i].name())
+    }
+    out.push_str("]}")
+}

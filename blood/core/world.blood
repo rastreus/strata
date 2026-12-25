@@ -67,6 +67,12 @@ pub struct Map {
     pub traces: Vec<Trace> = []
 }
 
+/// Where a mark is laid that speaks of some terrain, kept as `GROUND` is.
+pub struct Setting {
+    pub hub: str
+    pub sites: Vec<u32>
+}
+
 // ---------- Tiles ----------
 
 pub const TILES: [u8; 17] = b"#.,\"~=_+BRDVLHZTd"
@@ -122,12 +128,12 @@ pub fn map(id: str) -> u64 { find(id) ?? find("shallows") ?? 0 }
 pub fn Map.inside(m: Map, x: i32, y: i32) -> bool { x >= 0 && y >= 0 && x < m.width && y < m.height }
 
 /// Past the edge it is wall.
-pub fn Map.tile(m: Map, x: i32, y: i32) -> u8 {
+pub fn tile(m: Map, x: i32, y: i32) -> u8 {
     if !m.inside(x, y) { return '#' }
     m.tiles[y.to_u64()].byte(x.to_u64())
 }
 
-pub fn Map.portal_at(m: Map, x: i32, y: i32) -> Option<u64> {
+pub fn portal_at(m: Map, x: i32, y: i32) -> Option<u64> {
     if !m.inside(x, y) { return .None }
     for i in 0..m.portals.len() {
         if m.portals[i].x == x && m.portals[i].y == y { return .Some(i) }
@@ -135,7 +141,7 @@ pub fn Map.portal_at(m: Map, x: i32, y: i32) -> Option<u64> {
     .None
 }
 
-pub fn Map.npc_at(m: Map, x: i32, y: i32) -> Option<u64> {
+pub fn npc_at(m: Map, x: i32, y: i32) -> Option<u64> {
     if !m.inside(x, y) { return .None }
     for i in 0..m.npcs.len() {
         if m.npcs[i].x == x && m.npcs[i].y == y { return .Some(i) }
@@ -143,7 +149,7 @@ pub fn Map.npc_at(m: Map, x: i32, y: i32) -> Option<u64> {
     .None
 }
 
-pub fn Map.chest_at(m: Map, x: i32, y: i32) -> Option<u64> {
+pub fn chest_at(m: Map, x: i32, y: i32) -> Option<u64> {
     if !m.inside(x, y) { return .None }
     for i in 0..m.chests.len() {
         if m.chests[i].x == x && m.chests[i].y == y { return .Some(i) }
@@ -152,7 +158,7 @@ pub fn Map.chest_at(m: Map, x: i32, y: i32) -> Option<u64> {
 }
 
 /// The board here, or the one that what lies here belongs to.
-pub fn Map.sign_at(m: Map, x: i32, y: i32) -> Option<u64> {
+pub fn sign_at(m: Map, x: i32, y: i32) -> Option<u64> {
     if !m.inside(x, y) { return .None }
     let (at_x, at_y) = (x, y)
     for t in m.traces {
@@ -408,7 +414,7 @@ priv fn reach(m: Map) -> Vec<u32> {
             let (dx, dy) = d.delta()
             let (nx, ny) = (x + dx, y + dy)
             if !m.inside(nx, ny) || on(seen, bit(m, nx, ny)) || limen && nx >= 28 { continue }
-            if !walkable(m.tile(nx, ny), nobody) || crowded(m, nx, ny, 0, false) { continue }
+            if !walkable(tile(m, nx, ny), nobody) || crowded(m, nx, ny, 0, false) { continue }
             put(mut seen, bit(m, nx, ny))
             edge.push((nx, ny))
         }
@@ -424,7 +430,7 @@ pub fn mark_ground(m: Map) -> Vec<u32> {
     let out: Vec<u32> = [0 for _ in 0..m.words()]
     for x in 0..m.width {
         for y in 0..m.height {
-            let t = m.tile(x, y)
+            let t = tile(m, x, y)
             if !on(seen, bit(m, x, y)) || t != '.' && t != ',' && t != '_' && t != '+' { continue }
             if x == m.spawn_x && y == m.spawn_y || crowded(m, x, y, 1, true) { continue }
             put(mut out, bit(m, x, y))

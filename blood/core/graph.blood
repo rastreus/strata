@@ -264,7 +264,20 @@ pub fn thread_in(threads: [Thread], id: str) -> Option<u64> {
     .None
 }
 
-pub fn hub(id: str) -> Option<u64> { hub_in(HUBS, id) }
+/// Which row of `SHELVES` a name is kept on. The oracle counts the same way.
+priv fn shelf(id: str) -> u64 {
+    let n = id.len()
+    if n == 0 { return 0 }
+    (n + 3 * id.byte(n / 2).to_u64() + 7 * id.byte(n - 1).to_u64()) % 64
+}
+
+/// The row of the hub with this id. A turn can ask this of every decision there has been.
+pub fn hub(id: str) -> Option<u64> {
+    for i in SHELVES[shelf(id)] {
+        if HUBS[i].id == id { return .Some(i) }
+    }
+    .None
+}
 
 /// The place of a node among a hub's.
 pub fn node_in(nodes: [Node], id: str) -> Option<u64> {

@@ -1,0 +1,537 @@
+// One command, and all that comes of it. The state is changed where it lies, and what is to be
+// heard and what happened are added to the result.
+namespace strata.step
+
+pub enum Command {
+    NewGame,
+    Move(strata.state.Dir),
+    Confirm,
+    /// Reach in this direction without changing the last step saved by the game.
+    Interact(strata.state.Dir),
+    Cancel,
+    OpenMenu,
+    MenuTab(u32),
+    Select(u32),
+    Battle(strata.battle.BattleAction),
+    Tend { index: u32, kind: strata.state.TendKind },
+    SwapParty { party: u32, sanctuary: u32 },
+    /// Put a party creature in front, where it strikes and is struck.
+    Lead(u32),
+    UseFieldItem(strata.state.ItemKind),
+    ContinueAfterVictory,
+    /// A new run on a chosen seed. `echo` names how the last one ended.
+    NewRun { seed: u64, echo: Option<str> },
+}
+
+/// Takes a command.
+pub fn game(mut s: strata.state.GameState, cmd: Command) -> strata.told.StepResult {
+    let res = strata.told.StepResult {}
+    let fighting = !s.battle.is_empty() && s.battle[0].outcome == .Ongoing
+    s.turn = s.turn.wrapping_add(1)
+    s.toast = .None
+    match cmd {
+        .NewGame => new_run(mut s, s.seed, .None, mut res),
+        .NewRun { seed, echo } => new_run(mut s, seed, echo, mut res),
+        .ContinueAfterVictory => if s.mode == .Victory { go_on(mut s, mut res) },
+        _ => {
+            by_mode(mut s, cmd, mut res)
+            strata.raising.after_rest(mut s)
+            name_the_act(mut s)
+            // Speak can finish a battle from dialogue, too.
+            if fighting && !s.battle.is_empty() && s.battle[0].outcome != .Ongoing { res.tell(.BattleEnd(s.battle[0].outcome)) }
+        }
+    }
+    res
+}
+
+priv fn by_mode(mut s: strata.state.GameState, cmd: Command, mut res: strata.told.StepResult) {
+    match s.mode {
+        .Title => if cmd is .Confirm || cmd is .Select(_) {
+            strata.doorstep.begin(mut s)
+            res.hear(.Confirm)
+        },
+        .Victory => if cmd is .Confirm || cmd is .Cancel || cmd is .OpenMenu { go_on(mut s, mut res) },
+        .Overworld => in_the_open(mut s, cmd, mut res),
+        .Dialogue => in_talk(mut s, cmd, mut res),
+        .Battle => in_battle(mut s, cmd, mut res),
+        .Menu => in_menu(mut s, cmd, mut res),
+    }
+}
+
+/// Puts the state back to the first moment of a run, with its marks laid and the crossing begun.
+@inline(never)
+priv fn new_run(mut s: strata.state.GameState, seed: u64, ended: Option<str>, mut res: strata.told.StepResult) {
+    let echo = ended.clone()
+    s.clear()
+    s.begin(seed)
+    s.run.echo = move echo
+    strata.seed.plant(mut s.run, seed)
+    strata.doorstep.begin(mut s)
+    res.hear(.Chime)
+    res.tell(.NewGame)
+}
+
+/// The ending is behind the player, and the country is still there.
+priv fn go_on(mut s: strata.state.GameState, mut res: strata.told.StepResult) {
+    s.mode = .Overworld
+    res.hear(.Confirm)
+}
+
+/// An act is named once, over the open country, when the scene that turned it has closed.
+priv fn name_the_act(mut s: strata.state.GameState) {
+    let act = s.current_beat.act_number()
+    if s.mode != .Overworld || s.run.act_told >= act { return }
+    s.run.act_told = act
+    let name = s.current_beat.act()
+    s.toast = .Some(if s.toast is .Some(t) { "$name. $t" } else { name })
+}
+
+// ---------- The open country ----------
+
+priv fn in_the_open(mut s: strata.state.GameState, cmd: Command, mut res: strata.told.StepResult) {
+    match cmd {
+        .Move(dir) => walk(mut s, dir, mut res),
+        .Confirm => reach(mut s, .None, mut res),
+        .Interact(dir) => reach(mut s, .Some(dir), mut res),
+        .OpenMenu => {
+            s.mode = .Menu
+            turn_to(mut s, 0, mut res)
+        }
+        .MenuTab(tab) => {
+            s.mode = .Menu
+            turn_to(mut s, tab, mut res)
+        }
+        _ => with_company(mut s, cmd, mut res),
+    }
+}
+
+/// Speaks to somebody and tells of it. Nothing at all if they have nothing to say.
+@inline(never)
+priv fn talk_to(mut s: strata.state.GameState, id: str, mut res: strata.told.StepResult) {
+    if !strata.dialogue.start(mut s, id) { return }
+    res.hear(.Blip)
+    res.tell(.Talk(id.clone()))
+}
+
+/// A closed cache here, as a row of the map's.
+priv fn cache(s: strata.state.GameState, map: u64, x: i32, y: i32) -> Option<u64> {
+    let .Some(c) = strata.world.chest_at(strata.world.MAPS[map], x, y) else { return .None }
+    if s.has_flag(strata.world.MAPS[map].chests[c].id) { .None } else { .Some(c) }
+}
+
+priv fn walk(mut s: strata.state.GameState, dir: strata.state.Dir, mut res: strata.told.StepResult) {
+    s.player.facing = dir
+    let map = strata.world.map(s.player.map_id)
+    let (dx, dy) = dir.delta()
+    let (x, y) = (s.player.x + dx, s.player.y + dy)
+    // Whoever is in the way is spoken to.
+    if strata.folk.person_at(s, map, x, y) is .Some(p) { return talk_to(mut s, p.id, mut res) }
+    if cache(s, map, x, y) is .Some(c) { return open_cache(mut s, map, c, mut res) }
+    // Limen stops anyone going east until the threshold is settled.
+    if x >= 28 && s.player.map_id == "shallows" && !s.has_flag("threshold_crossed") {
+        if strata.dialogue.start(mut s, "limen_npc") { res.hear(.Blip) }
+        return
+    }
+    let tile = strata.folk.tile(s, map, x, y)
+    if !strata.world.walkable(tile, s.player) {
+        if strata.world.blocked_message(tile) is .Some(why) { s.toast = .Some(why.clone()) }
+        res.hear(.Cancel)
+        return
+    }
+    if strata.world.portal_at(strata.world.MAPS[map], x, y) is .Some(p) { return cross(mut s, strata.world.MAPS[map].portals[p], mut res) }
+    s.player.x = x
+    s.player.y = y
+    if s.step_counter < std.u32.MAX { s.step_counter += 1 }
+    res.hear(.Step)
+    arrive_on(mut s, map, tile, mut res)
+}
+
+/// What the ground underfoot has to offer, once a step has been taken onto it.
+priv fn arrive_on(mut s: strata.state.GameState, map: u64, tile: u8, mut res: strata.told.StepResult) {
+    if tile == 'H' {
+        s.heal_all()
+        s.toast = .Some(if s.lesson_due && !s.party.is_empty() {
+            "The basin hums. Rested. Stop here a while, and somebody could learn something."
+        } else {
+            "The basin hums. Rested."
+        })
+        res.hear(.Heal)
+    }
+    if strata.folk.tick(mut s) { res.tell(.Hour) }
+    if tile == 'H' { return }
+    if strata.engine.mark_at(s, s.player.x, s.player.y) is .Some(h) { s.toast = .Some(strata.graph.HUBS[h].title.clone()) }
+    if tile == '"' { meet(mut s, map, mut res) }
+}
+
+/// Somebody wild, now and then, and never two steps running.
+@inline(never)
+priv fn meet(mut s: strata.state.GameState, map: u64, mut res: strata.told.StepResult) {
+    let rate = strata.world.MAPS[map].wild_rate
+    let pool = strata.world.MAPS[map].wild_pool.len()
+    if rate == 0 || pool == 0 || strata.folk.hushed(s) { return }
+    if s.step_counter < 3 || !s.rng.chance(rate) { return }
+    s.step_counter = 0
+    let drawn = strata.world.MAPS[map].wild_pool[s.rng.pick(pool) ?? 0]
+    let level = strata.raising.wild_level(s)
+    let species = strata.seed.vary_encounter(mut s, strata.world.MAPS[map].id, drawn)
+    strata.battle.begin(mut s, species, level, false, .None, strata.world.MAPS[map].region_name)
+    res.hear(.Blip)
+    res.tell(.Encounter(strata.species.ALL_SPECIES[strata.species.by_id(species)].slug.clone()))
+}
+
+@inline(never)
+priv fn cross(mut s: strata.state.GameState, p: strata.world.Portal, mut res: strata.told.StepResult) {
+    if strata.roads.ready(s, p) {
+        strata.roads.arrive(mut s, p)
+        res.hear(.Door)
+        res.tell(.Warp(p.target_map.clone()))
+    } else {
+        strata.roads.blocked(mut s, p)
+        res.hear(.Blip)
+    }
+}
+
+@inline(never)
+priv fn open_cache(mut s: strata.state.GameState, map: u64, chest: u64, mut res: strata.told.StepResult) {
+    let id = strata.world.MAPS[map].chests[chest].id.clone()
+    let qty = strata.world.MAPS[map].chests[chest].qty
+    let item: strata.state.ItemKind = match strata.world.MAPS[map].chests[chest].item_spec {
+        "prism_biscuit" => .PrismBiscuit,
+        "tidestone" => .Tidestone,
+        "strata_tonic" => .StrataTonic,
+        _ => .SaltBiscuit,
+    }
+    s.set_flag(id)
+    s.add_item(item, qty)
+    strata.dialogue.open(mut s, strata.state.DialogueState { id: id.clone(), speaker: "Cache", lines: ["${item.name()} ×$qty."] })
+    res.hear(.Chime)
+    res.tell(.Chest(id))
+}
+
+// ---------- Reaching for something ----------
+
+priv fn rest_at_basin(mut s: strata.state.GameState, mut res: strata.told.StepResult) {
+    strata.raising.rest(mut s)
+    s.toast = .Some("Rested.")
+    res.hear(.Heal)
+}
+
+priv fn open_mark(mut s: strata.state.GameState, hub: u64, mut res: strata.told.StepResult) {
+    s.remember_here("read", strata.graph.HUBS[hub].id)
+    strata.engine.open_node(mut s, hub, strata.graph.node_in(strata.graph.HUBS[hub].nodes, "start") ?? 0)
+    res.hear(.Blip)
+    res.tell(.Mark(strata.graph.HUBS[hub].id.clone()))
+}
+
+/// Whoever is in front, or beside a traveller who has not said which way.
+priv fn who_is_near(s: strata.state.GameState, map: u64, x: i32, y: i32, anywhere: bool) -> Option<str> {
+    if strata.folk.person_at(s, map, x, y) is .Some(p) { return .Some(p.id.clone()) }
+    if !anywhere { return .None }
+    for d in strata.state.DIRS {
+        let (dx, dy) = d.delta()
+        if strata.folk.person_at(s, map, s.player.x + dx, s.player.y + dy) is .Some(p) { return .Some(p.id.clone()) }
+    }
+    .None
+}
+
+/// What is ahead, or failing that what is underfoot.
+priv fn either(ahead: Option<u64>, here: Option<u64>) -> Option<u64> { if ahead.is_some() { ahead } else { here } }
+
+/// What a reach can come to. Finding it and seeing to it are apart, so that what it took to look
+/// is off the stack before anybody speaks.
+priv enum Thing {
+    Basin,
+    Mark(u64),
+    Somebody(str),
+    Cache(u64),
+    Board(u64),
+    Bed,
+    Way(u64),
+    Nothing,
+}
+
+/// Reaches out: this way, or the way the traveller faces.
+priv fn reach(mut s: strata.state.GameState, aim: Option<strata.state.Dir>, mut res: strata.told.StepResult) {
+    let map = strata.world.map(s.player.map_id)
+    match within_reach(s, map, aim) {
+        .Basin => rest_at_basin(mut s, mut res),
+        .Mark(h) => open_mark(mut s, h, mut res),
+        .Somebody(id) => talk_to(mut s, id, mut res),
+        .Cache(c) => open_cache(mut s, map, c, mut res),
+        .Board(i) => read_board(mut s, map, i, mut res),
+        .Bed => if strata.dialogue.start(mut s, "cottage_bed") { res.hear(.Blip) },
+        .Way(p) => cross(mut s, strata.world.MAPS[map].portals[p], mut res),
+        .Nothing => res.hear(.Blip),
+    }
+}
+
+@inline(never)
+priv fn within_reach(s: strata.state.GameState, map: u64, aim: Option<strata.state.Dir>) -> Thing {
+    let (dx, dy) = (aim ?? s.player.facing).delta()
+    let (x, y) = (s.player.x + dx, s.player.y + dy)
+    // At the basin itself, resting takes precedence over nearby conversation.
+    if strata.world.tile(strata.world.MAPS[map], s.player.x, s.player.y) == 'H' { return .Basin }
+    if strata.engine.mark_at(s, s.player.x, s.player.y) is .Some(h) { return .Mark(h) }
+    // Only undirected Confirm may pick a neighbour outside the traveller's view.
+    if who_is_near(s, map, x, y, aim.is_none()) is .Some(id) { return .Somebody(id.clone()) }
+    if either(cache(s, map, x, y), cache(s, map, s.player.x, s.player.y)) is .Some(c) { return .Cache(c) }
+    if strata.engine.mark_at(s, x, y) is .Some(h) { return .Mark(h) }
+    on_the_ground(s, map, x, y)
+}
+
+/// Nobody and nothing else is there. What is left is what the map itself has.
+priv fn on_the_ground(s: strata.state.GameState, map: u64, x: i32, y: i32) -> Thing {
+    let ahead = strata.world.sign_at(strata.world.MAPS[map], x, y)
+    if either(ahead, strata.world.sign_at(strata.world.MAPS[map], s.player.x, s.player.y)) is .Some(i) { return .Board(i) }
+    let tile = strata.world.tile(strata.world.MAPS[map], x, y)
+    if tile == 'H' { return .Basin }
+    if tile == 'Z' || strata.world.tile(strata.world.MAPS[map], s.player.x, s.player.y) == 'Z' { return .Bed }
+    // Standing on a way out, the traveller can step through it too.
+    if strata.world.portal_at(strata.world.MAPS[map], s.player.x, s.player.y) is .Some(p) { return .Way(p) }
+    .Nothing
+}
+
+@inline(never)
+priv fn read_board(mut s: strata.state.GameState, map: u64, board: u64, mut res: strata.told.StepResult) {
+    let text = strata.world.MAPS[map].signs[board].text.clone()
+    strata.dialogue.open(mut s, strata.state.DialogueState { id: "sign", speaker: "Sign", lines: [text] })
+    res.hear(.Blip)
+}
+
+// ---------- The menu ----------
+
+priv fn turn_to(mut s: strata.state.GameState, tab: u32, mut res: strata.told.StepResult) {
+    s.menu_tab = std.num.min(tab, 3)
+    s.menu_cursor = 0
+    res.hear(.Blip)
+}
+
+@overflow(wrap)
+priv fn in_menu(mut s: strata.state.GameState, cmd: Command, mut res: strata.told.StepResult) {
+    match cmd {
+        .Cancel | .OpenMenu => {
+            s.mode = .Overworld
+            res.hear(.Cancel)
+        }
+        .MenuTab(tab) => turn_to(mut s, tab, mut res),
+        .Move(.Left) => turn_to(mut s, (s.menu_tab + 3) % 4, mut res),
+        .Move(.Right) => turn_to(mut s, (s.menu_tab + 1) % 4, mut res),
+        .Move(.Up) => {
+            if s.menu_cursor > 0 { s.menu_cursor -= 1 }
+            res.hear(.Blip)
+        }
+        .Move(.Down) => {
+            s.menu_cursor = if s.menu_cursor < 63 { s.menu_cursor + 1 } else { 63 }
+            res.hear(.Blip)
+        }
+        _ => with_company(mut s, cmd, mut res),
+    }
+}
+
+/// What can be done with the bag and the party, from the open country or the menu.
+@inline(never)
+priv fn with_company(mut s: strata.state.GameState, cmd: Command, mut res: strata.told.StepResult) {
+    match cmd {
+        .UseFieldItem(item) => use_item(mut s, item, mut res),
+        .Tend { index, kind } => tend(mut s, index.to_u64(), kind, mut res),
+        .SwapParty { party, sanctuary } => swap(mut s, party.to_u64(), sanctuary.to_u64(), mut res),
+        .Lead(index) => lead(mut s, index.to_u64(), mut res),
+        _ => {}
+    }
+}
+
+@overflow(wrap)
+priv fn use_item(mut s: strata.state.GameState, item: strata.state.ItemKind, mut res: strata.told.StepResult) {
+    if !s.take_item(item) {
+        s.toast = .Some("No ${item.name()} left.")
+        res.hear(.Cancel)
+        return
+    }
+    s.toast = .Some(match item {
+        .SaltBiscuit => {
+            s.player.hp = std.num.min(s.player.hp + 22, s.player.max_hp)
+            "Salt Biscuit · +22 HP."
+        }
+        .PrismBiscuit => {
+            s.player.hp = std.num.min(s.player.hp + 48, s.player.max_hp)
+            for c in mut s.party {
+                c.hp = c.max_hp
+                c.mood = .Eager
+            }
+            "Prism Biscuit · +48 HP."
+        }
+        .StrataTonic => {
+            s.player.sp = std.num.min(s.player.sp + 16, s.player.max_sp)
+            "Strata Tonic · +16 SP."
+        }
+        .Tidestone => {
+            // Given back, since these are gifts for a meeting.
+            s.add_item(.Tidestone, 1)
+            "For an encounter."
+        }
+    })
+    res.hear(if item == .Tidestone { .Blip } else { .Heal })
+}
+
+priv fn tend(mut s: strata.state.GameState, index: u64, kind: strata.state.TendKind, mut res: strata.told.StepResult) {
+    if index >= s.party.len() {
+        s.toast = .Some("No companion in that slot.")
+        res.hear(.Cancel)
+        return
+    }
+    match kind {
+        .Feed => {
+            if !s.take_item(.SaltBiscuit) {
+                s.toast = .Some("Need a Salt Biscuit to feed.")
+                res.hear(.Cancel)
+                return
+            }
+            s.party[index].mood = .Eager
+            s.party[index].hp = s.party[index].max_hp
+            let said = "${strata.raising.name_of(s.party[index])} · Eager, +15 Bond."
+            if strata.raising.gain_bond(mut s.party[index], 15) is .Some(grew) { said.push(" $grew") }
+            s.toast = .Some(said)
+            res.hear(.Trust)
+        }
+    }
+}
+
+priv fn swap(mut s: strata.state.GameState, party: u64, sanctuary: u64, mut res: strata.told.StepResult) {
+    if party >= s.party.len() || sanctuary >= s.sanctuary.len() { return }
+    std.mem.swap(mut s.party[party], mut s.sanctuary[sanctuary])
+    s.toast = .Some("${strata.raising.name_of(s.party[party])} steps in.")
+    res.hear(.Confirm)
+}
+
+priv fn lead(mut s: strata.state.GameState, index: u64, mut res: strata.told.StepResult) {
+    if index == 0 || index >= s.party.len() { return }
+    let name = strata.raising.name_of(s.party[index])
+    if s.party[index].hp == 0 {
+        s.toast = .Some("$name is worn out.")
+        res.hear(.Cancel)
+        return
+    }
+    s.party.swap(0, index)
+    s.toast = .Some("$name leads.")
+    res.hear(.Confirm)
+}
+
+// ---------- Talk ----------
+
+/// Past its first page a decision wants an answer. Every node has at least one that is always
+/// open, so this can never trap anyone.
+priv fn committed(s: strata.state.GameState) -> bool {
+    let .Some(a) = s.run.active else { return false }
+    s.dialogue[0].id.starts_with("graph:") && a.node != "start"
+}
+
+priv fn in_talk(mut s: strata.state.GameState, cmd: Command, mut res: strata.told.StepResult) {
+    if s.dialogue.is_empty() { return strata.dialogue.close(mut s) }
+    let lines = s.dialogue[0].lines.len().to_u32()
+    let choices = s.dialogue[0].choices.len().to_u32()
+    let last = s.dialogue[0].line_idx + 1 >= lines
+    match cmd {
+        .Move(dir) => if last && choices > 0 {
+            let at = s.dialogue[0].choice_idx
+            s.dialogue[0].choice_idx = if dir == .Up || dir == .Left {
+                if at > 0 { at - 1 } else { 0 }
+            } else {
+                std.num.min(at + 1, choices - 1)
+            }
+            res.hear(.Blip)
+        },
+        .Select(i) => if last && i < choices { answer(mut s, i, mut res) },
+        .Cancel => {
+            res.hear(.Cancel)
+            if committed(s) { s.dialogue[0].line_idx = if lines > 0 { lines - 1 } else { 0 } } else { strata.dialogue.close(mut s) }
+        }
+        .Confirm => if !last {
+            s.dialogue[0].line_idx += 1
+            res.hear(.Blip)
+        } else if choices > 0 {
+            answer(mut s, s.dialogue[0].choice_idx, mut res)
+        } else {
+            finish(mut s, mut res)
+        },
+        _ => {}
+    }
+}
+
+/// Which answer of the graph this is, if it is one.
+priv fn graph_answer(next_id: str) -> Option<u32> { if next_id.starts_with("graph:") { strata.words.natural(next_id[6..]) } else { .None } }
+
+/// Takes answer `i` of the open conversation, wherever it was declared.
+priv fn answer(mut s: strata.state.GameState, i: u32, mut res: strata.told.StepResult) {
+    let next_id = s.dialogue[0].choices[i.to_u64()].next_id.clone()
+    if strata.roads.answer(mut s, next_id) is .Some(cue) {
+        strata.dialogue.close(mut s)
+        res.hear(cue)
+        return
+    }
+    if next_id == strata.engine.KEEP { return finish(mut s, mut res) }
+    if graph_answer(next_id) is .Some(n) {
+        let after = s.dialogue[0].after_action.clone()
+        res.tell(.Decide(s.dialogue[0].id.clone()))
+        let land = strata.world.MAPS[strata.world.map(s.player.map_id)].region_name.clone()
+        let done = strata.engine.choose(mut s, n, land, after)
+        return come_of(mut s, done, mut res)
+    }
+    let done = strata.dialogue.resolve(mut s, next_id)
+    come_of(mut s, done, mut res)
+}
+
+/// The end of a conversation, and whatever it does then.
+priv fn finish(mut s: strata.state.GameState, mut res: strata.told.StepResult) {
+    let after = s.dialogue[0].after_action.clone()
+    strata.dialogue.close(mut s)
+    res.hear(.Confirm)
+    if after is .Some(action) {
+        let done = strata.dialogue.after(mut s, action)
+        come_of(mut s, done, mut res)
+    }
+}
+
+/// Tells what came of an answer, and begins the battle or the ending it led to.
+priv fn come_of(mut s: strata.state.GameState, done: strata.dialogue.Outcome, mut res: strata.told.StepResult) {
+    if done.sound is .Some(cue) { res.hear(cue) }
+    if done.fight is .Some(f) { arranged(mut s, f, mut res) }
+    if done.victory {
+        s.mode = .Victory
+        res.tell(.Victory)
+    }
+}
+
+@inline(never)
+priv fn arranged(mut s: strata.state.GameState, f: strata.dialogue.Fight, mut res: strata.told.StepResult) {
+    let land = strata.world.MAPS[strata.world.map(s.player.map_id)].region_name.clone()
+    let level = strata.raising.woken(s, f.level)
+    strata.battle.begin(mut s, f.species, level, f.boss, .Some(f.tag.clone()), land)
+    // What the player was told on the way in is said again where they can use it.
+    if f.tag == strata.doorstep.FERN && s.toast.is_some() {
+        if std.mem.replace(mut s.toast, .None) is .Some(t) { s.battle[0].log.push(t.clone()) }
+    }
+    res.tell(if f.boss {
+        .BossBattle(f.tag.clone())
+    } else {
+        .Encounter(strata.species.ALL_SPECIES[strata.species.by_id(f.species)].slug.clone())
+    })
+}
+
+// ---------- Battle ----------
+
+priv fn in_battle(mut s: strata.state.GameState, cmd: Command, mut res: strata.told.StepResult) {
+    if !s.battle.is_empty() && s.battle[0].outcome != .Ongoing {
+        if cmd is .Confirm || cmd is .Cancel || cmd is .Select(_) || cmd is .Battle(_) {
+            strata.battle.close(mut s)
+            res.hear(.Confirm)
+        }
+        return
+    }
+    let action: strata.battle.BattleAction = match cmd {
+        .Battle(action) => action,
+        .Confirm => .Fight,
+        .Cancel => .Flee,
+        _ => return,
+    }
+    if strata.battle.act(mut s, action) is .Some(cue) { res.hear(cue) }
+}

@@ -438,3 +438,341 @@ pub const ROOMS: [Room; 42] = [
     Room { dialogue: "mola_wake_intro", map: "quiet_rim" },
     Room { dialogue: "mola_awake_talk", map: "quiet_rim" },
 ]
+
+namespace strata.dialogue
+
+/// Everything the story's own people say. Where it depends, both ways are here, in the order Rust has them.
+pub const TALKS: [Talk; 74] = [
+    Talk { id: "crossing", speaker: "Portitor Lignite", speaker_slug: .Some("portitor-lignite"), lines: [
+        "\"Sit in the middle, please. The boat likes to know where everyone is.\"",
+        "\"That is Strata ahead: a low shore, and four countries behind it, one of them mostly underneath.\"",
+        "\"The people who live there are part animal and part stone, and a few are mainly an idea. They were here first.\"",
+        "\"You are new. It shows. Nobody will mind, though they will mention it.\"",
+        "\"You do not catch anybody here. You meet them. Most mean you no harm. Some do.\"",
+        "\"Befriend them, learn from them, travel with them, or challenge them. They expect to be reckoned with.\"",
+        "\"What you have come to do is cross the country to the Stair.\"",
+        "\"What the Stair is, I could not tell you. I only do the water.\"",
+        "\"First, the Doorstep. It is a small island and in no hurry. I shall be round the other side of it, with the boat.\"",
+        "\"Turn your head and look about. Looking is free. Then forward is forward. Off you go.\"",
+    ], choices: [
+        strata.state.DialogueChoice { label: "Go by the Doorstep", next_id: "door:walk" },
+        strata.state.DialogueChoice { label: "Straight across, please", next_id: "door:skip" },
+    ], after: .None },
+    Talk { id: "roundel_return", speaker: "Strata Roundel", speaker_slug: .Some("strata-roundel"), lines: [], choices: [], after: .Some("complete_return") },
+    Talk { id: "roundel_done", speaker: "Strata Roundel", speaker_slug: .Some("strata-roundel"), lines: [
+        "The Roundel hums softly in the sunlit village.",
+        "The layers stay open.",
+    ], choices: [], after: .Some("heal_all") },
+    Talk { id: "roundel_hum", speaker: "Strata Roundel", speaker_slug: .Some("strata-roundel"), lines: [
+        "You rest a hand on the emblem. It hums back whatever you have been bringing it.",
+    ], choices: [], after: .Some("heal_all") },
+    Talk { id: "roundel_call", speaker: "Strata Roundel", speaker_slug: .Some("strata-roundel"), lines: [
+        "You tap the framed stone emblem in the center of Tide Village.",
+        "Usually it answers with a calm, tide-shaped hum. Today it gives a tiny, polite cough.",
+        "\"The four chimes—Growth, Stone, Deep, and Sky—have gone flat,\" it says. \"Will you sound them for me?\"",
+        "\"Nautilus Cairn keeps the ledgers—unless the quilt holds you first.\"",
+    ], choices: [], after: .Some("heal_all") },
+    Talk { id: "refusal_bed", speaker: "Your Quilt", speaker_slug: .Some("baiulus-dunite"), lines: [
+        "It is an unusually compelling quilt. The tide has stopped, yes, but the pillow is warm.",
+        "Do you stay in bed a little longer?",
+    ], choices: [
+        strata.state.DialogueChoice { label: "Stay a little longer", next_id: "refusal_linger" },
+        strata.state.DialogueChoice { label: "Get up and face the shore", next_id: "refusal_resolve" },
+    ], after: .None },
+    Talk { id: "cottage_rest", speaker: "Your Quilt", speaker_slug: .None, lines: [
+        "You take a brisk, restorative nap.",
+        "Rested.",
+    ], choices: [], after: .Some("heal_all") },
+    Talk { id: "cottage_desk", speaker: "Tide Journal", speaker_slug: .None, lines: [
+        "Your notebook reads: 'Day 1: drew a sunfish. Day 2: sunfish blinked at me. Day 3: tide went quiet.'",
+        "Marginal note: 'Watch first. Not every meeting is a fight.'",
+        "One page near the back is in your handwriting. You do not remember writing it.",
+        "The last pages are the roads {} knows.",
+    ], choices: [], after: .None },
+    Talk { id: "mentor_wait", speaker: "Nautilus Cairn", speaker_slug: .Some("nautilus-cairn"), lines: [
+        "Go home to your quilt first. A road should know what it costs you to leave.",
+        "The Roundel in the village has been clearing its throat all morning.",
+    ], choices: [], after: .None },
+    Talk { id: "mentor_first", speaker: "Nautilus Cairn", speaker_slug: .Some("nautilus-cairn"), lines: [
+        "\"Ah. You brought the tide-quiet look on your face,\" says Nautilus Cairn, adjusting three river stones.",
+        "\"Four notes gone flat in one morning. I looked back through the ledger. There isn't even a column for that.\"",
+        "\"Take the Field Glass and some Tidestones. You have made a friend already, I see. That is the hard part done.\"",
+        "\"Take the Field Glass, some Tidestones, and Hippocampus Fern.\"",
+        "\"The glass shows what a creature is fond of. Some will talk, too, if you think to Speak.\"",
+        "\"Strike if you must—or listen until they answer. Limen Travertine holds the gate.\"",
+    ], choices: [], after: .Some("grant_mentor_gift") },
+    Talk { id: "mentor_progress", speaker: "Nautilus Cairn", speaker_slug: .Some("nautilus-cairn"), lines: [
+        "\"Four chimes lift the latch. Claviger's key is in your pocket already.\"",
+        "\"Four chimes lift the latch. Claviger keeps the key. {}\"",
+        "\"Your ledger looks sharper already. Keep listening to the layers.\"",
+    ], choices: [], after: .Some("heal_all") },
+    Talk { id: "mentor_ready", speaker: "Nautilus Cairn", speaker_slug: .Some("nautilus-cairn"), lines: [
+        "\"Take Claviger's key to Excubitor in the Sky.\"",
+        "\"The latch is lifted. Claviger still keeps the key. {}\"",
+        "\"All four chimes! The middle river stone just vibrated off its mark.\"",
+    ], choices: [], after: .Some("heal_all") },
+    Talk { id: "limen_early", speaker: "Limen Travertine", speaker_slug: .Some("limen-travertine"), lines: [
+        "A stone colossus sits across the east lane with a doorway right through its chest.",
+        "\"Not yet,\" it rumbles. \"The Roundel and Nautilus first. Doors like introductions.\"",
+    ], choices: [], after: .None },
+    Talk { id: "limen_hesitate", speaker: "Limen Travertine", speaker_slug: .Some("limen-travertine"), lines: [
+        "\"Once you step through me, the shallows are behind you,\" Limen Travertine says gently.",
+        "\"Still sure? Even a small hesitation counts as honesty.\"",
+    ], choices: [
+        strata.state.DialogueChoice { label: "Maybe I'm too small for this", next_id: "limen_refuse" },
+        strata.state.DialogueChoice { label: "I'm ready to cross", next_id: "limen_trial" },
+    ], after: .None },
+    Talk { id: "limen_ready", speaker: "Limen Travertine", speaker_slug: .Some("limen-travertine"), lines: [
+        "\"Welcome back. Before the doorway swings wide, let's see how you meet a stranger.\"",
+        "\"Persona Mica loves a steady mirror. Show it kindness—or a fair match.\"",
+    ], choices: [], after: .Some("start_threshold_battle") },
+    Talk { id: "limen_open", speaker: "Limen Travertine", speaker_slug: .Some("limen-travertine"), lines: [
+        "\"The threshold stays ajar for you, traveler. Good luck out in the strata.\"",
+        "\"Four roads, and a keeper at the far end of each. A road asks something of whoever goes in front. Take them in any order.\"",
+    ], choices: [], after: .None },
+    Talk { id: "baiulus_npc", speaker: "Baiulus Dunite", speaker_slug: .Some("baiulus-dunite"), lines: [
+        "You squeeze behind the northwest trees and discover a bearded giant holding Tide Village on a leather strap.",
+        "\"Oh! Hello. Please don't jump too hard near the pier—it tickles my shoulder.\"",
+        "Baiulus slips a spare Tidestone into your pocket for stepping lightly.",
+    ], choices: [], after: .Some("baiulus_gift") },
+    Talk { id: "corvus_trade", speaker: "Corvus Flint", speaker_slug: .Some("corvus-flint"), lines: [
+        "\"Caw. Is that a genuine Glimmer Spore from the Conservatory?\"",
+        "\"Marvelously dusty! Here—take this Flint Spark. Agaricus Jasper in the Grown Country loves warming spore-tea with it.\"",
+    ], choices: [], after: .Some("trade_1_flint") },
+    Talk { id: "corvus_after", speaker: "Corvus Flint", speaker_slug: .Some("corvus-flint"), lines: [
+        "\"That spore glows like a polite tiny moon. Tell Agaricus I said caw.\"",
+    ], choices: [], after: .None },
+    Talk { id: "corvus_hint", speaker: "Corvus Flint", speaker_slug: .Some("corvus-flint"), lines: [
+        "\"I trade only in sharp ideas and shiny dust. If you find a Glimmer Spore in the Grown Country's Conservatory, bring it here!\"",
+        "\"I trade only in sharp ideas and shiny dust. You have neither on you. Go somewhere, and come back with some of it on your boots.\"",
+    ], choices: [], after: .None },
+    Talk { id: "strix_reward", speaker: "Strix Burl", speaker_slug: .Some("strix-burl"), lines: [
+        "\"You heard Sopor Granite dreaming in The Deep? Marvelous.\"",
+        "\"Take this Owl Feather. Every creature listens a little closer when you speak softly.\"",
+    ], choices: [], after: .Some("complete_strix_quest") },
+    Talk { id: "strix_after", speaker: "Strix Burl", speaker_slug: .Some("strix-burl"), lines: [
+        "Strix Burl blinks slowly. Its tree-ring eyes look well-rested.",
+    ], choices: [], after: .None },
+    Talk { id: "strix_early", speaker: "Strix Burl", speaker_slug: .Some("strix-burl"), lines: [
+        "\"Hoo. There is a sound missing from the night. I have been up twice to make sure.\"",
+    ], choices: [], after: .None },
+    Talk { id: "strix_quest", speaker: "Strix Burl", speaker_slug: .Some("strix-burl"), lines: [
+        "\"Hoo. Sopor Granite sleeps in the Deep with a wood of humming pines on its back.\"",
+        "\"I used to hear those pines from here. Last night I heard my own wings instead.\"",
+    ], choices: [], after: .Some("start_strix_quest") },
+    Talk { id: "spore_get", speaker: "Physarum Ochre", speaker_slug: .Some("physarum-ochre"), lines: [
+        "Six tiny lobes nudge a glowing puff across the conservatory floor.",
+        "\"Take a Glimmer Spore! We solved three mazes just to grow this batch.\"",
+        "Dry dust clings to your palm, faintly warm.",
+    ], choices: [], after: .Some("grant_spore") },
+    Talk { id: "spore_after", speaker: "Physarum Ochre", speaker_slug: .Some("physarum-ochre"), lines: [
+        "\"All six lobes agree: your satchel smells like adventure and salt biscuits.\"",
+    ], choices: [], after: .None },
+    Talk { id: "lycoperdon_npc", speaker: "Lycoperdon Chalk", speaker_slug: .Some("lycoperdon-chalk"), lines: [
+        "The puffball sighs in its sleep. Three tiny spores blink hello and float back down.",
+        "You feel calmer just standing beside it.",
+    ], choices: [], after: .Some("heal_all") },
+    Talk { id: "agaricus_trade", speaker: "Agaricus Jasper", speaker_slug: .Some("agaricus-jasper"), lines: [
+        "\"Oh my, a crisp Flint Spark! Just right for simmering tea beneath the cap.\"",
+        "\"Take this Amber Bead in return. Textrix Chrysotile in Stone Country's Loom Vault admires fine beads.\"",
+    ], choices: [], after: .Some("trade_2_amber") },
+    Talk { id: "agaricus_after", speaker: "Agaricus Jasper", speaker_slug: .Some("agaricus-jasper"), lines: [
+        "\"Sip slowly, travel kindly, and tell Radix Peat not to pout.\"",
+    ], choices: [], after: .None },
+    Talk { id: "agaricus_hint", speaker: "Agaricus Jasper", speaker_slug: .Some("agaricus-jasper"), lines: [
+        "\"The kettle's cold today. If Corvus Flint back in Tide Village shares a Flint Spark, I'd trade something sweet.\"",
+    ], choices: [], after: .None },
+    Talk { id: "drosera_guard", speaker: "Drosera Amber", speaker_slug: .Some("drosera-amber"), lines: [
+        "\"Don't mind the sticky lashes—they're purely decorative today.\"",
+        "\"Be patient with the roots. Shouting only tickles them.\"",
+    ], choices: [], after: .None },
+    Talk { id: "radix_after", speaker: "Radix Peat", speaker_slug: .Some("radix-peat"), lines: [
+        "\"The soil hums in tune again. Step across any bramble you meet—the vines know you.\"",
+    ], choices: [], after: .None },
+    Talk { id: "radix_intro", speaker: "Radix Peat", speaker_slug: .Some("radix-peat"), lines: [
+        "Beneath black peat, a folded root-mind opens one solemn eye.",
+        "\"Everything above rushes. Nothing listens down here anymore. Prove you can hold still!\"",
+    ], choices: [], after: .Some("start_radix_battle") },
+    Talk { id: "vigil_npc", speaker: "Vigil Dolerite", speaker_slug: .Some("vigil-dolerite"), lines: [
+        "\"Three eyes, three horizons.\"",
+        "\"One tile in there keeps sitting up. I can see it from here.\"",
+    ], choices: [], after: .None },
+    Talk { id: "arcus_npc", speaker: "Arcus Karst", speaker_slug: .Some("arcus-karst"), lines: [
+        "The walking limestone ridge carefully avoids stepping on a daisy.",
+        "\"Chorus Tufa's ten pipes sound flat, right down to the little one. Lend it a good ear!\"",
+    ], choices: [], after: .None },
+    Talk { id: "chorus_after", speaker: "Chorus Tufa", speaker_slug: .Some("chorus-tufa"), lines: [
+        "All ten pipes hum a warm major chord. Cracked stone parts readily for your Resonant Tap.",
+    ], choices: [], after: .None },
+    Talk { id: "chorus_intro", speaker: "Chorus Tufa", speaker_slug: .Some("chorus-tufa"), lines: [
+        "Ten stone pipes inhale together.",
+        "\"When the sleeper dreams too deeply, the layers drift out of tune. Listen closely, small traveler!\"",
+    ], choices: [], after: .Some("start_chorus_battle") },
+    Talk { id: "textrix_trade", speaker: "Textrix Chrysotile", speaker_slug: .Some("textrix-chrysotile"), lines: [
+        "The weaver's eyes stay shut, yet every eye in her cloth brightens at the Amber Bead.",
+        "\"Lovely weight for a shuttle! Take this Woven Oar-Cloth. Portitor Lignite down at The Deep needs a fresh sail-wrap.\"",
+    ], choices: [], after: .Some("trade_3_cloth") },
+    Talk { id: "textrix_after", speaker: "Textrix Chrysotile", speaker_slug: .Some("textrix-chrysotile"), lines: [
+        "\"Clack, hum, weft, warp. You're doing splendidly.\"",
+    ], choices: [], after: .None },
+    Talk { id: "textrix_hint", speaker: "Textrix Chrysotile", speaker_slug: .Some("textrix-chrysotile"), lines: [
+        "\"I weave stone thread by ear. If you ever bring an Amber Bead from the Grown Country, I have fine Oar-Cloth to trade.\"",
+    ], choices: [], after: .None },
+    Talk { id: "tessera_after", speaker: "Tessera Slate", speaker_slug: .Some("tessera-slate"), lines: [
+        "\"Still the only tile wide awake. Honestly, I enjoy the breeze.\"",
+    ], choices: [], after: .None },
+    Talk { id: "tessera_quest", speaker: "Tessera Slate", speaker_slug: .Some("tessera-slate"), lines: [
+        "A tile sits up under your foot. \"Oh! A soft step. All my neighbours are asleep in the floor.\"",
+        "\"Every time it goes quiet I start wondering what the sea sounds like.\"",
+    ], choices: [
+        strata.state.DialogueChoice { label: "Tell a tide story", next_id: "tessera_story" },
+        strata.state.DialogueChoice { label: "Offer a spare pebble wedge", next_id: "tessera_wedge" },
+    ], after: .None },
+    Talk { id: "libra_after", speaker: "Libra Zircon", speaker_slug: .Some("libra-zircon"), lines: [
+        "Circle and square float dead-level. \"Balanced travel, friend.\"",
+    ], choices: [], after: .None },
+    Talk { id: "libra_intro", speaker: "Libra Zircon", speaker_slug: .Some("libra-zircon"), lines: [
+        "A circle and square bob nervously on a stone beam.",
+        "\"Careful! Every step must balance the vault. Care to test your poise?\"",
+    ], choices: [], after: .Some("start_libra_battle") },
+    Talk { id: "portitor_trade", speaker: "Portitor Lignite", speaker_slug: .Some("portitor-lignite"), lines: [
+        "\"Now that is a proper Woven Oar-Cloth! My watching boat approves.\"",
+        "\"Take this Opal Penny. Claviger Hematite up in The Sky keeps the iron key ring for anyone carrying opal fare.\"",
+    ], choices: [], after: .Some("trade_4_penny") },
+    Talk { id: "portitor_after", speaker: "Portitor Lignite", speaker_slug: .Some("portitor-lignite"), lines: [
+        "\"Boat's dry, fare is paid. The pier is open.\"",
+    ], choices: [], after: .None },
+    Talk { id: "portitor_hint", speaker: "Portitor Lignite", speaker_slug: .Some("portitor-lignite"), lines: [
+        "\"The water runs between here and the Deep. Not yet, though. See Limen first, about being let out.\"",
+        "\"The water runs between here and the Deep.\"",
+        "\"Oh—and if you ever spot Woven Oar-Cloth in the Stone Vault, I'll pay you in opal coin.\"",
+    ], choices: [], after: .None },
+    Talk { id: "sopor_sleep", speaker: "Sopor Granite", speaker_slug: .Some("sopor-granite"), lines: [
+        "A hill of granite rises and falls softly. Pine trees sway along its dreaming back.",
+        "The pines hum on the long breath out. On the breath in, the whole wood listens.",
+    ], choices: [], after: .Some("heal_all") },
+    Talk { id: "talpa_sleep", speaker: "Talpa Anthracite", speaker_slug: .Some("talpa-anthracite"), lines: [
+        "Talpa sleeps deeply in warm coal rubble, eyes shut tight, pale hands curled like mittens.",
+        "You decide not to wake it. Somehow you feel rested too.",
+    ], choices: [], after: .None },
+    Talk { id: "cetus_after", speaker: "Cetus Marl", speaker_slug: .Some("cetus-marl"), lines: [
+        "Cetus hums gently through the silt. Your Lantern Lure parts dark mist effortlessly.",
+    ], choices: [], after: .None },
+    Talk { id: "cetus_intro", speaker: "Cetus Marl", speaker_slug: .Some("cetus-marl"), lines: [
+        "A whale bedded with seafloor fossils opens one vast, heavy-lidded eye.",
+        "\"Mola Strata dreams beneath us, little lantern-walker. Do you remember the rhythm beneath the waves?\"",
+    ], choices: [], after: .Some("start_cetus_battle") },
+    Talk { id: "claviger_trade", speaker: "Claviger Hematite", speaker_slug: .Some("claviger-hematite"), lines: [
+        "Its keyhole pupil dilates with delight at the Opal Penny.",
+        "\"Exact fare! Take this Hematite Key AND this Strata Charm—it makes every kind word land deeper.\"",
+    ], choices: [], after: .Some("trade_5_key") },
+    Talk { id: "claviger_after", speaker: "Claviger Hematite", speaker_slug: .Some("claviger-hematite"), lines: [
+        "\"Every door worth opening loves a good key. Safe climb to the Rim!\"",
+    ], choices: [], after: .None },
+    Talk { id: "claviger_hint", speaker: "Claviger Hematite", speaker_slug: .Some("claviger-hematite"), lines: [
+        "\"Clink! Excubitor's lock takes a key of mine. Bring me an Opal Penny from Portitor Lignite, and there's a Strata Charm in it too.\"",
+    ], choices: [], after: .None },
+    Talk { id: "grus_npc", speaker: "Grus Iolite", speaker_slug: .Some("grus-iolite"), lines: [
+        "The crane dips a constellation-dark wing toward the center spire.",
+        "\"Listen past the iron wind.\"",
+    ], choices: [], after: .None },
+    Talk { id: "custos_after", speaker: "Custos Pallasite", speaker_slug: .Some("custos-pallasite"), lines: [
+        "\"The Sky rings clear again.\"",
+    ], choices: [], after: .None },
+    Talk { id: "custos_intro", speaker: "Custos Pallasite", speaker_slug: .Some("custos-pallasite"), lines: [
+        "The crescent-headed keeper swings a small dark sun on a silver thread.",
+        "\"You have walked far to reach the cold air. Show me why the tide deserves to wake.\"",
+    ], choices: [], after: .Some("start_custos_battle") },
+    Talk { id: "excubitor_key", speaker: "Excubitor Porphyry", speaker_slug: .Some("excubitor-porphyry"), lines: [
+        "The four notes lift the latch. The lock still waits for Claviger's key.",
+    ], choices: [], after: .None },
+    Talk { id: "excubitor_open", speaker: "Excubitor Porphyry", speaker_slug: .Some("excubitor-porphyry"), lines: [
+        "Growth. Stone. Deep. Sky. The latch lifts. Claviger's key turns of its own accord.",
+        "The little door in Excubitor Porphyry's flank swings ajar, revealing a warm stone stair upward.",
+        "\"Beyond lies the Quiet Rim.\"",
+    ], choices: [], after: .Some("open_rim_toast") },
+    Talk { id: "excubitor_locked", speaker: "Excubitor Porphyry", speaker_slug: .Some("excubitor-porphyry"), lines: [
+        "\"Four chimes sleep below: Growth, Stone, Deep, and Sky. Return when all four sing.\"",
+        "\"I hear one chime—three remain quiet. Keep exploring the strata below.\"",
+        "\"Two chimes ring together! Halfway there—find the last two guardians.\"",
+        "\"Three chimes echo bright! Just one guardian left to awaken.\"",
+        "\"The notes lift only the latch. The lock wants a key of Claviger's.\"",
+    ], choices: [], after: .None },
+    Talk { id: "nidus_npc", speaker: "Nidus Lonsdaleite", speaker_slug: .Some("nidus-lonsdaleite"), lines: [
+        "Inside the seven-cell comb, every age of the brood watches you at once.",
+        "\"Reticulum Perovskite isn't cruel—only taut.\"",
+    ], choices: [], after: .None },
+    Talk { id: "reticulum_after", speaker: "Reticulum Perovskite", speaker_slug: .Some("reticulum-perovskite"), lines: [
+        "The twelve bones sit open like a quiet lantern frame.",
+    ], choices: [], after: .None },
+    Talk { id: "reticulum_intro", speaker: "Reticulum Perovskite", speaker_slug: .Some("reticulum-perovskite"), lines: [
+        "Six eyes float inside twelve white bones, framing a single small dark heart.",
+        "\"If you wake the sleeper, every quiet layer must move again. Hold steady—this is the Ordeal.\"",
+    ], choices: [], after: .Some("start_ordeal_battle") },
+    Talk { id: "cervus_roadback", speaker: "Cervus Fulgurite", speaker_slug: .Some("cervus-fulgurite"), lines: [
+        "Lightning-glass antlers crackle bright as morning paper.",
+        "\"You carry the Waking Chord! The fault lines are shifting fast—one startled shadow blocks the rise!\"",
+    ], choices: [], after: .Some("start_roadback_battle") },
+    Talk { id: "cervus_idle", speaker: "Cervus Fulgurite", speaker_slug: .Some("cervus-fulgurite"), lines: [
+        "\"Mola Strata rests just ahead at the Crown Basin. Bring the Chord gently.\"",
+    ], choices: [], after: .None },
+    Talk { id: "mola_sleep", speaker: "Mola Strata", speaker_slug: .Some("mola-strata"), lines: [
+        "The great sunfish spirit sleeps beneath a slow paper-light swell.",
+        "The Waking Chord is still held.",
+    ], choices: [], after: .None },
+    Talk { id: "mola_shadow", speaker: "Mola Strata", speaker_slug: .Some("mola-strata"), lines: [
+        "A shadow lies across the Chord. Cervus is calling from the road.",
+    ], choices: [], after: .None },
+    Talk { id: "mola_wake_intro", speaker: "Mola Strata", speaker_slug: .Some("mola-strata"), lines: [
+        "You lift the Waking Chord toward the sleeping crest.",
+        "For a breathless second, the entire strata hold still—then Mola Strata turns, testing whether your heart is ready.",
+    ], choices: [], after: .Some("start_mola_battle") },
+    Talk { id: "mola_awake_talk", speaker: "Mola Strata", speaker_slug: .Some("mola-strata"), lines: [
+        "\"Thank you for listening to the whole pile of stone,\" Mola Strata hums warmly.",
+        "\"The bright tide leads home to the Roundel.\"",
+    ], choices: [], after: .None },
+    Talk { id: "refusal_linger_done", speaker: "Baiulus Dunite", speaker_slug: .Some("baiulus-dunite"), lines: [
+        "You pull the quilt up over your chin. For ten whole seconds, nothing happens at all.",
+        "Then, far below the floorboards, the hill gently sighs—and shifts an inch toward the sea.",
+        "A deep, kind voice murmurs: \"Rest well. I'll keep holding the village until you're ready.\"",
+        "You feel rested, brave enough to stand up, and oddly glad you waited a breath.",
+    ], choices: [], after: .None },
+    Talk { id: "refusal_resolve_done", speaker: "Your Quilt", speaker_slug: .None, lines: [
+        "You stand up, hesitate for one honest heartbeat, and tie your boots anyway.",
+        "The shore waits.",
+    ], choices: [], after: .None },
+    Talk { id: "limen_refuse_done", speaker: "Limen Travertine", speaker_slug: .Some("limen-travertine"), lines: [
+        "\"Everyone who moves a mountain starts by wondering if they're too small,\" says Limen Travertine.",
+        "\"Catch your breath. When you're ready, step back up to my doorway.\"",
+    ], choices: [], after: .None },
+    Talk { id: "limen_trial_ready", speaker: "Limen Travertine", speaker_slug: .Some("limen-travertine"), lines: [
+        "\"Then greet Persona Mica gently—or hold your own!\"",
+    ], choices: [], after: .Some("start_threshold_battle") },
+    Talk { id: "tessera_done_msg", speaker: "Tessera Slate", speaker_slug: .Some("tessera-slate"), lines: [
+        "Tessera Slate settles into the floor. A little wash of sound comes up between the tiles.",
+        "\"Take a Prism Biscuit and a Tidestone—thanks for noticing one awake tile!\"",
+    ], choices: [], after: .None },
+]
+
+/// Where the parcel in hand goes next, the last of the errands first.
+pub const ERRANDS: [str; 6] = [
+    "Claviger waits in the Sky for your Opal Penny.",
+    "Portitor needs that cloth at the village pier.",
+    "Textrix in the Folded Loom Vault can weave that bead into a fare.",
+    "Agaricus in the Grown Country has a cold kettle.",
+    "Corvus in Tide Village collects just such a dust.",
+    "Begin with a Glimmer Spore in the Conservatory. Even a key must grow from something.",
+]
+
+/// The story's battles, and what begins each.
+pub const FIGHTS: [Fight; 9] = [
+    Fight { action: "start_threshold_battle", species: 13, level: 1, boss: true, tag: "threshold" },
+    Fight { action: "start_radix_battle", species: 34, level: 2, boss: true, tag: "chime_growth" },
+    Fight { action: "start_chorus_battle", species: 14, level: 3, boss: true, tag: "chime_stone" },
+    Fight { action: "start_libra_battle", species: 46, level: 3, boss: true, tag: "libra_vault" },
+    Fight { action: "start_cetus_battle", species: 17, level: 4, boss: true, tag: "chime_deep" },
+    Fight { action: "start_custos_battle", species: 31, level: 5, boss: true, tag: "chime_sky" },
+    Fight { action: "start_ordeal_battle", species: 62, level: 6, boss: true, tag: "ordeal" },
+    Fight { action: "start_roadback_battle", species: 27, level: 6, boss: true, tag: "road_back" },
+    Fight { action: "start_mola_battle", species: 0, level: 7, boss: true, tag: "resurrection" },
+]
