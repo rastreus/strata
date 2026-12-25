@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, string::{String, ToString}, vec::Vec};
+use alloc::{sync::Arc, boxed::Box, string::{String, ToString}, vec::Vec};
 use serde::{Deserialize, Serialize};
 use alloc::collections::{BTreeMap, BTreeSet};
 
@@ -537,6 +537,30 @@ pub enum Memory {
     Pressed,
 }
 
+/// A snapshot shared with Kept until either side writes. Equality still
+/// compares values across games and saves. Serde sees only the collection.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Snapshot<T>(Arc<T>);
+
+impl<T> core::ops::Deref for Snapshot<T> {
+    type Target = T;
+    fn deref(&self) -> &T { &self.0 }
+}
+
+impl<T: Clone> core::ops::DerefMut for Snapshot<T> {
+    fn deref_mut(&mut self) -> &mut T { Arc::make_mut(&mut self.0) }
+}
+
+impl<'a, T> IntoIterator for &'a Snapshot<T>
+where
+    &'a T: IntoIterator,
+{
+    type Item = <&'a T as IntoIterator>::Item;
+    type IntoIter = <&'a T as IntoIterator>::IntoIter;
+    fn into_iter(self) -> Self::IntoIter { self.0.as_ref().into_iter() }
+}
+
 /// Everything the decision graph has written about this run.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -550,11 +574,11 @@ pub struct RunState {
     pub familiar: BTreeMap<String, BTreeSet<String>>,
     pub standing: BTreeMap<String, i32>,
     /// Hubs decided, or shut by a decision elsewhere.
-    pub closed: BTreeSet<String>,
+    pub closed: Snapshot<BTreeSet<String>>,
     pub planted: bool,
     pub map_revision: u8,
-    pub marks: Vec<MarkState>,
-    pub decisions: Vec<Decision>,
+    pub marks: Snapshot<Vec<MarkState>>,
+    pub decisions: Snapshot<Vec<Decision>>,
     /// Accounts for the Journal, in the order they were given. No condition can name it.
     pub heard: Vec<Heard>,
     /// Hub and node currently open, if any.
@@ -595,7 +619,7 @@ pub struct GameState {
     pub sanctuary: Vec<Companion>,
     pub inventory: BTreeMap<ItemKind, u32>,
     pub bestiary: BTreeMap<u8, BestiaryEntry>,
-    pub flags: BTreeSet<String>,
+    pub flags: Snapshot<BTreeSet<String>>,
     pub current_beat: StoryBeat,
     pub visited_beats: BTreeSet<StoryBeat>,
     pub dialogue: Option<DialogueState>,
@@ -652,7 +676,7 @@ impl GameState {
             sanctuary: Vec::new(),
             inventory,
             bestiary,
-            flags: BTreeSet::new(),
+            flags: Snapshot::default(),
             current_beat: StoryBeat::OrdinaryWorld,
             visited_beats,
             dialogue: None,

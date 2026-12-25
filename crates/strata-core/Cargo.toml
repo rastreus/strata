@@ -7,5 +7,5 @@ license = "MIT"
 # Nothing here may need an operating system. The shells may.
 [dependencies]
 once_cell = { version = "1", default-features = false, features = ["alloc", "race"] }
-serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
+serde = { version = "1", default-features = false, features = ["alloc", "derive", "rc"] }
 serde_json = { version = "1", default-features = false, features = ["alloc"] }

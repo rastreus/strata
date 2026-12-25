@@ -5,7 +5,7 @@ use alloc::{collections::BTreeSet, string::String, vec::Vec};
 
 use crate::folk;
 use crate::graph;
-use crate::state::{Companion, Decision, GameState, Heard, ItemKind, MarkState, Mood};
+use crate::state::{Companion, Decision, GameState, Heard, ItemKind, MarkState, Mood, Snapshot};
 use crate::view::beat_line;
 use crate::world::World;
 
@@ -85,9 +85,9 @@ struct EntitiesKey {
     tallies: [i32; 5],
     kith: Vec<u8>,
     echo: Option<String>,
-    closed: Vec<String>,
+    closed: Snapshot<BTreeSet<String>>,
     standing: Vec<(String, i32)>,
-    marks: Vec<MarkState>,
+    marks: Snapshot<Vec<MarkState>>,
     scene: (Option<folk::Now>, u8, Option<(i32, i32)>),
 }
 
@@ -122,7 +122,7 @@ impl EntitiesKey {
             tallies: Self::tallies(state),
             kith: state.run.kith.clone(),
             echo: state.run.echo.clone(),
-            closed: state.run.closed.iter().cloned().collect(),
+            closed: state.run.closed.clone(),
             standing: state
                 .run
                 .standing
@@ -143,8 +143,7 @@ impl EntitiesKey {
             && self.tallies == Self::tallies(state)
             && self.kith == state.run.kith
             && self.echo == state.run.echo
-            && self.closed.len() == state.run.closed.len()
-            && self.closed.iter().eq(state.run.closed.iter())
+            && self.closed == state.run.closed
             && self.standing.len() == state.run.standing.len()
             && self
                 .standing
@@ -165,9 +164,9 @@ pub struct Kept {
     items: Option<[u32; 4]>,
     beats: Option<(u8, u16, &'static str)>,
     bestiary: Option<[u8; 64]>,
-    flags: Option<Vec<String>>,
-    decisions: Option<Vec<Decision>>,
-    threads: Option<(u64, BTreeSet<String>, Vec<Heard>, u8)>,
+    flags: Option<Snapshot<BTreeSet<String>>>,
+    decisions: Option<Snapshot<Vec<Decision>>>,
+    threads: Option<(u64, Snapshot<BTreeSet<String>>, Vec<Heard>, u8)>,
 }
 
 impl Kept {
@@ -217,12 +216,9 @@ impl Kept {
         new.bestiary = self.bestiary != Some(marks);
         self.bestiary = Some(marks);
 
-        new.flags = self
-            .flags
-            .as_deref()
-            .is_none_or(|k| k.len() != state.flags.len() || !k.iter().eq(state.flags.iter()));
+        new.flags = self.flags.as_ref() != Some(&state.flags);
         if new.flags {
-            self.flags = Some(state.flags.iter().cloned().collect());
+            self.flags = Some(state.flags.clone());
         }
 
         new.entities = new.tiles
@@ -235,7 +231,7 @@ impl Kept {
             self.entities = Some(EntitiesKey::from(state));
         }
 
-        new.decisions = self.decisions.as_deref() != Some(state.run.decisions.as_slice());
+        new.decisions = self.decisions.as_ref() != Some(&state.run.decisions);
         if new.decisions {
             self.decisions = Some(state.run.decisions.clone());
         }
