@@ -36,8 +36,7 @@ STACK_ROOM = 1 << 18  # far more than there is, so that what is too deep is meas
 PAINT = b"\xa5"
 
 # As PLAYDATE.md sets them, before anything was measured
-BUDGETS = dict(frame_ms=20, turn_ms=5, stack=6 * 1024, one_stack=2000, journey=64 * 1024, core=2 << 20,
-               pictures=8 << 20, step_asks=64, step_bytes=16 * 1024, save_ms=100, start_ms=1000)
+BUDGETS = json.loads((HERE / "budgets.json").read_text())["budgets"]
 
 os.environ["PATH"] = os.pathsep.join([os.environ["PATH"], f"{Path.home()}/.cargo/bin"])
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

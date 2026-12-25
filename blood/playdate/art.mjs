@@ -39,7 +39,7 @@ new Function("window", "document", text("pieces.js") + text("dex.js"))(page, {})
 
 const MODELS = Object.keys(Country.MODELS);
 const PAD = 16;
-const MAX_MAP_BYTES = 8 * 1024 * 1024;
+const MAX_MAP_BYTES = JSON.parse(text("perf/budgets.json")).budgets.pictures;
 const STM1_MAGIC = 0x314d5453; // "STM1" LE
 const NONE_ID = 0xffffffff;
 const SIGIL_ORDER = ["Sonus", "Somnus", "Gravitas", "Silentium", "Vigilia"];

@@ -10,11 +10,12 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const MOST = 2000;
+const SHARED = JSON.parse(readFileSync(new URL("../perf/budgets.json", import.meta.url), "utf8")).budgets;
+const MOST = SHARED.one_stack;
 const [dir, entry, ...rest] = process.argv.slice(2);
 const desk = rest.filter(word => !word.startsWith("--"));
 const option = name => rest.find(word => word.startsWith(`--${name}=`))?.split("=")[1];
-const DEEPEST = Number(option("deepest") ?? 6 << 10);
+const DEEPEST = Number(option("deepest") ?? SHARED.stack);
 assert.ok(DEEPEST > 0, "--deepest wants a number of bytes");
 const plain = name => name.replace(/\$[0-9a-f]{32}/, "").replace(/^blood\$(?:\w+_(?=\w+\.))?/, "");
 const files = readdirSync(dir);

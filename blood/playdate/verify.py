@@ -45,7 +45,7 @@ STOP = 0x1000_0000
 DATA_BASE = 0x7000_0000
 CANVAS_BASE = 0x8000_0000
 POSE_BASE = 0x8100_0000
-MAX_MAP_BYTES = 8 * 1024 * 1024
+MAX_MAP_BYTES = json.loads((ROOT / "perf/budgets.json").read_text())["budgets"]["pictures"]
 
 MAP_IDS = [
     "doorstep", "doorstep_pier", "shallows", "cottage", "cairn_study",

@@ -28,8 +28,7 @@ ASIDE, TELL, CHANGED, GLANCE, ENTITIES, PARTS, BEGIN, SAVE, OPEN = range(9)
 TURN = {TELL: "tell", CHANGED: "changed", GLANCE: "glance", ENTITIES: "entities", PARTS: "parts"}
 ONCE = {BEGIN: "start", SAVE: "save", OPEN: "open"}
 PAINT = b"\xa5"
-BUDGETS = dict(turn_ms=5, stack=6 * 1024, journey=64 * 1024, core=2 << 20, pictures=8 << 20, step_asks=64,
-               step_bytes=16 * 1024, save_ms=100, start_ms=1000)
+BUDGETS = json.loads((Path(__file__).resolve().parents[2] / "perf/budgets.json").read_text())["budgets"]
 
 
 class Shell(Machine):

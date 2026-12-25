@@ -1,0 +1,18 @@
+{
+  "source": "PLAYDATE.md",
+  "clock_hz": 168000000,
+  "cycles_per_instruction": 2,
+  "budgets": {
+    "frame_ms": 20,
+    "turn_ms": 5,
+    "stack": 6144,
+    "one_stack": 2000,
+    "journey": 65536,
+    "core": 2097152,
+    "pictures": 8388608,
+    "step_asks": 64,
+    "step_bytes": 16384,
+    "save_ms": 100,
+    "start_ms": 1000
+  }
+}
