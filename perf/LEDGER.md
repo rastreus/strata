@@ -735,3 +735,19 @@ all sixteen sides and every person from all forty-eight: 7,996,532 B at the most
 Shallows, 392,076 under the limit. With nothing let go it is 12,687,514. The page itself
 keeps less than that: fronts and turned views together stop at 983,040 B, and this charges
 2,162,688 for the Shallows alone.
+
+### The console, paired — 25 December 2026
+
+The run the phase 27 review prescribed, taken once the Mac and the console were
+both unlocked: gate.sh and profile.py for eb31104, 27b0928 and 3f298f1, back to
+back on PDU1-Y011515. All 311 frames in each build held to the Rust renderer
+hashes, none differing. Journey frames, median / worst: eb31104 54.665 /
+96.263 ms; 27b0928 57.846 / 115.397 ms; 3f298f1 56.614 / 117.137 ms. Phase 22
+on the same console read 55.978 / 97.662 ms.
+
+So the emulator improvement does not appear on the console. At two cycles an
+instruction the renderer went 44.80 to 39.65 to 34.76 ms; on hardware the three
+builds are one build, about 56 ms at the median, and the later two are worse
+at the worst frame. The 20 ms budget is missed on the console by all three.
+Raw runs: perf/profile-eb31104.tsv, perf/profile-27b0928.tsv,
+perf/profile-3f298f1.tsv; summary perf/p27-console.json.
