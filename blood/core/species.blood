@@ -1,0 +1,70 @@
+namespace strata.species
+
+@derive(Copy, Eq)
+pub enum Temperament { Curious, Proud, Shy, Dreamy, Restless, Ancient }
+
+@derive(Copy, Eq)
+pub enum SkillKind { HealTrust, Strike, Ward, RevealTrust, Soften }
+
+/// What each `stratum` is called. The game is set in the first eight; the last two are the
+/// gallery's alone.
+pub const STRATA: [str; 10] = [
+    "Shallows",
+    "Stone Country",
+    "The Deep",
+    "The Sky",
+    "Grown Country",
+    "Folded Loom Vault",
+    "Thresholds",
+    "The Quiet Rim",
+    "The Back Step",
+    "The Spare Room",
+]
+
+/// One creature, and one gallery piece. The rows are in cast.blood, cut from the one place
+/// any of them is described.
+pub struct Species {
+    pub id: u8
+    pub slug: str
+    pub name: str
+    pub svg_file: str
+    pub stratum: u8
+    pub temperament: Temperament
+    pub distinctive: strata.distinctive.Distinctive
+    pub preferred_acts: [strata.state.ActKind; 2]
+    pub base_hp: i32
+    pub base_atk: i32
+    pub base_def: i32
+    pub skill_name: str
+    pub skill_kind: SkillKind
+    /// The piece in a sentence, for llms.txt.
+    pub field_note: str
+    /// The piece in full, for the gallery and the Bestiary.
+    pub description: str
+    pub inspect_hint: str
+    pub attack_line: str
+    pub happy_line: str
+    pub befriend_line: str
+}
+
+pub fn Temperament.name(t: Temperament) -> str {
+    match t {
+        .Curious => "Curious",
+        .Proud => "Proud",
+        .Shy => "Shy",
+        .Dreamy => "Dreamy",
+        .Restless => "Restless",
+        .Ancient => "Ancient",
+    }
+}
+
+/// The row of `ALL_SPECIES` for this id. An id nobody has is the first's. A function here
+/// cannot lend a row of a table, so callers index the table themselves.
+pub fn by_id(id: u8) -> u64 { if id < ALL_SPECIES.len() { id.to_u64() } else { 0 } }
+
+pub fn by_slug(slug: str) -> Option<u64> {
+    for i in 0..ALL_SPECIES.len() {
+        if ALL_SPECIES[i].slug == slug { return .Some(i) }
+    }
+    .None
+}

@@ -1,0 +1,388 @@
+// The JSON of a save, read and written as serde_json reads and writes it. Nothing here calls
+// itself: a skipped value keeps its own stack of brackets.
+namespace strata.json
+
+/// Not the JSON that was asked for: what was wanted, and the byte it was wanted at.
+pub struct Bad {
+    pub at: u64
+    pub want: str
+}
+
+/// Past this there are no fields left to read.
+pub const DONE: u64 = 64
+
+priv fn bad(at: u64, want: str) -> Bad { Bad { at, want: want.clone() } }
+
+/// The next byte that is not a space, without taking it. Zero at the end.
+pub fn peek(src: [u8], mut at: u64) -> u8 {
+    while at < src.len() {
+        let c = src[at]
+        if c != ' ' && c != '\n' && c != '\t' && c != '\r' { return c }
+        at += 1
+    }
+    0
+}
+
+pub fn take(src: [u8], mut at: u64, c: u8, want: str) fails { Bad } {
+    if peek(src, mut at) != c { fail bad(at, want) }
+    at += 1
+}
+
+priv fn word(src: [u8], mut at: u64, want: str) fails { Bad } {
+    let _ = peek(src, mut at)
+    let end = at + want.len()
+    if end > src.len() || !src[at..end].eq(want) { fail bad(at, want) }
+    at = end
+}
+
+/// Nothing may follow the one value of a save.
+pub fn finish(src: [u8], mut at: u64) fails { Bad } {
+    let _ = peek(src, mut at)
+    if at < src.len() { fail bad(at, "the end") }
+}
+
+/// Moves on to the next thing in a list or an object. False once `close` has been taken.
+pub fn more(src: [u8], mut at: u64, mut begun: bool, close: u8) -> bool fails { Bad } {
+    if peek(src, mut at) == close {
+        at += 1
+        return false
+    }
+    if begun {
+        take(src, mut at, ',', "a comma")?
+        if peek(src, mut at) == close { fail bad(at, "a value") }
+    }
+    begun = true
+    true
+}
+
+/// How far through a record the reader is. A bit of `seen` for each field that has come.
+@derive(Copy)
+pub struct Fields {
+    pub seen: u64 = 0
+    pub begun: bool = false
+}
+
+/// Moves to the next field that `names` has and gives its place there, or `DONE`. A field
+/// nobody knows is passed over, and one that comes twice is refused.
+pub fn field(src: str, mut at: u64, mut f: Fields, names: [str]) -> u64 fails { Bad } {
+    while more(src, mut at, mut f.begun, '}')? {
+        let key = text(src, mut at)?
+        take(src, mut at, ':', "a colon")?
+        let i: u64 = 0
+        while i < names.len() && names[i] != key { i += 1 }
+        if i == names.len() {
+            skip(src, mut at)?
+            continue
+        }
+        if (f.seen >> i) & 1 != 0 { fail bad(at, "a field only once") }
+        f.seen = f.seen | (1 << i)
+        return i
+    }
+    DONE
+}
+
+/// Holds a record to the fields it cannot be read without.
+pub fn whole(at: u64, f: Fields, need: u64) fails { Bad } {
+    if f.seen & need != need { fail bad(at, "every field") }
+}
+
+priv fn hex4(src: [u8], mut at: u64) -> u32 fails { Bad } {
+    if at + 4 > src.len() { fail bad(at, "four hex digits") }
+    let n: u32 = 0
+    for i in at..at + 4 {
+        let c = src[i]
+        let d: u8 = if c >= '0' && c <= '9' {
+            c - '0'
+        } else if c >= 'a' && c <= 'f' {
+            c - 'a' + 10
+        } else if c >= 'A' && c <= 'F' {
+            c - 'A' + 10
+        } else {
+            fail bad(i, "four hex digits")
+        }
+        n = n * 16 + d.to_u32()
+    }
+    at += 4
+    n
+}
+
+/// The code point after `\u`, which can take two of them. Half a pair is refused.
+priv fn code_point(src: [u8], mut at: u64) -> u32 fails { Bad } {
+    let high = hex4(src, mut at)?
+    if high < 0xD800 || high > 0xDFFF { return high }
+    if high > 0xDBFF || at + 2 > src.len() || src[at] != '\\' || src[at + 1] != 'u' {
+        fail bad(at, "the other half of a pair")
+    }
+    at += 2
+    let low = hex4(src, mut at)?
+    if low < 0xDC00 || low > 0xDFFF { fail bad(at, "the other half of a pair") }
+    0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00)
+}
+
+/// What a letter after a backslash stands for. Zero if it stands for nothing.
+priv fn escaped(c: u8) -> u8 {
+    match c {
+        '"' | '\\' | '/' => c,
+        'b' => 8,
+        'f' => 12,
+        'n' => 10,
+        'r' => 13,
+        't' => 9,
+        _ => 0,
+    }
+}
+
+/// Runs to the first byte that is not plain text.
+priv fn plain(src: [u8], from: u64) -> u64 {
+    let at = from
+    while at < src.len() && src[at] >= ' ' && src[at] != '"' && src[at] != '\\' { at += 1 }
+    at
+}
+
+priv fn text_with_escapes(src: str, mut at: u64, from: u64) -> str fails { Bad } {
+    let bytes: [u8] = src
+    let out: str = ""
+    let run = from
+    loop {
+        out.push(src[run..at])
+        if at >= bytes.len() || bytes[at] < ' ' { fail bad(at, "a closing quote") }
+        at += 1
+        if bytes[at - 1] == '"' { return out }
+        if at >= bytes.len() { fail bad(at, "an escape") }
+        at += 1
+        if bytes[at - 1] == 'u' {
+            out.push_scalar(code_point(bytes, mut at)?)
+        } else {
+            let c = escaped(bytes[at - 1])
+            if c == 0 { fail bad(at, "an escape") }
+            out.push_scalar(c.to_u32())
+        }
+        run = at
+        at = plain(bytes, at)
+    }
+}
+
+/// Text as it was meant. The whole save is already known to be UTF-8, so no piece of it is
+/// looked over again.
+pub fn text(src: str, mut at: u64) -> str fails { Bad } {
+    take(src, mut at, '"', "text")?
+    let from = at
+    at = plain(src, at)
+    if at < src.len() && src.byte(at) == '"' {
+        at += 1
+        return src[from..at - 1].clone()
+    }
+    text_with_escapes(src, mut at, from)?
+}
+
+/// Digits, with no sign and nothing after them that would make them a fraction.
+priv fn digits(src: [u8], mut at: u64) -> u64 fails { Bad } {
+    let from = at
+    let n: u64 = 0
+    while at < src.len() && src[at] >= '0' && src[at] <= '9' {
+        let d = (src[at] - '0').to_u64()
+        if n > (std.u64.MAX - d) / 10 || at > from && src[from] == '0' { fail bad(at, "a whole number in range") }
+        n = n * 10 + d
+        at += 1
+    }
+    if at == from || at < src.len() && (src[at] == '.' || src[at] == 'e' || src[at] == 'E') {
+        fail bad(at, "a whole number")
+    }
+    n
+}
+
+pub fn natural(src: [u8], mut at: u64, max: u64) -> u64 fails { Bad } {
+    let _ = peek(src, mut at)
+    let n = digits(src, mut at)?
+    if n > max { fail bad(at, "a smaller number") }
+    n
+}
+
+pub fn count(src: [u8], mut at: u64) -> u32 fails { Bad } { natural(src, mut at, 0xFFFF_FFFF)?.to_u32() }
+
+pub fn small(src: [u8], mut at: u64) -> u8 fails { Bad } { natural(src, mut at, 255)?.to_u8() }
+
+pub fn integer(src: [u8], mut at: u64) -> i32 fails { Bad } {
+    if peek(src, mut at) != '-' { return natural(src, mut at, 0x7FFF_FFFF)?.to_i32() }
+    at += 1
+    let n = digits(src, mut at)?
+    // serde_json reads -0 as a fraction.
+    if n == 0 || n > 0x8000_0000 { fail bad(at, "a whole number in range") }
+    (0 - n.to_i64()).to_i32()
+}
+
+pub fn yes(src: [u8], mut at: u64) -> bool fails { Bad } {
+    if peek(src, mut at) == 't' {
+        word(src, mut at, "true")?
+        return true
+    }
+    word(src, mut at, "false")?
+    false
+}
+
+/// Takes a `null` if one is next.
+pub fn nothing(src: [u8], mut at: u64) -> bool fails { Bad } {
+    if peek(src, mut at) != 'n' { return false }
+    word(src, mut at, "null")?
+    true
+}
+
+pub fn maybe_text(src: str, mut at: u64) -> Option<str> fails { Bad } {
+    if nothing(src, mut at)? { return .None }
+    .Some(text(src, mut at)?)
+}
+
+pub fn maybe_count(src: [u8], mut at: u64) -> Option<u32> fails { Bad } {
+    if nothing(src, mut at)? { return .None }
+    .Some(count(src, mut at)?)
+}
+
+/// Which of `names` comes next.
+pub fn named(src: str, mut at: u64, names: [str]) -> u64 fails { Bad } {
+    let name = text(src, mut at)?
+    for i in 0..names.len() {
+        if names[i] == name { return i }
+    }
+    fail bad(at, "a name the game knows")
+}
+
+/// A key that is a number, quotes and all.
+pub fn small_key(src: [u8], mut at: u64) -> u8 fails { Bad } {
+    take(src, mut at, '"', "a number in quotes")?
+    let n = digits(src, mut at)?
+    if n > 255 || at >= src.len() || src[at] != '"' { fail bad(at, "a small number in quotes") }
+    at += 1
+    n.to_u8()
+}
+
+priv fn skip_text(src: [u8], mut at: u64) fails { Bad } {
+    take(src, mut at, '"', "text")?
+    loop {
+        at = plain(src, at)
+        if at >= src.len() || src[at] < ' ' { fail bad(at, "a closing quote") }
+        at += 1
+        if src[at - 1] == '"' { return }
+        if at >= src.len() { fail bad(at, "an escape") }
+        at += 1
+        if src[at - 1] == 'u' {
+            let _ = hex4(src, mut at)?
+        } else if escaped(src[at - 1]) == 0 {
+            fail bad(at, "an escape")
+        }
+    }
+}
+
+priv fn skip_digits(src: [u8], mut at: u64) fails { Bad } {
+    let from = at
+    while at < src.len() && src[at] >= '0' && src[at] <= '9' { at += 1 }
+    if at == from { fail bad(at, "a digit") }
+}
+
+priv fn skip_number(src: [u8], mut at: u64) fails { Bad } {
+    if src[at] == '-' { at += 1 }
+    if at < src.len() && src[at] == '0' { at += 1 } else { skip_digits(src, mut at)? }
+    if at < src.len() && src[at] == '.' {
+        at += 1
+        skip_digits(src, mut at)?
+    }
+    if at < src.len() && (src[at] == 'e' || src[at] == 'E') {
+        at += 1
+        if at < src.len() && (src[at] == '+' || src[at] == '-') { at += 1 }
+        skip_digits(src, mut at)?
+    }
+}
+
+/// One value that opens nothing.
+priv fn skip_plain(src: [u8], mut at: u64) fails { Bad } {
+    match peek(src, mut at) {
+        '"' => skip_text(src, mut at)?,
+        't' => word(src, mut at, "true")?,
+        'f' => word(src, mut at, "false")?,
+        'n' => word(src, mut at, "null")?,
+        0 => fail bad(at, "a value"),
+        _ => skip_number(src, mut at)?,
+    }
+}
+
+/// Passes over a value of any depth.
+pub fn skip(src: [u8], mut at: u64) fails { Bad } {
+    let open: Vec<u8> = []
+    let begun = false
+    loop {
+        // A value is due here.
+        let c = peek(src, mut at)
+        if c == '{' || c == '[' {
+            at += 1
+            open.push(if c == '{' { '}' } else { ']' })
+            begun = false
+        } else {
+            skip_plain(src, mut at)?
+            begun = true
+        }
+        // Close whatever ends here, then move on to the next value.
+        loop {
+            if open.is_empty() { return }
+            let close = open[open.len() - 1]
+            if more(src, mut at, mut begun, close)? {
+                if close == '}' {
+                    skip_text(src, mut at)?
+                    take(src, mut at, ':', "a colon")?
+                }
+                break
+            }
+            open.truncate(open.len() - 1)
+            begun = true
+        }
+    }
+}
+
+const HEX: [u8; 16] = b"0123456789abcdef"
+
+pub fn put_text(mut out: std.bytes.Bytes, s: str) {
+    let src: [u8] = s
+    out.push_byte('"')
+    let run: u64 = 0
+    for i in 0..src.len() {
+        let c = src[i]
+        if c >= ' ' && c != '"' && c != '\\' { continue }
+        out.push_bytes(src[run..i])
+        run = i + 1
+        out.push_byte('\\')
+        let short: u8 = match c {
+            8 => 'b',
+            9 => 't',
+            10 => 'n',
+            12 => 'f',
+            13 => 'r',
+            '"' | '\\' => c,
+            _ => 'u',
+        }
+        out.push_byte(short)
+        if short == 'u' {
+            out.push_str("00")
+            out.push_byte(HEX[(c >> 4).to_u64()])
+            out.push_byte(HEX[(c & 15).to_u64()])
+        }
+    }
+    out.push_bytes(src[run..])
+    out.push_byte('"')
+}
+
+pub fn put_maybe(mut out: std.bytes.Bytes, s: Option<str>) {
+    if s is .Some(t) { put_text(mut out, t) } else { out.push_str("null") }
+}
+
+pub fn put_yes(mut out: std.bytes.Bytes, yes: bool) { out.push_str(if yes { "true" } else { "false" }) }
+
+/// Begins field `i` of a record: the brace or the comma, then its name.
+pub fn put_field(mut out: std.bytes.Bytes, names: [str], i: u64) {
+    out.push_byte(if i == 0 { '{' } else { ',' })
+    out.push_byte('"')
+    out.push_str(names[i])
+    out.push_str("\":")
+}
+
+/// The comma before every item but the first.
+pub fn put_comma(mut out: std.bytes.Bytes, i: u64) {
+    if i > 0 { out.push_byte(',') }
+}

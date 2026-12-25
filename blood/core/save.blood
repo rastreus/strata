@@ -1,0 +1,927 @@
+// A save as text, the same text the browser keeps: serde_json's spelling, field for field.
+//
+// Each record has one table of field names. Writing goes down it in order, and reading asks
+// which row came. A record is read into a blank that is already in its place, so nothing large
+// is handed back through the stack.
+namespace strata.save
+
+const COMPANION: [str; 9] = [
+    "species_id", "level", "bond_xp", "hp", "max_hp", "mood", "met_in", "lessons", "roads",
+]
+const ENTRY: [str; 3] = ["seen", "befriended", "defeated"]
+const PLAYER: [str; 14] = [
+    "map_id", "x", "y", "facing", "hp", "max_hp", "sp", "max_sp", "level", "xp", "pebbles",
+    "abilities", "chimes", "key_items",
+]
+const CHOICE: [str; 2] = ["label", "next_id"]
+const DIALOGUE: [str; 8] = [
+    "id", "speaker", "speaker_slug", "lines", "line_idx", "choices", "choice_idx", "after_action",
+]
+const BATTLE: [str; 22] = [
+    "enemy_id", "enemy_name", "enemy_hp", "enemy_max_hp", "enemy_atk", "enemy_def", "enemy_level",
+    "trust", "tidestone_used", "inspected", "ward_turns", "soften_turns", "is_boss", "boss_tag",
+    "can_flee", "region_name", "log", "turn_in_battle", "outcome", "acted_history", "spoken", "told",
+]
+const MARK: [str; 4] = ["hub", "map", "x", "y"]
+const DECISION: [str; 4] = ["hub", "node", "choice", "unpicked"]
+const HEARD: [str; 4] = ["thread", "telling", "who", "map"]
+const OMEN: [str; 3] = ["trust", "hp", "atk"]
+const RUN: [str; 25] = [
+    "tallies", "seeking_hours", "rewarded", "familiar", "standing", "closed", "planted",
+    "map_revision", "marks", "decisions", "heard", "active", "notes", "kith", "memories", "strays",
+    "omens", "meetings", "walked", "act_told", "ending", "clock", "planks", "spoke", "echo",
+]
+const GAME: [str; 25] = [
+    "save_version", "mode", "rng", "seed", "player", "party", "sanctuary", "inventory", "bestiary",
+    "flags", "current_beat", "visited_beats", "dialogue", "battle", "menu_tab", "menu_cursor",
+    "step_counter", "turn", "battles_won_fight", "battles_won_befriend", "toast", "ended_note",
+    "rested", "lesson_due", "run",
+]
+
+// The fields a record cannot be read without, a bit to a row. The rest have a default, or
+// can be null.
+const COMPANION_NEEDS: u64 = 0x7F
+const PLAYER_NEEDS: u64 = 0x3FFF
+const DIALOGUE_NEEDS: u64 = 0x7B
+const BATTLE_NEEDS: u64 = 0xF_DFFF
+const GAME_NEEDS: u64 = 0xF_CFFE
+
+/// Why a save could not be opened. Nothing has been changed by trying.
+pub struct Refused { pub why: str }
+
+// ---------- Writing ----------
+
+priv fn put_texts(mut out: std.bytes.Bytes, list: [str]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        strata.json.put_comma(mut out, i)
+        strata.json.put_text(mut out, list[i])
+    }
+    out.push_byte(']')
+}
+
+priv fn put_small(mut out: std.bytes.Bytes, list: [u8]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        strata.json.put_comma(mut out, i)
+        out.push_u64(list[i].to_u64())
+    }
+    out.push_byte(']')
+}
+
+priv fn put_members(mut out: std.bytes.Bytes, m: strata.state.Members, names: [str]) {
+    out.push_byte('[')
+    let n: u64 = 0
+    for i in 0..names.len() {
+        if !m.has(i) { continue }
+        strata.json.put_comma(mut out, n)
+        strata.json.put_text(mut out, names[i])
+        n += 1
+    }
+    out.push_byte(']')
+}
+
+/// Begins an entry of a map whose keys are text.
+priv fn put_key(mut out: std.bytes.Bytes, i: u64, key: str) {
+    strata.json.put_comma(mut out, i)
+    strata.json.put_text(mut out, key)
+    out.push_byte(':')
+}
+
+/// Begins an entry of a map whose keys are numbers, which JSON has to put in quotes.
+priv fn put_small_key(mut out: std.bytes.Bytes, i: u64, key: u8) {
+    strata.json.put_comma(mut out, i)
+    out.push_byte('"')
+    out.push_u64(key.to_u64())
+    out.push_str("\":")
+}
+
+priv fn put_companions(mut out: std.bytes.Bytes, list: [strata.state.Companion]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        strata.json.put_comma(mut out, i)
+        put_companion(mut out, list[i])
+    }
+    out.push_byte(']')
+}
+
+priv fn put_companion(mut out: std.bytes.Bytes, c: strata.state.Companion) {
+    for i in 0..COMPANION.len() {
+        strata.json.put_field(mut out, COMPANION, i)
+        match i {
+            0 => out.push_u64(c.species_id.to_u64()),
+            1 => out.push_u64(c.level.to_u64()),
+            2 => out.push_u64(c.bond_xp.to_u64()),
+            3 => out.push_i64(c.hp.to_i64()),
+            4 => out.push_i64(c.max_hp.to_i64()),
+            5 => put_name(mut out, strata.state.MOODS_KEYS, strata.state.place(strata.state.MOODS, c.mood)),
+            6 => strata.json.put_text(mut out, c.met_in),
+            7 => put_lessons(mut out, c.lessons),
+            _ => put_members(mut out, c.roads, strata.distinctive.DISTINCTIVE_NAMES),
+        }
+    }
+    out.push_byte('}')
+}
+
+priv fn put_lessons(mut out: std.bytes.Bytes, lessons: [u32]) {
+    out.push_byte('[')
+    for i in 0..lessons.len() {
+        strata.json.put_comma(mut out, i)
+        out.push_u64(lessons[i].to_u64())
+    }
+    out.push_byte(']')
+}
+
+priv fn put_name(mut out: std.bytes.Bytes, names: [str], i: u64) { strata.json.put_text(mut out, names[i]) }
+
+priv fn put_player(mut out: std.bytes.Bytes, p: strata.state.Player) {
+    for i in 0..PLAYER.len() {
+        strata.json.put_field(mut out, PLAYER, i)
+        match i {
+            0 => strata.json.put_text(mut out, p.map_id),
+            1 => out.push_i64(p.x.to_i64()),
+            2 => out.push_i64(p.y.to_i64()),
+            3 => put_name(mut out, strata.state.DIRS_KEYS, strata.state.place(strata.state.DIRS, p.facing)),
+            4 => out.push_i64(p.hp.to_i64()),
+            5 => out.push_i64(p.max_hp.to_i64()),
+            6 => out.push_i64(p.sp.to_i64()),
+            7 => out.push_i64(p.max_sp.to_i64()),
+            8 => out.push_u64(p.level.to_u64()),
+            9 => out.push_u64(p.xp.to_u64()),
+            10 => out.push_u64(p.pebbles.to_u64()),
+            11 => put_members(mut out, p.abilities, strata.state.ABILITIES_KEYS),
+            12 => put_members(mut out, p.chimes, strata.state.CHIMES_KEYS),
+            _ => put_members(mut out, p.key_items, strata.state.KEY_ITEMS_KEYS),
+        }
+    }
+    out.push_byte('}')
+}
+
+priv fn put_dialogue(mut out: std.bytes.Bytes, d: strata.state.DialogueState) {
+    for i in 0..DIALOGUE.len() {
+        strata.json.put_field(mut out, DIALOGUE, i)
+        match i {
+            0 => strata.json.put_text(mut out, d.id),
+            1 => strata.json.put_text(mut out, d.speaker),
+            2 => strata.json.put_maybe(mut out, d.speaker_slug),
+            3 => put_texts(mut out, d.lines),
+            4 => out.push_u64(d.line_idx.to_u64()),
+            5 => put_choices(mut out, d.choices),
+            6 => out.push_u64(d.choice_idx.to_u64()),
+            _ => strata.json.put_maybe(mut out, d.after_action),
+        }
+    }
+    out.push_byte('}')
+}
+
+priv fn put_choices(mut out: std.bytes.Bytes, list: [strata.state.DialogueChoice]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        strata.json.put_comma(mut out, i)
+        strata.json.put_field(mut out, CHOICE, 0)
+        strata.json.put_text(mut out, list[i].label)
+        strata.json.put_field(mut out, CHOICE, 1)
+        strata.json.put_text(mut out, list[i].next_id)
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+priv fn put_battle(mut out: std.bytes.Bytes, b: strata.state.BattleState) {
+    for i in 0..BATTLE.len() {
+        strata.json.put_field(mut out, BATTLE, i)
+        match i {
+            0 => out.push_u64(b.enemy_id.to_u64()),
+            1 => strata.json.put_text(mut out, b.enemy_name),
+            2 => out.push_i64(b.enemy_hp.to_i64()),
+            3 => out.push_i64(b.enemy_max_hp.to_i64()),
+            4 => out.push_i64(b.enemy_atk.to_i64()),
+            5 => out.push_i64(b.enemy_def.to_i64()),
+            6 => out.push_u64(b.enemy_level.to_u64()),
+            7 => out.push_i64(b.trust.to_i64()),
+            8 => strata.json.put_yes(mut out, b.tidestone_used),
+            9 => strata.json.put_yes(mut out, b.inspected),
+            10 => out.push_u64(b.ward_turns.to_u64()),
+            11 => out.push_u64(b.soften_turns.to_u64()),
+            12 => strata.json.put_yes(mut out, b.is_boss),
+            13 => strata.json.put_maybe(mut out, b.boss_tag),
+            14 => strata.json.put_yes(mut out, b.can_flee),
+            15 => strata.json.put_text(mut out, b.region_name),
+            16 => put_texts(mut out, b.log),
+            17 => out.push_u64(b.turn_in_battle.to_u64()),
+            18 => put_name(mut out, strata.state.OUTCOMES_KEYS, strata.state.place(strata.state.OUTCOMES, b.outcome)),
+            19 => put_acts(mut out, b.acted_history),
+            20 => strata.json.put_yes(mut out, b.spoken),
+            _ => put_blows(mut out, b.told),
+        }
+    }
+    out.push_byte('}')
+}
+
+priv fn put_acts(mut out: std.bytes.Bytes, list: [strata.state.ActKind]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        strata.json.put_comma(mut out, i)
+        put_name(mut out, strata.state.ACTS_KEYS, strata.state.place(strata.state.ACTS, list[i]))
+    }
+    out.push_byte(']')
+}
+
+priv fn put_blows(mut out: std.bytes.Bytes, list: [strata.state.Blow]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        strata.json.put_comma(mut out, i)
+        out.push_byte('[')
+        put_name(mut out, strata.distinctive.DISTINCTIVE_NAMES, list[i].striker.place())
+        out.push_byte(',')
+        put_name(mut out, strata.distinctive.DISTINCTIVE_NAMES, list[i].struck.place())
+        out.push_byte(']')
+    }
+    out.push_byte(']')
+}
+
+priv fn put_marks(mut out: std.bytes.Bytes, list: [strata.state.MarkState]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        strata.json.put_comma(mut out, i)
+        strata.json.put_field(mut out, MARK, 0)
+        strata.json.put_text(mut out, list[i].hub)
+        strata.json.put_field(mut out, MARK, 1)
+        strata.json.put_text(mut out, list[i].map)
+        strata.json.put_field(mut out, MARK, 2)
+        out.push_i64(list[i].x.to_i64())
+        strata.json.put_field(mut out, MARK, 3)
+        out.push_i64(list[i].y.to_i64())
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+priv fn put_decisions(mut out: std.bytes.Bytes, list: [strata.state.Decision]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        strata.json.put_comma(mut out, i)
+        strata.json.put_field(mut out, DECISION, 0)
+        strata.json.put_text(mut out, list[i].hub)
+        strata.json.put_field(mut out, DECISION, 1)
+        strata.json.put_text(mut out, list[i].node)
+        strata.json.put_field(mut out, DECISION, 2)
+        out.push_u64(list[i].choice.to_u64())
+        strata.json.put_field(mut out, DECISION, 3)
+        strata.json.put_yes(mut out, list[i].unpicked)
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+priv fn put_heard(mut out: std.bytes.Bytes, list: [strata.state.Heard]) {
+    out.push_byte('[')
+    for i in 0..list.len() {
+        strata.json.put_comma(mut out, i)
+        strata.json.put_field(mut out, HEARD, 0)
+        strata.json.put_text(mut out, list[i].thread)
+        strata.json.put_field(mut out, HEARD, 1)
+        strata.json.put_text(mut out, list[i].telling)
+        strata.json.put_field(mut out, HEARD, 2)
+        strata.json.put_text(mut out, list[i].who)
+        strata.json.put_field(mut out, HEARD, 3)
+        strata.json.put_text(mut out, list[i].map)
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+priv fn put_active(mut out: std.bytes.Bytes, active: Option<strata.state.Active>) {
+    if active is .Some(a) {
+        out.push_byte('[')
+        strata.json.put_text(mut out, a.hub)
+        out.push_byte(',')
+        strata.json.put_text(mut out, a.node)
+        out.push_byte(']')
+    } else {
+        out.push_str("null")
+    }
+}
+
+priv fn put_tallies(mut out: std.bytes.Bytes, t: strata.sorted.Table<str, u32>) {
+    out.push_byte('{')
+    for i in 0..t.keys.len() {
+        put_key(mut out, i, t.keys[i])
+        out.push_u64(t.values[i].to_u64())
+    }
+    out.push_byte('}')
+}
+
+priv fn put_standing(mut out: std.bytes.Bytes, t: strata.sorted.Table<str, i32>) {
+    out.push_byte('{')
+    for i in 0..t.keys.len() {
+        put_key(mut out, i, t.keys[i])
+        out.push_i64(t.values[i].to_i64())
+    }
+    out.push_byte('}')
+}
+
+priv fn put_familiar(mut out: std.bytes.Bytes, t: strata.sorted.Table<str, Vec<str>>) {
+    out.push_byte('{')
+    for i in 0..t.keys.len() {
+        put_key(mut out, i, t.keys[i])
+        put_texts(mut out, t.values[i])
+    }
+    out.push_byte('}')
+}
+
+priv fn put_strays(mut out: std.bytes.Bytes, t: strata.sorted.Table<str, Vec<u8>>) {
+    out.push_byte('{')
+    for i in 0..t.keys.len() {
+        put_key(mut out, i, t.keys[i])
+        put_small(mut out, t.values[i])
+    }
+    out.push_byte('}')
+}
+
+priv fn put_omens(mut out: std.bytes.Bytes, t: strata.sorted.Table<str, strata.state.Omen>) {
+    out.push_byte('{')
+    for i in 0..t.keys.len() {
+        put_key(mut out, i, t.keys[i])
+        strata.json.put_field(mut out, OMEN, 0)
+        out.push_i64(t.values[i].trust.to_i64())
+        strata.json.put_field(mut out, OMEN, 1)
+        out.push_i64(t.values[i].hp.to_i64())
+        strata.json.put_field(mut out, OMEN, 2)
+        out.push_i64(t.values[i].atk.to_i64())
+        out.push_byte('}')
+    }
+    out.push_byte('}')
+}
+
+priv fn put_memories(mut out: std.bytes.Bytes, t: strata.sorted.Table<u8, strata.state.Memory>) {
+    out.push_byte('{')
+    for i in 0..t.keys.len() {
+        put_small_key(mut out, i, t.keys[i])
+        put_name(mut out, strata.state.MEMORIES_KEYS, strata.state.place(strata.state.MEMORIES, t.values[i]))
+    }
+    out.push_byte('}')
+}
+
+priv fn put_bestiary(mut out: std.bytes.Bytes, t: strata.sorted.Table<u8, strata.state.BestiaryEntry>) {
+    out.push_byte('{')
+    for i in 0..t.keys.len() {
+        put_small_key(mut out, i, t.keys[i])
+        strata.json.put_field(mut out, ENTRY, 0)
+        strata.json.put_yes(mut out, t.values[i].seen)
+        strata.json.put_field(mut out, ENTRY, 1)
+        strata.json.put_yes(mut out, t.values[i].befriended)
+        strata.json.put_field(mut out, ENTRY, 2)
+        strata.json.put_yes(mut out, t.values[i].defeated)
+        out.push_byte('}')
+    }
+    out.push_byte('}')
+}
+
+priv fn put_inventory(mut out: std.bytes.Bytes, t: strata.sorted.Table<strata.state.ItemKind, u32>) {
+    out.push_byte('{')
+    for i in 0..t.keys.len() {
+        put_key(mut out, i, strata.state.ITEMS_KEYS[strata.state.place(strata.state.ITEMS, t.keys[i])])
+        out.push_u64(t.values[i].to_u64())
+    }
+    out.push_byte('}')
+}
+
+priv fn put_run(mut out: std.bytes.Bytes, r: strata.state.RunState) {
+    for i in 0..RUN.len() {
+        strata.json.put_field(mut out, RUN, i)
+        match i {
+            0 => put_tallies(mut out, r.tallies),
+            1 => out.push_u64(r.seeking_hours.to_u64()),
+            2 => put_texts(mut out, r.rewarded),
+            3 => put_familiar(mut out, r.familiar),
+            4 => put_standing(mut out, r.standing),
+            5 => put_texts(mut out, r.closed),
+            6 => strata.json.put_yes(mut out, r.planted),
+            7 => out.push_u64(r.map_revision.to_u64()),
+            8 => put_marks(mut out, r.marks),
+            9 => put_decisions(mut out, r.decisions),
+            10 => put_heard(mut out, r.heard),
+            11 => put_active(mut out, r.active),
+            12 => put_texts(mut out, r.notes),
+            13 => put_small(mut out, r.kith),
+            14 => put_memories(mut out, r.memories),
+            15 => put_strays(mut out, r.strays),
+            16 => put_omens(mut out, r.omens),
+            17 => out.push_u64(r.meetings.to_u64()),
+            18 => put_texts(mut out, r.walked),
+            19 => out.push_u64(r.act_told.to_u64()),
+            20 => strata.json.put_maybe(mut out, r.ending),
+            21 => if r.clock is .Some(t) { out.push_u64(t.to_u64()) } else { out.push_str("null") },
+            22 => out.push_u64(r.planks.to_u64()),
+            23 => put_texts(mut out, r.spoke),
+            _ => strata.json.put_maybe(mut out, r.echo),
+        }
+    }
+    out.push_byte('}')
+}
+
+/// Adds the whole save to `out`.
+pub fn write(s: strata.state.GameState, mut out: std.bytes.Bytes) {
+    for i in 0..GAME.len() {
+        strata.json.put_field(mut out, GAME, i)
+        match i {
+            0 => out.push_u64(s.save_version.to_u64()),
+            1 => put_name(mut out, strata.state.MODES_KEYS, strata.state.place(strata.state.MODES, s.mode)),
+            2 => {
+                out.push_str("{\"state\":")
+                out.push_u64(s.rng.state)
+                out.push_byte('}')
+            }
+            3 => out.push_u64(s.seed),
+            4 => put_player(mut out, s.player),
+            5 => put_companions(mut out, s.party),
+            6 => put_companions(mut out, s.sanctuary),
+            7 => put_inventory(mut out, s.inventory),
+            8 => put_bestiary(mut out, s.bestiary),
+            9 => put_texts(mut out, s.flags),
+            10 => put_name(mut out, strata.state.BEATS_KEYS, strata.state.place(strata.state.BEATS, s.current_beat)),
+            11 => put_members(mut out, s.visited_beats, strata.state.BEATS_KEYS),
+            12 => if s.dialogue.len() > 0 { put_dialogue(mut out, s.dialogue[0]) } else { out.push_str("null") },
+            13 => if s.battle.len() > 0 { put_battle(mut out, s.battle[0]) } else { out.push_str("null") },
+            14 => out.push_u64(s.menu_tab.to_u64()),
+            15 => out.push_u64(s.menu_cursor.to_u64()),
+            16 => out.push_u64(s.step_counter.to_u64()),
+            17 => out.push_u64(s.turn),
+            18 => out.push_u64(s.battles_won_fight.to_u64()),
+            19 => out.push_u64(s.battles_won_befriend.to_u64()),
+            20 => strata.json.put_maybe(mut out, s.toast),
+            21 => strata.json.put_maybe(mut out, s.ended_note),
+            22 => strata.json.put_yes(mut out, s.rested),
+            23 => strata.json.put_yes(mut out, s.lesson_due),
+            _ => put_run(mut out, s.run),
+        }
+    }
+    out.push_byte('}')
+}
+
+// ---------- Reading ----------
+
+priv fn texts(src: str, mut at: u64) -> Vec<str> fails { strata.json.Bad } {
+    let list: Vec<str> = []
+    let begun = false
+    strata.json.take(src, mut at, '[', "a list")?
+    while strata.json.more(src, mut at, mut begun, ']')? { list.push(strata.json.text(src, mut at)?) }
+    list
+}
+
+/// A set of text, which a save may hold in any order.
+priv fn text_set(src: str, mut at: u64) -> Vec<str> fails { strata.json.Bad } {
+    let list: Vec<str> = []
+    let begun = false
+    strata.json.take(src, mut at, '[', "a list")?
+    while strata.json.more(src, mut at, mut begun, ']')? {
+        let _ = strata.sorted.add(mut list, strata.json.text(src, mut at)?)
+    }
+    list
+}
+
+priv fn small_list(src: str, mut at: u64) -> Vec<u8> fails { strata.json.Bad } {
+    let list: Vec<u8> = []
+    let begun = false
+    strata.json.take(src, mut at, '[', "a list")?
+    while strata.json.more(src, mut at, mut begun, ']')? { list.push(strata.json.small(src, mut at)?) }
+    list
+}
+
+priv fn members(src: str, mut at: u64, names: [str]) -> strata.state.Members fails { strata.json.Bad } {
+    let m = strata.state.Members {}
+    let begun = false
+    strata.json.take(src, mut at, '[', "a list")?
+    while strata.json.more(src, mut at, mut begun, ']')? { m.add(strata.json.named(src, mut at, names)?) }
+    m
+}
+
+/// Moves to the next entry of a map with text for keys. None at its end.
+priv fn next_key(src: str, mut at: u64, mut begun: bool) -> Option<str> fails { strata.json.Bad } {
+    if !strata.json.more(src, mut at, mut begun, '}')? { return .None }
+    let key = strata.json.text(src, mut at)?
+    strata.json.take(src, mut at, ':', "a colon")?
+    .Some(move key)
+}
+
+/// As `next_key`, for numbers.
+priv fn next_small_key(src: str, mut at: u64, mut begun: bool) -> Option<u8> fails { strata.json.Bad } {
+    if !strata.json.more(src, mut at, mut begun, '}')? { return .None }
+    let key = strata.json.small_key(src, mut at)?
+    strata.json.take(src, mut at, ':', "a colon")?
+    .Some(key)
+}
+
+priv fn read_companion(src: str, mut at: u64, mut c: strata.state.Companion) fails { strata.json.Bad } {
+    let f = strata.json.Fields {}
+    strata.json.take(src, mut at, '{', "a companion")?
+    loop {
+        match strata.json.field(src, mut at, mut f, COMPANION)? {
+            0 => c.species_id = strata.json.small(src, mut at)?,
+            1 => c.level = strata.json.count(src, mut at)?,
+            2 => c.bond_xp = strata.json.count(src, mut at)?,
+            3 => c.hp = strata.json.integer(src, mut at)?,
+            4 => c.max_hp = strata.json.integer(src, mut at)?,
+            5 => c.mood = strata.state.MOODS[strata.json.named(src, mut at, strata.state.MOODS_KEYS)?],
+            6 => c.met_in = strata.json.text(src, mut at)?,
+            7 => read_lessons(src, mut at, mut c.lessons)?,
+            8 => c.roads = members(src, mut at, strata.distinctive.DISTINCTIVE_NAMES)?,
+            _ => break,
+        }
+    }
+    strata.json.whole(at, f, COMPANION_NEEDS)?
+}
+
+/// Exactly three.
+priv fn read_lessons(src: str, mut at: u64, mut lessons: [u32]) fails { strata.json.Bad } {
+    strata.json.take(src, mut at, '[', "three lessons")?
+    for i in 0..lessons.len() {
+        if i > 0 { strata.json.take(src, mut at, ',', "three lessons")? }
+        lessons[i] = strata.json.count(src, mut at)?
+    }
+    strata.json.take(src, mut at, ']', "three lessons")?
+}
+
+priv fn read_companions(src: str, mut at: u64, mut list: Vec<strata.state.Companion>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '[', "a list")?
+    while strata.json.more(src, mut at, mut begun, ']')? {
+        list.push(strata.state.Companion {})
+        let last = list.len() - 1
+        read_companion(src, mut at, mut list[last])?
+    }
+}
+
+priv fn read_player(src: str, mut at: u64, mut p: strata.state.Player) fails { strata.json.Bad } {
+    let f = strata.json.Fields {}
+    strata.json.take(src, mut at, '{', "a player")?
+    loop {
+        match strata.json.field(src, mut at, mut f, PLAYER)? {
+            0 => p.map_id = strata.json.text(src, mut at)?,
+            1 => p.x = strata.json.integer(src, mut at)?,
+            2 => p.y = strata.json.integer(src, mut at)?,
+            3 => p.facing = strata.state.DIRS[strata.json.named(src, mut at, strata.state.DIRS_KEYS)?],
+            4 => p.hp = strata.json.integer(src, mut at)?,
+            5 => p.max_hp = strata.json.integer(src, mut at)?,
+            6 => p.sp = strata.json.integer(src, mut at)?,
+            7 => p.max_sp = strata.json.integer(src, mut at)?,
+            8 => p.level = strata.json.count(src, mut at)?,
+            9 => p.xp = strata.json.count(src, mut at)?,
+            10 => p.pebbles = strata.json.count(src, mut at)?,
+            11 => p.abilities = members(src, mut at, strata.state.ABILITIES_KEYS)?,
+            12 => p.chimes = members(src, mut at, strata.state.CHIMES_KEYS)?,
+            13 => p.key_items = members(src, mut at, strata.state.KEY_ITEMS_KEYS)?,
+            _ => break,
+        }
+    }
+    strata.json.whole(at, f, PLAYER_NEEDS)?
+}
+
+priv fn read_choices(src: str, mut at: u64, mut list: Vec<strata.state.DialogueChoice>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '[', "a list")?
+    while strata.json.more(src, mut at, mut begun, ']')? {
+        let c = strata.state.DialogueChoice {}
+        let f = strata.json.Fields {}
+        strata.json.take(src, mut at, '{', "an answer")?
+        loop {
+            match strata.json.field(src, mut at, mut f, CHOICE)? {
+                0 => c.label = strata.json.text(src, mut at)?,
+                1 => c.next_id = strata.json.text(src, mut at)?,
+                _ => break,
+            }
+        }
+        strata.json.whole(at, f, 3)?
+        list.push(move c)
+    }
+}
+
+priv fn read_dialogue(src: str, mut at: u64, mut d: strata.state.DialogueState) fails { strata.json.Bad } {
+    let f = strata.json.Fields {}
+    strata.json.take(src, mut at, '{', "a conversation")?
+    loop {
+        match strata.json.field(src, mut at, mut f, DIALOGUE)? {
+            0 => d.id = strata.json.text(src, mut at)?,
+            1 => d.speaker = strata.json.text(src, mut at)?,
+            2 => d.speaker_slug = strata.json.maybe_text(src, mut at)?,
+            3 => d.lines = texts(src, mut at)?,
+            4 => d.line_idx = strata.json.count(src, mut at)?,
+            5 => read_choices(src, mut at, mut d.choices)?,
+            6 => d.choice_idx = strata.json.count(src, mut at)?,
+            7 => d.after_action = strata.json.maybe_text(src, mut at)?,
+            _ => break,
+        }
+    }
+    strata.json.whole(at, f, DIALOGUE_NEEDS)?
+}
+
+priv fn read_battle(src: str, mut at: u64, mut b: strata.state.BattleState) fails { strata.json.Bad } {
+    let f = strata.json.Fields {}
+    strata.json.take(src, mut at, '{', "a battle")?
+    loop {
+        match strata.json.field(src, mut at, mut f, BATTLE)? {
+            0 => b.enemy_id = strata.json.small(src, mut at)?,
+            1 => b.enemy_name = strata.json.text(src, mut at)?,
+            2 => b.enemy_hp = strata.json.integer(src, mut at)?,
+            3 => b.enemy_max_hp = strata.json.integer(src, mut at)?,
+            4 => b.enemy_atk = strata.json.integer(src, mut at)?,
+            5 => b.enemy_def = strata.json.integer(src, mut at)?,
+            6 => b.enemy_level = strata.json.count(src, mut at)?,
+            7 => b.trust = strata.json.integer(src, mut at)?,
+            8 => b.tidestone_used = strata.json.yes(src, mut at)?,
+            9 => b.inspected = strata.json.yes(src, mut at)?,
+            10 => b.ward_turns = strata.json.count(src, mut at)?,
+            11 => b.soften_turns = strata.json.count(src, mut at)?,
+            12 => b.is_boss = strata.json.yes(src, mut at)?,
+            13 => b.boss_tag = strata.json.maybe_text(src, mut at)?,
+            14 => b.can_flee = strata.json.yes(src, mut at)?,
+            15 => b.region_name = strata.json.text(src, mut at)?,
+            16 => b.log = texts(src, mut at)?,
+            17 => b.turn_in_battle = strata.json.count(src, mut at)?,
+            18 => b.outcome = strata.state.OUTCOMES[strata.json.named(src, mut at, strata.state.OUTCOMES_KEYS)?],
+            19 => read_acts(src, mut at, mut b.acted_history)?,
+            20 => b.spoken = strata.json.yes(src, mut at)?,
+            21 => read_blows(src, mut at, mut b.told)?,
+            _ => break,
+        }
+    }
+    strata.json.whole(at, f, BATTLE_NEEDS)?
+}
+
+priv fn read_acts(src: str, mut at: u64, mut list: Vec<strata.state.ActKind>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '[', "a list")?
+    while strata.json.more(src, mut at, mut begun, ']')? {
+        list.push(strata.state.ACTS[strata.json.named(src, mut at, strata.state.ACTS_KEYS)?])
+    }
+}
+
+priv fn read_blows(src: str, mut at: u64, mut list: Vec<strata.state.Blow>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '[', "a list")?
+    while strata.json.more(src, mut at, mut begun, ']')? {
+        strata.json.take(src, mut at, '[', "a pair")?
+        let striker = strata.json.named(src, mut at, strata.distinctive.DISTINCTIVE_NAMES)?
+        strata.json.take(src, mut at, ',', "a pair")?
+        let struck = strata.json.named(src, mut at, strata.distinctive.DISTINCTIVE_NAMES)?
+        strata.json.take(src, mut at, ']', "a pair")?
+        list.push(strata.state.Blow {
+            striker: strata.distinctive.DISTINCTIVES[striker]
+            struck: strata.distinctive.DISTINCTIVES[struck]
+        })
+    }
+}
+
+priv fn read_marks(src: str, mut at: u64, mut list: Vec<strata.state.MarkState>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '[', "a list")?
+    while strata.json.more(src, mut at, mut begun, ']')? {
+        let m = strata.state.MarkState {}
+        let f = strata.json.Fields {}
+        strata.json.take(src, mut at, '{', "a mark")?
+        loop {
+            match strata.json.field(src, mut at, mut f, MARK)? {
+                0 => m.hub = strata.json.text(src, mut at)?,
+                1 => m.map = strata.json.text(src, mut at)?,
+                2 => m.x = strata.json.integer(src, mut at)?,
+                3 => m.y = strata.json.integer(src, mut at)?,
+                _ => break,
+            }
+        }
+        strata.json.whole(at, f, 15)?
+        list.push(move m)
+    }
+}
+
+priv fn read_decisions(src: str, mut at: u64, mut list: Vec<strata.state.Decision>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '[', "a list")?
+    while strata.json.more(src, mut at, mut begun, ']')? {
+        let d = strata.state.Decision {}
+        let f = strata.json.Fields {}
+        strata.json.take(src, mut at, '{', "a decision")?
+        loop {
+            match strata.json.field(src, mut at, mut f, DECISION)? {
+                0 => d.hub = strata.json.text(src, mut at)?,
+                1 => d.node = strata.json.text(src, mut at)?,
+                2 => d.choice = strata.json.count(src, mut at)?,
+                3 => d.unpicked = strata.json.yes(src, mut at)?,
+                _ => break,
+            }
+        }
+        strata.json.whole(at, f, 15)?
+        list.push(move d)
+    }
+}
+
+priv fn read_heard(src: str, mut at: u64, mut list: Vec<strata.state.Heard>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '[', "a list")?
+    while strata.json.more(src, mut at, mut begun, ']')? {
+        let h = strata.state.Heard {}
+        let f = strata.json.Fields {}
+        strata.json.take(src, mut at, '{', "an account")?
+        loop {
+            match strata.json.field(src, mut at, mut f, HEARD)? {
+                0 => h.thread = strata.json.text(src, mut at)?,
+                1 => h.telling = strata.json.text(src, mut at)?,
+                2 => h.who = strata.json.text(src, mut at)?,
+                3 => h.map = strata.json.text(src, mut at)?,
+                _ => break,
+            }
+        }
+        strata.json.whole(at, f, 15)?
+        list.push(move h)
+    }
+}
+
+priv fn read_active(src: str, mut at: u64) -> Option<strata.state.Active> fails { strata.json.Bad } {
+    if strata.json.nothing(src, mut at)? { return .None }
+    strata.json.take(src, mut at, '[', "a hub and its node")?
+    let hub = strata.json.text(src, mut at)?
+    strata.json.take(src, mut at, ',', "a hub and its node")?
+    let node = strata.json.text(src, mut at)?
+    strata.json.take(src, mut at, ']', "a hub and its node")?
+    .Some(strata.state.Active { hub, node })
+}
+
+priv fn read_tallies(src: str, mut at: u64, mut t: strata.sorted.Table<str, u32>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '{', "a map")?
+    while next_key(src, mut at, mut begun)? is .Some(key) { t.set(key.clone(), strata.json.count(src, mut at)?) }
+}
+
+priv fn read_standing(src: str, mut at: u64, mut t: strata.sorted.Table<str, i32>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '{', "a map")?
+    while next_key(src, mut at, mut begun)? is .Some(key) { t.set(key.clone(), strata.json.integer(src, mut at)?) }
+}
+
+priv fn read_familiar(src: str, mut at: u64, mut t: strata.sorted.Table<str, Vec<str>>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '{', "a map")?
+    while next_key(src, mut at, mut begun)? is .Some(key) { t.set(key.clone(), text_set(src, mut at)?) }
+}
+
+priv fn read_strays(src: str, mut at: u64, mut t: strata.sorted.Table<str, Vec<u8>>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '{', "a map")?
+    while next_key(src, mut at, mut begun)? is .Some(key) { t.set(key.clone(), small_list(src, mut at)?) }
+}
+
+priv fn read_omens(src: str, mut at: u64, mut t: strata.sorted.Table<str, strata.state.Omen>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '{', "a map")?
+    while next_key(src, mut at, mut begun)? is .Some(key) {
+        let o = strata.state.Omen {}
+        let f = strata.json.Fields {}
+        strata.json.take(src, mut at, '{', "an omen")?
+        loop {
+            match strata.json.field(src, mut at, mut f, OMEN)? {
+                0 => o.trust = strata.json.integer(src, mut at)?,
+                1 => o.hp = strata.json.integer(src, mut at)?,
+                2 => o.atk = strata.json.integer(src, mut at)?,
+                _ => break,
+            }
+        }
+        strata.json.whole(at, f, 7)?
+        t.set(key.clone(), o)
+    }
+}
+
+priv fn read_memories(src: str, mut at: u64, mut t: strata.sorted.Table<u8, strata.state.Memory>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '{', "a map")?
+    while next_small_key(src, mut at, mut begun)? is .Some(key) {
+        t.set(key, strata.state.MEMORIES[strata.json.named(src, mut at, strata.state.MEMORIES_KEYS)?])
+    }
+}
+
+priv fn read_bestiary(src: str, mut at: u64, mut t: strata.sorted.Table<u8, strata.state.BestiaryEntry>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '{', "a map")?
+    while next_small_key(src, mut at, mut begun)? is .Some(key) {
+        let e = strata.state.BestiaryEntry {}
+        let f = strata.json.Fields {}
+        strata.json.take(src, mut at, '{', "an entry")?
+        loop {
+            match strata.json.field(src, mut at, mut f, ENTRY)? {
+                0 => e.seen = strata.json.yes(src, mut at)?,
+                1 => e.befriended = strata.json.yes(src, mut at)?,
+                2 => e.defeated = strata.json.yes(src, mut at)?,
+                _ => break,
+            }
+        }
+        strata.json.whole(at, f, 7)?
+        t.set(key, e)
+    }
+}
+
+priv fn read_inventory(src: str, mut at: u64, mut t: strata.sorted.Table<strata.state.ItemKind, u32>) fails { strata.json.Bad } {
+    let begun = false
+    strata.json.take(src, mut at, '{', "a map")?
+    while strata.json.more(src, mut at, mut begun, '}')? {
+        let item = strata.json.named(src, mut at, strata.state.ITEMS_KEYS)?
+        strata.json.take(src, mut at, ':', "a colon")?
+        t.set(strata.state.ITEMS[item], strata.json.count(src, mut at)?)
+    }
+}
+
+/// Every field of it has a default.
+priv fn read_run(src: str, mut at: u64, mut r: strata.state.RunState) fails { strata.json.Bad } {
+    let f = strata.json.Fields {}
+    strata.json.take(src, mut at, '{', "a run")?
+    loop {
+        match strata.json.field(src, mut at, mut f, RUN)? {
+            0 => read_tallies(src, mut at, mut r.tallies)?,
+            1 => r.seeking_hours = strata.json.count(src, mut at)?,
+            2 => r.rewarded = text_set(src, mut at)?,
+            3 => read_familiar(src, mut at, mut r.familiar)?,
+            4 => read_standing(src, mut at, mut r.standing)?,
+            5 => r.closed = text_set(src, mut at)?,
+            6 => r.planted = strata.json.yes(src, mut at)?,
+            7 => r.map_revision = strata.json.small(src, mut at)?,
+            8 => read_marks(src, mut at, mut r.marks)?,
+            9 => read_decisions(src, mut at, mut r.decisions)?,
+            10 => read_heard(src, mut at, mut r.heard)?,
+            11 => r.active = read_active(src, mut at)?,
+            12 => r.notes = texts(src, mut at)?,
+            13 => r.kith = small_list(src, mut at)?,
+            14 => read_memories(src, mut at, mut r.memories)?,
+            15 => read_strays(src, mut at, mut r.strays)?,
+            16 => read_omens(src, mut at, mut r.omens)?,
+            17 => r.meetings = strata.json.count(src, mut at)?,
+            18 => r.walked = text_set(src, mut at)?,
+            19 => r.act_told = strata.json.small(src, mut at)?,
+            20 => r.ending = strata.json.maybe_text(src, mut at)?,
+            21 => r.clock = strata.json.maybe_count(src, mut at)?,
+            22 => r.planks = strata.json.small(src, mut at)?,
+            23 => r.spoke = texts(src, mut at)?,
+            24 => r.echo = strata.json.maybe_text(src, mut at)?,
+            _ => break,
+        }
+    }
+}
+
+priv fn read_rng(src: str, mut at: u64, mut rng: strata.rng.Rng) fails { strata.json.Bad } {
+    let f = strata.json.Fields {}
+    let names: [str; 1] = ["state"]
+    strata.json.take(src, mut at, '{', "the dice")?
+    while strata.json.field(src, mut at, mut f, names)? == 0 {
+        rng.state = strata.json.natural(src, mut at, std.u64.MAX)?
+    }
+    strata.json.whole(at, f, 1)?
+}
+
+priv fn read_scene(src: str, mut at: u64, mut list: Vec<strata.state.DialogueState>) fails { strata.json.Bad } {
+    if strata.json.nothing(src, mut at)? { return }
+    list.push(strata.state.DialogueState {})
+    read_dialogue(src, mut at, mut list[0])?
+}
+
+priv fn read_fight(src: str, mut at: u64, mut list: Vec<strata.state.BattleState>) fails { strata.json.Bad } {
+    if strata.json.nothing(src, mut at)? { return }
+    list.push(strata.state.BattleState {})
+    read_battle(src, mut at, mut list[0])?
+}
+
+/// Reads a save into a blank, as it was written and with nothing put right. The blank is
+/// spoiled if this fails.
+pub fn read(src: str, mut s: strata.state.GameState) fails { strata.json.Bad } {
+    let at: u64 = 0
+    let f = strata.json.Fields {}
+    strata.json.take(src, mut at, '{', "a save")?
+    loop {
+        match strata.json.field(src, mut at, mut f, GAME)? {
+            0 => s.save_version = strata.json.count(src, mut at)?,
+            1 => s.mode = strata.state.MODES[strata.json.named(src, mut at, strata.state.MODES_KEYS)?],
+            2 => read_rng(src, mut at, mut s.rng)?,
+            3 => s.seed = strata.json.natural(src, mut at, std.u64.MAX)?,
+            4 => read_player(src, mut at, mut s.player)?,
+            5 => read_companions(src, mut at, mut s.party)?,
+            6 => read_companions(src, mut at, mut s.sanctuary)?,
+            7 => read_inventory(src, mut at, mut s.inventory)?,
+            8 => read_bestiary(src, mut at, mut s.bestiary)?,
+            9 => s.flags = text_set(src, mut at)?,
+            10 => s.current_beat = strata.state.BEATS[strata.json.named(src, mut at, strata.state.BEATS_KEYS)?],
+            11 => s.visited_beats = members(src, mut at, strata.state.BEATS_KEYS)?,
+            12 => read_scene(src, mut at, mut s.dialogue)?,
+            13 => read_fight(src, mut at, mut s.battle)?,
+            14 => s.menu_tab = strata.json.count(src, mut at)?,
+            15 => s.menu_cursor = strata.json.count(src, mut at)?,
+            16 => s.step_counter = strata.json.count(src, mut at)?,
+            17 => s.turn = strata.json.natural(src, mut at, std.u64.MAX)?,
+            18 => s.battles_won_fight = strata.json.count(src, mut at)?,
+            19 => s.battles_won_befriend = strata.json.count(src, mut at)?,
+            20 => s.toast = strata.json.maybe_text(src, mut at)?,
+            21 => s.ended_note = strata.json.maybe_text(src, mut at)?,
+            22 => s.rested = strata.json.yes(src, mut at)?,
+            23 => s.lesson_due = strata.json.yes(src, mut at)?,
+            24 => read_run(src, mut at, mut s.run)?,
+            _ => break,
+        }
+    }
+    strata.json.whole(at, f, GAME_NEEDS)?
+    strata.json.finish(src, mut at)?
+}

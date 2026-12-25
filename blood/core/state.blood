@@ -1,0 +1,613 @@
+// The run as it is kept: every record a save holds, and the small moves made on them. What a
+// save looks like as text is in save.blood.
+namespace strata.state
+
+@derive(Copy, Eq, Ord)
+pub enum Dir { Up, Down, Left, Right }
+
+pub const DIRS: [Dir; 4] = [.Up, .Down, .Left, .Right]
+
+/// As a save spells them.
+pub const DIRS_KEYS: [str; 4] = ["Up", "Down", "Left", "Right"]
+
+/// The step it takes, across and down.
+pub fn Dir.delta(d: Dir) -> (i32, i32) {
+    match d {
+        .Up => (0, -1),
+        .Down => (0, 1),
+        .Left => (-1, 0),
+        .Right => (1, 0),
+    }
+}
+
+pub fn Dir.name(d: Dir) -> str {
+    match d {
+        .Up => "up",
+        .Down => "down",
+        .Left => "left",
+        .Right => "right",
+    }
+}
+
+@derive(Copy, Eq, Ord)
+pub enum Mode { Title, Overworld, Dialogue, Battle, Menu, Victory }
+
+pub const MODES: [Mode; 6] = [.Title, .Overworld, .Dialogue, .Battle, .Menu, .Victory]
+
+/// As a save spells them.
+pub const MODES_KEYS: [str; 6] = ["Title", "Overworld", "Dialogue", "Battle", "Menu", "Victory"]
+
+@derive(Copy, Eq, Ord)
+pub enum StoryBeat { OrdinaryWorld, CallToAdventure, Refusal, MeetingMentor, CrossingThreshold, TestsAlliesEnemies, ApproachInmostCave, Ordeal, Reward, RoadBack, Resurrection, ReturnWithElixir }
+
+pub const BEATS: [StoryBeat; 12] = [.OrdinaryWorld, .CallToAdventure, .Refusal, .MeetingMentor, .CrossingThreshold, .TestsAlliesEnemies, .ApproachInmostCave, .Ordeal, .Reward, .RoadBack, .Resurrection, .ReturnWithElixir]
+
+/// As a save spells them.
+pub const BEATS_KEYS: [str; 12] = ["OrdinaryWorld", "CallToAdventure", "Refusal", "MeetingMentor", "CrossingThreshold", "TestsAlliesEnemies", "ApproachInmostCave", "Ordeal", "Reward", "RoadBack", "Resurrection", "ReturnWithElixir"]
+
+/// From one to twelve.
+pub fn StoryBeat.index(b: StoryBeat) -> u8 { place(BEATS, b).to_u8() + 1 }
+
+/// The first act, the second, or the third.
+pub fn StoryBeat.act_number(b: StoryBeat) -> u8 {
+    let i = b.index()
+    if i <= 5 { 1 } else if i == 6 { 2 } else { 3 }
+}
+
+pub fn StoryBeat.act(b: StoryBeat) -> str {
+    match b.act_number() {
+        1 => "I · The shore",
+        2 => "II · The four roads",
+        _ => "III · The stair",
+    }
+}
+
+pub fn StoryBeat.label(x: StoryBeat) -> str {
+    match x {
+        .OrdinaryWorld => "Ordinary World",
+        .CallToAdventure => "Call to Adventure",
+        .Refusal => "Refusal of the Call",
+        .MeetingMentor => "Meeting the Mentor",
+        .CrossingThreshold => "Crossing the Threshold",
+        .TestsAlliesEnemies => "Tests, Allies, Enemies",
+        .ApproachInmostCave => "Approach to the Inmost Cave",
+        .Ordeal => "The Ordeal",
+        .Reward => "Reward",
+        .RoadBack => "The Road Back",
+        .Resurrection => "Resurrection",
+        .ReturnWithElixir => "Return with the Elixir",
+    }
+}
+
+pub fn StoryBeat.question(x: StoryBeat) -> str {
+    match x {
+        .OrdinaryWorld => "What is the Stair?",
+        .CallToAdventure => "Why does one flat note make the whole shore sound wrong?",
+        .Refusal => "What would I miss if I stayed?",
+        .MeetingMentor => "What can I hear if I hold still?",
+        .CrossingThreshold => "What lies past the stone doorway?",
+        .TestsAlliesEnemies => "How far apart can four notes be and still make a tune?",
+        .ApproachInmostCave => "Why is it so quiet in here?",
+        .Ordeal => "What holds the knot so tight?",
+        .Reward => "How long will a note stay warm in my hand?",
+        .RoadBack => "Will the ground hold under me?",
+        .Resurrection => "What will the tide bring in?",
+        .ReturnWithElixir => "What has changed at home?",
+    }
+}
+
+pub fn StoryBeat.summary(x: StoryBeat) -> str {
+    match x {
+        .OrdinaryWorld => "Tide Village hums softly in the shallows, though the tide has stopped answering.",
+        .CallToAdventure => "The Roundel coughed politely and asked me to sound four flat chimes.",
+        .Refusal => "For one quiet moment, you wonder if staying under the quilt is the wiser choice.",
+        .MeetingMentor => "Nautilus Cairn hands you the Field Glass and asks you to listen before you strike.",
+        .CrossingThreshold => "Limen Travertine opens the stone doorway east. There is no pretending the strata are quiet now.",
+        .TestsAlliesEnemies => "Across the Grown, Stone, Deep, and Sky layers, four chimes wait to be heard again, and one key to be earned.",
+        .ApproachInmostCave => "Excubitor Porphyry stands ajar. Inside, the stair rises toward the Quiet Rim.",
+        .Ordeal => "At the rim where geometry gives way to alien senses, Reticulum Perovskite holds the knot.",
+        .Reward => "With the knot untied, you claim the Waking Chord—a note warm enough to carry home.",
+        .RoadBack => "The fault lines shimmer as you race back past Cervus Fulgurite toward the sleeping crown.",
+        .Resurrection => "You play the Waking Chord before Mola Strata. One great eye opens on the tide.",
+        .ReturnWithElixir => "The tide returns to Tide Village, carrying light, salt, and every friend you met.",
+    }
+}
+
+@derive(Copy, Eq, Ord)
+pub enum Ability { VineStep, ResonantTap, LanternLure, AetherStep }
+
+pub const ABILITIES: [Ability; 4] = [.VineStep, .ResonantTap, .LanternLure, .AetherStep]
+
+/// As a save spells them.
+pub const ABILITIES_KEYS: [str; 4] = ["VineStep", "ResonantTap", "LanternLure", "AetherStep"]
+
+pub fn Ability.name(x: Ability) -> str {
+    match x {
+        .VineStep => "Vine Step",
+        .ResonantTap => "Resonant Tap",
+        .LanternLure => "Lantern Lure",
+        .AetherStep => "Aether Step",
+    }
+}
+
+pub fn Ability.desc(x: Ability) -> str {
+    match x {
+        .VineStep => "Cross tangled brambles in the strata.",
+        .ResonantTap => "Ring cracked stone open into a path.",
+        .LanternLure => "Part dark mist with a steady crystal light.",
+        .AetherStep => "Step lightly across sky gaps.",
+    }
+}
+
+@derive(Copy, Eq, Ord)
+pub enum Chime { Growth, Stone, Deep, Sky }
+
+pub const CHIMES: [Chime; 4] = [.Growth, .Stone, .Deep, .Sky]
+
+/// As a save spells them.
+pub const CHIMES_KEYS: [str; 4] = ["Growth", "Stone", "Deep", "Sky"]
+
+pub fn Chime.name(x: Chime) -> str {
+    match x {
+        .Growth => "Chime of Growth",
+        .Stone => "Chime of Stone",
+        .Deep => "Chime of Deep",
+        .Sky => "Chime of Sky",
+    }
+}
+
+@derive(Copy, Eq, Ord)
+pub enum ItemKind { SaltBiscuit, PrismBiscuit, Tidestone, StrataTonic }
+
+pub const ITEMS: [ItemKind; 4] = [.SaltBiscuit, .PrismBiscuit, .Tidestone, .StrataTonic]
+
+/// As a save spells them.
+pub const ITEMS_KEYS: [str; 4] = ["SaltBiscuit", "PrismBiscuit", "Tidestone", "StrataTonic"]
+
+pub fn ItemKind.name(x: ItemKind) -> str {
+    match x {
+        .SaltBiscuit => "Salt Biscuit",
+        .PrismBiscuit => "Prism Biscuit",
+        .Tidestone => "Tidestone",
+        .StrataTonic => "Strata Tonic",
+    }
+}
+
+pub fn ItemKind.desc(x: ItemKind) -> str {
+    match x {
+        .SaltBiscuit => "Restores 22 HP, or perks up a companion.",
+        .PrismBiscuit => "Restores 48 HP and lifts every spirit.",
+        .Tidestone => "A warm pebble gift (+50 Trust in battle).",
+        .StrataTonic => "Restores 16 SP and steadies focus.",
+    }
+}
+
+@derive(Copy, Eq, Ord)
+pub enum KeyItem { FieldGlass, GlimmerSpore, FlintSpark, AmberBead, WovenOarCloth, OpalPenny, HematiteKey, StrataCharm, OwlFeather, WakingChord }
+
+pub const KEY_ITEMS: [KeyItem; 10] = [.FieldGlass, .GlimmerSpore, .FlintSpark, .AmberBead, .WovenOarCloth, .OpalPenny, .HematiteKey, .StrataCharm, .OwlFeather, .WakingChord]
+
+/// As a save spells them.
+pub const KEY_ITEMS_KEYS: [str; 10] = ["FieldGlass", "GlimmerSpore", "FlintSpark", "AmberBead", "WovenOarCloth", "OpalPenny", "HematiteKey", "StrataCharm", "OwlFeather", "WakingChord"]
+
+pub fn KeyItem.name(x: KeyItem) -> str {
+    match x {
+        .FieldGlass => "Field Glass",
+        .GlimmerSpore => "Glimmer Spore",
+        .FlintSpark => "Flint Spark",
+        .AmberBead => "Amber Bead",
+        .WovenOarCloth => "Woven Oar-Cloth",
+        .OpalPenny => "Opal Penny",
+        .HematiteKey => "Hematite Key",
+        .StrataCharm => "Strata Charm",
+        .OwlFeather => "Owl Feather",
+        .WakingChord => "Waking Chord",
+    }
+}
+
+pub fn KeyItem.desc(x: KeyItem) -> str {
+    match x {
+        .FieldGlass => "Nautilus Cairn's lens. Reveals temperament clearly.",
+        .GlimmerSpore => "A glowing puff of dust from the Conservatory. Corvus Flint collects it.",
+        .FlintSpark => "A polite little fire traded by Corvus Flint. Agaricus Jasper has a cold kettle.",
+        .AmberBead => "Sweet tree-tear resin from Agaricus Jasper. Textrix Chrysotile admires fine beads.",
+        .WovenOarCloth => "Stone-thread canvas loomed by Textrix Chrysotile. Portitor Lignite needs a sail-wrap.",
+        .OpalPenny => "A banded fare coin pressed by Portitor Lignite. Exact fare for Claviger Hematite.",
+        .HematiteKey => "Cut by Claviger Hematite. It fits the lock in Excubitor Porphyry's flank.",
+        .StrataCharm => "Warm talisman (+10 Trust on matching Acts).",
+        .OwlFeather => "Quiet down from Strix Burl (+5 Trust on all Acts).",
+        .WakingChord => "A resonant note tuned to wake Mola Strata.",
+    }
+}
+
+@derive(Copy, Eq, Ord)
+pub enum ActKind { Inspect, Listen, Offer, Mirror, Soothe }
+
+pub const ACTS: [ActKind; 5] = [.Inspect, .Listen, .Offer, .Mirror, .Soothe]
+
+/// As a save spells them.
+pub const ACTS_KEYS: [str; 5] = ["Inspect", "Listen", "Offer", "Mirror", "Soothe"]
+
+@derive(Copy, Eq, Ord)
+pub enum Mood { Calm, Eager, Tired }
+
+pub const MOODS: [Mood; 3] = [.Calm, .Eager, .Tired]
+
+/// As a save spells them.
+pub const MOODS_KEYS: [str; 3] = ["Calm", "Eager", "Tired"]
+
+@derive(Copy, Eq, Ord)
+pub enum TendKind { Feed }
+
+@derive(Copy, Eq, Ord)
+pub enum BattleOutcome { Ongoing, WonFight, WonBefriend, Fled, Defeated, Parted }
+
+pub const OUTCOMES: [BattleOutcome; 6] = [.Ongoing, .WonFight, .WonBefriend, .Fled, .Defeated, .Parted]
+
+/// As a save spells them.
+pub const OUTCOMES_KEYS: [str; 6] = ["Ongoing", "WonFight", "WonBefriend", "Fled", "Defeated", "Parted"]
+
+/// What a species remembers of the last time you spoke.
+@derive(Copy, Eq, Ord)
+pub enum Memory { LeftFree, Dealt, Pressed }
+
+pub const MEMORIES: [Memory; 3] = [.LeftFree, .Dealt, .Pressed]
+
+/// As a save spells them.
+pub const MEMORIES_KEYS: [str; 3] = ["LeftFree", "Dealt", "Pressed"]
+
+/// Where `x` stands among `all`. An enum has no number of its own here.
+pub fn place<T: std.Eq + std.Copy>(all: [T], x: T) -> u64 {
+    let i: u64 = 0
+    while i < all.len() && all[i] != x { i += 1 }
+    i
+}
+
+/// A set of an enum's members, each a bit at its place.
+@derive(Copy, Eq)
+pub struct Members { pub bits: u32 = 0 }
+
+pub fn Members.has(m: Members, place: u64) -> bool { (m.bits >> place.to_u32()) & 1 != 0 }
+
+pub fn Members.add(mut m: Members, place: u64) { m.bits = m.bits | (1 << place.to_u32()) }
+
+pub fn Members.drop(mut m: Members, place: u64) { m.bits = m.bits & ~(1 << place.to_u32()) }
+
+pub fn Members.len(m: Members) -> u32 { m.bits.popcount() }
+
+pub struct Companion {
+    pub species_id: u8 = 0
+    pub level: u32 = 0
+    pub bond_xp: u32 = 0
+    pub hp: i32 = 0
+    pub max_hp: i32 = 0
+    pub mood: Mood = .Calm
+    pub met_in: str = ""
+    /// Lessons taken in HP, Attack and Defence.
+    pub lessons: [u32; 3] = [0; 3]
+    /// Of `DISTINCTIVES`.
+    pub roads: Members = Members {}
+}
+
+@derive(Copy, Eq)
+pub struct BestiaryEntry {
+    pub seen: bool = false
+    pub befriended: bool = false
+    pub defeated: bool = false
+}
+
+pub struct Player {
+    pub map_id: str = "shallows"
+    pub x: i32 = 7
+    pub y: i32 = 11
+    pub facing: Dir = .Right
+    pub hp: i32 = 42
+    pub max_hp: i32 = 42
+    pub sp: i32 = 18
+    pub max_sp: i32 = 18
+    pub level: u32 = 1
+    pub xp: u32 = 0
+    pub pebbles: u32 = 12
+    pub abilities: Members = Members {}
+    pub chimes: Members = Members {}
+    pub key_items: Members = Members {}
+}
+
+@overflow(wrap)
+pub fn Player.atk(p: Player) -> i32 { 8 + (p.level.to_i32() - 1) * 2 }
+
+@overflow(wrap)
+pub fn Player.def(p: Player) -> i32 { 4 + (p.level.to_i32() - 1) }
+
+@overflow(wrap)
+pub fn Player.xp_for_next_level(p: Player) -> u32 {
+    let l = p.level - 1
+    25 + l * 15 + l * l * 5
+}
+
+pub struct DialogueChoice {
+    pub label: str = ""
+    pub next_id: str = ""
+}
+
+pub struct DialogueState {
+    pub id: str = ""
+    pub speaker: str = ""
+    pub speaker_slug: Option<str> = .None
+    pub lines: Vec<str> = []
+    pub line_idx: u32 = 0
+    pub choices: Vec<DialogueChoice> = []
+    pub choice_idx: u32 = 0
+    pub after_action: Option<str> = .None
+}
+
+/// Who struck whom.
+@derive(Copy, Eq)
+pub struct Blow {
+    pub striker: strata.distinctive.Distinctive
+    pub struck: strata.distinctive.Distinctive
+}
+
+pub struct BattleState {
+    pub enemy_id: u8 = 0
+    pub enemy_name: str = ""
+    pub enemy_hp: i32 = 0
+    pub enemy_max_hp: i32 = 0
+    pub enemy_atk: i32 = 0
+    pub enemy_def: i32 = 0
+    pub enemy_level: u32 = 0
+    pub trust: i32 = 0
+    pub tidestone_used: bool = false
+    pub inspected: bool = false
+    pub ward_turns: u32 = 0
+    pub soften_turns: u32 = 0
+    pub is_boss: bool = false
+    pub boss_tag: Option<str> = .None
+    pub can_flee: bool = false
+    pub region_name: str = ""
+    pub log: Vec<str> = []
+    pub turn_in_battle: u32 = 0
+    pub outcome: BattleOutcome = .Ongoing
+    pub acted_history: Vec<ActKind> = []
+    /// The one chance to speak has been used.
+    pub spoken: bool = false
+    /// Which way blows have been explained: once each to a battle.
+    pub told: Vec<Blow> = []
+}
+
+/// A decision mark, placed on the ground by the run's seed.
+pub struct MarkState {
+    pub hub: str = ""
+    pub map: str = ""
+    pub x: i32 = 0
+    pub y: i32 = 0
+}
+
+pub struct Decision {
+    pub hub: str = ""
+    pub node: str = ""
+    pub choice: u32 = 0
+    pub unpicked: bool = false
+}
+
+/// Something said about a question while it was open, and who said it. The words themselves
+/// stay in the graph.
+pub struct Heard {
+    pub thread: str = ""
+    pub telling: str = ""
+    pub who: str = ""
+    pub map: str = ""
+}
+
+/// How an earlier decision changes a later story battle.
+@derive(Copy, Eq)
+pub struct Omen {
+    pub trust: i32 = 0
+    pub hp: i32 = 0
+    pub atk: i32 = 0
+}
+
+/// Hub and node currently open.
+pub struct Active {
+    pub hub: str = ""
+    pub node: str = ""
+}
+
+/// Everything the decision graph has written about this run.
+pub struct RunState {
+    pub tallies: strata.sorted.Table<str, u32> = strata.sorted.Table.new()
+    /// Unpicking a decision cannot earn the same hour twice.
+    pub seeking_hours: u32 = 0
+    pub rewarded: Vec<str> = []
+    /// Who was met, which marks were read and what was tied, by place. For the map's piers
+    /// alone: no condition can name it.
+    pub familiar: strata.sorted.Table<str, Vec<str>> = strata.sorted.Table.new()
+    pub standing: strata.sorted.Table<str, i32> = strata.sorted.Table.new()
+    /// Hubs decided, or shut by a decision elsewhere.
+    pub closed: Vec<str> = []
+    pub planted: bool = false
+    pub map_revision: u8 = 0
+    pub marks: Vec<MarkState> = []
+    pub decisions: Vec<Decision> = []
+    /// Accounts for the Journal, in the order they were given. No condition can name it.
+    pub heard: Vec<Heard> = []
+    pub active: Option<Active> = .None
+    pub notes: Vec<str> = []
+    pub kith: Vec<u8> = []
+    pub memories: strata.sorted.Table<u8, Memory> = strata.sorted.Table.new()
+    pub strays: strata.sorted.Table<str, Vec<u8>> = strata.sorted.Table.new()
+    pub omens: strata.sorted.Table<str, Omen> = strata.sorted.Table.new()
+    pub meetings: u32 = 0
+    /// Countries reached on foot. The desk traces a road only to one of these.
+    pub walked: Vec<str> = []
+    /// The last act whose name has been shown. Zero in a save from before they had any.
+    pub act_told: u8 = 0
+    pub ending: Option<str> = .None
+    /// Steps walked since landing. None before that.
+    pub clock: Option<u32> = .None
+    /// Planks laid in the bridge at the village.
+    pub planks: u8 = 0
+    /// Who has had their say this hour.
+    pub spoke: Vec<str> = []
+    /// How the previous run on this device ended. Changes one page of the Tide Journal and
+    /// nothing else.
+    pub echo: Option<str> = .None
+}
+
+/// The defaults are a blank to read a save into. `begin` makes a new run of it.
+pub struct GameState {
+    pub save_version: u32 = 1
+    pub mode: Mode = .Title
+    pub rng: strata.rng.Rng = strata.rng.Rng { state: 0 }
+    pub seed: u64 = 0
+    pub player: Player = Player {}
+    pub party: Vec<Companion> = []
+    pub sanctuary: Vec<Companion> = []
+    pub inventory: strata.sorted.Table<ItemKind, u32> = strata.sorted.Table.new()
+    pub bestiary: strata.sorted.Table<u8, BestiaryEntry> = strata.sorted.Table.new()
+    pub flags: Vec<str> = []
+    pub current_beat: StoryBeat = .OrdinaryWorld
+    /// Of `BEATS`.
+    pub visited_beats: Members = Members {}
+    /// None or one, and so is `battle`. What is in an `Option` can only be copied out and put
+    /// back, and these two are written to in place on every turn.
+    pub dialogue: Vec<DialogueState> = []
+    pub battle: Vec<BattleState> = []
+    pub menu_tab: u32 = 0
+    pub menu_cursor: u32 = 0
+    pub step_counter: u32 = 0
+    pub turn: u64 = 0
+    pub battles_won_fight: u32 = 0
+    pub battles_won_befriend: u32 = 0
+    pub toast: Option<str> = .None
+    pub ended_note: Option<str> = .None
+    /// Lay down, and has not got up yet.
+    pub rested: bool = false
+    /// A meeting or discovery has left a quiet hour to spend.
+    pub lesson_due: bool = false
+    pub run: RunState = RunState {}
+}
+
+/// A blank on the heap. Whole on the stack it would be most of what a console allows a function;
+/// `view_of_mut()[0]` is the place to hand on.
+@inline(never)
+pub fn GameState.blank() -> Box<GameState> { Box.new(GameState {}) }
+
+/// Fills a blank with the first moment of a run. The marks come after, from `seed.plant`.
+pub fn GameState.begin(mut s: GameState, seed: u64) {
+    s.rng = strata.rng.Rng.new(seed)
+    s.seed = seed
+    s.add_item(.SaltBiscuit, 2)
+    s.add_item(.Tidestone, 2)
+    s.add_item(.StrataTonic, 1)
+    s.mark_seen(0)
+    s.visited_beats.add(0)
+    s.run.act_told = 1
+}
+
+pub fn GameState.advance_beat(mut s: GameState, beat: StoryBeat) {
+    s.visited_beats.add(place(BEATS, beat))
+    if beat >= s.current_beat { s.current_beat = beat }
+}
+
+pub fn GameState.has_flag(s: GameState, flag: str) -> bool { strata.sorted.holds(s.flags, flag) }
+
+pub fn GameState.set_flag(mut s: GameState, flag: str) { let _ = strata.sorted.add(mut s.flags, flag.clone()) }
+
+pub fn GameState.has_key(s: GameState, key: KeyItem) -> bool { s.player.key_items.has(place(KEY_ITEMS, key)) }
+
+pub fn GameState.add_key(mut s: GameState, key: KeyItem) { s.player.key_items.add(place(KEY_ITEMS, key)) }
+
+pub fn GameState.remove_key(mut s: GameState, key: KeyItem) { s.player.key_items.drop(place(KEY_ITEMS, key)) }
+
+pub fn GameState.add_item(mut s: GameState, item: ItemKind, qty: u32) {
+    let i = s.inventory.or_put(item, 0)
+    s.inventory.values[i] = s.inventory.values[i].wrapping_add(qty)
+}
+
+/// Uses one up. A thing there is none of leaves the bag.
+pub fn GameState.take_item(mut s: GameState, item: ItemKind) -> bool {
+    let .Some(i) = s.inventory.find(item) else { return false }
+    if s.inventory.values[i] == 0 { return false }
+    s.inventory.values[i] = s.inventory.values[i] - 1
+    if s.inventory.values[i] == 0 { s.inventory.remove(i) }
+    true
+}
+
+pub fn GameState.item_count(s: GameState, item: ItemKind) -> u32 {
+    if s.inventory.find(item) is .Some(i) { s.inventory.values[i] } else { 0 }
+}
+
+pub fn GameState.mark_seen(mut s: GameState, species_id: u8) {
+    let i = s.bestiary.or_put(species_id, BestiaryEntry {})
+    s.bestiary.values[i].seen = true
+}
+
+pub fn GameState.mark_befriended(mut s: GameState, species_id: u8) {
+    let i = s.bestiary.or_put(species_id, BestiaryEntry {})
+    s.bestiary.values[i].seen = true
+    s.bestiary.values[i].befriended = true
+}
+
+pub fn GameState.mark_defeated(mut s: GameState, species_id: u8) {
+    let i = s.bestiary.or_put(species_id, BestiaryEntry {})
+    s.bestiary.values[i].seen = true
+    s.bestiary.values[i].defeated = true
+}
+
+pub fn GameState.befriend_count(s: GameState) -> u32 {
+    let n: u32 = 0
+    for e in s.bestiary.values {
+        if e.befriended { n += 1 }
+    }
+    n
+}
+
+pub fn GameState.seen_count(s: GameState) -> u32 {
+    let n: u32 = 0
+    for e in s.bestiary.values {
+        if e.seen { n += 1 }
+    }
+    n
+}
+
+pub fn GameState.heal_all(mut s: GameState) {
+    s.player.hp = s.player.max_hp
+    s.player.sp = s.player.max_sp
+    for c in mut s.party {
+        c.hp = c.max_hp
+        if c.mood == .Tired { c.mood = .Calm }
+    }
+    for c in mut s.sanctuary { c.hp = c.max_hp }
+}
+
+/// Notes something met, read or tied in one place.
+pub fn RunState.remember(mut r: RunState, map: str, kind: str, id: str) {
+    let i = r.familiar.or_put(map.clone(), [])
+    let _ = strata.sorted.add(mut r.familiar.values[i], "$kind:$id")
+}
+
+/// The one formula, for wild creatures and companions alike: each level past the first adds an
+/// eighth of the base number. Rounded down.
+@overflow(wrap)
+pub fn grown(base: i32, level: u32) -> i32 { base * (7 + level.to_i32()) / 8 }
+
+/// As many lessons as one creature will sit still for.
+pub const LESSONS: u32 = 5
+
+@overflow(wrap)
+pub fn Companion.lessons_taken(c: Companion) -> u32 { c.lessons[0] + c.lessons[1] + c.lessons[2] }
+
+@overflow(wrap)
+pub fn Companion.full_hp(c: Companion) -> i32 {
+    grown(strata.species.ALL_SPECIES[strata.species.by_id(c.species_id)].base_hp, c.level) + c.lessons[0].to_i32() * 5
+}
+
+/// Brings HP up to what the numbers say, keeping any hurt. A save from before creatures grew
+/// by this formula is put right by it too.
+@overflow(wrap)
+pub fn Companion.refit(mut c: Companion) {
+    let max = c.full_hp()
+    if c.hp > 0 { c.hp = std.num.clamp(c.hp + max - c.max_hp, 1, max) }
+    c.max_hp = max
+}

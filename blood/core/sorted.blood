@@ -1,0 +1,81 @@
+// The sets and maps of a save, which are always written in order. A save's collections are
+// short, so each is a list kept sorted.
+namespace strata.sorted
+
+/// Where `key` is, or where it would go.
+pub fn seek<K: std.Ord>(keys: [K], key: K) -> u64 {
+    let lo: u64 = 0
+    let hi = keys.len()
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if keys[mid] < key { lo = mid + 1 } else { hi = mid }
+    }
+    lo
+}
+
+pub fn holds<K: std.Ord + std.Eq>(keys: [K], key: K) -> bool {
+    let i = seek(keys, key)
+    i < keys.len() && keys[i] == key
+}
+
+/// Puts `x` before place `i`, or last. A place past the end is the end.
+pub fn put_at<T>(mut list: Vec<T>, i: u64, move x: T) {
+    list.push(move x)
+    let at = list.len() - 1
+    while at > i {
+        list.swap(at - 1, at)
+        at -= 1
+    }
+}
+
+/// Adds to a set. False if it was there.
+pub fn add<K: std.Ord + std.Eq>(mut keys: Vec<K>, move key: K) -> bool {
+    let i = seek(keys, key)
+    if i < keys.len() && keys[i] == key { return false }
+    put_at(mut keys, i, move key)
+    true
+}
+
+/// A map. `values[i]` belongs to `keys[i]`.
+pub struct Table<K, V> {
+    pub keys: Vec<K>
+    pub values: Vec<V>
+}
+
+pub fn Table.new<K, V>() -> Table<K, V> { Table { keys: [], values: [] } }
+
+pub fn Table.find<K: std.Ord + std.Eq, V>(t: Table<K, V>, key: K) -> Option<u64> {
+    let i = seek(t.keys, key)
+    if i < t.keys.len() && t.keys[i] == key { .Some(i) } else { .None }
+}
+
+/// Sets `key` to `value`, whatever was there.
+pub fn Table.set<K: std.Ord + std.Eq, V>(mut t: Table<K, V>, move key: K, move value: V) {
+    let i = seek(t.keys, key)
+    if i < t.keys.len() && t.keys[i] == key {
+        t.values[i] = move value
+        return
+    }
+    put_at(mut t.keys, i, move key)
+    put_at(mut t.values, i, move value)
+}
+
+/// Where `key` is, after putting `value` there if it was missing.
+pub fn Table.or_put<K: std.Ord + std.Eq, V>(mut t: Table<K, V>, move key: K, move value: V) -> u64 {
+    let i = seek(t.keys, key)
+    if i < t.keys.len() && t.keys[i] == key { return i }
+    put_at(mut t.keys, i, move key)
+    put_at(mut t.values, i, move value)
+    i
+}
+
+pub fn Table.remove<K, V>(mut t: Table<K, V>, i: u64) {
+    if i >= t.keys.len() { return }
+    let last = t.keys.len() - 1
+    for at in i..last {
+        t.keys.swap(at, at + 1)
+        t.values.swap(at, at + 1)
+    }
+    t.keys.truncate(last)
+    t.values.truncate(last)
+}

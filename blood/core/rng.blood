@@ -1,0 +1,46 @@
+namespace strata.rng
+
+/// Deterministic 64-bit PRNG (SplitMix64). A save keeps `state`, and with it the whole stream.
+@derive(Copy, Eq)
+pub struct Rng { pub state: u64 }
+
+pub fn Rng.new(seed: u64) -> Rng {
+    let rng = Rng { state: seed }
+    // Warm up once so small sequential seeds diverge immediately.
+    let _ = rng.next()
+    rng
+}
+
+/// The finish that every stream and every name drawn from a seed shares.
+@overflow(wrap)
+pub fn finish(h: u64) -> u64 {
+    let z = (h ^ (h >> 30)) * 0xBF58_476D_1CE4_E5B9
+    z = (z ^ (z >> 27)) * 0x94D0_49BB_1331_11EB
+    z ^ (z >> 31)
+}
+
+@overflow(wrap)
+pub fn Rng.next(mut r: Rng) -> u64 {
+    r.state = r.state + 0x9E37_79B9_7F4A_7C15
+    finish(r.state)
+}
+
+/// Inclusive range `[min, max]`. If `min >= max`, returns `min` and draws nothing.
+pub fn Rng.range(mut r: Rng, min: u32, max: u32) -> u32 {
+    if min >= max { return min }
+    let span = (max - min).to_u64() + 1
+    min + (r.next() % span).to_u32()
+}
+
+/// Returns `true` with `pct` percent probability (0..=100).
+pub fn Rng.chance(mut r: Rng, pct: u32) -> bool {
+    if pct == 0 { return false }
+    if pct >= 100 { return true }
+    r.range(0, 99) < pct
+}
+
+/// Which of `len` things is picked. None of none, and that draws nothing.
+pub fn Rng.pick(mut r: Rng, len: u64) -> Option<u64> {
+    if len == 0 { return .None }
+    .Some(r.next() % len)
+}

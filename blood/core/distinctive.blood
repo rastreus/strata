@@ -1,0 +1,112 @@
+namespace strata.distinctive
+
+/// What a creature is chiefly made of, beneath the animal and the stone. The order is the
+/// order of the chart: each strikes the next two hard, and falters against the two before it,
+/// round and round, so none is best. The rules are edited in crates/strata-core alone, and
+/// gate.sh holds this file to them.
+@derive(Copy, Eq, Ord)
+pub enum Distinctive { Sonus, Somnus, Gravitas, Silentium, Vigilia }
+
+/// How a blow lands.
+@derive(Copy, Eq)
+pub enum Force { Hard, Even, Soft }
+
+pub const DISTINCTIVES: [Distinctive; 5] = [.Sonus, .Somnus, .Gravitas, .Silentium, .Vigilia]
+pub const DISTINCTIVE_NAMES: [str; 5] = ["Sonus", "Somnus", "Gravitas", "Silentium", "Vigilia"]
+
+/// The striker's row, the struck one's column.
+pub const MATRIX: [[Force; 5]; 5] = [
+    // Sonus Somnus Gravitas Silentium Vigilia
+    [.Even, .Hard, .Hard, .Soft, .Soft],
+    [.Soft, .Even, .Hard, .Hard, .Soft],
+    [.Soft, .Soft, .Even, .Hard, .Hard],
+    [.Hard, .Soft, .Soft, .Even, .Hard],
+    [.Hard, .Hard, .Soft, .Soft, .Even],
+]
+
+/// Why the first has the better of the second.
+pub struct Reason {
+    pub hard: Distinctive
+    pub soft: Distinctive
+    pub why: str
+}
+
+/// The same reason serves both ways: it is why the first strikes hard, and why the second,
+/// striking back, falters.
+pub const REASONS: [Reason; 10] = [
+    Reason { hard: .Sonus, soft: .Somnus, why: "Sound wakes the sleeper." },
+    Reason { hard: .Sonus, soft: .Gravitas, why: "One true note rings stone open." },
+    Reason { hard: .Somnus, soft: .Gravitas, why: "Asleep, even the heaviest thing is set down." },
+    Reason { hard: .Somnus, soft: .Silentium, why: "A sleeping breath is the end of a silence." },
+    Reason { hard: .Gravitas, soft: .Silentium, why: "No quiet takes a weight without a creak." },
+    Reason { hard: .Gravitas, soft: .Vigilia, why: "Weight settles first on the eyelids." },
+    Reason { hard: .Silentium, soft: .Vigilia, why: "A watch with nothing to hear begins to nod." },
+    Reason { hard: .Silentium, soft: .Sonus, why: "Silence swallows sound." },
+    Reason { hard: .Vigilia, soft: .Sonus, why: "No noise startles the one who waited up for it." },
+    Reason { hard: .Vigilia, soft: .Somnus, why: "A watch is kept so that sleepers can be woken." },
+]
+
+pub fn Distinctive.place(d: Distinctive) -> u64 {
+    match d {
+        .Sonus => 0,
+        .Somnus => 1,
+        .Gravitas => 2,
+        .Silentium => 3,
+        .Vigilia => 4,
+    }
+}
+
+pub fn Distinctive.name(d: Distinctive) -> str { DISTINCTIVE_NAMES[d.place()].clone() }
+
+/// The plain word for it.
+pub fn Distinctive.english(d: Distinctive) -> str {
+    match d {
+        .Sonus => "sound",
+        .Somnus => "sleep",
+        .Gravitas => "weight",
+        .Silentium => "silence",
+        .Vigilia => "the watch",
+    }
+}
+
+/// Its entry in the glossary.
+pub fn Distinctive.gloss(d: Distinctive) -> str {
+    match d {
+        .Sonus => "A note struck, and whatever in you answers it.",
+        .Somnus => "Sleep, and all that goes on underneath it.",
+        .Gravitas => "Heaviness, and the dignity of what bears it.",
+        .Silentium => "Not an absence. A thing that is kept, like a promise.",
+        .Vigilia => "The night watch: staying awake so that another need not.",
+    }
+}
+
+pub fn Distinctive.against(d: Distinctive, struck: Distinctive) -> Force { MATRIX[d.place()][struck.place()] }
+
+/// Which row of `REASONS` stands between two, whichever is striking. None between like and like.
+pub fn reason(a: Distinctive, b: Distinctive) -> Option<u64> {
+    for i in 0..REASONS.len() {
+        let (hard, soft) = (REASONS[i].hard, REASONS[i].soft)
+        if hard == a && soft == b || hard == b && soft == a { return .Some(i) }
+    }
+    .None
+}
+
+/// Damage is counted in quarters, so that it stays in whole numbers.
+pub fn Force.quarters(f: Force) -> i32 {
+    match f {
+        .Hard => 6,
+        .Even => 4,
+        .Soft => 3,
+    }
+}
+
+/// Rounded down.
+pub fn Force.of(f: Force, damage: i32) -> i32 { damage * f.quarters() / 4 }
+
+pub fn Force.key(f: Force) -> str {
+    match f {
+        .Hard => "hard",
+        .Even => "even",
+        .Soft => "soft",
+    }
+}

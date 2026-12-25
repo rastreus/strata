@@ -1,0 +1,88 @@
+// What the core promises on its own. gate.sh holds the rest of it to Rust.
+namespace strata.tests
+
+fn new_run(seed: u64) -> Box<strata.state.GameState> {
+    let kept = strata.state.GameState.blank()
+    let s = kept.view_of_mut()
+    begin(mut s[0], seed)
+    kept
+}
+
+fn begin(mut s: strata.state.GameState, seed: u64) {
+    s.begin(seed)
+    strata.seed.plant(mut s.run, seed)
+}
+
+fn written(s: strata.state.GameState) -> str {
+    let text = std.bytes.Bytes.new()
+    strata.save.write(s, mut text)
+    std.text.from_utf8_slice(text) catch { std.Malformed { .. } => "not UTF-8" }
+}
+
+fn why_not(raw: str) -> str {
+    let kept = strata.state.GameState.blank()
+    let s = kept.view_of_mut()
+    strata.save.open(raw, mut s[0]) catch { strata.save.Refused { why } => return why }
+    ""
+}
+
+test "a range of one and a pick of none draw nothing" {
+    let rng = strata.rng.Rng.new(42)
+    let before = rng
+    assert rng.range(7, 7) == 7
+    assert !rng.chance(0)
+    assert rng.chance(100)
+    assert rng.pick(0).is_none()
+    assert rng == before
+    assert rng.pick(1) == .Some(0)
+    assert rng != before
+}
+
+test "a set and a map stay in order" {
+    let set: Vec<u8> = []
+    for x in b"dacbad" { let _ = strata.sorted.add(mut set, x) }
+    assert set == b"abcd"
+    let map: strata.sorted.Table<u8, u8> = strata.sorted.Table.new()
+    for x in b"cab" { map.set(x, x - 32) }
+    assert map.values == b"ABC"
+    assert map.or_put('b', 'Z') == 1
+    assert map.values[1] == 'B'
+    map.remove(0)
+    assert map.keys == b"bc"
+    assert map.values == b"BC"
+}
+
+test "a new run is written, opened and written again the same" {
+    let run = new_run(42)
+    let text = written(run.view_of()[0])
+    let kept = strata.state.GameState.blank()
+    let again = kept.view_of_mut()
+    strata.save.open(text, mut again[0]) catch { strata.save.Refused { .. } => assert false }
+    assert written(again[0]) == text
+}
+
+test "a save that cannot be resumed is refused in the game's words" {
+    let run = new_run(7)
+    let s = run.view_of_mut()
+    s[0].player.map_id = "nowhere"
+    assert why_not(written(s[0])) == "unknown map"
+    s[0].save_version = 2
+    assert why_not(written(s[0])) == "unsupported save version 2"
+}
+
+test "brackets however deep cost no stack, and are refused" {
+    let deep = std.bytes.Bytes.new()
+    deep.push_str("{\"no such field\":")
+    let depth: u64 = 100000
+    for _ in 0..depth { deep.push_byte('[') }
+    let raw = std.text.from_utf8_slice(deep) catch { std.Malformed { .. } => "not UTF-8" }
+    assert raw.len() > depth
+    assert why_not(raw).starts_with("invalid save json: ")
+}
+
+test "every find by slug comes back to its row" {
+    for i in 0..strata.species.ALL_SPECIES.len() {
+        assert strata.species.ALL_SPECIES[i].id.to_u64() == i
+        assert strata.species.by_slug(strata.species.ALL_SPECIES[i].slug) == .Some(i)
+    }
+}

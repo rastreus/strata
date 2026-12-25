@@ -1,0 +1,202 @@
+// Opening a save: read it, refuse what cannot be resumed, then put right what an older game
+// left out. The order is `Game::from_save_json`'s, and so are the words of each refusal.
+namespace strata.save
+
+priv fn no(why: str) -> Refused { Refused { why: why.clone() } }
+
+priv fn unknown(species: u8) -> bool { species >= strata.species.ALL_SPECIES.len() }
+
+priv fn any_wrong(list: [strata.state.Companion]) -> bool {
+    for c in list {
+        if unknown(c.species_id) || c.level == 0 || c.lessons_taken() > strata.state.LESSONS { return true }
+    }
+    false
+}
+
+priv fn any_unknown(strays: strata.sorted.Table<str, Vec<u8>>) -> bool {
+    for i in 0..strays.values.len() {
+        for id in strays.values[i] {
+            if unknown(id) { return true }
+        }
+    }
+    false
+}
+
+/// The number an answer names, as Rust's `parse` reads one: a plus sign will do.
+priv fn answer_index(s: str) -> Option<u32> {
+    let digits: [u8] = s
+    let from: u64 = if digits.len() > 1 && digits[0] == '+' { 1 } else { 0 }
+    if digits.len() == from { return .None }
+    let n: u64 = 0
+    for i in from..digits.len() {
+        if digits[i] < '0' || digits[i] > '9' { return .None }
+        n = n * 10 + (digits[i] - '0').to_u64()
+        if n > 0xFFFF_FFFF { return .None }
+    }
+    .Some(n.to_u32())
+}
+
+/// How many answers the open decision has, if one is open that the graph knows.
+priv fn open_answers(run: strata.state.RunState) -> Option<u32> {
+    if run.active is .Some(a) { strata.country.answers(a.hub, a.node) } else { .None }
+}
+
+priv fn check_place(s: strata.state.GameState) fails { Refused } {
+    let .Some(land) = strata.country.land(s.player.map_id) else { fail no("unknown map") }
+    let (x, y) = (s.player.x, s.player.y)
+    if !strata.country.inside(land, x, y)
+        || !strata.country.walkable(strata.country.tile_today(s.run.planks, land, x, y), s.player) {
+        fail no("invalid position")
+    }
+}
+
+priv fn check_battle(b: strata.state.BattleState) fails { Refused } {
+    if unknown(b.enemy_id) || b.trust < 0 || b.trust > 100 || b.enemy_max_hp <= 0 || b.enemy_hp < 0
+        || b.enemy_hp > b.enemy_max_hp {
+        fail no("invalid battle")
+    }
+}
+
+priv fn check_dialogue(d: strata.state.DialogueState, answers: Option<u32>) fails { Refused } {
+    if d.line_idx >= d.lines.len() || d.choice_idx >= std.num.max(d.choices.len().to_u32(), 1) { fail no("invalid dialogue cursor") }
+    for i in 0..d.choices.len() {
+        if !d.choices[i].next_id.starts_with("graph:") { continue }
+        let .Some(known) = answers else { fail no("missing decision") }
+        if d.choices[i].next_id == "graph:keep" { continue }
+        let .Some(n) = answer_index(d.choices[i].next_id[6..]) else { fail no("invalid answer") }
+        if n >= known { fail no("unknown answer") }
+    }
+}
+
+/// Holds a save to what the game can resume.
+priv fn validate(s: strata.state.GameState) fails { Refused } {
+    if s.save_version != 1 { fail Refused { why: "unsupported save version ${s.save_version}" } }
+    check_place(s)?
+    if s.player.level == 0 || s.player.max_hp <= 0 || s.player.hp < 0 || s.player.hp > s.player.max_hp
+        || s.player.sp < 0 || s.player.sp > s.player.max_sp {
+        fail no("invalid player stats")
+    }
+    if any_wrong(s.party) || any_wrong(s.sanctuary) || any_unknown(s.run.strays) { fail no("invalid creature") }
+    // Speak temporarily layers dialogue over an ongoing battle.
+    let (talking, fighting) = (!s.dialogue.is_empty(), !s.battle.is_empty())
+    if (s.mode == .Dialogue) != talking || s.mode == .Battle && !fighting
+        || fighting && s.mode != .Battle && s.mode != .Dialogue {
+        fail no("missing or unexpected scene")
+    }
+    if fighting { check_battle(s.battle[0])? }
+    let answers = open_answers(s.run)
+    if s.run.active.is_some() && (!talking || answers.is_none()) { fail no("unknown active decision") }
+    if talking { check_dialogue(s.dialogue[0], answers)? }
+}
+
+/// Saves keep the whole conversation, including lines still to come. These three were rewritten
+/// once they had been published.
+priv fn refresh_shore_lines(mut d: strata.state.DialogueState) {
+    let (old, new) = match d.id {
+        "strix_quest" => (
+            "Owl Feather",
+            "\"I used to hear those pines from here. Last night I heard my own wings instead.\"",
+        ),
+        "roundel_call" => (
+            "Mola Strata",
+            "\"The four chimes—Growth, Stone, Deep, and Sky—have gone flat,\" it says. \"Will you sound them for me?\"",
+        ),
+        "mentor_first" => (
+            "Mola Strata",
+            "\"Four notes gone flat in one morning. I looked back through the ledger. There isn't even a column for that.\"",
+        ),
+        _ => return,
+    }
+    for i in 0..d.lines.len() {
+        if d.lines[i].contains(old) { d.lines[i] = new.clone() }
+    }
+}
+
+priv fn raise(mut list: Vec<strata.state.Companion>) {
+    for c in mut list {
+        if c.lessons_taken() > 0 {
+            c.roads.add(strata.species.ALL_SPECIES[strata.species.by_id(c.species_id)].distinctive.place())
+        }
+        c.refit()
+    }
+}
+
+/// Notes `kind:id` wherever the mark of this decision's hub lies.
+priv fn remember_at_mark(mut run: strata.state.RunState, decision: u64, kind: str, id: str) {
+    for m in 0..run.marks.len() {
+        if run.marks[m].hub == run.decisions[decision].hub {
+            let map = run.marks[m].map.clone()
+            run.remember(map, kind, id)
+            return
+        }
+    }
+}
+
+/// An old save kept its answers but not where it met people. The marks say where.
+priv fn remember(mut run: strata.state.RunState, seed: u64) {
+    for d in 0..run.decisions.len() {
+        let hub = run.decisions[d].hub.clone()
+        remember_at_mark(mut run, d, "read", hub)
+    }
+    for t in 0..strata.country.THREADS.len() {
+        if strata.country.tied_by(seed, run.decisions, t) is .Some(d) {
+            remember_at_mark(mut run, d, "tied", strata.country.THREADS[t].id)
+        }
+    }
+}
+
+/// Saves from before the walking was written down show it by where the player stands and by
+/// what could only have been won there.
+priv fn recall(mut s: strata.state.GameState) {
+    let countries: [str; 5] = ["grown", "stone", "deep", "sky", "quiet_rim"]
+    let won: [str; 5] = ["chime_growth", "chime_stone", "chime_deep", "chime_sky", "ordeal_won"]
+    let inside = match s.player.map_id {
+        "conservatory" => "grown",
+        "loom_vault" => "stone",
+        _ => s.player.map_id.clone(),
+    }
+    for i in 0..countries.len() {
+        // There is no other way to the Rim than through the Sky.
+        let past = countries[i] == "sky" && s.has_flag("excubitor_open")
+        if inside == countries[i] || s.has_flag(won[i]) || past {
+            let _ = strata.sorted.add(mut s.run.walked, countries[i].clone())
+        }
+    }
+}
+
+/// Old outdoor coordinates can now be open water or occupied.
+priv fn bring_ashore(mut s: strata.state.GameState) {
+    if s.run.map_revision >= strata.seed.MAP_REVISION { return }
+    let .Some(land) = strata.country.land(s.player.map_id) else { return }
+    if strata.country.LANDS[land].interior || !strata.country.inside(land, s.player.x, s.player.y) { return }
+    s.player.x = strata.country.LANDS[land].spawn_x
+    s.player.y = strata.country.LANDS[land].spawn_y
+}
+
+/// Opens `raw` into a blank, ready to be played on. The blank is spoiled if this fails, so a
+/// shell keeps its old game until it returns.
+pub fn open(raw: str, mut s: strata.state.GameState) fails { Refused } {
+    read(raw, mut s) catch {
+        strata.json.Bad { at, want } => fail Refused { why: "invalid save json: expected $want at byte $at" }
+    }
+    bring_ashore(mut s)
+    validate(s)?
+    for d in mut s.dialogue { refresh_shore_lines(mut d) }
+    // Saves from before the graph existed get this run's marks on load.
+    let seed = s.seed
+    strata.seed.plant(mut s.run, seed)
+    raise(mut s.party)
+    raise(mut s.sanctuary)
+    remember(mut s.run, seed)
+    // Honour completed lessons in old saves, never an unanswered gate offer.
+    if s.dialogue.len() > 0 && s.dialogue[0].id == "field_lesson" { close_dialogue(mut s) }
+    recall(mut s)
+    // An older journey is not told now of an act it has long been in.
+    if s.run.act_told == 0 { s.run.act_told = s.current_beat.act_number() }
+}
+
+priv fn close_dialogue(mut s: strata.state.GameState) {
+    s.dialogue.clear()
+    s.run.active = .None
+    s.mode = if s.battle.is_empty() { .Overworld } else { .Battle }
+}
