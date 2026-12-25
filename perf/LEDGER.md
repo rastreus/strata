@@ -482,3 +482,46 @@ moving-frame tradeoff is adopted (Decision 18 remains Russell's).
 | Picture gate, warm | 17 s | 42 s |
 
 The findings are in ../PLAN.md, under phase 22.
+
+### Phase 23 · Playdate Blood shell II (25 December 2026)
+
+Kinds of evidence are kept apart. **Nothing here is a time on the console: the rehearsal has
+not run there yet.**
+
+**1. Static device build (`sh blood/play/build.sh cartridge device`)**
+
+| Target | `pdex.bin` | `MOVW`/`MOVT`, doubles | Functions reached | Largest frame | Deepest chain |
+|---|---:|---:|---:|---:|---:|
+| `StrataPlay.pdx` | 633,116 B | 0, 0 | 2,201 | 1,808 B (`std.validate_utf8_nonascii`) | 6,384 B |
+| `StrataRehearsal.pdx` | 653,464 B | 0, 0 | | 1,808 B | 6,544 B |
+
+Opening a save, by the core gate: 5,992 B before, 4,356 after. The portraits are 409,928 B, and the
+maps are phase 22's.
+
+**2. The whole journey, 4,315 commands by the buttons**
+
+| | Mac, no window | Emulator (Cortex-M7), the console's code | Simulator | Console |
+|---|---:|---:|---:|---|
+| Saves read back and played on, as the Rust's | 142 | 142 | 142 | not run |
+| Other sums, as the Rust's | 43 | 43 | 43 | not run |
+| Presses / updates | 8,147 / 8,909 | 8,147 / 8,909 | 8,134 / 8,896 | |
+| Maps / rounds of the sweep | 12 / 15 | 12 / 15 | 12 / 15 | |
+| Left on the heap after the rounds | 0 | 0 B | 0 blocks | |
+| Sum of every screen | 2520319517 | 2520319517 | not comparable | |
+| Deepest stack seen | | 5,744 B | | |
+| Most held on the heap | | 235,552 B | | |
+| Allocations / instructions | | 44,361 / 24,020,370,427 | | |
+| `Game` | | 6,753,128 B | | |
+
+The Mac and the emulator do not draw words, so their sum of the screens is another one than the
+Simulator's. The Simulator's run was not alone: others of the same phase were open and share its data
+folder. It is to be made once more. Its slowest read of a map was 32.4 ms, which is the Mac's
+time and says nothing of the console's.
+
+**3. Saves, screens and mistakes, on the Mac**
+
+| Checked | Result |
+|---|---|
+| Power cut at each step of a save, on two kinds of disk | 12 cuts, 0 lost |
+| Presses at random, from 6 browser saves | 144,000, each action met, 24 of 24 opened as put away |
+| Mistakes seeded | 22, of which 3 got past the first form of the gate and 0 the last |

@@ -1586,6 +1586,74 @@ menu (`Save`, `Sound`, `Still`); Phase 16 launcher card; and the 11 sound cues
 round-trip byte-identical to the Rust oracle, 0 heap leaks across sweeps,
 Russell hands-on sign-off on crank feel and LCD dither crawl.
 
+**Built, 25 December 2026. Not yet played on the console.**
+The whole game is in Blood on the Playdate, as `StrataPlay.pdx`. Every gate that a Mac
+can hold is open, and in the emulator the console's own code plays the whole journey and
+writes the Rust's saves. **The hardware half of the gate is still open:** both bundles are on
+the console, byte for byte, and the rehearsal has not run there. `crates/`,
+`playdate/`, `web/` and `tests/` are unchanged from `82da118`, and no moving-frame tradeoff is adopted.
+
+*What moved.*
+- **`blood/play/`** is the shell, a library that reaches the game through `strata.seam`
+  alone. `blood/cartridge/` has the console's entries and the menu (Save, Sound, Still), and
+  never names the game. `blood/rehearsal/` is the same shell played by itself.
+- **One frame.** The country stays up under talk. The box is seated at row 152 with four lines
+  to a page, and the picture stands 46 rows higher while it is there, so that who is
+  speaking is not behind it. A battle has its stage, three lines of log that turn, and one strip,
+  in which Act, Item and Swap open. An ending is seated like talk. The book has the
+  screen to itself: Journal, Company, Bag and Bestiary, turned by the crank.
+- **Three of the four glyphs were missing, not four.** The SDK's Roobert 10 Bold has the em
+  dash. `×`, `·` and `→` are drawn into the font at the build, with `▲` and `▼`.
+- **Saves** are the browser's own bytes, with both halves of phase 15's swap: `old.tmp` stands
+  in where a rename will not write over, and is looked for when a save is opened.
+- **Sound.** The eleven cues, then the score after `web/strata-score.js`, held to it phrase by
+  phrase. The web's bed of tide noise is left out.
+- **The card** is phase 16's, without the wordmark, as phase 640 left it.
+- **The core opens a save on less stack:** 4,356 B by the core gate and not 5,992. Nothing it
+  answers has changed.
+
+*Checked, by kind of evidence.* Numbers are in [perf/LEDGER.md](perf/LEDGER.md).
+- **On the Mac, with no window.** All 4,315 commands of `tests/journey.json` by 8,147 presses of the
+  buttons, over 12 maps to victory. All 142 saves are read back from the disk, played on from, and are
+  the Rust's bytes, as are 43 more sums. Nothing is left on the heap after each of 15 sweeps.
+  Twelve power cuts on two kinds of disk lose nothing. 144,000 presses at random from six
+  browser saves meet every action, and each of 24 saves opens as it was put away.
+- **In the emulator,** the console's own code: the same saves, the same pictures, 0 bytes left
+  over, and 5,744 B of stack at the deepest of about 10,000. It gives no time.
+- **In the Simulator,** one whole run has the same 142 saves and 43 sums and leaks nothing. Other
+  Simulators of this phase were open at the time and share its data folder, so it wants
+  one more run alone. It came before a last fix to how a long notice is set.
+- **On the console,** only that every file copied reads back the same, and that phase 15's
+  `Strata.pdx` and its save are as they were.
+
+*Does it catch?* **22 mistakes were seeded in scratch copies.** The gate as first written let 3
+past: the head not settling between two ways, A reaching the way of the last step and not the
+way she looks, and the pages of talk not turning back. It was made to see each, and catches
+all 22.
+
+*Found by playing it.* The last page of a log had one line and no company. Creatures stood
+behind the box. A notice 722 pixels wide ran off the screen, which random presses found. All are
+fixed, and the gate holds the words of every screen to the screen.
+
+*What did not fit Blood's shape,* after phase 22's thirty:
+
+31. **Exports live only in an entry's own package.** So the shell is a library, with two
+    small entries over it, and the law check cannot follow the cartridge's: it never names the
+    seam. `build.sh` holds that it never names `strata.` at all.
+32. **The frame limit counts a literal by the order of its fields.** `main`'s `Game` passes with
+    the big `stage` last and is refused with it anywhere else.
+33. **Small readers are inlined into one large frame.** `read_run` came to 2,152 B. The
+    save's readers are held apart with `@inline(never)`.
+34. **`Vec.take` and `Vec.remove` raise.** An index already known to be good still wants a `catch`.
+
+*Still owed.*
+- **The rehearsal on the console:** eject PLAYDATE in Finder, unlock the console, and run
+  `python3 blood/play/console.py play`, and then `fetch`, which puts the disk away as it was.
+- One run of the rehearsal in the Simulator alone.
+- **Russell's hands on it:** the feel of the crank, and the crawl of the dither.
+- Decision 18. A step still draws one picture, and nothing glides.
+- The web's "→ name" by a gate, which the bar here does not have.
+
 ### 24. Blood to WASM behind the web shell
 
 Compile the Blood core to `wasm32-unknown-unknown` exporting the exact
