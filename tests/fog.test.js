@@ -200,6 +200,7 @@ test('through a whole journey the words and L name no place unvisited, and no to
     const own = (text, v) => v.toast ? text.replace(v.toast, '') : text;
     const names = text => Object.keys(places).filter(id => !been.has(id) && new RegExp('\\b' + places[id] + '\\b', 'i').test(text));
     const total = text => /\bof (?:12|twelve)\b|\/ ?12\b|\btwelve\b/i.test(text);
+    const fits = /how it all|what it all|why it all|it all (?:makes|fits|comes)|the whole (?:point|reason|answer)|the answer to everything|everything happens for|all of it was meant|was all leading|everything was leading|now i (?:see|know)|now we know|at last i understand|finally understand|the truth is|the reason is|it was never about/i;
     const drawn = [], write = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (text, ...at) { drawn.push(text); return write.call(this, text, ...at); };
 
@@ -208,6 +209,9 @@ test('through a whole journey the words and L name no place unvisited, and no to
       for (const id of names(said)) cry(where + ' names ' + id, said);
       for (const e of v.map.entities) if (e.kind === 'mark' && said.includes(e.name)) cry(where + ' reads a mark', said);
       if (!v.act.startsWith('III') && total(said)) cry(where + ' gives the total', said);
+      // The last audit listens for one more thing: any voice that claims to
+      // know how it all fits. It is heard in every act.
+      if (fits.test(said)) cry(where + ' claims to know it all', said);
     };
     const journal = v => {
       count.journals++;
@@ -220,6 +224,7 @@ test('through a whole journey the words and L name no place unvisited, and no to
       if (pips !== (last ? 12 : known)) cry('the rail', pips + ' pips');
       if (total(label) !== last) cry('the rail', label);
       if (!last && total(panel.textContent)) cry('the Journal', panel.textContent);
+      if (fits.test(panel.textContent)) cry('the Journal claims to know it all', panel.textContent);
       if (/Paths/.test(panel.textContent) !== v.decisions.length > 0) cry('Paths', String(v.decisions.length));
       acts[v.act] = label;
       StrataGame.load(save);

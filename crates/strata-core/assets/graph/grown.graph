@@ -274,7 +274,7 @@ when seeds_owed & chimes>=2
 * Eat it -> end {heal, xp+30}
 * Press it in your notebook -> end {hush+1, item:prism_biscuit+1}
 :favour
-> "Good," says the beetle. "When you see her, ask her to leave the flowers up." It means Mola Strata. It has always meant her.
+> "Good," says the beetle. "When you see her, ask her to leave the flowers up. She will know which ones. She has never needed telling twice."
 * Promise to carry the plain words -> favour_check
 * Check which bloom looks newest -> favour_check
 :favour_check

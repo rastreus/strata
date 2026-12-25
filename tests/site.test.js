@@ -46,7 +46,7 @@ test('the country page keeps the game’s secrets', () => {
   const page = read('country/index.html');
   const seen = page.replace(/<!--[\s\S]*?-->|<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const endings = [...read('crates/strata-core/assets/graph/endings.graph').matchAll(/^title (.+)$/gm)].map(m => m[1]);
-  for (const word of ['Stair', 'ending', 'chime', 'Roundel', 'Rim', 'Vault', 'Mola', 'seed', 'spoiler', 'threads', 'fog of war', 'quiet hour', ...endings]) {
+  for (const word of ['Stair', 'ending', 'chime', 'Roundel', 'Rim', 'Vault', 'Mola', 'seed', 'spoiler', 'threads', 'fog of war', 'quiet hour', 'gather', 'ochre', 'small print', 'callback', ...endings]) {
     assert.ok(!seen.toLowerCase().includes(word.toLowerCase()), word);
   }
   const boat = read('crates/strata-core/src/doorstep.rs');
@@ -67,7 +67,7 @@ test('the README and both files for agents keep the game’s secrets', () => {
     const flat = s => s.replace(/[\s*_`]+/g, ' ');
     assert.deepEqual(holds(flat(text), ['the Stair', ...endings]), [], file);
     const own = flat(text.replace(/<!-- (\w+): written by pieces\.mjs -->[\s\S]*?<!-- \/\1 -->/g, ''));
-    assert.deepEqual(holds(own, ['stairs?', 'endings?', 'chimes?', 'sleeper', 'sleeping', 'Roundel', 'Rim', 'Vault', 'Excubitor', 'Hematite Key', 'threads?', 'fog of war', 'quiet hours?']), [], file);
+    assert.deepEqual(holds(own, ['stairs?', 'endings?', 'chimes?', 'sleeper', 'sleeping', 'Roundel', 'Rim', 'Vault', 'Excubitor', 'Hematite Key', 'threads?', 'fog of war', 'quiet hours?', 'gathers?', 'small print', 'callback']), [], file);
     // Nor how long the journey is, which the game itself keeps until its last act
     assert.doesNotMatch(own, /\b(?:12|twelve)\b[^.]{0,24}\bbeats?\b|\bbeats?\b[^.]{0,12}\b(?:12|twelve)\b/i, file);
   }
