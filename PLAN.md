@@ -1925,3 +1925,82 @@ Arm poses matched. 248 Node and Chrome tests, 153 Cargo tests, 51 Blood
 tests. Core, picture, play, interchange, both matrices, the seed-42 walk,
 544 tiles and 258,404 paths passed. Thirteen deliberate mistakes in
 scratch copies, thirteen caught. [The run](result.txt).
+
+#### Review of phase 27 (25 December 2026)
+
+Claude built phases 26 and 27 again from their own commits and measured both where
+phase 26 had. Every counted number came out as written, and no pixel, look or save
+differed. What failed was the reach of the checks: one journey stood for every game, and
+213 poses for every place to stand. One defect had come in through that. No budget and
+no reference changed. [The measures](perf/LEDGER.md#review-of-phase-27) and
+[the shared table](perf/p27-review-budgets.json).
+
+| | Budget | Phase 26 | Phase 27 | Now |
+|---|---:|---:|---:|---:|
+| Playdate frame, emulator, median / worst ms | 20 | 44.80 / 99.25 | 39.65 / 78.73 | **34.76 / 75.09** |
+| Wasm journey, as recorded, B | 65,536 | 248,952 | 166,224 | **168,304** |
+| Wasm journey, most of 36 games, B | 65,536 | 249,024 | 223,640 | **169,744** |
+| Wasm road step, most of 36 games, B | 16,384 | 13,720 | 51,744 | **13,720** |
+| Wasm pictures, `grown`, B | 8,388,608 | 30,767,729 | 6,144,593 | **6,144,593** |
+| Wasm pictures, across all twelve maps, B | 8,388,608 | not taken | not taken | **7,996,532** |
+
+*Wrong, and put right in source.*
+1. **The Wasm writer broke the road budget it was said to keep.** It had room for the one
+   recorded journey. In four of the matrices' 36 games the reply outgrew 56 KiB and
+   doubled, for 223,640 B live and a peak over phase 26's. 45 road steps asked for more
+   than 16 KB, which phase 26 never did. Lists go down in small pieces now and no section
+   can swell a buffer. It costs the recorded journey 2,080 B.
+2. The gate could not see that. It plays all 36 games now.
+3. A known miss could get worse and pass. Each is held to its record.
+4. Nothing failed if the page let go of no cut. The gate crosses all twelve maps, and a
+   test puts every solid through the cache twice.
+5. Two mistakes in the console's picture passed all 213 poses: no guard for rays that
+   leave the map, and two lines of a figure sharing what hides them. The scenes are drawn
+   from 426 harder places as well, beside the Rust renderer. Phase 27's picture passes.
+6. The test of a packed drawing weighed it with the code it was testing. It counts cells.
+7. `profile.py` waited for ever on a locked Mac. It says so, and stops.
+8. The table said Node 24 whichever Node ran. It says which. These runs are on 26.15.1.
+
+*Made simpler.* One rule for what the page lets go of, where there were two. One way to
+draw a figure, where there were two. The water and the columns of a cut written once. Each
+kind of list in the reply says only how one row is written.
+
+*Made quicker.* The outline reads each cell once, and the ground asks once a line whether
+it is on the map. That is all of the change in the frame.
+
+*Mistakes.* 32 of my own, in scratch copies with a clean control beside each kind. 31 are
+caught, at least seven of them only by checks made here, and one of those got past until
+its test was made stricter. One is not caught: without the guard at the left
+edge alone, the ground there is read from the row above, and on these twelve maps it looks
+the same. Phase 27's thirteen were not kept, and are not in this count.
+
+*Said by phase 27, and only true of less.* "Road steps still ask at most 17 times for
+13,720 B" and "a whole late-game view fits in 56 KiB" are true of the recorded journey. Its
+worst `ground` went up a little, from 1,485,570 instructions to 1,508,248, and its deepest
+static chain by 64 B, to 6,048 of 6,144. Neither was mentioned.
+
+*The gate.* Node and Chrome 249 passed, none failed or skipped. Cargo 153. The core,
+picture and play gates open, with 544 tiles and 258,404 paths. The picture is exact on 213
+poses from scenes, 213 from streamed maps, 311 live frames and the 426 harder places. The
+browser's canvas matches phase 26 on 12,330 samples in five cases. All 67 rest views match
+their hashes, which take in every pixel under the bar. Saves pass both ways. Seed 42 is
+1,126 turns, 12 beats and victory, and both matrices reach all five endings. The shared
+table is 20 of 22. The first full run of the core gate stopped because `blood check` was
+using the same cache. Run again alone, it opened.
+
+*Unmet, and why.*
+- **The frame, 20 ms.** Stands, figures and ground each pass 20 ms' worth of instructions
+  or come near it at their worst, so no one pass brings it in. It wants fewer cells or
+  fewer frames, and that is Decision 18.
+- **The Wasm journey, 64 KB.** Blood's table of handles is 65,608 B on its own. The rest
+  is a reply that JavaScript has to have whole. The cartridge has that table too. The
+  console's 55,320 B is of a headless shell without one, so the two rows are not alike.
+- **The console's time.** Not taken, so no frame above is settled. PDU1-Y011515 is on USB
+  and in disk mode, but the Mac was locked. macOS opened no file on the console's disk,
+  and `loginwindow` would not let the disk go. It was not forced, since saves are on it.
+
+*Owed on the console,* with the Mac and the console both unlocked. Run
+`sh blood/playdate/gate.sh` in a checkout of each of `eb31104`, `27b0928` and `main`, then
+from `main` once for each, on one day:
+`python3 blood/playdate/profile.py run --pdx PDX --out TSV`. Two builds of the same picture
+have differed there by a tenth, so 4.89 ms at the median may not show.

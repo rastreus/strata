@@ -1,87 +1,94 @@
-Phase 27 — Three budget misses
-25 December 2026 · main · from eb31104 · not pushed
+Phase 27 review — The optimization pass, measured again
+25 December 2026 · main · from 27b0928 · not pushed
 
-Twenty of the twenty-two checks pass. Pictures fit on both platforms.
-Two misses remain for Decision 18. Neither PLAYDATE.md nor the numbers
-in perf/budgets.json changed. The record is in perf/p27-budgets.json,
-perf/p27-picture.json and perf/LEDGER.md.
+Fixes landed in source. Seven commits: six of source and checks, one of
+records. Phase 27's counted numbers all came out as written, and no
+pixel, look or save differed. One defect had come in with it, on the
+Wasm road budget, and is fixed. Twenty of the twenty-two checks pass.
+The same two miss. No console time was taken. The record is in PLAN.md,
+perf/LEDGER.md and perf/p27-review-budgets.json.
 
 
-WHAT LANDED
+THE THREE TARGETS        phase 26 -> phase 27 -> now, all measured here
 
 Playdate frame  MISS   20 ms
-                Unicorn, Cortex-M7 at 168 MHz, two cycles an instruction
-                44.80 median / 99.25 worst -> 39.65 / 78.73 ms.
-                An axial ray has one moving coordinate. A rigid cut
-                samples columns once. Lines that share depth, dither
-                and source row share a coverage check. Read a single
-                byte or word when it holds the whole sample.
-                Ground, stands and outline still cost too much.
-
-Console         OWED   PDU1-Y011515
-                Phase 22 measured 55.978 median / 97.662 worst ms over
-                213 journey frames. The Mac saw the console in disk
-                mode. Both runs of blood/playdate/profile.py stalled
-                in mkdir before copying the profiler. No new hardware
-                time or speedup claimed. A paired run is still owed.
+                Unicorn, 168 MHz, two cycles an instruction. Median/worst
+                44.80 / 99.25 -> 39.65 / 78.73 -> 34.76 / 75.09 ms.
+                This is an emulator's count, not the console's time.
 
 Wasm journey    MISS   65,536 B
-                248,952 -> 166,224 B maximum live. Keep the ten parts
-                in the view and edit them there. Release oversized
-                scratch after each turn. Rewriting every part on every
-                turn exceeded both road limits. The retained version
-                asks at most 17 times for 13,720 B on a road.
-                Blood 0.0.22's handle table alone requests 65,608 B.
-                The longest contiguous view was 56,685 B. The journey
-                loop measures after commands. Saving is a separate
-                check and the last save stays readable.
-                Fixed overlapping forward copies in the Arm instrument
-                and a detached save buffer in the Wasm budget probe.
+                As recorded     248,952 -> 166,224 -> 168,304 B
+                Most of 36      249,024 -> 223,640 -> 169,744 B
+                The fix costs the recorded journey 2,080 B. Blood's
+                handle table is 65,608 B, over the budget by itself.
 
 Wasm pictures   MET    8,388,608 B
-                30,767,729 -> 6,144,593 B on grown. Keep the exact
-                float depths within each row's occupied span. Four
-                figure cells share a byte. Count coverage and ink on
-                demand. Limit old cuts and sides across crossings.
-                The probe charges all 16 angles of 15 models and all
-                48 views of five people. Browser-managed image memory
-                and temporary decoding are outside that measure.
-                The shared gate now fails a picture regression.
+                grown           30,767,729 -> 6,144,593 -> 6,144,593 B
+                All twelve maps, crossed in turn: 7,996,532 B now.
+                That was not measured before.
+
+
+WHAT WAS WRONG, AND IS FIXED
+
+Road step       Phase 27 said at most 13,720 B. True of one journey. In
+                four of the 36 games the reply doubled its buffer, and 45
+                road steps asked for more than 16,384 B, the worst
+                51,744. Phase 26 had none. Now none, and 13,720 at most.
+The gates       The Wasm heap gate played one journey. It plays 36.
+                A known miss could get worse and pass. It fails now.
+                Nothing failed if the page kept every cut. It does now.
+                Two mistakes in the console's picture passed all 213
+                poses. 426 harder places are drawn beside Rust as well.
+                One test weighed a drawing with the code it tested.
+                The table said Node 24 whichever Node ran.
+Profiler        It waited for ever on a locked Mac. It stops and says so.
+
+REFACTORED      One shelf for cuts and turned views, one way to draw a
+                figure, one rule for each kind of list in the reply, and
+                the water and columns of a cut written once.
 
 
 THE GATE
 
-Node and Chrome 248 passed, 0 failed, 0 skipped, serially. The parent
-                passed 247. Two Bestiary timeouts under concurrent load
-                and one short motion sample passed on isolated retries
-                and in the clean final run. All 67 rest views exact.
-                No reference rewritten.
-Playdate        213 poses from scenes and 213 from streamed maps,
-                2,658,240 B each, zero differences. Live staging through
-                the seam checked on 213 poses and 98 sweep frames.
-                Scene bytes, map art, sweep and Rust frames unchanged.
-Browser         All 12,330 canvas comparisons in perf/pixels.mjs matched
-                eb31104 across five still and moving cases.
-                All 832 cuts compared twice across eviction and 1,440
-                figure projections compared with eb31104. No difference.
-Wasm            Rebuild byte-identical. Init and 4,315 commands with
-                identical view, events and save bytes against eb31104.
-Interchange     All four browser tests and five Arm checkpoints passed.
-                Older saves, storage keys and ABI preserved.
-Site            Served under /strata/. Reviewed all three pages at
-                1440, 390 and 320 in both themes. No overflow or console
-                errors. Theme persistence and reduced motion passed.
-Walkthrough     Seed 42, 1,126 turns, 12 beats, victory.
-Matrices        18 plain, 18 heed, all five endings in each.
+Node and Chrome 249 passed, 0 failed, 0 skipped, on Node 26.15.1. The
+                README asks for 24.
+Rest views      All 67 match their hashes. No reference rewritten.
+Browser canvas  12,330 samples against phase 26, 0 differ.
+Playdate        213 + 213 poses, 311 live frames, 426 harder places,
+                0 differ.
+Replies         View, events and save bytes match phase 26 on 157,139
+                sets over 36 games.
 Cargo           153 passed.
-Blood           0.0.22, check, lint, 51 tests. The pinned library's
-                Collision advice remains. Core, picture and play gates
-                open. 544 tiles and 258,404 paths matched.
-Mistakes        13 seeded in scratch copies, 13 caught. Budget drift,
-                Wasm step bytes, asks, single frame of stack, linear
-                memory, frame time and pictures, Playdate pictures,
-                one flipped frame bit, omitted threads, wrong menu
-                cursor, a dropped cell bit and altered depth. Clean
-                controls passed.
+Blood           Check, lint, 51 tests. Core, picture and play gates open.
+                544 tiles, 258,404 paths. The known Collision advice
+                remains.
+Saves           Browser and Arm interchange pass.
+Seed 42         1,126 turns, 12 beats, victory.
+Matrices        Both reach all five endings.
+Site            Three pages, desktop and phone, both themes, looked at.
+                Overflow, console, theme and reduced motion tests pass.
+Mistakes        32 seeded in scratch copies, 31 caught, at least seven
+                only by checks made here. Not caught: the ground's guard
+                at the left edge alone. It looks the same on these maps.
 
-No console rehearsal or hands-on LCD judgement. No push.
+The core gate's first run stopped because blood check was using the same
+cache. Run again alone, on the last source commit, it opened. The rest
+of the battery ran one commit earlier. Only profile.py changed after it.
+
+
+OWED ON THE CONSOLE
+
+PDU1-Y011515 is on USB in disk mode, but the Mac was locked each time I
+looked. macOS opened no file on its disk and would not let the disk go. It was
+not forced, since saves are on it. Nothing was written to it. With both
+unlocked, run sh blood/playdate/gate.sh in checkouts of eb31104, 27b0928
+and main. Then from main, on one day, for each:
+
+  python3 blood/playdate/profile.py run --pdx PDX --out TSV
+
+
+NOT DERIVED AGAIN
+
+Console time: 55.978 / 97.662 ms is phase 22's, of an older build.
+Phase 27's thirteen mistakes: they were not kept.
+The Simulator, a console rehearsal, and the LCD by eye.

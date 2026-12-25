@@ -593,8 +593,8 @@ indices. Two lines of a magnified figure can share a coverage test when
 they share depth, Bayer phase and source row. Most reduced samples fit
 one word across. The same 2,658,240 bytes in each comparison, now
 **39.65 / 78.73 ms**. Still over 20. Ground, stands and outline alone
-have medians of 746,665, 635,426 and 668,050 instructions against
-1,680,000 for the entire frame. No change to the canvas or map format.
+have medians of 746,665, 635,426 and 668,050 instructions, where 20 ms
+is 1,680,000 for the entire frame. No change to the canvas or map format.
 
 The phase 22 console record remains 55.978 / 97.662 ms. PDU1-Y011515
 enumerated over USB but macOS blocked the profile harness at directory
@@ -674,3 +674,64 @@ headers and temporary work while making a picture.
 
 [Shared result](p27-budgets.json). Pictures now fail the gate on regression.
 Only Playdate frame time and Wasm journey heap remain on the exceptions list.
+
+## Review of phase 27
+
+25 December 2026. [The shared table](p27-review-budgets.json). Phases 26 and 27 were
+built again from their own commits on one Mac, and measured with the scripts they left.
+Every number that is counted came out as recorded: 44.80 / 99.25 and 39.65 / 78.73 ms,
+248,952 and 166,224 B, 30,767,729 and 6,144,593 B.
+
+### The writer, over all 36 games
+
+Phase 27 weighed one journey. These are the 36 runs of the matrices, 118,679 road steps.
+
+| | Phase 26 | Phase 27 | Now |
+| --- | ---: | ---: | ---: |
+| Live after a command, recorded journey, B | 248,952 | 166,224 | 168,304 |
+| Live after a command, most of 36, B | 249,024 | **223,640** | 169,744 |
+| Peak, most of 36, B | 261,424 | **300,704** | 184,384 |
+| Road step, most asks | 18 | 20 | 18 |
+| Road step, most bytes | 13,720 | **51,744** | 13,720 |
+| Road steps over 16,384 B | 0 | **45** | 0 |
+| Any move, most bytes | 76,816 | 59,048 | 25,672 |
+| Live with a save held as well, most of 36, B | 281,496 | 256,112 | 202,416 |
+
+The longest reply is 57,833 B, by a befriender who heeds on seed 42. Phase 27 had room
+for 57,344, so it doubled. Sections run to 18,291 B (bestiary), 15,419 (decisions) and
+13,918 (sanctuary) where the scratch had 6,144. Lists go through 4 KiB now, a row at a
+time, and the reply has 60 KiB and grows by 4. That costs the recorded journey 2,080 B.
+Of the 169,744, the runtime's handle table is 65,608 and the reply 61,448. The game and
+the rest of its host have the other 42,688.
+
+The two rows of the shared table are not alike in this. The cartridge has the same handle
+table, and the console's 55,320 B is of a headless shell that has none. In the emulator the
+whole rehearsal holds 126,000 B beside its pictures, its own log and pages with it.
+
+### The frame
+
+Unicorn, 213 poses, instructions, median / most.
+
+| Pass | Phase 26 | Phase 27 | Now |
+| --- | ---: | ---: | ---: |
+| mix | 13,925 / 13,925 | 13,925 / 13,925 | 13,925 / 13,925 |
+| ground | 854,236 / 1,485,570 | 746,665 / 1,508,248 | 675,757 / 1,371,880 |
+| blocks | 445,712 / 1,088,006 | 445,712 / 1,088,006 | 445,712 / 1,088,006 |
+| stands | 669,940 / 2,958,505 | 635,426 / 2,967,690 | 635,426 / 2,967,690 |
+| outline | 668,050 / 2,299,063 | 668,050 / 2,299,063 | 447,196 / 982,629 |
+| develop | 216,920 / 216,924 | 216,920 / 216,924 | 216,920 / 216,924 |
+| figures | 238,015 / 5,110,241 | 177,546 / 3,704,699 | 177,546 / 3,704,699 |
+| **All, ms at two cycles** | 44.80 / 99.25 | 39.65 / 78.73 | **34.76 / 75.09** |
+
+Tried and left out: a figure's bits gathered into whole bytes of the frame (74.81 against
+75.02 ms at the worst, for a longer loop); the columns of a cut worked out by a function
+of their own (the stands cost a tenth more until it was held inline); `weight` without
+its two short ways (up to 79.20 ms). These are instructions and not the console's time.
+
+### The pictures in Wasm
+
+`grown` as before, 6,144,593 B. Then all twelve maps one after another, every solid from
+all sixteen sides and every person from all forty-eight: 7,996,532 B at the most, on the
+Shallows, 392,076 under the limit. With nothing let go it is 12,687,514. The page itself
+keeps less than that: fronts and turned views together stop at 983,040 B, and this charges
+2,162,688 for the Shallows alone.

@@ -1,0 +1,199 @@
+{
+  "source": "PLAYDATE.md",
+  "budgets": {
+    "frame_ms": 20,
+    "turn_ms": 5,
+    "stack": 6144,
+    "one_stack": 2000,
+    "journey": 65536,
+    "core": 2097152,
+    "pictures": 8388608,
+    "step_asks": 64,
+    "step_bytes": 16384,
+    "save_ms": 100,
+    "start_ms": 1000
+  },
+  "playdate": {
+    "platform": "blood-playdate",
+    "evidence": "Unicorn Cortex-M7 @ 168 MHz, 2 cy/instr; STM1 art manifest; clang .su call graph",
+    "rows": {
+      "frame_ms": {
+        "value": 75.09,
+        "unit": "ms",
+        "budget": 20,
+        "met": false,
+        "note": "34.76 med / 75.09 worst ms (2 cy/instr)"
+      },
+      "turn_ms": {
+        "value": 3.982,
+        "unit": "ms",
+        "budget": 5,
+        "met": true,
+        "note": "0.303 med / 3.982 worst ms"
+      },
+      "stack": {
+        "value": 6048,
+        "unit": "B",
+        "budget": 6144,
+        "met": true,
+        "note": "4,608 rt / 6,048 static B"
+      },
+      "one_stack": {
+        "value": 1808,
+        "unit": "B",
+        "budget": 2000,
+        "met": true,
+        "note": "1,808 B (std.validate_utf8_nonascii)"
+      },
+      "journey": {
+        "value": 55320,
+        "unit": "B",
+        "budget": 65536,
+        "met": true,
+        "note": "55,320 B"
+      },
+      "core": {
+        "value": 220240,
+        "unit": "B",
+        "budget": 2097152,
+        "met": true,
+        "note": "220,240 B peak"
+      },
+      "pictures": {
+        "value": 6486348,
+        "unit": "B",
+        "budget": 8388608,
+        "met": true,
+        "note": "6,486,348 B (grown.bin)"
+      },
+      "step_asks": {
+        "value": 12,
+        "unit": "",
+        "budget": 64,
+        "met": true,
+        "note": "12 asks"
+      },
+      "step_bytes": {
+        "value": 13400,
+        "unit": "B",
+        "budget": 16384,
+        "met": true,
+        "note": "13,400 B"
+      },
+      "save_ms": {
+        "value": 8.662,
+        "unit": "ms",
+        "budget": 100,
+        "met": true,
+        "note": "8.662 ms"
+      },
+      "start_ms": {
+        "value": 2.417,
+        "unit": "ms",
+        "budget": 1000,
+        "met": true,
+        "note": "2.417 ms"
+      }
+    },
+    "hardware_phase22": {
+      "frames": 213,
+      "min_ms": 32.188,
+      "median_ms": 55.978,
+      "most_ms": 97.662,
+      "source": "perf/console-phase22.tsv"
+    },
+    "met": 10,
+    "total": 11
+  },
+  "wasm": {
+    "platform": "blood-wasm",
+    "evidence": "Node v26.15.1 Wasm runtime + wrapped malloc probe + headless Chrome moving turn frames",
+    "rebuilt_matches": true,
+    "rows": {
+      "frame_ms": {
+        "value": 11.5,
+        "unit": "ms",
+        "budget": 20,
+        "met": true,
+        "note": "1.20 med / 11.50 worst ms (142 frames)"
+      },
+      "turn_ms": {
+        "value": 0.0908,
+        "unit": "ms",
+        "budget": 5,
+        "met": true,
+        "note": "0.0037 med / 0.0908 worst ms"
+      },
+      "stack": {
+        "value": 4152,
+        "unit": "B",
+        "budget": 6144,
+        "met": true,
+        "note": "4,152 B (load; step 3,952 B)"
+      },
+      "one_stack": {
+        "value": 1440,
+        "unit": "B",
+        "budget": 2000,
+        "met": true,
+        "note": "1,440 B (fn 176)"
+      },
+      "journey": {
+        "value": 169744,
+        "unit": "B",
+        "budget": 65536,
+        "met": false,
+        "note": "168,304 B max live, 169,744 in 36 runs"
+      },
+      "core": {
+        "value": 1310720,
+        "unit": "B",
+        "budget": 2097152,
+        "met": true,
+        "note": "1,310,720 B linear (184,384 B heap peak)"
+      },
+      "pictures": {
+        "value": 7996532,
+        "unit": "B",
+        "budget": 8388608,
+        "met": true,
+        "note": "6,144,593 B grown, 7,996,532 over 12 maps"
+      },
+      "step_asks": {
+        "value": 18,
+        "unit": "",
+        "budget": 64,
+        "met": true,
+        "note": "7 med / 17 worst, 18 in 36 runs"
+      },
+      "step_bytes": {
+        "value": 13720,
+        "unit": "B",
+        "budget": 16384,
+        "met": true,
+        "note": "1,136 med / 13,720 worst, 13,720 in 36 runs"
+      },
+      "save_ms": {
+        "value": 0.0359,
+        "unit": "ms",
+        "budget": 100,
+        "met": true,
+        "note": "0.0359 ms (cold 0.636)"
+      },
+      "start_ms": {
+        "value": 0.0288,
+        "unit": "ms",
+        "budget": 1000,
+        "met": true,
+        "note": "0.0288 ms (cold 3.327)"
+      }
+    },
+    "met": 10,
+    "total": 11
+  },
+  "known_misses": [
+    "playdate.frame_ms: 34.76 med / 75.09 worst ms (2 cy/instr) (budget 20)",
+    "wasm.journey: 168,304 B max live, 169,744 in 36 runs (budget 65536)"
+  ],
+  "unexpected_misses": []
+}

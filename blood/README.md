@@ -226,14 +226,15 @@ any mismatch.
 
 From the root:
 
-- Shared budget gate: `python3 perf/budgets.py --out perf/p27-budgets.json`
-  (`--strict` also fails on the two remaining misses, Playdate `frame_ms`
-  and WASM `journey`).
+- Shared budget gate: `python3 perf/budgets.py --out perf/p27-review-budgets.json`.
+  The two remaining misses, Playdate `frame_ms` and WASM `journey`, fail if they get worse
+  than their record, and with `--strict` they fail as they are.
 - Blood WASM budget probe: `node blood/browser/budgets.mjs [OUT_JSON]` (verifies
   `web/strata.wasm` rebuilds byte-identically, scans shadow-stack frames, wraps
   `malloc`/`calloc`/`realloc`/`free`/`posix_memalign` via `browser/probe.c`,
-  measures `web/strata-country.js` caches on `grown`, and times moving turn
-  frames in headless Chrome).
+  replays the recorded journey and all 36 runs of the matrices, measures
+  `web/strata-country.js` caches on `grown` and again across all twelve maps, and
+  times moving turn frames in headless Chrome).
 - Cortex-M7 Arm save interchange: `sh blood/play/interchange.sh` (runs
   `blood/cartridge` inside Unicorn with non-overwriting `rename`, checking Act I,
   Act II, Act III, Victory and `ContinueAfterVictory`).
