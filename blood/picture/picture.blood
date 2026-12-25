@@ -1,0 +1,1036 @@
+// The country renderer: exact single-precision port of perf/playdate/src/picture.rs
+// for Playdate's 400x240 1-bit screen (200x120 tone/depth cells, 2x2 pixels per cell,
+// creatures at full 1px grain). Zero heap allocation during rendering, zero f64, zero Unsafe.
+namespace picture
+
+pub const WIDE: u32 = 200
+pub const HIGH: u32 = 120
+pub const CELLS: u64 = 24000
+pub const STRIDE: u32 = 52
+pub const FRAME_BYTES: u64 = 12480
+
+pub const REACH: f32 = 100.0
+pub const EYE: f32 = 0.55
+pub const FAR: f32 = 14.0
+pub const NEAR: f32 = 0.08
+pub const PAD: i32 = 16
+pub const NEAR_STEP: f32 = 1.0 / 90.0
+
+pub const BAND0: f32 = 3.2
+pub const BAND1: f32 = 6.5
+pub const BAND2: f32 = 10.5
+
+pub const PAPER: u8 = 20
+pub const INK: u8 = 21
+pub const WARM: u8 = 22
+pub const WATER: u8 = 23
+pub const NONE: u8 = 255
+
+pub const PI: f32 = 3.141_592_7
+pub const TAU: f32 = 6.283_185_5
+pub const FRAC_PI_2: f32 = 1.570_796_4
+pub const FRAC_1_PI: f32 = 0.318_309_87
+pub const FRAC_2_PI: f32 = 0.636_619_75
+
+pub const BAYER: [u8; 16] = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+
+// Four Bayer rows x 7 columns (4 + 3 repeated for yaw slip) x 32 tone entries.
+// Flat 1D array so Blood reads it in place without copying nested const arrays to stack.
+pub const PAPER_BITS: [u8; 896] = [
+    3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 3, 3, 3, 3, 0, 0, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+]
+
+/// Flat renderer scratchpad (~158 KB). Never passed or returned by value;
+/// always passed as `mut c: Canvas` inside a heap-allocated `Game` or `Box`.
+@repr(C)
+pub struct Canvas {
+    pub tone: [u8; 24000]
+    pub deep: [f32; 24000]
+    pub kind: [u8; 24000]
+    pub thin: [u8; 128]
+    pub faces: [u8; 512]
+    pub frame: [u8; 12480]
+    pub fig_source: [u16; 400]
+    pub fig_edges: [u8; 129]
+    pub barks: [u8; 32]
+    pub _pad0: [u8; 1]
+    // Parsed Scene fields (populated by `begin`)
+    pub world_off: u32
+    pub ex: f32
+    pub ey: f32
+    pub yaw: f32
+    pub fx: f32
+    pub fy: f32
+    pub rx: f32
+    pub ry: f32
+    pub level: f32
+    pub time: f32
+    pub extras_off: u32
+    pub extra_count: u32
+    pub figures_off: u32
+    pub figure_count: u32
+    pub busy_off: u32
+    pub barred_off: u32
+    pub barred_count: u32
+    pub barred_skin: u32
+    // Parsed World fields (populated by `begin`)
+    pub cols: i32
+    pub rows: i32
+    pub inside: u32
+    pub room: u32
+    pub ceiling: f32
+    pub top: f32
+    pub air: f32
+    pub sky: u32
+    pub tide0: f32
+    pub tide1: f32
+    pub tide2: f32
+    pub wood: u32
+    pub block_off: u32
+    pub skin_off: u32
+    pub floor_off: u32
+    pub bed_off: u32
+    pub first_off: u32
+    pub stands_off: u32
+    pub skins_off: u32
+    pub plots_off: u32
+    pub cuts_off: u32
+    pub paints_off: u32
+}
+
+// ---------- Little-endian binary readers ----------
+
+pub fn read_u16_le(buf: [u8], off: u32) -> u16 {
+    let i = off.to_u64()
+    buf[i].to_u16() | (buf[i + 1].to_u16() << 8)
+}
+
+pub fn read_u32_le(buf: [u8], off: u32) -> u32 {
+    let i = off.to_u64()
+    buf[i].to_u32()
+        | (buf[i + 1].to_u32() << 8)
+        | (buf[i + 2].to_u32() << 16)
+        | (buf[i + 3].to_u32() << 24)
+}
+
+pub fn read_i32_le(buf: [u8], off: u32) -> i32 { read_u32_le(buf, off).to_i32() }
+
+pub fn read_f32_le(buf: [u8], off: u32) -> f32 { std.f32.from_bits(read_u32_le(buf, off)) }
+
+pub fn write_u32_le(mut buf: [u8], off: u32, v: u32) {
+    let i = off.to_u64()
+    buf[i] = (v & 0xff).to_u8()
+    buf[i + 1] = ((v >> 8) & 0xff).to_u8()
+    buf[i + 2] = ((v >> 16) & 0xff).to_u8()
+    buf[i + 3] = ((v >> 24) & 0xff).to_u8()
+}
+
+pub fn write_f32_le(mut buf: [u8], off: u32, v: f32) { write_u32_le(mut buf, off, v.to_bits()) }
+
+pub fn write_u16_le(mut buf: [u8], off: u32, v: u16) {
+    let i = off.to_u64()
+    buf[i] = (v & 0xff).to_u8()
+    buf[i + 1] = ((v >> 8) & 0xff).to_u8()
+}
+
+// ---------- Single-precision math matching picture.rs ----------
+
+pub fn floor_i32(x: f32) -> i32 {
+    let n = x.to_i32()
+    if n.to_f32() > x { n - 1 } else { n }
+}
+
+pub fn ceil_i32(x: f32) -> i32 { 0 - floor_i32(0.0 - x) }
+
+pub fn round_i32(x: f32) -> i32 { floor_i32(x + 0.5) }
+
+pub fn abs_f32(x: f32) -> f32 { std.f32.from_bits(x.to_bits() & 0x7fff_ffff) }
+
+pub fn sqrt_f32(x: f32) -> f32 { std.f32.sqrt(x) }
+
+pub fn min_f32(a: f32, b: f32) -> f32 { if a < b { a } else { b } }
+
+pub fn max_f32(a: f32, b: f32) -> f32 { if a > b { a } else { b } }
+
+pub fn clamp_f32(x: f32, lo: f32, hi: f32) -> f32 {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+pub fn min_i32(a: i32, b: i32) -> i32 { if a < b { a } else { b } }
+
+pub fn max_i32(a: i32, b: i32) -> i32 { if a > b { a } else { b } }
+
+pub fn clamp_i32(x: i32, lo: i32, hi: i32) -> i32 {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+pub fn sin_f32(x: f32) -> f32 {
+    let n = round_i32(x * FRAC_1_PI)
+    let r = x - n.to_f32() * PI
+    let s = r * r
+    let y = r * (1.0 + s * (-1.0 / 6.0 + s * (1.0 / 120.0 - s / 5040.0)))
+    if (n & 1) == 0 { y } else { 0.0 - y }
+}
+
+pub fn cos_f32(x: f32) -> f32 { sin_f32(x + FRAC_PI_2) }
+
+pub fn atan2_f32(y: f32, x: f32) -> f32 {
+    let a = abs_f32(x)
+    let b = abs_f32(y)
+    let low = if a < b { a } else { b }
+    let high = if a < b { b } else { a }
+    if high == 0.0 { return 0.0 }
+    let z = low / high
+    let s = z * z
+    let r = z * (0.999_866 + s * (-0.330_299_5 + s * (0.180_141 + s * (-0.085_165_6 + s * 0.020_835_1))))
+    if a < b { r = FRAC_PI_2 - r }
+    if x < 0.0 { r = PI - r }
+    if y < 0.0 { 0.0 - r } else { r }
+}
+
+@overflow(wrap)
+pub fn hash_xy(x: i32, y: i32) -> u32 {
+    let h = (x * 73856093 ^ y * 19349663).to_u32()
+    h = (h ^ (h >> 13)) * 1540483477
+    h ^ (h >> 15)
+}
+
+@overflow(wrap)
+pub fn fnv1a_32(bytes: [u8]) -> u32 {
+    let h: u32 = 2166136261
+    for i in 0..bytes.len() {
+        h = (h ^ bytes[i].to_u32()) * 16777619
+    }
+    h
+}
+
+@overflow(wrap)
+pub fn frame_fnv32(c: Canvas) -> u32 {
+    let h: u32 = 2166136261
+    for i in 0..FRAME_BYTES {
+        h = (h ^ c.frame[i].to_u32()) * 16777619
+    }
+    h
+}
+
+// ---------- The lens and the lamp ----------
+
+fn eye_ahead(c: Canvas, x: f32, y: f32) -> f32 { (x - c.ex) * c.fx + (y - c.ey) * c.fy }
+
+fn eye_aside(c: Canvas, x: f32, y: f32) -> f32 { (x - c.ex) * c.rx + (y - c.ey) * c.ry }
+
+fn eye_row(c: Canvas, height: f32, depth: f32) -> f32 { c.level + REACH * (EYE - height) / depth }
+
+fn eye_shade(c: Canvas, nx: f32, ny: f32) -> f32 {
+    let right = nx * c.rx + ny * c.ry
+    let toward = 0.0 - (nx * c.fx + ny * c.fy)
+    9.0 - 16.0 * max_f32(right * -0.6 + toward * 0.5, 0.0)
+}
+
+fn column_of(side: f32, depth: f32) -> f32 { 100.0 + REACH * side / depth }
+
+fn band_of(depth: f32) -> u32 {
+    if depth < BAND0 { 0 }
+    else if depth < BAND1 { 1 }
+    else if depth < BAND2 { 2 }
+    else { 3 }
+}
+
+fn thinned(tone: f32, band: u32, air: f32) -> u8 {
+    let kept: f32 = match band {
+        0 => 1.0,
+        1 => 0.75,
+        2 => 0.5,
+        _ => 0.25,
+    }
+    (4 * round_i32((tone * kept + air * (1.0 - kept)) / 4.0)).to_u8()
+}
+
+// ---------- The passes ----------
+
+pub fn begin(mut c: Canvas, data: [u8], scene_off: u32) {
+    let w = read_u32_le(data, scene_off)
+    c.world_off = w
+    c.ex = read_f32_le(data, scene_off + 4)
+    c.ey = read_f32_le(data, scene_off + 8)
+    c.yaw = read_f32_le(data, scene_off + 12)
+    c.fx = read_f32_le(data, scene_off + 16)
+    c.fy = read_f32_le(data, scene_off + 20)
+    c.rx = read_f32_le(data, scene_off + 24)
+    c.ry = read_f32_le(data, scene_off + 28)
+    c.level = read_f32_le(data, scene_off + 32)
+    c.time = read_f32_le(data, scene_off + 36)
+    c.extras_off = read_u32_le(data, scene_off + 40)
+    c.extra_count = read_u32_le(data, scene_off + 44)
+    c.figures_off = read_u32_le(data, scene_off + 48)
+    c.figure_count = read_u32_le(data, scene_off + 52)
+    c.busy_off = read_u32_le(data, scene_off + 56)
+    c.barred_off = read_u32_le(data, scene_off + 60)
+    c.barred_count = read_u32_le(data, scene_off + 64)
+    c.barred_skin = read_u32_le(data, scene_off + 68)
+
+    c.cols = read_i32_le(data, w)
+    c.rows = read_i32_le(data, w + 4)
+    c.inside = read_u32_le(data, w + 8)
+    c.room = read_u32_le(data, w + 12)
+    c.ceiling = read_f32_le(data, w + 16)
+    c.top = read_f32_le(data, w + 20)
+    c.air = read_f32_le(data, w + 24)
+    c.sky = read_u32_le(data, w + 28)
+    c.tide0 = read_f32_le(data, w + 32)
+    c.tide1 = read_f32_le(data, w + 36)
+    c.tide2 = read_f32_le(data, w + 40)
+    c.wood = read_u32_le(data, w + 44)
+    c.block_off = read_u32_le(data, w + 48)
+    c.skin_off = read_u32_le(data, w + 52)
+    c.floor_off = read_u32_le(data, w + 56)
+    c.bed_off = read_u32_le(data, w + 60)
+    c.first_off = read_u32_le(data, w + 64)
+    c.stands_off = read_u32_le(data, w + 68)
+    c.skins_off = read_u32_le(data, w + 72)
+    c.plots_off = read_u32_le(data, w + 76)
+    c.cuts_off = read_u32_le(data, w + 80)
+    c.paints_off = read_u32_le(data, w + 84)
+}
+
+pub fn mix(mut c: Canvas) {
+    let s0 = eye_shade(c, 0.0, -1.0)
+    let s1 = eye_shade(c, 1.0, 0.0)
+    let s2 = eye_shade(c, 0.0, 1.0)
+    let s3 = eye_shade(c, -1.0, 0.0)
+    let air = c.air
+    for band in 0..4u32 {
+        for t in 0..32u32 {
+            let plain: u32 = if t <= 16 { t }
+                else if t == PAPER.to_u32() { 0 }
+                else if t == WATER.to_u32() { 4 }
+                else { 16 }
+            let i = (band * 32 + t).to_u64()
+            let th = if t == WARM.to_u32() && band < 2 { WARM } else { thinned(plain.to_f32(), band, air) }
+            c.thin[i] = th
+            if t <= 16 {
+                let tf = t.to_f32()
+                c.faces[i] = thinned(clamp_f32(tf + s0, 0.0, 16.0), band, air)
+                c.faces[128 + i] = thinned(clamp_f32(tf + s1, 0.0, 16.0), band, air)
+                c.faces[256 + i] = thinned(clamp_f32(tf + s2, 0.0, 16.0), band, air)
+                c.faces[384 + i] = thinned(clamp_f32(tf + s3, 0.0, 16.0), band, air)
+            } else {
+                c.faces[i] = th
+                c.faces[128 + i] = th
+                c.faces[256 + i] = th
+                c.faces[384 + i] = th
+            }
+        }
+    }
+}
+
+pub fn ground(mut c: Canvas, data: [u8]) {
+    for i in 0..CELLS {
+        c.kind[i] = 0
+    }
+    let level = clamp_i32(ceil_i32(c.level), 0, HIGH.to_i32()).to_u32()
+    let sky = c.sky.to_u8()
+    let sky_end = (level * WIDE).to_u64()
+    for i in 0..sky_end {
+        c.tone[i] = sky
+        c.deep[i] = 1e9
+    }
+    let half: f32 = 99.5
+    if c.inside != 0 {
+        let base_room_tone: u32 = if c.room == 1 { 0 } else if c.room == 2 { 6 } else { 2 }
+        for y in 0..level {
+            let up = REACH * (c.ceiling - EYE) / (c.level - y.to_f32() - 0.5)
+            if up > FAR { break }
+            let fade_base = band_of(up) * 32
+            let step = up / REACH
+            let bx = c.ex + c.fx * up - c.rx * half * step
+            let by = c.ey + c.fy * up - c.ry * half * step
+            let ax = c.rx * step
+            let ay = c.ry * step
+            let row_start = y * WIDE
+            for x in 0..WIDE {
+                let i = (row_start + x).to_u64()
+                c.deep[i] = up
+                let rib = by - floor_i32(by).to_f32()
+                let joint = bx - floor_i32(bx).to_f32()
+                let beam = if c.room == 1 {
+                    rib < 0.05 || joint < 0.05
+                } else if c.room == 2 {
+                    abs_f32(rib - joint) < 0.09 || abs_f32(1.0 - rib - joint) < 0.09
+                } else {
+                    rib < 0.12 || bx - 3.0 * floor_i32(bx / 3.0).to_f32() <= 0.14
+                }
+                let t_idx = if beam { 14u32 } else { base_room_tone }
+                c.tone[i] = c.thin[(fade_base + t_idx).to_u64()]
+                bx += ax
+                by += ay
+            }
+        }
+    }
+    let clock = c.time * c.tide2
+    let floors = c.floor_off
+    let plots = c.plots_off
+    let cols = c.cols
+    let rows = c.rows
+    let fog = c.thin[3 * 32 + 3]
+    for y in level..HIGH {
+        let d = REACH * EYE / (y.to_f32() + 0.5 - c.level)
+        let from = y * WIDE
+        if !(d > 0.0) || d > FAR {
+            let dd: f32 = if d > 0.0 { d } else { 1e6 }
+            for x in 0..WIDE {
+                let i = (from + x).to_u64()
+                c.tone[i] = fog
+                c.deep[i] = dd
+            }
+            continue
+        }
+        let grain: u32 = if d < 1.8 { 0 } else if d < 4.0 { 1 } else if d < 7.5 { 2 } else { 3 }
+        let skip: u32 = match grain {
+            0 => 0,
+            1 => 4096,
+            2 => 4352,
+            _ => 4368,
+        }
+        let shift: u32 = 6 - 2 * grain
+        let dim: i32 = (64u32 >> (2 * grain)).to_i32()
+        let fine: f32 = dim.to_f32()
+        let last: i32 = dim - 1
+        let fade_base = band_of(d) * 32
+        let s = d / REACH
+        let wx = c.ex + c.fx * d - c.rx * s * half + PAD.to_f32()
+        let wy = c.ey + c.fy * d - c.ry * s * half + PAD.to_f32()
+        let ax = c.rx * s
+        let ay = c.ry * s
+        let was: u32 = 0xffff_ffff
+        let cells_off: u32 = 0
+        for x in 0..WIDE {
+            let i = (from + x).to_u64()
+            c.deep[i] = d
+            let tx = wx.to_i32()
+            let ty = wy.to_i32()
+            if wx < 0.0 || wy < 0.0 || tx >= cols || ty >= rows {
+                c.tone[i] = sky
+            } else {
+                let tile = (ty * cols + tx).to_u32()
+                if tile != was {
+                    was = tile
+                    let fl = read_u16_le(data, floors + tile * 2).to_u32()
+                    cells_off = read_u32_le(data, plots + fl * 4) + skip
+                }
+                let u = ((wx * fine).to_i32() & last).to_u32()
+                let v = ((wy * fine).to_i32() & last).to_u32()
+                let ch = data[(cells_off + ((v << shift) | u)).to_u64()]
+                if ch == WATER {
+                    let t = c.tide0
+                    if d < 9.0 && c.tide1 != 0.0 {
+                        t += c.tide1 * sin_f32(clock + wx * 1.7 + wy * 8.3) * (0.7 + 0.3 * sin_f32(wx * 5.1 - clock))
+                    }
+                    ch = round_i32(clamp_f32(t, 0.0, 16.0)).to_u8()
+                }
+                c.tone[i] = c.thin[(fade_base + ch.to_u32()).to_u64()]
+            }
+            wx += ax
+            wy += ay
+        }
+    }
+}
+
+@derive(Copy)
+struct TrunkHit {
+    depth: f32
+    bark: f32
+    kind: u8
+}
+
+fn trunk_hit(c: Canvas, x: i32, y: i32, from: f32, to: f32, dx: f32, dy: f32) -> TrunkHit {
+    let boles: f32 = 3.0
+    let cx = floor_i32((c.ex + dx * (from + 1e-5)) * boles)
+    let cy = floor_i32((c.ey + dy * (from + 1e-5)) * boles)
+    let a = dx * dx + dy * dy
+    let x0 = x * 3
+    let y0 = y * 3
+    let inf = std.f32.INFINITY
+    while cx >= x0 && cy >= y0 && cx < x0 + 3 && cy < y0 + 3 {
+        let own = hash_xy(cx, cy)
+        let round = 0.1 + 0.012 * (own & 3).to_f32()
+        let slack = 0.5 / boles - round
+        let ox = c.ex - (cx.to_f32() + 0.5) / boles - slack * (((own >> 2) & 7).to_f32() / 3.5 - 1.0)
+        let oy = c.ey - (cy.to_f32() + 0.5) / boles - slack * (((own >> 5) & 7).to_f32() / 3.5 - 1.0)
+        let b = ox * dx + oy * dy
+        let disc = b * b - a * (ox * ox + oy * oy - round * round)
+        if disc > 0.0 {
+            let d = (0.0 - b - sqrt_f32(disc)) / a
+            let shade = eye_shade(c, (ox + dx * d) / round, (oy + dy * d) / round) - 2.0
+            return TrunkHit { depth: d, bark: shade, kind: 3 }
+        }
+        let tx = if dx != 0.0 { ((cx + if dx > 0.0 { 1 } else { 0 }).to_f32() / boles - c.ex) / dx } else { inf }
+        let ty = if dy != 0.0 { ((cy + if dy > 0.0 { 1 } else { 0 }).to_f32() / boles - c.ey) / dy } else { inf }
+        if tx < ty {
+            cx += if dx < 0.0 { -1 } else { 1 }
+        } else {
+            cy += if dy < 0.0 { -1 } else { 1 }
+        }
+    }
+    TrunkHit { depth: to, bark: 16.0, kind: 1 }
+}
+
+fn is_barred(data: [u8], barred_off: u32, barred_count: u32, tile: u32) -> bool {
+    for i in 0..barred_count {
+        if read_u32_le(data, barred_off + i * 4) == tile { return true }
+    }
+    false
+}
+
+pub fn blocks(mut c: Canvas, data: [u8]) {
+    let inf = std.f32.INFINITY
+    let cols = c.cols
+    let rows = c.rows
+    for col in 0..WIDE {
+        let clear: i32 = HIGH.to_i32()
+        let k = (col.to_f32() + 0.5 - 100.0) / REACH
+        let dx = c.fx + c.rx * k
+        let dy = c.fy + c.ry * k
+        let x = floor_i32(c.ex)
+        let y = floor_i32(c.ey)
+        let sx: i32 = if dx < 0.0 { -1 } else { 1 }
+        let sy: i32 = if dy < 0.0 { -1 } else { 1 }
+        let ax = if dx != 0.0 { abs_f32(1.0 / dx) } else { inf }
+        let ay = if dy != 0.0 { abs_f32(1.0 / dy) } else { inf }
+        let tx = if dx != 0.0 { (if dx < 0.0 { c.ex - x.to_f32() } else { (x + 1).to_f32() - c.ex }) * ax } else { inf }
+        let ty = if dy != 0.0 { (if dy < 0.0 { c.ey - y.to_f32() } else { (y + 1).to_f32() - c.ey }) * ay } else { inf }
+        loop {
+            let from: f32 = 0.0
+            let face: u32 = 0
+            if tx < ty {
+                from = tx
+                tx += ax
+                x += sx
+                face = if dx < 0.0 { 1 } else { 3 }
+            } else {
+                from = ty
+                ty += ay
+                y += sy
+                face = if dy < 0.0 { 2 } else { 0 }
+            }
+            if from > FAR { break }
+            let to = min_f32(tx, ty)
+            if c.level + REACH * (EYE - c.top) / from >= clear.to_f32() || clear <= 0 { break }
+            let gx = x + PAD
+            let gy = y + PAD
+            if gx < 0 || gy < 0 || gx >= cols || gy >= rows { break }
+            let tile = (gy * cols + gx).to_u32()
+            let tall = read_f32_le(data, c.block_off + tile * 4)
+            if tall == 0.0 || from < 0.02 { continue }
+            let own = data[(c.skin_off + tile).to_u64()].to_u32()
+            let trunks = from < 3.6 && own == c.wood
+            let bark: f32 = 0.0
+            let is_kind: u8 = 1
+            if trunks {
+                let hit = trunk_hit(c, x, y, from, to, dx, dy)
+                from = hit.depth
+                bark = hit.bark
+                is_kind = hit.kind
+            }
+            let near = REACH / from
+            let top = c.level + (EYE - tall) * near
+            let foot = c.level + EYE * near
+            let y0 = max_i32(ceil_i32(top - 0.5), 0)
+            let y1 = min_i32(clear, ceil_i32(foot - 0.5))
+            let band = band_of(from)
+            let grain: u32 = if trunks || from < 3.6 { 0 } else if from < 9.0 { 1 } else { 2 }
+            let fine: i32 = (64u32 >> (2 * grain)).to_i32()
+            let wide: i32 = (256u32 >> (2 * grain)).to_i32()
+            let along = if (face & 1) == 1 { c.ey + dy * from } else { c.ex + dx * from }
+            if face == 0 || face == 1 { along = 0.0 - along }
+            let u = (floor_i32(along * fine.to_f32()) & (wide - 1)).to_u32()
+            if c.barred_count > 0 && is_barred(data, c.barred_off, c.barred_count, tile) {
+                own = c.barred_skin
+            }
+            let grain_skip: u32 = if grain == 0 { 0 } else if grain == 1 { 32768 } else { 34816 }
+            let paint_base = read_u32_le(data, c.skins_off + own * 4) + grain_skip + u
+            let shift: u32 = 8 - 2 * grain
+            let fade_base = band * 32
+            let face_base = (face * 4 + band) * 32
+            if trunks {
+                for n in 0..5u32 {
+                    let shade_i = clamp_i32(round_i32(12.0 + n.to_f32() + bark), 0, 16).to_u32()
+                    c.barks[(12 + n).to_u64()] = c.thin[(fade_base + shade_i).to_u64()]
+                }
+            }
+            let rise = from / REACH * fine.to_f32()
+            let v = (foot - y0.to_f32() - 0.5) * rise
+            if y1 > y0 {
+                let i = (y0.to_u32() * WIDE + col).to_u64()
+                for _ in y0..y1 {
+                    let vi = if v < 0.0 { 0u32 } else { v.to_u32() }
+                    let p_idx = data[(paint_base + (vi << shift)).to_u64()].to_u32()
+                    c.tone[i] = if trunks { c.barks[p_idx.to_u64()] } else { c.faces[(face_base + p_idx).to_u64()] }
+                    c.deep[i] = from
+                    c.kind[i] = is_kind
+                    i += WIDE.to_u64()
+                    v -= rise
+                }
+            }
+            clear = min_i32(clear, y0)
+            if tall < EYE {
+                let back = max_i32(ceil_i32(c.level + REACH * (EYE - tall) / to - 0.5), 0)
+                if clear > back {
+                    let is_bed = data[(c.bed_off + tile).to_u64()] != 0
+                    let i = (back.to_u32() * WIDE + col).to_u64()
+                    for row in back..clear {
+                        let d = REACH * (EYE - tall) / (row.to_f32() + 0.5 - c.level)
+                        let px = c.ex + dx * d - x.to_f32()
+                        let py = c.ey + dy * d - y.to_f32()
+                        let ch: u32 = if !is_bed { 3 }
+                            else if py < 0.3 { PAPER.to_u32() }
+                            else if px < 0.08 || px > 0.92 || py > 0.92 { INK.to_u32() }
+                            else if ((floor_i32(px * 6.0) + floor_i32(py * 6.0)) & 1) != 0 { WARM.to_u32() }
+                            else { 4 }
+                        c.tone[i] = c.thin[(fade_base + ch).to_u64()]
+                        c.deep[i] = d
+                        c.kind[i] = 1
+                        i += WIDE.to_u64()
+                    }
+                    clear = min_i32(clear, back)
+                }
+            }
+        }
+    }
+}
+
+fn lay(mut c: Canvas, data: [u8], cut_off: u32, depth: f32, x: f32, foot: f32, size: f32, scale: f32, lean: f32, rows_cap: f32) {
+    let grain: u32 = if size > 36.0 { 0 } else if size > 15.0 { 1 } else { 2 }
+    let thin_cut = read_u32_le(data, cut_off)
+    let g_off = cut_off + 4 + grain * 16
+    let g_wide = read_u32_le(data, g_off)
+    let g_high = read_u32_le(data, g_off + 4)
+    let tones_off = read_u32_le(data, g_off + 8)
+    let nears_off = read_u32_le(data, g_off + 12)
+    let fade_base = band_of(depth) * 32
+    let k = (64 >> grain).to_f32() / size
+    let solid: u8 = if thin_cut != 0 { 2 } else { 1 }
+    let half = g_wide.to_f32() / 2.0 / k
+    let tall = min_f32(g_high.to_f32() / k, rows_cap)
+    let y1 = min_i32(HIGH.to_i32(), ceil_i32(foot - 0.5))
+    let y0 = max_i32(ceil_i32(foot - tall - 0.5), 0)
+    let step = scale * NEAR_STEP
+    let g_high_f = g_high.to_f32()
+    for y in y0..y1 {
+        let vf = (foot - y.to_f32() - 0.5) * k
+        let v = if vf < 0.0 { 0u32 } else { vf.to_u32() }
+        if v >= g_high { continue }
+        let left = x - half + if lean != 0.0 { lean * (v.to_f32() / g_high_f) } else { 0.0 }
+        let x0 = max_i32(ceil_i32(left - 0.5), 0)
+        let x1 = min_i32(WIDE.to_i32(), ceil_i32(left + 2.0 * half - 0.5))
+        let src = v * g_wide
+        let u = (x0.to_f32() + 0.5 - left) * k
+        let row_base = y.to_u32() * WIDE
+        for col in x0..x1 {
+            let ui = if u < 0.0 { 0u32 } else { u.to_u32() }
+            let s = src + ui
+            u += k
+            let t = data[(tones_off + s).to_u64()]
+            if t == NONE { continue }
+            let i = (row_base + col.to_u32()).to_u64()
+            let d = depth + step * data[(nears_off + s).to_u64()].to_i8().to_f32()
+            if d < NEAR || d >= c.deep[i] { continue }
+            c.tone[i] = c.thin[(fade_base + t.to_u32()).to_u64()]
+            c.deep[i] = d
+            c.kind[i] = solid
+        }
+    }
+}
+
+fn draw_shade(mut c: Canvas, x: f32, y: f32, round: f32) {
+    let depth = eye_ahead(c, x, y)
+    if depth < 0.6 || depth > BAND1 { return }
+    let size = REACH / depth
+    let cx = column_of(eye_aside(c, x, y), depth) + round * size * 0.3
+    let cy = eye_row(c, 0.0, depth)
+    let wide = round * size
+    let high = max_f32(wide * EYE / depth, 1.0)
+    let fade = c.thin[(band_of(depth) * 32 + 9).to_u64()]
+    let v0 = max_i32(ceil_i32(cy - high), 0)
+    let v1 = min_i32(HIGH.to_i32(), ceil_i32(cy + high))
+    for v in v0..v1 {
+        let off = (v.to_f32() + 0.5 - cy) / high
+        let reach = wide * sqrt_f32(max_f32(1.0 - off * off, 0.0))
+        let u0 = max_i32(ceil_i32(cx - reach), 0)
+        let u1 = min_i32(WIDE.to_i32(), ceil_i32(cx + reach))
+        let row_base = v.to_u32() * WIDE
+        for u in u0..u1 {
+            let i = (row_base + u.to_u32()).to_u64()
+            if c.kind[i] == 0 && c.deep[i] < 1e6 && c.tone[i] < fade {
+                c.tone[i] = fade
+            }
+        }
+    }
+}
+
+fn upright(mut c: Canvas, data: [u8], s_off: u32) {
+    let e0 = read_f32_le(data, s_off + 24)
+    let e1 = read_f32_le(data, s_off + 28)
+    let e2 = read_f32_le(data, s_off + 32)
+    let e3 = read_f32_le(data, s_off + 36)
+    let low = read_f32_le(data, s_off + 40)
+    let high = read_f32_le(data, s_off + 44)
+    let model = read_u16_le(data, s_off + 48).to_u32()
+    let reads = data[(s_off + 53).to_u64()] != 0
+    let za = eye_ahead(c, e0, e1)
+    let zb = eye_ahead(c, e2, e3)
+    let sa = eye_aside(c, e0, e1)
+    let sb = eye_aside(c, e2, e3)
+    if max_f32(za, zb) < 0.2 || min_f32(za, zb) > FAR { return }
+    let ua: f32 = 0.0
+    let ub: f32 = 1.0
+    if za < 0.2 {
+        let cut = (0.2 - za) / (zb - za)
+        sa += (sb - sa) * cut
+        za = 0.2
+        ua = cut
+    }
+    if zb < 0.2 {
+        let cut = (0.2 - zb) / (za - zb)
+        sb += (sa - sb) * cut
+        zb = 0.2
+        ub = 1.0 - cut * (1.0 - ua)
+    }
+    let xa = column_of(sa, za)
+    let xb = column_of(sb, zb)
+    if abs_f32(xb - xa) < 0.5 { return }
+    let nx = e3 - e1
+    let ny = e0 - e2
+    let len = sqrt_f32(nx * nx + ny * ny)
+    if nx * (c.ex - e0) + ny * (c.ey - e1) <= 0.0 { len = 0.0 - len }
+    let dark = if reads { 0.0 } else { eye_shade(c, nx / len, ny / len) + 4.0 }
+    let paint_off = read_u32_le(data, c.paints_off + model * 4)
+    let c0 = max_i32(ceil_i32(min_f32(xa, xb) - 0.5), 0)
+    let c1 = min_i32(WIDE.to_i32(), ceil_i32(max_f32(xa, xb) - 0.5))
+    let inv_za = 1.0 / za
+    let inv_zb = 1.0 / zb
+    let ua_za = ua / za
+    let ub_zb = ub / zb
+    let inv_span = 1.0 / (xb - xa)
+    for col in c0..c1 {
+        let f = (col.to_f32() + 0.5 - xa) * inv_span
+        let depth = 1.0 / (inv_za + (inv_zb - inv_za) * f)
+        let u = (ua_za + (ub_zb - ua_za) * f) * depth
+        if reads && xa > xb { u = 1.0 - u }
+        let pcol = clamp_f32(u * 64.0, 0.0, 63.0).to_u32()
+        let fade_base = band_of(depth) * 32
+        let top = eye_row(c, high, depth)
+        let foot = eye_row(c, low, depth)
+        let y0 = max_i32(ceil_i32(top - 0.5), 0)
+        let y1 = min_i32(HIGH.to_i32(), ceil_i32(foot - 0.5))
+        let hspan = foot - top
+        for y in y0..y1 {
+            let i = (y.to_u32() * WIDE + col.to_u32()).to_u64()
+            if depth >= c.deep[i] { continue }
+            let vf = (foot - y.to_f32() - 0.5) / hspan * 32.0
+            let v = if vf < 0.0 { 0u32 } else { vf.to_u32() }
+            if v > 31 { v = 31 }
+            let t = data[(paint_off + v * 64 + pcol).to_u64()]
+            if t <= 16 {
+                t = clamp_i32(round_i32(t.to_f32() + dark), 0, 16).to_u8()
+            }
+            c.tone[i] = c.thin[(fade_base + t.to_u32()).to_u64()]
+            c.deep[i] = depth
+            c.kind[i] = 1
+        }
+    }
+}
+
+fn place(mut c: Canvas, data: [u8], s_off: u32, trodden: bool) {
+    let sx = read_f32_le(data, s_off)
+    let sy = read_f32_le(data, s_off + 4)
+    let shade = read_f32_le(data, s_off + 16)
+    if shade != 0.0 { draw_shade(mut c, sx, sy, shade) }
+    if data[(s_off + 54).to_u64()] != 0 { return }
+    if data[(s_off + 52).to_u64()] != 0 {
+        upright(mut c, data, s_off)
+        return
+    }
+    let depth = eye_ahead(c, sx, sy)
+    if depth < 0.3 || depth > FAR { return }
+    let side = eye_aside(c, sx, sy)
+    if abs_f32(side) > depth + 1.0 { return }
+    let lift = read_f32_le(data, s_off + 8)
+    let s_size = read_f32_le(data, s_off + 12)
+    let sway = read_f32_le(data, s_off + 20)
+    let model = read_u16_le(data, s_off + 48).to_u32()
+    let s_side = data[(s_off + 50).to_u64()].to_i32()
+    let size = REACH / depth * s_size
+    let turn = (atan2_f32(c.ex - sx, sy - c.ey) - PI) * (16.0 / TAU)
+    let cut_idx = (round_i32(turn + s_side.to_f32()) & 15).to_u32()
+    let lean = if sway != 0.0 && c.time != 0.0 {
+        sway * size * 0.05 * sin_f32(c.time * 1.3 + sx * 0.7 + sy * 0.4)
+    } else { 0.0 }
+    let cut_off = read_u32_le(data, c.cuts_off + (model * 16 + cut_idx) * 4)
+    let rows_cap = if trodden { size * 0.16 } else { std.f32.INFINITY }
+    lay(mut c, data, cut_off, depth, column_of(side, depth), eye_row(c, lift, depth), size, s_size, lean, rows_cap)
+}
+
+pub fn stands(mut c: Canvas, data: [u8]) {
+    let x0 = floor_i32(c.ex)
+    let y0 = floor_i32(c.ey)
+    let far: i32 = 14
+    let y_start = max_i32(y0 - far, 0 - PAD)
+    let y_end = min_i32(c.rows - PAD - 1, y0 + far)
+    let x_start = max_i32(x0 - far, 0 - PAD)
+    let x_end = min_i32(c.cols - PAD - 1, x0 + far)
+    let cols = c.cols
+    for y in y_start..=y_end {
+        for x in x_start..=x_end {
+            let tile = ((y + PAD) * cols + x + PAD).to_u32()
+            let from = read_u16_le(data, c.first_off + tile * 2).to_u32()
+            let to = read_u16_le(data, c.first_off + (tile + 1) * 2).to_u32()
+            if from == to { continue }
+            let cx = x.to_f32() + 0.5
+            let cy = y.to_f32() + 0.5
+            let ahead = eye_ahead(c, cx, cy)
+            if ahead < -0.8 || abs_f32(eye_aside(c, cx, cy)) > ahead + 2.2 { continue }
+            let trodden = ((data[(c.busy_off + (tile >> 3)).to_u64()] >> (tile & 7).to_u8()) & 1) != 0
+            for n in from..to {
+                let s_off = c.stands_off + n * 56
+                let crop = data[(s_off + 51).to_u64()] != 0
+                place(mut c, data, s_off, trodden && crop)
+            }
+        }
+    }
+    for n in 0..c.extra_count {
+        place(mut c, data, c.extras_off + n * 56, false)
+    }
+}
+
+fn outline_edge(mut c: Canvas, i: u64, n: u64) {
+    if ((c.kind[i] | c.kind[n]) & 1) == 0 { return }
+    let a = c.deep[i]
+    let b = c.deep[n]
+    if abs_f32(a - b) < 0.08 { return }
+    let near = if a < b { i } else { n }
+    let far = if a < b { n } else { i }
+    let close = if a < b { a } else { b }
+    let gap = if a < b { b - a } else { a - b }
+    let own = c.kind[near]
+    if (own & 1) == 0 || c.kind[far] == 2 || close > BAND1 { return }
+    let thresh = if own == 3 { 0.08 } else { 0.28 + 0.05 * close }
+    if gap < thresh { return }
+    let t = c.tone[near]
+    let past = c.tone[far]
+    if t == 16 && past >= 12 && past != PAPER {
+        c.tone[near] = PAPER
+    } else if t != WARM && t != PAPER {
+        c.tone[near] = INK
+    }
+}
+
+pub fn outline(mut c: Canvas) {
+    let w = WIDE.to_u64()
+    for y in 0..(HIGH - 1) {
+        let start = (y * WIDE).to_u64()
+        let end = ((y + 1) * WIDE - 1).to_u64()
+        while start < end {
+            let next = if start + 4 < end { start + 4 } else { end }
+            if next < end {
+                let any = c.kind[start] | c.kind[start + 1] | c.kind[start + 2] | c.kind[start + 3]
+                    | c.kind[start + 4]
+                    | c.kind[start + w] | c.kind[start + w + 1] | c.kind[start + w + 2] | c.kind[start + w + 3]
+                if (any & 1) == 0 {
+                    start = next
+                    continue
+                }
+            }
+            for i in start..next {
+                outline_edge(mut c, i, i + 1)
+                outline_edge(mut c, i, i + w)
+            }
+            start = next
+        }
+    }
+}
+
+pub fn develop(mut c: Canvas) {
+    let slip = (round_i32(c.yaw * FRAC_2_PI * 200.0) & 3).to_u64()
+    let s = STRIDE.to_u64()
+    for y in 0..HIGH {
+        let pbase = (y & 3).to_u64() * 224 + slip * 32
+        let row = (y * WIDE).to_u64()
+        let out0 = (y * 2 * STRIDE).to_u64()
+        let out1 = out0 + s
+        for b in 0..50u64 {
+            let c0 = (c.tone[row + b * 4] & 31).to_u64()
+            let c1 = (c.tone[row + b * 4 + 1] & 31).to_u64()
+            let c2 = (c.tone[row + b * 4 + 2] & 31).to_u64()
+            let c3 = (c.tone[row + b * 4 + 3] & 31).to_u64()
+            let byte = (PAPER_BITS[pbase + c0] << 6)
+                | (PAPER_BITS[pbase + 32 + c1] << 4)
+                | (PAPER_BITS[pbase + 64 + c2] << 2)
+                | PAPER_BITS[pbase + 96 + c3]
+            c.frame[out0 + b] = byte
+            c.frame[out1 + b] = byte
+        }
+        c.frame[out0 + 50] = 0
+        c.frame[out0 + 51] = 0
+        c.frame[out1 + 50] = 0
+        c.frame[out1 + 51] = 0
+    }
+}
+
+fn weight(data: [u8], bits_off: u32, n: u32, x0: u32, x1: u32, y0: u32, y1: u32) -> u32 {
+    let stride_w = n >> 5
+    if x1 == x0 + 1 && y1 == y0 + 1 {
+        let w = read_u32_le(data, bits_off + (y0 * stride_w + (x0 >> 5)) * 4)
+        return (w >> (31 - (x0 & 31))) & 1
+    }
+    let sum: u32 = 0
+    for y in y0..y1 {
+        let row_off = bits_off + (y * stride_w) * 4
+        let x = x0
+        while x < x1 {
+            let hi = (x | 31) + 1
+            let to = if x1 < hi { x1 } else { hi }
+            let word = read_u32_le(data, row_off + (x >> 5) * 4)
+            let sh = x & 31
+            let span = to - x
+            let masked = (word << sh) >> (32 - span)
+            sum += if span == 1 { masked & 1 } else { std.u32.popcount(masked) }
+            x = to
+        }
+    }
+    sum
+}
+
+pub fn figures(mut c: Canvas, data: [u8]) {
+    let count = c.figure_count
+    if count == 0 { return }
+    let s = STRIDE.to_u64()
+    for f in 0..count {
+        let of = c.figures_off + f * 28
+        let fx = read_f32_le(data, of)
+        let fy = read_f32_le(data, of + 4)
+        let depth = eye_ahead(c, fx, fy)
+        if depth < 0.3 || depth > FAR { continue }
+        let up = read_f32_le(data, of + 8)
+        let foot = read_f32_le(data, of + 12)
+        let n = read_u32_le(data, of + 16)
+        let ink_off = read_u32_le(data, of + 20)
+        let all_off = read_u32_le(data, of + 24)
+        let size = max_i32(round_i32(128.0 * 1.4 / depth), 3)
+        let left = round_i32(2.0 * column_of(eye_aside(c, fx, fy), depth) - size.to_f32() / 2.0)
+        let top = round_i32(2.0 * eye_row(c, up, depth) + foot * size.to_f32()) - size
+        let faint = band_of(depth) > 1
+        let col0 = max_i32(0 - left, 0)
+        let col1 = min_i32(size, 400 - left)
+        if col0 >= col1 { continue }
+        let row0 = max_i32(0 - top, 0)
+        let row1 = min_i32(size, 240 - top)
+        if row0 >= row1 { continue }
+        let sz_u = size.to_u32()
+        let stride_w = n >> 5
+        let depth_cut = depth - 0.05
+        if sz_u >= n {
+            for u in col0..col1 {
+                c.fig_source[(left + u).to_u64()] = (u.to_u32() * n / sz_u).to_u16()
+            }
+            let px0 = (left + col0).to_u32()
+            let px1 = (left + col1).to_u32()
+            for v in row0..row1 {
+                let row_w = (v.to_u32() * n / sz_u) * stride_w
+                let line = (top + v).to_u32()
+                let line_deep = (line >> 1) * WIDE
+                let line_frame = line.to_u64() * s
+                let b_row = ((line >> 1) & 3) * 4
+                for px in px0..px1 {
+                    let sx = c.fig_source[px.to_u64()].to_u32()
+                    let word_off = (row_w + (sx >> 5)) * 4
+                    let mask: u32 = 0x8000_0000 >> (sx & 31)
+                    if (read_u32_le(data, all_off + word_off) & mask) == 0 { continue }
+                    if c.deep[(line_deep + (px >> 1)).to_u64()] < depth_cut { continue }
+                    let bi = line_frame + (px >> 3).to_u64()
+                    let bit: u8 = 0x80 >> (px & 7).to_u8()
+                    let dark = (read_u32_le(data, ink_off + word_off) & mask) != 0
+                        && (!faint || BAYER[(b_row + ((px >> 1) & 3)).to_u64()] < 10)
+                    if dark {
+                        c.frame[bi] = c.frame[bi] & (bit ^ 0xff)
+                    } else {
+                        c.frame[bi] = c.frame[bi] | bit
+                    }
+                }
+            }
+            continue
+        }
+        // Reduction: cache column boundaries in Canvas.
+        for u in 0..=sz_u {
+            c.fig_edges[u.to_u64()] = (u * n / sz_u).to_u8()
+        }
+        for v in row0..row1 {
+            let vu = v.to_u32()
+            let y0 = vu * n / sz_u
+            let y_next = (vu + 1) * n / sz_u
+            let y1 = if y0 + 1 > y_next { y0 + 1 } else { y_next }
+            let line = (top + v).to_u32()
+            let line_deep = (line >> 1) * WIDE
+            let line_frame = line.to_u64() * s
+            let b_row = ((line >> 1) & 3) * 4
+            for u in col0..col1 {
+                let px = (left + u).to_u32()
+                if c.deep[(line_deep + (px >> 1)).to_u64()] < depth_cut { continue }
+                let uu = u.to_u64()
+                let x0 = c.fig_edges[uu].to_u32()
+                let x1 = c.fig_edges[uu + 1].to_u32()
+                let area = (y1 - y0) * (x1 - x0)
+                if weight(data, all_off, n, x0, x1, y0, y1) * 2 < area { continue }
+                let dark = weight(data, ink_off, n, x0, x1, y0, y1) * 2 >= area
+                if dark && faint {
+                    dark = BAYER[(b_row + ((px >> 1) & 3)).to_u64()] < 10
+                }
+                let bi = line_frame + (px >> 3).to_u64()
+                let bit: u8 = 0x80 >> (px & 7).to_u8()
+                if dark {
+                    c.frame[bi] = c.frame[bi] & (bit ^ 0xff)
+                } else {
+                    c.frame[bi] = c.frame[bi] | bit
+                }
+            }
+        }
+    }
+}
+
+pub fn draw_all(mut c: Canvas, data: [u8], scene_off: u32) {
+    begin(mut c, data, scene_off)
+    mix(mut c)
+    ground(mut c, data)
+    blocks(mut c, data)
+    stands(mut c, data)
+    outline(mut c)
+    develop(mut c)
+    figures(mut c, data)
+}

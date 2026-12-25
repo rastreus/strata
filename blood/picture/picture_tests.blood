@@ -1,0 +1,46 @@
+// Unit tests for picture.blood math and table invariants.
+namespace picture
+
+test "floor ceil round match picture.rs" {
+    assert floor_i32(0.0) == 0
+    assert floor_i32(1.9) == 1
+    assert floor_i32(-0.1) == -1
+    assert floor_i32(-2.0) == -2
+    assert ceil_i32(0.0) == 0
+    assert ceil_i32(1.1) == 2
+    assert ceil_i32(-1.1) == -1
+    assert round_i32(0.5) == 1
+    assert round_i32(-0.5) == 0
+    assert round_i32(2.49) == 2
+}
+
+test "sin and atan2 match expected quadrants" {
+    assert abs_f32(sin_f32(0.0)) < 0.0001
+    assert abs_f32(sin_f32(FRAC_PI_2) - 1.0) < 0.001
+    assert abs_f32(sin_f32(PI)) < 0.001
+    assert abs_f32(sin_f32(-FRAC_PI_2) + 1.0) < 0.001
+    assert abs_f32(atan2_f32(0.0, 0.0)) < 0.0001
+    assert abs_f32(atan2_f32(1.0, 0.0) - FRAC_PI_2) < 0.001
+    assert abs_f32(atan2_f32(0.0, -1.0) - PI) < 0.001
+    assert abs_f32(atan2_f32(-1.0, 0.0) + FRAC_PI_2) < 0.001
+}
+
+test "hash_xy and fnv1a_32 are deterministic" {
+    assert hash_xy(0, 0) == 0
+    assert hash_xy(1, 2) == hash_xy(1, 2)
+    assert hash_xy(1, 2) != hash_xy(2, 1)
+    assert fnv1a_32(b"") == 2166136261
+    assert fnv1a_32(b"a") == 0xe40c_292c
+}
+
+test "PAPER_BITS encodes bayer screen and mark tones" {
+    // Row 0, col 0: bayer[0] = 0 -> tone 0 white (3), tone 1 dark (0)
+    assert PAPER_BITS[0] == 3
+    assert PAPER_BITS[1] == 0
+    assert PAPER_BITS[PAPER.to_u64()] == 3
+    assert PAPER_BITS[INK.to_u64()] == 0
+    assert PAPER_BITS[WARM.to_u64()] == 0
+    // Yaw slip wraps cols 4..6 back to 0..2
+    assert PAPER_BITS[4 * 32 + 1] == PAPER_BITS[1]
+    assert PAPER_BITS[5 * 32 + 9] == PAPER_BITS[32 + 9]
+}

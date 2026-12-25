@@ -1,0 +1,1 @@
+Package { name: "picprobe", deps: [Dep { name: "strata", source: .Path { path: "../core" } }, Dep { name: "picture", source: .Path { path: "../picture" } }], ffi: Ffi { symbols: ["pic_*"] } }

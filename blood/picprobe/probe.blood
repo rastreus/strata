@@ -1,0 +1,135 @@
+// ARM Cortex-M7 Unicorn probe and frames.mjs root for blood/picture.
+// Mirrors blood/gate/gate.blood: picture itself exports nothing.
+namespace picprobe
+
+@export("pic_canvas_size")
+pub fn canvas_size() -> u32 { std.mem.size_of<picture.Canvas>().to_u32() }
+
+@export("pic_draw")
+pub fn pic_draw(mut canvas: picture.Canvas, data: [u8], scene_off: u32) -> u32 {
+    picture.draw_all(mut canvas, data, scene_off)
+    picture.frame_fnv32(canvas)
+}
+
+@export("pic_frame_offset")
+pub fn pic_frame_offset(canvas: picture.Canvas) -> u32 {
+    // Frame lives after tone (24000) + deep (96000) + kind (24000) + thin (128) + faces (512) = 144640.
+    let _ = canvas.frame[0]
+    144640
+}
+
+@export("pic_pass_begin")
+pub fn pic_pass_begin(mut canvas: picture.Canvas, data: [u8], scene_off: u32) {
+    picture.begin(mut canvas, data, scene_off)
+}
+
+@export("pic_pass_mix")
+pub fn pic_pass_mix(mut canvas: picture.Canvas) { picture.mix(mut canvas) }
+
+@export("pic_pass_ground")
+pub fn pic_pass_ground(mut canvas: picture.Canvas, data: [u8]) { picture.ground(mut canvas, data) }
+
+@export("pic_pass_blocks")
+pub fn pic_pass_blocks(mut canvas: picture.Canvas, data: [u8]) { picture.blocks(mut canvas, data) }
+
+@export("pic_pass_stands")
+pub fn pic_pass_stands(mut canvas: picture.Canvas, data: [u8]) { picture.stands(mut canvas, data) }
+
+@export("pic_pass_outline")
+pub fn pic_pass_outline(mut canvas: picture.Canvas) { picture.outline(mut canvas) }
+
+@export("pic_pass_develop")
+pub fn pic_pass_develop(mut canvas: picture.Canvas) { picture.develop(mut canvas) }
+
+@export("pic_pass_figures")
+pub fn pic_pass_figures(mut canvas: picture.Canvas, data: [u8]) { picture.figures(mut canvas, data) }
+
+/// Stages a single pose from `poses` directly into `data` (an STM1 map buffer) and draws it.
+@export("pic_land_draw")
+pub fn pic_land_draw(mut canvas: picture.Canvas, mut data: [u8], pose: [u8]) -> u32 {
+    let player_x = picture.read_i32_le(pose, 0)
+    let player_y = picture.read_i32_le(pose, 4)
+    let ab_mask = pose[8]
+    let planks = pose[9]
+    let ent_count = picture.read_u16_le(pose, 10).to_u32()
+    let ex = picture.read_f32_le(pose, 12)
+    let ey = picture.read_f32_le(pose, 16)
+    let yaw = picture.read_f32_le(pose, 20)
+    let fx = picture.read_f32_le(pose, 24)
+    let fy = picture.read_f32_le(pose, 28)
+    let rx = picture.read_f32_le(pose, 32)
+    let ry = picture.read_f32_le(pose, 36)
+    let level = picture.read_f32_le(pose, 40)
+    let time = picture.read_f32_le(pose, 44)
+    let _ = picture.land.begin_stage(mut data, player_x, player_y, ab_mask, planks, ex, ey, yaw, fx, fy, rx, ry, level, time)
+    let extra_n: u32 = 0
+    let fig_n: u32 = 0
+    let barred_n: u32 = 0
+    for i in 0..ent_count {
+        let off = 48 + i * 16
+        let kind = pose[off.to_u64()]
+        let active = pose[off.to_u64() + 1] != 0
+        let asks = pose[off.to_u64() + 2]
+        let x = picture.read_i32_le(pose, off + 4)
+        let y = picture.read_i32_le(pose, off + 8)
+        let p = picture.read_u32_le(pose, off + 12)
+        let model_id: u32 = if kind == 4 || kind == 5 { p } else { picture.land.NONE_ID }
+        let slug_hash: u32 = if kind == 0 { p } else { 0 }
+        let (en, fn_n, bn) = picture.land.stage_one(
+            mut data, player_x, player_y, ex, ey, fx, fy,
+            kind, active, x, y, asks, model_id, slug_hash,
+            extra_n, fig_n, barred_n,
+        )
+        extra_n = en
+        fig_n = fn_n
+        barred_n = bn
+    }
+    let scene_off = picture.land.finish_stage(mut data, extra_n, fig_n, barred_n)
+    picture.draw_all(mut canvas, data, scene_off)
+    picture.frame_fnv32(canvas)
+}
+
+/// Never runs on hardware; roots every export for frames.mjs and --gc-sections.
+pub fn main() -> u8 {
+    let empty: [u8; 4] = [0; 4]
+    let empty2: [u8; 4] = [0; 4]
+    let c = Box.new(picture.Canvas {
+        tone: [0; 24000]
+        deep: [0.0; 24000]
+        kind: [0; 24000]
+        thin: [0; 128]
+        faces: [0; 512]
+        frame: [0; 12480]
+        fig_source: [0; 400]
+        fig_edges: [0; 129]
+        barks: [0; 32]
+        _pad0: [0; 1]
+        world_off: 0, ex: 0.0, ey: 0.0, yaw: 0.0, fx: 0.0, fy: 0.0, rx: 0.0, ry: 0.0, level: 0.0, time: 0.0
+        extras_off: 0, extra_count: 0, figures_off: 0, figure_count: 0, busy_off: 0
+        barred_off: 0, barred_count: 0, barred_skin: 0
+        cols: 0, rows: 0, inside: 0, room: 0, ceiling: 0.0, top: 0.0, air: 0.0, sky: 0
+        tide0: 0.0, tide1: 0.0, tide2: 0.0, wood: 0
+        block_off: 0, skin_off: 0, floor_off: 0, bed_off: 0, first_off: 0, stands_off: 0
+        skins_off: 0, plots_off: 0, cuts_off: 0, paints_off: 0
+    })
+    let cv = c.view_of_mut()
+    let _ = canvas_size()
+    let _ = pic_frame_offset(cv[0])
+    let _ = pic_draw(mut cv[0], empty, 0)
+    pic_pass_begin(mut cv[0], empty, 0)
+    pic_pass_mix(mut cv[0])
+    pic_pass_ground(mut cv[0], empty)
+    pic_pass_blocks(mut cv[0], empty)
+    pic_pass_stands(mut cv[0], empty)
+    pic_pass_outline(mut cv[0])
+    pic_pass_develop(mut cv[0])
+    pic_pass_figures(mut cv[0], empty)
+    let _ = pic_land_draw(mut cv[0], mut empty, empty2)
+    let _ = picture.land.actor_portrait(empty2, "")
+    let g = strata.seam.Glance {}
+    let es: [strata.seam.MapEntityView; 0] = []
+    let _ = picture.land.prepare(mut empty, g, es, 0, 0.0, 0.0, 0.0)
+    let sess = strata.seam.Session.new(0)
+    let _ = picture.land.planks_from(sess, "")
+    0
+}

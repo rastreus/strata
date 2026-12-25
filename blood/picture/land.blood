@@ -1,0 +1,482 @@
+// Dynamic scene preparation over per-map STM1 art tables (all 12 maps).
+// Ports playdate/src/land.rs and web/strata-app.js stage()/extrasOf() into Blood.
+// Reaches the core ONLY through strata.seam (Law 11).
+namespace picture.land
+
+pub const STM1_MAGIC: u32 = 0x314d_5453 // "STM1" little-endian
+pub const NONE_ID: u32 = 0xffff_ffff
+
+// Header offsets (bytes from start of map .bin)
+pub const H_MAGIC: u32 = 0
+pub const H_SCENE: u32 = 4
+pub const H_WORLD: u32 = 8
+pub const H_COLS: u32 = 12
+pub const H_ROWS: u32 = 16
+pub const H_INSIDE: u32 = 20
+pub const H_MAP_W: u32 = 24
+pub const H_MAP_H: u32 = 28
+pub const H_ABILITY_KIND: u32 = 32
+pub const H_FIRST_BLOCKED: u32 = 36
+pub const H_STANDS_BLOCKED: u32 = 40
+pub const H_FIRST_CLEAR: u32 = 44
+pub const H_STANDS_CLEAR: u32 = 48
+pub const H_PLANK_FLOORS: u32 = 52   // 5 x u32
+pub const H_PLANK_FIRSTS: u32 = 72   // 5 x u32
+pub const H_PLANK_STANDS: u32 = 92   // 5 x u32
+pub const H_EXTRAS_OFF: u32 = 112
+pub const H_EXTRAS_CAP: u32 = 116
+pub const H_FIGURES_OFF: u32 = 120
+pub const H_FIGURES_CAP: u32 = 124
+pub const H_BUSY_OFF: u32 = 128
+pub const H_BUSY_BYTES: u32 = 132
+pub const H_BARRED_OFF: u32 = 136
+pub const H_BARRED_CAP: u32 = 140
+pub const H_ACTORS_OFF: u32 = 144
+pub const H_ACTOR_COUNT: u32 = 148
+pub const H_TILES_OFF: u32 = 152
+pub const H_DESK_X: u32 = 156
+pub const H_DESK_Y: u32 = 160
+pub const H_M_GATEPOST: u32 = 164
+pub const H_M_CHEST: u32 = 168
+pub const H_M_CAIRN: u32 = 172
+pub const H_M_TABLE: u32 = 176
+pub const H_M_STALL: u32 = 180
+pub const H_M_RINGED_STONE: u32 = 184
+pub const H_M_LETTERS: u32 = 188
+pub const H_P_BAR: u32 = 192
+pub const H_P_SIGILS: u32 = 196      // 5 x u32: Sonus, Somnus, Gravitas, Silentium, Vigilia
+
+pub const AB_VINE_STEP: u8 = 1
+pub const AB_RESONANT_TAP: u8 = 2
+pub const AB_LANTERN_LURE: u8 = 4
+
+// Compact entity descriptor so prepare_raw works for both live strata.seam views and poses.bin
+@derive(Copy)
+pub struct StageEntity {
+    pub kind: u8 // 0=npc, 1=portal, 2=chest, 3=mark, 4=prop, 5=trace
+    pub active: bool
+    pub x: i32
+    pub y: i32
+    pub asks: u8 // 0=none, 1=Sonus, 2=Somnus, 3=Gravitas, 4=Silentium, 5=Vigilia
+    pub model_id: u32 // prop/trace model id if kind 4/5, else NONE_ID
+    pub slug_hash: u32
+}
+
+pub fn asks_code(asks: Option<str>) -> u8 {
+    match asks {
+        .Some("Sonus") => 1,
+        .Some("Somnus") => 2,
+        .Some("Gravitas") => 3,
+        .Some("Silentium") => 4,
+        .Some("Vigilia") => 5,
+        _ => 0,
+    }
+}
+
+pub fn abilities_mask_from(abilities: [str]) -> u8 {
+    let mask: u8 = 0
+    for i in 0..abilities.len() {
+        let a = abilities[i].clone()
+        if a == "Vine Step" { mask = mask | AB_VINE_STEP }
+        else if a == "Resonant Tap" { mask = mask | AB_RESONANT_TAP }
+        else if a == "Lantern Lure" { mask = mask | AB_LANTERN_LURE }
+    }
+    mask
+}
+
+/// Queries the seam (Law 11) for how many bridge planks are laid on `shallows` (0..=4).
+pub fn planks_from(session: strata.seam.Session, map_id: str) -> u8 {
+    if map_id != "shallows" { return 0 }
+    let n: u8 = 0
+    for k in 0..4i32 {
+        if session.tile(28 + k, 15) == '=' { n += 1 } else { break }
+    }
+    n
+}
+
+fn tile_at(data: [u8], tiles_off: u32, map_w: i32, map_h: i32, x: i32, y: i32) -> u8 {
+    if x < 0 || y < 0 || x >= map_w || y >= map_h { return 0 }
+    data[(tiles_off + (y * map_w + x).to_u32()).to_u64()]
+}
+
+fn mark_busy(mut data: [u8], busy_off: u32, cols: i32, rows: i32, x: i32, y: i32) {
+    let pad = picture.PAD
+    if x < 0 - pad || y < 0 - pad || x >= cols - pad || y >= rows - pad { return }
+    let idx = ((y + pad) * cols + x + pad).to_u32()
+    let byte_i = (busy_off + (idx >> 3)).to_u64()
+    data[byte_i] = data[byte_i] | (1u8 << (idx & 7).to_u8())
+}
+
+fn write_stand(
+    mut data: [u8], off: u32,
+    x: f32, y: f32, lift: f32, size: f32, shade: f32, sway: f32,
+    x0: f32, y0: f32, x1: f32, y1: f32, low: f32, high: f32,
+    model: u16, side: u8, crop: u8, span: u8, reads: u8, bare: u8,
+) {
+    picture.write_f32_le(mut data, off, x)
+    picture.write_f32_le(mut data, off + 4, y)
+    picture.write_f32_le(mut data, off + 8, lift)
+    picture.write_f32_le(mut data, off + 12, size)
+    picture.write_f32_le(mut data, off + 16, shade)
+    picture.write_f32_le(mut data, off + 20, sway)
+    picture.write_f32_le(mut data, off + 24, x0)
+    picture.write_f32_le(mut data, off + 28, y0)
+    picture.write_f32_le(mut data, off + 32, x1)
+    picture.write_f32_le(mut data, off + 36, y1)
+    picture.write_f32_le(mut data, off + 40, low)
+    picture.write_f32_le(mut data, off + 44, high)
+    picture.write_u16_le(mut data, off + 48, model)
+    let i = off.to_u64()
+    data[i + 50] = side
+    data[i + 51] = crop
+    data[i + 52] = span
+    data[i + 53] = reads
+    data[i + 54] = bare
+    data[i + 55] = 0
+}
+
+fn find_actor_views(data: [u8], actors_off: u32, actor_count: u32, slug_hash: u32) -> u32 {
+    for i in 0..actor_count {
+        let e = actors_off + i * 16
+        if picture.read_u32_le(data, e) == slug_hash {
+            return picture.read_u32_le(data, e + 12)
+        }
+    }
+    NONE_ID
+}
+
+fn slug_match_bytes(data: [u8], off: u32, len: u32, slug: [u8]) -> bool {
+    if len.to_u64() != slug.len() { return false }
+    let base = off.to_u64()
+    for i in 0..slug.len() {
+        if data[base + i] != slug[i] { return false }
+    }
+    true
+}
+
+/// Returns `(n, ink_off)` for view 0 of `slug` in the currently loaded map `.bin`, or `(0, 0)`.
+pub fn actor_portrait(data: [u8], slug: str) -> (u32, u32) {
+    let actors_off = picture.read_u32_le(data, H_ACTORS_OFF)
+    let actor_count = picture.read_u32_le(data, H_ACTOR_COUNT)
+    let bytes: [u8] = slug
+    let h = picture.fnv1a_32(bytes)
+    for i in 0..actor_count {
+        let e = actors_off + i * 16
+        if picture.read_u32_le(data, e) == h {
+            let s_off = picture.read_u32_le(data, e + 4)
+            let s_len = picture.read_u32_le(data, e + 8)
+            if slug_match_bytes(data, s_off, s_len, bytes) {
+                let views_off = picture.read_u32_le(data, e + 12)
+                let n = picture.read_u32_le(data, views_off + 4)
+                let ink_off = picture.read_u32_le(data, views_off + 8)
+                return (n, ink_off)
+            }
+        }
+    }
+    (0, 0)
+}
+
+fn prop_model_from_id(data: [u8], id: str) -> u32 {
+    if id == "table" { picture.read_u32_le(data, H_M_TABLE) }
+    else if id == "stall" { picture.read_u32_le(data, H_M_STALL) }
+    else if id == "ringed_stone" { picture.read_u32_le(data, H_M_RINGED_STONE) }
+    else if id == "letters" { picture.read_u32_le(data, H_M_LETTERS) }
+    else { NONE_ID }
+}
+
+fn abs_diff(a: i32, b: i32) -> i32 { if a >= b { a - b } else { b - a } }
+
+fn view_of(ex: f32, ey: f32, x: f32, y: f32, gaze_yaw: f32) -> u32 {
+    let to_eye = picture.atan2_f32(ex - x, 0.0 - (ey - y))
+    let rel = to_eye - gaze_yaw
+    let idx = picture.round_i32(rel / picture.TAU * 48.0)
+    ((idx % 48) + 48).to_u32() % 48
+}
+
+fn axis(x: f32) -> f32 {
+    if picture.abs_f32(x) < 0.000_001 { 0.0 } else { x }
+}
+
+fn push_extra(
+    mut data: [u8], extras_off: u32, extras_cap: u32, count: u32,
+    x: f32, y: f32, lift: f32, size: f32, shade: f32, sway: f32,
+    x0: f32, y0: f32, x1: f32, y1: f32, low: f32, high: f32,
+    model: u16, side: u8, crop: u8, span: u8, reads: u8, bare: u8,
+) -> u32 {
+    if count >= extras_cap { return count }
+    write_stand(mut data, extras_off + count * 56, x, y, lift, size, shade, sway, x0, y0, x1, y1, low, high, model, side, crop, span, reads, bare)
+    count + 1
+}
+
+/// Core staging routine shared by live `strata.seam` rendering and `poses.bin` hardware profiling.
+/// Writes `World` ability/plank pointers, `Scene` eye/time/counts, `busy`, `barred`, `extras`, and `figures`.
+/// Returns `scene_off`.
+pub fn begin_stage(
+    mut data: [u8],
+    player_x: i32, player_y: i32,
+    abilities_mask: u8, planks: u8,
+    ex: f32, ey: f32, yaw: f32, fx: f32, fy: f32, rx: f32, ry: f32, level: f32, time: f32,
+) -> u32 {
+    let scene_off = picture.read_u32_le(data, H_SCENE)
+    let world_off = picture.read_u32_le(data, H_WORLD)
+    let cols = picture.read_i32_le(data, H_COLS)
+    let rows = picture.read_i32_le(data, H_ROWS)
+    let ab_kind = picture.read_u32_le(data, H_ABILITY_KIND)
+
+    if ab_kind != 0 {
+        let cleared = match ab_kind {
+            1 => (abilities_mask & AB_VINE_STEP) != 0,
+            2 => (abilities_mask & AB_RESONANT_TAP) != 0,
+            3 => (abilities_mask & AB_LANTERN_LURE) != 0,
+            _ => false,
+        }
+        let f_off = picture.read_u32_le(data, if cleared { H_FIRST_CLEAR } else { H_FIRST_BLOCKED })
+        let s_off = picture.read_u32_le(data, if cleared { H_STANDS_CLEAR } else { H_STANDS_BLOCKED })
+        picture.write_u32_le(mut data, world_off + 64, f_off)
+        picture.write_u32_le(mut data, world_off + 68, s_off)
+    } else {
+        let p = if planks > 4 { 4u32 } else { planks.to_u32() }
+        let pf = picture.read_u32_le(data, H_PLANK_FLOORS + p * 4)
+        let p1 = picture.read_u32_le(data, H_PLANK_FIRSTS + p * 4)
+        let ps = picture.read_u32_le(data, H_PLANK_STANDS + p * 4)
+        picture.write_u32_le(mut data, world_off + 56, pf)
+        picture.write_u32_le(mut data, world_off + 64, p1)
+        picture.write_u32_le(mut data, world_off + 68, ps)
+    }
+
+    picture.write_f32_le(mut data, scene_off + 4, ex)
+    picture.write_f32_le(mut data, scene_off + 8, ey)
+    picture.write_f32_le(mut data, scene_off + 12, yaw)
+    picture.write_f32_le(mut data, scene_off + 16, fx)
+    picture.write_f32_le(mut data, scene_off + 20, fy)
+    picture.write_f32_le(mut data, scene_off + 24, rx)
+    picture.write_f32_le(mut data, scene_off + 28, ry)
+    picture.write_f32_le(mut data, scene_off + 32, level)
+    picture.write_f32_le(mut data, scene_off + 36, time)
+
+    let busy_off = picture.read_u32_le(data, H_BUSY_OFF)
+    let busy_bytes = picture.read_u32_le(data, H_BUSY_BYTES)
+    let b0 = busy_off.to_u64()
+    for i in 0..busy_bytes.to_u64() {
+        data[b0 + i] = 0
+    }
+    mark_busy(mut data, busy_off, cols, rows, player_x, player_y)
+    scene_off
+}
+
+/// Stages one entity into `busy`, `barred`, `extras`, and `figures`.
+/// Call after `begin_stage` and finish with `finish_stage`.
+pub fn stage_one(
+    mut data: [u8],
+    player_x: i32, player_y: i32,
+    ex: f32, ey: f32, fx: f32, fy: f32,
+    kind: u8, active: bool, x: i32, y: i32, asks: u8, model_id: u32, slug_hash: u32,
+    extra_n: u32, fig_n: u32, barred_n: u32,
+) -> (u32, u32, u32) {
+    let en = extra_n
+    let fn_n = fig_n
+    let bn = barred_n
+    let world_off = picture.read_u32_le(data, H_WORLD)
+    let cols = picture.read_i32_le(data, H_COLS)
+    let rows = picture.read_i32_le(data, H_ROWS)
+    let inside = picture.read_u32_le(data, H_INSIDE) != 0
+    let map_w = picture.read_i32_le(data, H_MAP_W)
+    let map_h = picture.read_i32_le(data, H_MAP_H)
+    let tiles_off = picture.read_u32_le(data, H_TILES_OFF)
+    let busy_off = picture.read_u32_le(data, H_BUSY_OFF)
+    let extras_off = picture.read_u32_le(data, H_EXTRAS_OFF)
+    let extras_cap = picture.read_u32_le(data, H_EXTRAS_CAP)
+    let figures_off = picture.read_u32_le(data, H_FIGURES_OFF)
+    let figures_cap = picture.read_u32_le(data, H_FIGURES_CAP)
+    let barred_off = picture.read_u32_le(data, H_BARRED_OFF)
+    let barred_cap = picture.read_u32_le(data, H_BARRED_CAP)
+    let desk_x = picture.read_i32_le(data, H_DESK_X)
+    let desk_y = picture.read_i32_le(data, H_DESK_Y)
+
+    let is_desk = x == desk_x && y == desk_y
+    let on_x = x.to_f32() + 0.5
+    let on_y = y.to_f32() + if is_desk { 0.34 } else { 0.5 }
+    let t_here = tile_at(data, tiles_off, map_w, map_h, x, y)
+    let on_up: f32 = if is_desk { 0.5 } else if t_here == 'Z' { 0.32 } else { 0.0 }
+
+    // 1. Busy mask + active NPC figure queue (sorted back-to-front by depth).
+    if active && kind != 1 && kind != 5 {
+        mark_busy(mut data, busy_off, cols, rows, x, y)
+        if kind == 4 {
+            for dy in -2..=2i32 {
+                for dx in -2..=2i32 {
+                    mark_busy(mut data, busy_off, cols, rows, x + dx, y + dy)
+                }
+            }
+        }
+        if kind == 0 && slug_hash != 0 && fn_n < figures_cap {
+            let depth = (on_x - ex) * fx + (on_y - ey) * fy
+            if depth >= 0.3 && depth <= picture.FAR {
+                let actors_off = picture.read_u32_le(data, H_ACTORS_OFF)
+                let actor_count = picture.read_u32_le(data, H_ACTOR_COUNT)
+                let views_off = find_actor_views(data, actors_off, actor_count, slug_hash)
+                if views_off != NONE_ID {
+                    let near = abs_diff(x, player_x) + abs_diff(y, player_y) <= 2
+                    let side = if near { 0u32 } else { view_of(ex, ey, on_x, on_y, picture.PI) }
+                    let v_off = views_off + side * 16
+                    let bare = picture.read_f32_le(data, v_off)
+                    let n = picture.read_u32_le(data, v_off + 4)
+                    let ink_off = picture.read_u32_le(data, v_off + 8)
+                    let all_off = picture.read_u32_le(data, v_off + 12)
+                    // Insert keeping descending depth order (back-to-front).
+                    let dst = fn_n
+                    while dst > 0 {
+                        let prev_off = figures_off + (dst - 1) * 28
+                        let px = picture.read_f32_le(data, prev_off)
+                        let py = picture.read_f32_le(data, prev_off + 4)
+                        let pd = (px - ex) * fx + (py - ey) * fy
+                        if pd >= depth { break }
+                        let cur_off = figures_off + dst * 28
+                        for k in 0..7u32 {
+                            picture.write_u32_le(mut data, cur_off + k * 4, picture.read_u32_le(data, prev_off + k * 4))
+                        }
+                        dst -= 1
+                    }
+                    let ins = figures_off + dst * 28
+                    picture.write_f32_le(mut data, ins, on_x)
+                    picture.write_f32_le(mut data, ins + 4, on_y)
+                    picture.write_f32_le(mut data, ins + 8, on_up)
+                    picture.write_f32_le(mut data, ins + 12, bare)
+                    picture.write_u32_le(mut data, ins + 16, n)
+                    picture.write_u32_le(mut data, ins + 20, ink_off)
+                    picture.write_u32_le(mut data, ins + 24, all_off)
+                    fn_n += 1
+                }
+            }
+        }
+    }
+
+    // 2. Range check matching scenes.mjs stage()
+    let reach: i32 = if kind == 5 { 6 } else { 14 }
+    if abs_diff(x, player_x) > reach || abs_diff(y, player_y) > reach {
+        return (en, fn_n, bn)
+    }
+
+    // 3. Extras & barred doors
+    if kind == 1 {
+        // Portal
+        if !inside && t_here != 'd' {
+            let gp = picture.read_u32_le(data, H_M_GATEPOST).to_u16()
+            en = push_extra(mut data, extras_off, extras_cap, en, x.to_f32() + 0.06, y.to_f32() + 0.5, 0.0, 0.7, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, gp, 0, 0, 0, 0, 0)
+            en = push_extra(mut data, extras_off, extras_cap, en, x.to_f32() + 0.94, y.to_f32() + 0.5, 0.0, 0.7, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, gp, 0, 0, 0, 0, 0)
+        }
+        if active { return (en, fn_n, bn) }
+        if t_here == 'd' && bn < barred_cap {
+            let bidx = ((y + picture.PAD) * cols + x + picture.PAD).to_u32()
+            picture.write_u32_le(mut data, barred_off + bn * 4, bidx)
+            bn += 1
+        }
+        let left_t = tile_at(data, tiles_off, map_w, map_h, x - 1, y)
+        let right_t = tile_at(data, tiles_off, map_w, map_h, x + 1, y)
+        let door = t_here == 'd' && (left_t == '#' || right_t == '#')
+        let at_y = y.to_f32() + if door { 1.16 } else { 0.5 }
+        let xf = x.to_f32()
+        if !door {
+            let p_bar = picture.read_u32_le(data, H_P_BAR).to_u16()
+            en = push_extra(mut data, extras_off, extras_cap, en, xf + 0.5, at_y, 0.0, 0.0, 0.0, 0.0, xf + 0.04, at_y, xf + 0.96, at_y, 0.22, 0.29, p_bar, 0, 0, 1, 0, 0)
+            en = push_extra(mut data, extras_off, extras_cap, en, xf + 0.5, at_y, 0.0, 0.0, 0.0, 0.0, xf + 0.04, at_y, xf + 0.96, at_y, 0.46, 0.53, p_bar, 0, 0, 1, 0, 0)
+            en = push_extra(mut data, extras_off, extras_cap, en, xf + 0.5, at_y, 0.0, 0.0, 0.0, 0.0, xf + 0.04, at_y, xf + 0.96, at_y, 0.70, 0.77, p_bar, 0, 0, 1, 0, 0)
+        }
+        if asks >= 1 && asks <= 5 {
+            let p_sig = picture.read_u32_le(data, H_P_SIGILS + (asks - 1).to_u32() * 4)
+            if p_sig != NONE_ID {
+                let foot: f32 = if door { 1.0 } else if t_here == 'd' { 1.14 } else { 0.86 }
+                en = push_extra(mut data, extras_off, extras_cap, en, xf + 0.5, at_y, 0.0, 0.0, 0.0, 0.0, xf + 0.27, at_y + 0.01, xf + 0.73, at_y + 0.01, foot, foot + 0.46, p_sig.to_u16(), 0, 0, 1, 1, 0)
+            }
+        }
+    } else if active {
+        if kind == 0 {
+            // Bare shadow under NPC
+            en = push_extra(mut data, extras_off, extras_cap, en, on_x, on_y, 0.0, 1.0, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0, 1)
+        } else if kind == 2 {
+            // Chest (lifts onto interior shelf if block[tile] != 0)
+            let lift: f32 = 0.0
+            if inside {
+                let block_off = picture.read_u32_le(data, world_off + 48)
+                let bx = picture.floor_i32(on_x)
+                let by = picture.floor_i32(on_y)
+                let bi = ((by + picture.PAD) * cols + bx + picture.PAD).to_u32()
+                let shelf = picture.read_f32_le(data, block_off + bi * 4)
+                if shelf != 0.0 { lift = shelf }
+            }
+            let cm = picture.read_u32_le(data, H_M_CHEST).to_u16()
+            en = push_extra(mut data, extras_off, extras_cap, en, on_x, on_y, lift, 1.0, 0.24, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, cm, 0, 0, 0, 0, 0)
+        } else if kind == 3 {
+            // Mark -> cairn
+            let cm = picture.read_u32_le(data, H_M_CAIRN).to_u16()
+            en = push_extra(mut data, extras_off, extras_cap, en, on_x, on_y, 0.0, 1.0, 0.24, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, cm, 0, 0, 0, 0, 0)
+        } else if kind == 4 && model_id != NONE_ID {
+            en = push_extra(mut data, extras_off, extras_cap, en, on_x, on_y, 0.0, 1.0, 0.24, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, model_id.to_u16(), 0, 0, 0, 0, 0)
+        } else if kind == 5 && model_id != NONE_ID {
+            en = push_extra(mut data, extras_off, extras_cap, en, on_x, on_y, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, model_id.to_u16(), 0, 0, 0, 0, 0)
+        }
+    }
+    (en, fn_n, bn)
+}
+
+pub fn finish_stage(mut data: [u8], extra_n: u32, fig_n: u32, barred_n: u32) -> u32 {
+    let scene_off = picture.read_u32_le(data, H_SCENE)
+    picture.write_u32_le(mut data, scene_off + 44, extra_n)
+    picture.write_u32_le(mut data, scene_off + 52, fig_n)
+    picture.write_u32_le(mut data, scene_off + 64, barred_n)
+    scene_off
+}
+
+fn kind_code(k: str) -> u8 {
+    if k == "npc" { 0 }
+    else if k == "portal" { 1 }
+    else if k == "chest" { 2 }
+    else if k == "mark" { 3 }
+    else if k == "prop" { 4 }
+    else if k == "trace" { 5 }
+    else { 255 }
+}
+
+/// Live-game preparation through `strata.seam` types alone.
+pub fn prepare(
+    mut data: [u8],
+    v: strata.seam.Glance,
+    actors: [strata.seam.MapEntityView],
+    planks: u8,
+    px: f32, py: f32, degrees: f32,
+) -> u32 {
+    let yaw = degrees * (picture.PI / 180.0)
+    let fx = axis(picture.sin_f32(yaw))
+    let fy = axis(0.0 - picture.cos_f32(yaw))
+    let ex = px + 0.5 - 0.4 * fx
+    let ey = py + 0.5 - 0.4 * fy
+    let rx = 0.0 - fy
+    let ry = fx
+    let mask = abilities_mask_from(v.abilities)
+    let _ = begin_stage(mut data, v.player_x, v.player_y, mask, planks, ex, ey, yaw, fx, fy, rx, ry, 58.0, 1.7)
+    let extra_n: u32 = 0
+    let fig_n: u32 = 0
+    let barred_n: u32 = 0
+    for i in 0..actors.len() {
+        let kc = kind_code(actors[i].kind.clone())
+        if kc == 255 { continue }
+        let sh: u32 = match actors[i].slug {
+            .Some(s) => {
+                let sb: [u8] = s
+                picture.fnv1a_32(sb)
+            },
+            .None => 0,
+        }
+        let mid: u32 = if kc == 4 || kc == 5 { prop_model_from_id(data, actors[i].id.clone()) } else { NONE_ID }
+        let ac = asks_code(actors[i].asks.clone())
+        let (en, fn_, bn) = stage_one(
+            mut data, v.player_x, v.player_y, ex, ey, fx, fy,
+            kc, actors[i].active, actors[i].x, actors[i].y, ac, mid, sh,
+            extra_n, fig_n, barred_n,
+        )
+        extra_n = en
+        fig_n = fn_
+        barred_n = bn
+    }
+    finish_stage(mut data, extra_n, fig_n, barred_n)
+}
