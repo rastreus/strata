@@ -1,11 +1,12 @@
 //! Field lessons belong to the walker in front. The desk reads the same
 //! roads as the gates, including their landing squares and story locks.
-use alloc::{string::String, vec::Vec};
+use alloc::vec::Vec;
 use crate::dialogue::{make_dialogue, open_dialogue};
 use crate::species::species_by_id;
 use crate::state::{DialogueChoice, GameState, Mood};
 use crate::world::{PortalDef, World};
 use crate::Distinctive::{self, *};
+use crate::told::Cue;
 
 struct Road {
     from: &'static str,
@@ -192,7 +193,7 @@ pub fn desk(s: &GameState) -> Vec<DialogueChoice> {
     choices
 }
 
-pub fn answer(s: &mut GameState, world: &World, id: &str) -> Option<String> {
+pub fn answer(s: &mut GameState, world: &World, id: &str) -> Option<Cue> {
     let (action, to) = id.split_once(':')?;
     let r = ROADS.iter().find(|r| r.to == to && r.open(s))?;
     match action {
@@ -200,7 +201,7 @@ pub fn answer(s: &mut GameState, world: &World, id: &str) -> Option<String> {
             let i = other(s, r)?;
             s.party.swap(0, i);
             s.toast = Some(format!("{} leads. Step through.", species_by_id(s.party[0].species_id).name));
-            Some("chime".into())
+            Some(Cue::Chime)
         }
         "trace" if s.player.map_id == "cottage" && traced(s).any(|t| t.to == to) => {
             let p = world
@@ -209,7 +210,7 @@ pub fn answer(s: &mut GameState, world: &World, id: &str) -> Option<String> {
                 .iter()
                 .find(|p| p.target_map == to)?;
             arrive(s, world, p);
-            Some("door".into())
+            Some(Cue::Door)
         }
         _ => None,
     }
@@ -314,7 +315,7 @@ fn nothing_along_a_whole_journey_reads_what_seeking_earned() {
                 for map in world.maps.keys() {
                     all.run.standing.insert(map.clone(), 9);
                     all.run.familiar.entry(map.clone()).or_default()
-                        .extend(["met:a", "read:b", "tied:c"].map(String::from));
+                        .extend(["met:a", "read:b", "tied:c"].map(alloc::string::String::from));
                 }
                 for h in &graph().hubs {
                     assert_eq!(graph::is_open(&none, h), graph::is_open(&all, h), "{}", h.id);

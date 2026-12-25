@@ -16,6 +16,7 @@ use crate::species::species_by_id;
 use crate::state::{
     Companion, Decision, DialogueChoice, DialogueState, GameState, Memory, Omen,
 };
+use crate::told::Cue;
 
 pub const KEEP: &str = "graph:keep";
 
@@ -346,7 +347,7 @@ pub fn choose(
     };
 
     if out.sound.is_none() {
-        out.sound = Some(if next.is_some() { "blip" } else { "confirm" });
+        out.sound = Some(if next.is_some() { Cue::Blip } else { Cue::Confirm });
     }
     match next {
         Some(n) => open_node(state, hub, n),
@@ -419,7 +420,7 @@ fn apply(
         Effect::Item(item, n) if *n >= 0 => {
             state.add_item(*item, *n as u32);
             note(state, format!("{} +{n}", item.name()));
-            out.sound = Some("chime");
+            out.sound = Some(Cue::Chime);
         }
         Effect::Item(item, n) => {
             let taken = (0..-n).filter(|_| state.take_item(*item)).count();
@@ -455,7 +456,7 @@ fn apply(
         }
         Effect::Heal => {
             raising::rest(state);
-            out.sound = Some("heal");
+            out.sound = Some(Cue::Heal);
         }
         Effect::Xp(n) => {
             let ups = battle::gain_xp(state, *n);
@@ -466,15 +467,15 @@ fn apply(
         }
         Effect::Join(id) => {
             join(state, *id, region);
-            out.sound = Some("tame");
+            out.sound = Some(Cue::Tame);
         }
         Effect::JoinFoe => {
             battle::settle_befriend(state);
-            out.sound = Some("tame");
+            out.sound = Some(Cue::Tame);
         }
         Effect::PartFoe => {
             battle::settle_part(state);
-            out.sound = Some("chime");
+            out.sound = Some(Cue::Chime);
         }
         Effect::Kith => {
             if let Some(id) = state.battle.as_ref().map(|b| b.enemy_id) {
@@ -483,14 +484,14 @@ fn apply(
                 }
             }
             battle::settle_part(state);
-            out.sound = Some("chime");
+            out.sound = Some(Cue::Chime);
         }
         Effect::Trust(n) => {
             if let Some(b) = state.battle.as_mut() {
                 b.trust = (b.trust + n).clamp(0, 100);
                 state.run.notes.push(format!("It settles. (+{n} Trust)"));
             }
-            out.sound = Some("trust");
+            out.sound = Some(Cue::Trust);
         }
         Effect::Ire(n) => {
             if let Some(b) = state.battle.as_mut() {
@@ -503,7 +504,7 @@ fn apply(
                 b.enemy_hp = (b.enemy_hp - n).max(1);
                 state.run.notes.push(format!("It gives ground. ({n} damage)"));
             }
-            out.sound = Some("hit");
+            out.sound = Some(Cue::Hit);
         }
         Effect::Stray(map, id) => {
             let v = state.run.strays.entry(map.clone()).or_default();
@@ -523,7 +524,7 @@ fn apply(
             for n in grant_boss_victory_rewards(state, tag) {
                 note(state, n);
             }
-            out.sound = Some("chime");
+            out.sound = Some(Cue::Chime);
         }
         Effect::Fight(tag) => *battle_next = Some(Next::Story(tag.clone())),
         Effect::Spar(id, lvl) => *battle_next = Some(Next::Spar(*id, *lvl)),

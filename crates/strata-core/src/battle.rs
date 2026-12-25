@@ -10,6 +10,7 @@ use crate::state::{
     ActKind, BattleOutcome, BattleState, Companion, GameState, ItemKind, KeyItem, Memory, Mode,
     Mood,
 };
+use crate::told::Cue;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BattleAction {
@@ -120,7 +121,7 @@ fn colour_battle(state: &GameState, mut b: BattleState) -> BattleState {
     b
 }
 
-pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Option<&'static str> {
+pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Option<Cue> {
     let Some(mut battle) = state.battle.take() else {
         return None;
     };
@@ -128,18 +129,18 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
     if battle.outcome != BattleOutcome::Ongoing {
         // Any confirmation after outcome closes battle back to overworld
         state.mode = Mode::Overworld;
-        return Some("confirm");
+        return Some(Cue::Confirm);
     }
 
     if action == BattleAction::Speak {
         state.battle = Some(battle);
         if graph::speak(state) {
-            return Some("blip");
+            return Some(Cue::Blip);
         }
         if let Some(b) = state.battle.as_mut() {
             b.log = vec![format!("{} has heard all you have to say.", b.enemy_name)];
         }
-        return Some("cancel");
+        return Some(Cue::Cancel);
     }
 
     let sp = species_by_id(battle.enemy_id);
@@ -156,10 +157,10 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
             battle
                 .log
                 .push(format!("{with} strike — {dmg}.{felt}"));
-            sound = Some("hit");
+            sound = Some(Cue::Hit);
             if battle.enemy_hp == 0 {
                 finish_battle_fight(state, &mut battle);
-                sound = Some("chime");
+                sound = Some(Cue::Chime);
                 end_turn = false;
             }
         }
@@ -189,7 +190,7 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
                             hard.join(" and ")
                         ));
                     }
-                    sound = Some("trust");
+                    sound = Some(Cue::Trust);
                 }
                 other => {
                     let preferred = sp.preferred_acts.contains(&other);
@@ -210,7 +211,7 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
                         let gain = 45 + charm_bonus + feather_bonus + eager_bonus;
                         let gain = battle.trusts(gain);
                         battle.log.push(format!("{} (+{gain})", sp.happy_line));
-                        sound = Some("trust");
+                        sound = Some(Cue::Trust);
                     } else if graph::seed::appetite(state.seed, sp.slug).act() == other {
                         // Not its usual taste, but the run's seed says today it is.
                         let gain = 35 + feather_bonus;
@@ -218,12 +219,12 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
                         battle
                             .log
                             .push(format!("Today, of all days, that helps. (+{gain})"));
-                        sound = Some("trust");
+                        sound = Some(Cue::Trust);
                     } else {
                         let gain = 20 + feather_bonus;
                         let gain = battle.trusts(gain);
                         battle.log.push(format!("It listens, quietly. (+{gain})"));
-                        sound = Some("blip");
+                        sound = Some(Cue::Blip);
                     }
                 }
             }
@@ -232,17 +233,17 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
             let threshold = battle.trust_needed();
             if battle.trust >= threshold {
                 finish_battle_befriend(state, &mut battle);
-                sound = Some("tame");
+                sound = Some(Cue::Tame);
                 end_turn = false;
             } else {
                 battle.log.push("Not yet.".to_string());
-                sound = Some("cancel");
+                sound = Some(Cue::Cancel);
             }
         }
         BattleAction::Skill => {
             if state.player.sp < 4 {
                 battle.log.push("Not enough SP.".to_string());
-                sound = Some("cancel");
+                sound = Some(Cue::Cancel);
                 end_turn = false;
             } else {
                 state.player.sp -= 4;
@@ -261,16 +262,16 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
                         battle.log.push(format!(
                             "{skill_name}. +{heal} HP, +{gain} Trust."
                         ));
-                        sound = Some("heal");
+                        sound = Some(Cue::Heal);
                     }
                     SkillKind::Strike => {
                         let raw = strike_power(state) + 8 + state.rng.range(0, 4) as i32;
                         let (dmg, felt) = land(state, &mut battle, raw);
                         battle.log.push(format!("{skill_name} — {dmg}.{felt}"));
-                        sound = Some("hit");
+                        sound = Some(Cue::Hit);
                         if battle.enemy_hp == 0 {
                             finish_battle_fight(state, &mut battle);
-                            sound = Some("chime");
+                            sound = Some(Cue::Chime);
                             end_turn = false;
                         }
                     }
@@ -280,7 +281,7 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
                         battle.log.push(format!(
                             "{skill_name}. Stone ward, +{gain}."
                         ));
-                        sound = Some("trust");
+                        sound = Some(Cue::Trust);
                     }
                     SkillKind::RevealTrust => {
                         battle.inspected = true;
@@ -290,7 +291,7 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
                             sp.preferred_acts[0].name(),
                             sp.preferred_acts[1].name(),
                         ));
-                        sound = Some("trust");
+                        sound = Some(Cue::Trust);
                     }
                     SkillKind::Soften => {
                         battle.soften_turns = 3;
@@ -298,7 +299,7 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
                         battle.log.push(format!(
                             "{skill_name}. Softened, +{gain}."
                         ));
-                        sound = Some("trust");
+                        sound = Some(Cue::Trust);
                     }
                 }
             }
@@ -308,7 +309,7 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
                 battle
                     .log
                     .push(format!("No {} left.", item.name()));
-                sound = Some("cancel");
+                sound = Some(Cue::Cancel);
                 end_turn = false;
             } else {
                 match item {
@@ -317,7 +318,7 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
                         battle
                             .log
                             .push("Salt Biscuit. +22 HP.".to_string());
-                        sound = Some("heal");
+                        sound = Some(Cue::Heal);
                     }
                     ItemKind::PrismBiscuit => {
                         state.player.hp = (state.player.hp + 48).min(state.player.max_hp);
@@ -328,7 +329,7 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
                         battle
                             .log
                             .push("Prism Biscuit. +48 HP.".to_string());
-                        sound = Some("heal");
+                        sound = Some(Cue::Heal);
                     }
                     ItemKind::Tidestone => {
                         battle.tidestone_used = true;
@@ -337,14 +338,14 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
                             "Tidestone. {} brightens. (+50)",
                             sp.name
                         ));
-                        sound = Some("trust");
+                        sound = Some(Cue::Trust);
                     }
                     ItemKind::StrataTonic => {
                         state.player.sp = (state.player.sp + 16).min(state.player.max_sp);
                         battle
                             .log
                             .push("Strata Tonic. +16 SP.".to_string());
-                        sound = Some("heal");
+                        sound = Some(Cue::Heal);
                     }
                 }
             }
@@ -353,33 +354,33 @@ pub fn execute_battle_action(state: &mut GameState, action: BattleAction) -> Opt
             if idx > 0 && state.party.get(idx).is_some_and(|c| c.hp == 0) {
                 let name = species_by_id(state.party[idx].species_id).name;
                 battle.log.push(format!("{name} is worn out."));
-                sound = Some("cancel");
+                sound = Some(Cue::Cancel);
                 end_turn = false;
             } else if idx > 0 && idx < state.party.len() {
                 // It takes the turn: whoever steps forward meets the next blow.
                 state.party.swap(0, idx);
                 let name = species_by_id(state.party[0].species_id).name;
                 battle.log.push(format!("{} steps forward to lead.", name));
-                sound = Some("blip");
+                sound = Some(Cue::Blip);
             } else {
                 battle.log.push("No other companion in that slot.".to_string());
-                sound = Some("cancel");
+                sound = Some(Cue::Cancel);
                 end_turn = false;
             }
         }
         BattleAction::Flee => {
             if !battle.can_flee {
                 battle.log.push("No way back from here.".to_string());
-                sound = Some("cancel");
+                sound = Some(Cue::Cancel);
                 end_turn = false;
             } else if state.rng.chance(85) {
                 battle.outcome = BattleOutcome::Fled;
                 battle.log.push("You slip into the quiet.".to_string());
-                sound = Some("cancel");
+                sound = Some(Cue::Cancel);
                 end_turn = false;
             } else {
                 battle.log.push(format!("{} holds the path.", sp.name));
-                sound = Some("cancel");
+                sound = Some(Cue::Cancel);
             }
         }
         BattleAction::Speak => unreachable!("handled above"),

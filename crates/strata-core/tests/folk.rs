@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use strata_core::folk::{self, HOUR, PLANKS};
 use strata_core::graph::seed::mark_ground;
 use strata_core::view::ViewWriter;
-use strata_core::{species_by_slug, Ability, Command, Dir, Game, Mode, TileKind, World};
+use strata_core::{species_by_slug, Ability, Command, Dir, Event, Game, Mode, TileKind, World};
 
 const WEDDING: u32 = HOUR;
 const PLATES: u32 = 2 * HOUR;
@@ -160,7 +160,7 @@ fn the_wedding_happens_whether_or_not_anybody_comes() {
     assert!(who(&g).contains(&"oniscus".to_string()));
     (g.state.player.x, g.state.player.y) = (7, 11);
     let r = g.step(Command::Move(Dir::Right));
-    assert!(r.events.contains(&"hour".to_string()));
+    assert!(r.events.contains(&Event::Hour));
     assert!(g.state.toast.as_deref().unwrap().contains("starting"));
     let map = g.world.map("shallows");
     let spot = |g: &Game, id: &str| folk::people(&g.state, map).find(|p| p.id == id).map(|p| (p.x, p.y));

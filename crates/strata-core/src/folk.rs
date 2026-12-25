@@ -12,6 +12,7 @@ use crate::graph::{self, Anchor, Hub, Thread, ThreadStatus};
 use crate::species::{species_by_id, species_by_slug};
 use crate::state::{DialogueState, GameState, ItemKind, Mode};
 use crate::world::{MapDef, TileKind};
+use crate::told::Cue;
 
 /// Steps to an hour, and hours to a day. A day is about one country long.
 pub const HOUR: u32 = 100;
@@ -937,13 +938,13 @@ fn said(s: &GameState, id: &str, n: Now) -> Said {
 }
 
 /// An answer given to one of these people.
-pub fn answer(s: &mut GameState, id: &str) -> Option<(DialogueState, &'static str)> {
+pub fn answer(s: &mut GameState, id: &str) -> Option<(DialogueState, Cue)> {
     let (kind, what) = id.split_once(':')?;
     match (kind, what) {
         ("tell", _) => {
             let d = tell(s, what)?;
             note(s, what.split(':').next()?, &d.lines);
-            Some((d, "blip"))
+            Some((d, Cue::Blip))
         }
         ("wed", _) => {
             let first = match what {
@@ -965,7 +966,7 @@ pub fn answer(s: &mut GameState, id: &str) -> Option<(DialogueState, &'static st
                     "Somebody rings a glass. Then it is over, so quickly that half the guests are still asking whether it has begun. You clap, because everyone does.",
                     "There is cake. It is very good. It tastes a little of limestone.",
                 ], vec![], Some("wedding_cake")),
-                "chime",
+                Cue::Chime,
             ))
         }
         ("buy", "biscuit") => {
@@ -976,7 +977,7 @@ pub fn answer(s: &mut GameState, id: &str) -> Option<(DialogueState, &'static st
             } else {
                 "You count your pebbles, and there are not four, and the stall is very nice about it."
             };
-            Some((make_dialogue("stall_sold", "The Stall", None, vec![line], vec![], None), "blip"))
+            Some((make_dialogue("stall_sold", "The Stall", None, vec![line], vec![], None), Cue::Blip))
         }
         _ => None,
     }
@@ -1000,7 +1001,7 @@ pub fn finish(s: &mut GameState, action: &str) -> Option<DialogueEffect> {
     }
     s.heal_all();
     s.toast = Some("You were at the wedding.".into());
-    Some(DialogueEffect { sound: Some("heal"), ..Default::default() })
+    Some(DialogueEffect { sound: Some(Cue::Heal), ..Default::default() })
 }
 
 /// The speaker's name, for whoever has none of their own.

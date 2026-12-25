@@ -8,6 +8,7 @@ use crate::state::{
     Ability, Chime, Companion, DialogueChoice, DialogueState, GameState, ItemKind, KeyItem, Mode,
     Mood, StoryBeat,
 };
+use crate::told::Cue;
 
 const STRIX_WORRY: &str = "\"I used to hear those pines from here. Last night I heard my own wings instead.\"";
 const ROUNDEL_CALL: &str = "\"The four chimes—Growth, Stone, Deep, and Sky—have gone flat,\" it says. \"Will you sound them for me?\"";
@@ -29,7 +30,7 @@ pub(crate) fn refresh_shore_lines(d: &mut DialogueState) {
 }
 
 pub struct DialogueEffect {
-    pub sound: Option<&'static str>,
+    pub sound: Option<Cue>,
     pub start_battle: Option<(u8, u32, bool, &'static str)>,
     pub warp: Option<(&'static str, i32, i32)>,
     pub trigger_victory: bool,
@@ -1035,7 +1036,7 @@ pub fn preview_npc_dialogue(
     Some((d, active))
 }
 
-pub fn start_npc_dialogue(state: &mut GameState, npc_id: &str) -> Option<&'static str> {
+pub fn start_npc_dialogue(state: &mut GameState, npc_id: &str) -> Option<Cue> {
     let (mut d, touch) = build_npc_dialogue(state, npc_id)?;
     d.lines.splice(0..0, folk::doing(state, npc_id).map(str::to_string));
     folk::heard(state, npc_id);
@@ -1049,20 +1050,20 @@ pub fn start_npc_dialogue(state: &mut GameState, npc_id: &str) -> Option<&'stati
     let active = graph::graft(state, &mut d);
     open_dialogue(state, d);
     state.run.active = active;
-    Some("blip")
+    Some(Cue::Blip)
 }
 
 pub fn resolve_choice(state: &mut GameState, next_id: &str) -> DialogueEffect {
     let mut eff = DialogueEffect::default();
     if let Some(said) = next_id.strip_prefix("lesson:") {
-        eff.sound = raising::answer(state, said).or(Some("cancel"));
+        eff.sound = raising::answer(state, said).or(Some(Cue::Cancel));
         return eff;
     }
     if let Some(what) = next_id.strip_prefix("door:") {
         return doorstep::answer(state, what);
     }
     if folk::ask(state, next_id) {
-        eff.sound = Some("blip");
+        eff.sound = Some(Cue::Blip);
         return eff;
     }
     if let Some((d, sound)) = folk::answer(state, next_id) {
@@ -1140,7 +1141,7 @@ pub fn resolve_choice(state: &mut GameState, next_id: &str) -> DialogueEffect {
             state.add_item(ItemKind::PrismBiscuit, 1);
             state.add_item(ItemKind::Tidestone, 1);
             state.player.pebbles += 10;
-            eff.sound = Some("chime");
+            eff.sound = Some(Cue::Chime);
             make_dialogue(
                 "tessera_done_msg",
                 "Tessera Slate",
@@ -1168,7 +1169,7 @@ pub fn apply_after_action(state: &mut GameState, action: &str) -> DialogueEffect
         "heal_all" => {
             raising::rest(state);
             state.toast = Some("Rested.".to_string());
-            eff.sound = Some("heal");
+            eff.sound = Some(Cue::Heal);
         }
         "grant_mentor_gift" => {
             if !state.has_flag("mentor_met") {
@@ -1194,7 +1195,7 @@ pub fn apply_after_action(state: &mut GameState, action: &str) -> DialogueEffect
                 }
                 state.heal_all();
                 state.toast = Some(if joins { "Field Glass · Tidestones · Hippocampus Fern." } else { "Field Glass · Tidestones." }.to_string());
-                eff.sound = Some("chime");
+                eff.sound = Some(Cue::Chime);
             }
         }
         "baiulus_gift" => {
@@ -1203,42 +1204,42 @@ pub fn apply_after_action(state: &mut GameState, action: &str) -> DialogueEffect
                 state.add_item(ItemKind::Tidestone, 2);
                 state.add_item(ItemKind::PrismBiscuit, 1);
                 state.toast = Some("Tidestones · Prism Biscuit.".to_string());
-                eff.sound = Some("chime");
+                eff.sound = Some(Cue::Chime);
             }
         }
         "grant_spore" => {
             state.set_flag("spore_taken");
             state.add_key(KeyItem::GlimmerSpore);
             state.toast = Some("Glimmer Spore.".to_string());
-            eff.sound = Some("chime");
+            eff.sound = Some(Cue::Chime);
         }
         "trade_1_flint" => {
             state.remove_key(KeyItem::GlimmerSpore);
             state.add_key(KeyItem::FlintSpark);
             state.set_flag("trade_1_done");
             state.toast = Some("Flint Spark.".to_string());
-            eff.sound = Some("chime");
+            eff.sound = Some(Cue::Chime);
         }
         "trade_2_amber" => {
             state.remove_key(KeyItem::FlintSpark);
             state.add_key(KeyItem::AmberBead);
             state.set_flag("trade_2_done");
             state.toast = Some("Amber Bead.".to_string());
-            eff.sound = Some("chime");
+            eff.sound = Some(Cue::Chime);
         }
         "trade_3_cloth" => {
             state.remove_key(KeyItem::AmberBead);
             state.add_key(KeyItem::WovenOarCloth);
             state.set_flag("trade_3_done");
             state.toast = Some("Woven Oar-Cloth.".to_string());
-            eff.sound = Some("chime");
+            eff.sound = Some(Cue::Chime);
         }
         "trade_4_penny" => {
             state.remove_key(KeyItem::WovenOarCloth);
             state.add_key(KeyItem::OpalPenny);
             state.set_flag("trade_4_done");
             state.toast = Some("Opal Penny.".to_string());
-            eff.sound = Some("chime");
+            eff.sound = Some(Cue::Chime);
         }
         "trade_5_key" => {
             state.remove_key(KeyItem::OpalPenny);
@@ -1247,7 +1248,7 @@ pub fn apply_after_action(state: &mut GameState, action: &str) -> DialogueEffect
             state.set_flag("trade_5_done");
             state.set_flag("trading_complete");
             state.toast = Some("Hematite Key · Strata Charm.".to_string());
-            eff.sound = Some("chime");
+            eff.sound = Some(Cue::Chime);
         }
         "start_strix_quest" => {
             state.set_flag("strix_quest_started");
@@ -1257,7 +1258,7 @@ pub fn apply_after_action(state: &mut GameState, action: &str) -> DialogueEffect
             state.set_flag("strix_quest_done");
             state.add_key(KeyItem::OwlFeather);
             state.toast = Some("Owl Feather.".to_string());
-            eff.sound = Some("chime");
+            eff.sound = Some(Cue::Chime);
         }
         "start_threshold_battle" => {
             if let Some(sp) = species_by_slug("persona-mica") {
@@ -1309,7 +1310,7 @@ pub fn apply_after_action(state: &mut GameState, action: &str) -> DialogueEffect
             if state.run.act_told == 3 {
                 state.toast = Some("The stair stands open.".to_string());
             }
-            eff.sound = Some("chime");
+            eff.sound = Some(Cue::Chime);
         }
         "complete_return" => {
             state.set_flag("elixir_returned");
@@ -1318,7 +1319,7 @@ pub fn apply_after_action(state: &mut GameState, action: &str) -> DialogueEffect
             state.run.ending = Some(ending.id.clone());
             state.ended_note = Some(ending.close.join(" "));
             eff.trigger_victory = true;
-            eff.sound = Some("victory");
+            eff.sound = Some(Cue::Victory);
         }
         _ => {
             if let Some(done) = doorstep::finish(state, action).or_else(|| folk::finish(state, action)) {

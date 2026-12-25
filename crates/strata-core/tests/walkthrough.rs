@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use strata_core::species::species_by_id;
-use strata_core::{folk, BattleAction, Command, Dir, Game, ItemKind, Mode, StoryBeat, TendKind, TileKind};
+use strata_core::{folk, BattleAction, Command, Dir, Event, Game, ItemKind, Mode, StoryBeat, TendKind, TileKind};
 
 fn walkable_on_view(g: &Game, x: i32, y: i32) -> bool {
     let map = g.world.map(&g.state.player.map_id);
@@ -194,7 +194,7 @@ fn walk_to(g: &mut Game, target_x: i32, target_y: i32, stop_adjacent: bool, befr
         let step_dir = path[0];
         let map_before = g.state.player.map_id.clone();
         let result = g.step(Command::Move(step_dir));
-        assert!(!result.events.iter().any(|e| e.starts_with("talk:")), "unexpected meeting: {result:?}");
+        assert!(!result.events.iter().any(|e| matches!(e, Event::Talk(_))), "unexpected meeting: {result:?}");
         if g.state.mode == Mode::Battle {
             resolve_battle(g, befriend_wild);
         } else if g.state.mode == Mode::Dialogue {

@@ -8,6 +8,7 @@ use crate::dialogue::{close_dialogue, make_dialogue, open_dialogue, DialogueEffe
 use crate::folk::Said;
 use crate::species::{species_by_id, species_by_slug};
 use crate::state::{Companion, Dir, GameState, ItemKind, Mode, Mood};
+use crate::told::Cue;
 
 pub const FERN: &str = "doorstep_fern";
 pub const NOTE: &str = "doorstep_note";
@@ -101,7 +102,7 @@ pub fn answer(s: &mut GameState, what: &str) -> DialogueEffect {
         "skip" => {
             close_dialogue(s);
             land(s);
-            eff.sound = Some("door");
+            eff.sound = Some(Cue::Door);
         }
         "friend" | "challenge" => {
             close_dialogue(s);
@@ -114,7 +115,7 @@ pub fn answer(s: &mut GameState, what: &str) -> DialogueEffect {
             s.mode = Mode::Menu;
             s.menu_tab = 3;
             s.menu_cursor = 0;
-            eff.sound = Some("chime");
+            eff.sound = Some(Cue::Chime);
         }
         _ => {
             close_dialogue(s);

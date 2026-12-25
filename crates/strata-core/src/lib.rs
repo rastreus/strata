@@ -24,6 +24,7 @@ mod save;
 pub mod species;
 pub mod state;
 pub mod step;
+pub mod told;
 pub mod view;
 pub mod world;
 
@@ -34,7 +35,8 @@ pub use state::{
     Ability, ActKind, BattleOutcome, Chime, Dir, GameState, ItemKind, KeyItem, Mode, Mood,
     StoryBeat, TendKind,
 };
-pub use step::{step_game, Command, StepResult};
+pub use step::{step_game, Command};
+pub use told::{Cue, Event, StepResult};
 pub use view::{build_view, render_ascii, GameView};
 pub use world::{TileKind, World};
 

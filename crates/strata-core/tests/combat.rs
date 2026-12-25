@@ -3,7 +3,7 @@ use strata_core::raising::{self, grown, Focus, LESSONS};
 use strata_core::species::{species_by_id, species_by_slug, SkillKind, ALL_SPECIES};
 use strata_core::state::{Companion, Mood};
 use strata_core::{
-    battle, ActKind, BattleAction, BattleOutcome, Command, Game, ItemKind, Mode,
+    battle, ActKind, BattleAction, BattleOutcome, Command, Event, Game, ItemKind, Mode,
 };
 
 fn encounter() -> Game {
@@ -46,7 +46,7 @@ fn quick_and_explicit_attacks_signal_victory_once() {
     for cmd in [Command::Confirm, Command::BattleAction(BattleAction::Fight)] {
         let mut game = encounter();
         game.state.battle.as_mut().unwrap().enemy_hp = 1;
-        assert_eq!(game.step(cmd).events, ["battle_end:WonFight"]);
+        assert_eq!(game.step(cmd).events, [Event::BattleEnd(BattleOutcome::WonFight)]);
         assert!(game.step(Command::Confirm).events.is_empty());
     }
 }

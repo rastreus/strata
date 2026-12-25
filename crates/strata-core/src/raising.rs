@@ -5,6 +5,7 @@ use crate::Distinctive;
 use crate::dialogue::{close_dialogue, make_dialogue, open_dialogue};
 use crate::species::{species_by_id, SpeciesDef};
 use crate::state::{Companion, GameState, Mode, Mood};
+use crate::told::Cue;
 
 /// The one formula, for wild creatures and companions alike: each level past the
 /// first adds an eighth of the base number. Rounded down.
@@ -213,12 +214,12 @@ fn ask_who(state: &mut GameState) {
 }
 
 /// Spend one earned hour on a stat or on a particular road.
-pub fn answer(state: &mut GameState, said: &str) -> Option<&'static str> {
+pub fn answer(state: &mut GameState, said: &str) -> Option<Cue> {
     close_dialogue(state);
     if !state.lesson_due { return None; }
     if said == "who" {
         ask_who(state);
-        return Some("blip");
+        return Some(Cue::Blip);
     }
     let mut parts = said.split(':');
     let id = parts.next()?.parse::<u8>().ok()?;
@@ -234,7 +235,7 @@ pub fn answer(state: &mut GameState, said: &str) -> Option<&'static str> {
         state.party[i].roads.insert(gift);
         state.lesson_due = false;
         state.toast = Some(format!("{} learned {name}.", sp.name));
-        return Some("trust");
+        return Some(Cue::Trust);
     }
     if action.is_none() || action == Some("roads") {
         let mut offers = Vec::new();
@@ -256,7 +257,7 @@ pub fn answer(state: &mut GameState, said: &str) -> Option<&'static str> {
         let line = format!("{} rises and waits.", sp.name);
         let d = make_dialogue("lesson_what", sp.name, Some(sp.slug), vec![&line], choices, None);
         open_dialogue(state, d);
-        return Some("blip");
+        return Some(Cue::Blip);
     }
     if !stat { return None; }
     let focus = *Focus::ALL.get(action?.parse::<usize>().ok()?)?;
@@ -278,5 +279,5 @@ pub fn answer(state: &mut GameState, said: &str) -> Option<&'static str> {
         c.lessons_taken()
     ));
     state.lesson_due = false;
-    Some("trust")
+    Some(Cue::Trust)
 }

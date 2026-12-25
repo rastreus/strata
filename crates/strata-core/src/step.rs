@@ -12,6 +12,7 @@ use crate::species::species_by_id;
 use crate::state::{
     Ability, BattleOutcome, GameState, ItemKind, Mode, Mood, TendKind,
 };
+use crate::told::{Cue, Event, StepResult};
 use crate::world::{TileKind, World};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,12 +37,6 @@ pub enum Command {
     NewRun { seed: u64, echo: Option<String> },
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct StepResult {
-    pub sounds: Vec<String>,
-    pub events: Vec<String>,
-}
-
 pub fn step_game(state: &mut GameState, world: &World, cmd: Command) -> StepResult {
     let mut res = StepResult::default();
     let in_combat = state.battle.as_ref().is_some_and(|b| b.outcome == BattleOutcome::Ongoing);
@@ -58,14 +53,14 @@ pub fn step_game(state: &mut GameState, world: &World, cmd: Command) -> StepResu
             state.run.echo = echo;
             graph::seed::plant(state, world);
             crate::doorstep::begin(state);
-            res.sounds.push("chime".to_string());
-            res.events.push("new_game".to_string());
+            res.sounds.push(Cue::Chime);
+            res.events.push(Event::NewGame);
             return res;
         }
         Command::ContinueAfterVictory => {
             if state.mode == Mode::Victory {
                 state.mode = Mode::Overworld;
-                res.sounds.push("confirm".to_string());
+                res.sounds.push(Cue::Confirm);
             }
             return res;
         }
@@ -76,13 +71,13 @@ pub fn step_game(state: &mut GameState, world: &World, cmd: Command) -> StepResu
         Mode::Title => {
             if matches!(cmd, Command::Confirm | Command::Select(_)) {
                 crate::doorstep::begin(state);
-                res.sounds.push("confirm".to_string());
+                res.sounds.push(Cue::Confirm);
             }
         }
         Mode::Victory => {
             if matches!(cmd, Command::Confirm | Command::Cancel | Command::OpenMenu) {
                 state.mode = Mode::Overworld;
-                res.sounds.push("confirm".to_string());
+                res.sounds.push(Cue::Confirm);
             }
         }
         Mode::Overworld => match cmd {
@@ -93,13 +88,13 @@ pub fn step_game(state: &mut GameState, world: &World, cmd: Command) -> StepResu
                 state.mode = Mode::Menu;
                 state.menu_tab = 0;
                 state.menu_cursor = 0;
-                res.sounds.push("blip".to_string());
+                res.sounds.push(Cue::Blip);
             }
             Command::MenuTab(tab) => {
                 state.mode = Mode::Menu;
                 state.menu_tab = tab.min(3);
                 state.menu_cursor = 0;
-                res.sounds.push("blip".to_string());
+                res.sounds.push(Cue::Blip);
             }
             Command::UseFieldItem(item) => {
                 apply_field_item(state, item, &mut res);
@@ -121,30 +116,30 @@ pub fn step_game(state: &mut GameState, world: &World, cmd: Command) -> StepResu
         Mode::Menu => match cmd {
             Command::Cancel | Command::OpenMenu => {
                 state.mode = Mode::Overworld;
-                res.sounds.push("cancel".to_string());
+                res.sounds.push(Cue::Cancel);
             }
             Command::MenuTab(tab) => {
                 state.menu_tab = tab.min(3);
                 state.menu_cursor = 0;
-                res.sounds.push("blip".to_string());
+                res.sounds.push(Cue::Blip);
             }
             Command::Move(crate::state::Dir::Left) => {
                 state.menu_tab = (state.menu_tab + 3) % 4;
                 state.menu_cursor = 0;
-                res.sounds.push("blip".to_string());
+                res.sounds.push(Cue::Blip);
             }
             Command::Move(crate::state::Dir::Right) => {
                 state.menu_tab = (state.menu_tab + 1) % 4;
                 state.menu_cursor = 0;
-                res.sounds.push("blip".to_string());
+                res.sounds.push(Cue::Blip);
             }
             Command::Move(crate::state::Dir::Up) => {
                 state.menu_cursor = state.menu_cursor.saturating_sub(1);
-                res.sounds.push("blip".to_string());
+                res.sounds.push(Cue::Blip);
             }
             Command::Move(crate::state::Dir::Down) => {
                 state.menu_cursor = state.menu_cursor.saturating_add(1).min(63);
-                res.sounds.push("blip".to_string());
+                res.sounds.push(Cue::Blip);
             }
             Command::TendCompanion { index, kind } => {
                 apply_tend(state, index, kind, &mut res);
@@ -170,7 +165,7 @@ pub fn step_game(state: &mut GameState, world: &World, cmd: Command) -> StepResu
     if in_combat {
         if let Some(b) = &state.battle {
             if b.outcome != BattleOutcome::Ongoing {
-                res.events.push(format!("battle_end:{:?}", b.outcome));
+                res.events.push(Event::BattleEnd(b.outcome.clone()));
             }
         }
     }
@@ -206,8 +201,8 @@ fn handle_move(
     // Check NPC collision (bumping into an NPC opens their dialogue if facing)
     if let Some(npc_id) = folk::person_at(state, map, nx, ny).map(|p| p.id.to_string()) {
         if let Some(s) = start_npc_dialogue(state, &npc_id) {
-            res.sounds.push(s.to_string());
-            res.events.push(format!("talk:{npc_id}"));
+            res.sounds.push(s);
+            res.events.push(Event::Talk(npc_id));
         }
         return;
     }
@@ -224,7 +219,7 @@ fn handle_move(
     // Special guard: Limen Travertine stops crossing east until threshold battle is resolved
     if nx >= 28 && state.player.map_id == "shallows" && !state.has_flag("threshold_crossed") {
         if let Some(s) = start_npc_dialogue(state, "limen_npc") {
-            res.sounds.push(s.to_string());
+            res.sounds.push(s);
         }
         return;
     }
@@ -233,7 +228,7 @@ fn handle_move(
         if let Some(msg) = tile.blocked_message() {
             state.toast = Some(msg.to_string());
         }
-        res.sounds.push("cancel".to_string());
+        res.sounds.push(Cue::Cancel);
         return;
     }
 
@@ -246,7 +241,7 @@ fn handle_move(
     state.player.x = nx;
     state.player.y = ny;
     state.step_counter = state.step_counter.saturating_add(1);
-    res.sounds.push("step".to_string());
+    res.sounds.push(Cue::Step);
 
     if tile == TileKind::Shrine {
         state.heal_all();
@@ -255,10 +250,10 @@ fn handle_move(
         } else {
             "The basin hums. Rested."
         }.to_string());
-        res.sounds.push("heal".to_string());
+        res.sounds.push(Cue::Heal);
     }
     if folk::tick(state) {
-        res.events.push("hour".to_string());
+        res.events.push(Event::Hour);
     }
     if tile == TileKind::Shrine {
         return;
@@ -284,8 +279,8 @@ fn handle_move(
                     None,
                     map.region.clone(),
                 );
-                res.sounds.push("blip".to_string());
-                res.events.push(format!("encounter:{}", species_by_id(sp_id).slug));
+                res.sounds.push(Cue::Blip);
+                res.events.push(Event::Encounter(species_by_id(sp_id).slug));
             }
         }
     }
@@ -300,7 +295,7 @@ fn handle_interact(state: &mut GameState, world: &World, aim: Option<crate::stat
     let rest_at_basin = |state: &mut GameState, res: &mut StepResult| {
         raising::rest(state);
         state.toast = Some("Rested.".to_string());
-        res.sounds.push("heal".to_string());
+        res.sounds.push(Cue::Heal);
     };
     // At the basin itself, resting takes precedence over nearby conversation.
     if map.tile(state.player.x, state.player.y) == TileKind::Shrine {
@@ -317,8 +312,8 @@ fn handle_interact(state: &mut GameState, world: &World, aim: Option<crate::stat
     // Facing NPC
     if let Some(npc_id) = folk::person_at(state, map, fx, fy).map(|p| p.id.to_string()) {
         if let Some(s) = start_npc_dialogue(state, &npc_id) {
-            res.sounds.push(s.to_string());
-            res.events.push(format!("talk:{npc_id}"));
+            res.sounds.push(s);
+            res.events.push(Event::Talk(npc_id));
         }
         return;
     }
@@ -329,8 +324,8 @@ fn handle_interact(state: &mut GameState, world: &World, aim: Option<crate::stat
             let beside = folk::person_at(state, map, state.player.x + ax, state.player.y + ay);
             if let Some(npc_id) = beside.map(|p| p.id.to_string()) {
                 if let Some(s) = start_npc_dialogue(state, &npc_id) {
-                    res.sounds.push(s.to_string());
-                    res.events.push(format!("talk:{npc_id}"));
+                    res.sounds.push(s);
+                    res.events.push(Event::Talk(npc_id));
                 }
                 return;
             }
@@ -360,7 +355,7 @@ fn handle_interact(state: &mut GameState, world: &World, aim: Option<crate::stat
                 state,
                 make_dialogue("sign", "Sign", None, vec![&sign.text], vec![], None),
             );
-            res.sounds.push("blip".to_string());
+            res.sounds.push(Cue::Blip);
             return;
         }
     }
@@ -374,7 +369,7 @@ fn handle_interact(state: &mut GameState, world: &World, aim: Option<crate::stat
     }
     if ft == TileKind::Bed || st == TileKind::Bed {
         if let Some(s) = start_npc_dialogue(state, "cottage_bed") {
-            res.sounds.push(s.to_string());
+            res.sounds.push(s);
         }
         return;
     }
@@ -385,25 +380,25 @@ fn handle_interact(state: &mut GameState, world: &World, aim: Option<crate::stat
         return;
     }
 
-    res.sounds.push("blip".to_string());
+    res.sounds.push(Cue::Blip);
 }
 
 fn cross(state: &mut GameState, world: &World, portal: &crate::world::PortalDef, res: &mut StepResult) {
     if crate::roads::ready(state, portal) {
         crate::roads::arrive(state, world, portal);
-        res.sounds.push("door".into());
-        res.events.push(format!("warp:{}", portal.target_map));
+        res.sounds.push(Cue::Door);
+        res.events.push(Event::Warp(portal.target_map.clone()));
     } else {
         crate::roads::blocked(state, portal);
-        res.sounds.push("blip".into());
+        res.sounds.push(Cue::Blip);
     }
 }
 
 fn open_mark(state: &mut GameState, hub: &'static graph::Hub, res: &mut StepResult) {
     state.remember_here("read", &hub.id);
     graph::open_node(state, hub, "start");
-    res.sounds.push("blip".to_string());
-    res.events.push(format!("mark:{}", hub.id));
+    res.sounds.push(Cue::Blip);
+    res.events.push(Event::Mark(&hub.id));
 }
 
 /// Takes answer `idx` of the open conversation, wherever it was declared.
@@ -429,7 +424,7 @@ fn answer(
         Some(n) => {
             state.run.active = active;
             let region = world.map(&state.player.map_id).region.clone();
-            res.events.push(format!("decide:{}", d.id));
+            res.events.push(Event::Decide(d.id.clone()));
             graph::choose(state, n, &region, d.after_action.as_deref())
         }
         None => resolve_choice(state, &next_id),
@@ -444,7 +439,7 @@ fn finish_dialogue(
     res: &mut StepResult,
 ) {
     close_dialogue(state);
-    res.sounds.push("confirm".to_string());
+    res.sounds.push(Cue::Confirm);
     if let Some(act) = after {
         let eff = apply_after_action(state, &act);
         apply_dialogue_effect(state, world, eff, res);
@@ -472,8 +467,8 @@ fn open_chest(state: &mut GameState, chest_id: &str, item_spec: &str, qty: u32, 
             None,
         ),
     );
-    res.sounds.push("chime".to_string());
-    res.events.push(format!("chest:{chest_id}"));
+    res.sounds.push(Cue::Chime);
+    res.events.push(Event::Chest(chest_id.to_string()));
 }
 
 fn handle_dialogue_cmd(state: &mut GameState, world: &World, cmd: Command, res: &mut StepResult) {
@@ -488,14 +483,14 @@ fn handle_dialogue_cmd(state: &mut GameState, world: &World, cmd: Command, res: 
         Command::Move(crate::state::Dir::Up) | Command::Move(crate::state::Dir::Left) => {
             if at_last_line && !d.choices.is_empty() {
                 d.choice_idx = d.choice_idx.saturating_sub(1);
-                res.sounds.push("blip".to_string());
+                res.sounds.push(Cue::Blip);
             }
             state.dialogue = Some(d);
         }
         Command::Move(crate::state::Dir::Down) | Command::Move(crate::state::Dir::Right) => {
             if at_last_line && !d.choices.is_empty() {
                 d.choice_idx = (d.choice_idx + 1).min(d.choices.len() - 1);
-                res.sounds.push("blip".to_string());
+                res.sounds.push(Cue::Blip);
             }
             state.dialogue = Some(d);
         }
@@ -507,7 +502,7 @@ fn handle_dialogue_cmd(state: &mut GameState, world: &World, cmd: Command, res: 
             }
         }
         Command::Cancel => {
-            res.sounds.push("cancel".to_string());
+            res.sounds.push(Cue::Cancel);
             // Past its first page a decision wants an answer; every node has
             // at least one that is always open, so this can never trap anyone.
             let committed = d.id.starts_with("graph:")
@@ -522,7 +517,7 @@ fn handle_dialogue_cmd(state: &mut GameState, world: &World, cmd: Command, res: 
         Command::Confirm => {
             if !at_last_line {
                 d.line_idx += 1;
-                res.sounds.push("blip".to_string());
+                res.sounds.push(Cue::Blip);
                 state.dialogue = Some(d);
             } else if !d.choices.is_empty() {
                 let idx = d.choice_idx;
@@ -544,7 +539,7 @@ fn apply_dialogue_effect(
     res: &mut StepResult,
 ) {
     if let Some(s) = eff.sound {
-        res.sounds.push(s.to_string());
+        res.sounds.push(s);
     }
     if let Some((sp_id, lvl, is_boss, tag)) = eff.start_battle {
         let region = world.map(&state.player.map_id).region.clone();
@@ -556,9 +551,9 @@ fn apply_dialogue_effect(
             }
         }
         res.events.push(if is_boss {
-            format!("boss_battle:{tag}")
+            Event::BossBattle(tag)
         } else {
-            format!("encounter:{}", species_by_id(sp_id).slug)
+            Event::Encounter(species_by_id(sp_id).slug)
         });
     }
     if let Some((m, x, y)) = eff.warp {
@@ -568,7 +563,7 @@ fn apply_dialogue_effect(
     }
     if eff.trigger_victory {
         state.mode = Mode::Victory;
-        res.events.push("victory".to_string());
+        res.events.push(Event::Victory);
     }
 }
 
@@ -582,7 +577,7 @@ fn handle_battle_cmd(state: &mut GameState, cmd: Command, res: &mut StepResult) 
     if outcome != BattleOutcome::Ongoing {
         if matches!(cmd, Command::Confirm | Command::Cancel | Command::Select(_) | Command::BattleAction(_)) {
             close_finished_battle(state);
-            res.sounds.push("confirm".to_string());
+            res.sounds.push(Cue::Confirm);
         }
         return;
     }
@@ -594,21 +589,21 @@ fn handle_battle_cmd(state: &mut GameState, cmd: Command, res: &mut StepResult) 
         _ => return,
     };
     if let Some(sound) = execute_battle_action(state, action) {
-        res.sounds.push(sound.to_string());
+        res.sounds.push(sound);
     }
 }
 
 fn apply_field_item(state: &mut GameState, item: ItemKind, res: &mut StepResult) {
     if !state.take_item(item) {
         state.toast = Some(format!("No {} left.", item.name()));
-        res.sounds.push("cancel".to_string());
+        res.sounds.push(Cue::Cancel);
         return;
     }
     match item {
         ItemKind::SaltBiscuit => {
             state.player.hp = (state.player.hp + 22).min(state.player.max_hp);
             state.toast = Some("Salt Biscuit · +22 HP.".to_string());
-            res.sounds.push("heal".to_string());
+            res.sounds.push(Cue::Heal);
         }
         ItemKind::PrismBiscuit => {
             state.player.hp = (state.player.hp + 48).min(state.player.max_hp);
@@ -617,18 +612,18 @@ fn apply_field_item(state: &mut GameState, item: ItemKind, res: &mut StepResult)
                 c.mood = Mood::Eager;
             }
             state.toast = Some("Prism Biscuit · +48 HP.".to_string());
-            res.sounds.push("heal".to_string());
+            res.sounds.push(Cue::Heal);
         }
         ItemKind::StrataTonic => {
             state.player.sp = (state.player.sp + 16).min(state.player.max_sp);
             state.toast = Some("Strata Tonic · +16 SP.".to_string());
-            res.sounds.push("heal".to_string());
+            res.sounds.push(Cue::Heal);
         }
         ItemKind::Tidestone => {
             // Refund since Tidestones are meant for battle gifts
             state.add_item(ItemKind::Tidestone, 1);
             state.toast = Some("For an encounter.".to_string());
-            res.sounds.push("blip".to_string());
+            res.sounds.push(Cue::Blip);
         }
     }
 }
@@ -636,14 +631,14 @@ fn apply_field_item(state: &mut GameState, item: ItemKind, res: &mut StepResult)
 fn apply_tend(state: &mut GameState, index: usize, kind: TendKind, res: &mut StepResult) {
     if index >= state.party.len() {
         state.toast = Some("No companion in that slot.".to_string());
-        res.sounds.push("cancel".to_string());
+        res.sounds.push(Cue::Cancel);
         return;
     }
     match kind {
         TendKind::Feed => {
             if !state.take_item(ItemKind::SaltBiscuit) {
                 state.toast = Some("Need a Salt Biscuit to feed.".to_string());
-                res.sounds.push("cancel".to_string());
+                res.sounds.push(Cue::Cancel);
                 return;
             }
             let c = &mut state.party[index];
@@ -653,7 +648,7 @@ fn apply_tend(state: &mut GameState, index: usize, kind: TendKind, res: &mut Ste
             let grew = c.gain_bond(15);
             let fed = format!("{name} · Eager, +15 Bond.");
             state.toast = Some(grew.map_or(fed.clone(), |g| format!("{fed} {g}")));
-            res.sounds.push("trust".to_string());
+            res.sounds.push(Cue::Trust);
         }
     }
 }
@@ -668,7 +663,7 @@ fn apply_swap_party(
         core::mem::swap(&mut state.party[party_idx], &mut state.sanctuary[sanctuary_idx]);
         let name = species_by_id(state.party[party_idx].species_id).name;
         state.toast = Some(format!("{name} steps in."));
-        res.sounds.push("confirm".to_string());
+        res.sounds.push(Cue::Confirm);
     }
 }
 
@@ -679,12 +674,12 @@ fn apply_lead(state: &mut GameState, index: usize, res: &mut StepResult) {
     let name = species_by_id(state.party[index].species_id).name;
     if state.party[index].hp == 0 {
         state.toast = Some(format!("{name} is worn out."));
-        res.sounds.push("cancel".to_string());
+        res.sounds.push(Cue::Cancel);
         return;
     }
     state.party.swap(0, index);
     state.toast = Some(format!("{name} leads."));
-    res.sounds.push("confirm".to_string());
+    res.sounds.push(Cue::Confirm);
 }
 
 pub fn abilities_list(state: &GameState) -> Vec<Ability> {
