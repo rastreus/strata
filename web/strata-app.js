@@ -1209,14 +1209,14 @@
     ctx.lineWidth = 1;
     if (mola) {
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(mola, 176, 20 + mBob, 128, 128);
-      blinkMola(176, 20 + mBob, 2);
+      ctx.drawImage(mola, 176, 78 + mBob, 128, 128);
+      blinkMola(176, 78 + mBob, 2);
     }
 
     ctx.textAlign = 'center';
     ctx.fillStyle = colors.ink;
     ctx.font = 'italic 500 38px "Cormorant Garamond", Georgia, serif';
-    drawText('Strata', VIEW_W / 2, 188);
+    drawText('Strata', VIEW_W / 2, 54);
   }
 
   // The part of the map an agent is told of: its first column and row, and its size.
@@ -2179,6 +2179,8 @@
     grain = savedGrain;
 
     var end = view.ending;
+    panel(12, 94, 456, 149, colors.bgSoft);
+    ledge(12, 243, 456, 7);
     ctx.textAlign = 'center';
     ctx.font = 'italic 600 28px "Cormorant Garamond", Georgia, serif';
     ctx.fillStyle = colors.ink;
@@ -2188,7 +2190,7 @@
     ctx.fillStyle = colors.inkSoft;
     paginate((end ? end.lines : [view.ended_note || '']).flatMap(line => wrapText(line, 440)), 5);
     pages[leaf].forEach((row, i) => drawText(row.text, VIEW_W / 2, 143 + i * 22));
-    pageMark(460, 248);
+    pageMark(459, 117);
     ctx.textAlign = 'center';
 
     ctx.font = '600 ' + type(10, 1.25) + 'px "Manrope", sans-serif';
@@ -2397,7 +2399,6 @@
     if (!view) return '';
     var key = view.mode;
     if (view.mode === 'battle') key += '|' + battleSub + '|' + (view.battle ? view.battle.outcome : '');
-    if (view.mode === 'menu') key += '|' + view.menu_tab;
     return key;
   }
 
@@ -2443,10 +2444,10 @@
   function stripMove(dir) {
     var rows = stripRows();
     if (!rows.length) return;
-    // Title choices stack vertically within one plate.
+    // Left and Right on the title turn the creature.
     if (view.mode === 'title') dir = dir === 'Up' ? 'Left' : 'Right';
     if (dir === 'Up' || dir === 'Down') {
-      stripSelection(rows); // or a menu just opened has no row yet
+      stripSelection(rows);
       var next = hudRow + (dir === 'Up' ? 1 : -1);
       if (next < 0 || next >= rows.length) {
         return;
@@ -2485,8 +2486,7 @@
     render();
   }
 
-  // Back, as the strip understands it: out of a battle submenu, or out of
-  // the menu. Anything deeper belongs to the engine's own Cancel.
+  // Step out of a battle submenu without spending a turn.
   function stripBack() {
     if (!view) return false;
     if (view.mode === 'battle' && battleSub !== 'root') {
@@ -2495,10 +2495,6 @@
       if (audio) audio.cue('back');
       syncUI();
       render();
-      return true;
-    }
-    if (view.mode === 'menu') {
-      dispatch('Cancel');
       return true;
     }
     return false;
@@ -2580,19 +2576,13 @@
     var sel = stripSelection(rows);
     var selected = sel.items[sel.idx];
     if (view.mode === 'title') {
-      // A short list on its own plate, under the name, over the tide. The page's own two lie
-      // at the foot, beside the keys, which are only said to whoever has some.
-      var journeys = rows[0].slice(0, -2);
-      var widths = journeys.map(chipWidth);
-      var plateW = Math.max.apply(null, widths) + 28;
-      var plateX = Math.round((VIEW_W - plateW) / 2);
-      var plateY = 198;
-      var plateH = journeys.length * 26 + 10;
-      panel(plateX, plateY, plateW, plateH);
-      ledge(plateX, plateY + plateH, plateW, 8);
-      drawChips(journeys.map(function (c, i) {
-        return { item: c, x: Math.round((VIEW_W - widths[i]) / 2), y: plateY + 6 + i * 26, w: widths[i] };
-      }), 0, selected);
+      // The cartridge's title, portrait and one row of journeys. Leave
+      // the browser's own two switches a narrow ledge below.
+      var journeys = layoutRow(rows[0].slice(0, -2), sel.idx, 234).placed;
+      var edge = journeys[0].x - 12;
+      panel(edge, 228, VIEW_W - 2 * edge, 32);
+      ledge(edge, 260, VIEW_W - 2 * edge, 8);
+      drawChips(journeys, 0, selected);
       var keys = deckEl.hidden ? 'WASD · Enter · Esc · M · B' : '';
       ctx.font = '500 11px "Manrope", sans-serif';
       var keysW = keys && Math.ceil(ctx.measureText(keys).width) + 14;
@@ -2766,7 +2756,7 @@
     // On the island, frame just the landing and the short span. Keep the
     // same coordinates when the mainland comes onto the chart.
     var island = been.length && been.every(function (n) { return n.id === 'doorstep' || n.id === 'doorstep_pier'; });
-    var box = '0 0 400 270';
+    var box = been.length === 1 && byId.shallows ? '35 112 190 90' : '0 0 400 270';
     if (island) {
       var centre = been.length === 1 ? byId[been[0].id].x : (byId.doorstep.x + byId.doorstep_pier.x) / 2;
       box = (centre - 90) + ' 180 180 90';
@@ -2911,6 +2901,7 @@
 
   function prepareBook() {
     if (dex.isOpen()) dex.close();
+    if (view.mode !== 'menu' && !entries.length) return;
     menuPanelEl.hidden = true;
     menuPanelEl.replaceChildren();
     entries = [];
@@ -2918,6 +2909,8 @@
     if (view.mode !== 'menu') return;
     section = view.menu_tab;
     entry = 0;
+    // A legacy save may already be on tab 2. Give Back a Journal to
+    // return to without writing a new tab into that save.
     if (section === 2) section = 3;
     menuPanelEl.setAttribute('aria-label', PAGES[section]);
     menuPanelEl.innerHTML = renderMenuHtml(view);
@@ -2952,7 +2945,8 @@
     return [
       { label: 'Save', run: () => persistSave(false) },
       { label: 'Sound', state: audio && audio.isMuted() ? 'Off' : 'On', run: toggleMute },
-      { label: 'Still', state: isReduced ? 'On' : 'Off', run: function () {
+      { label: 'Still', state: reducedQuery.matches ? 'System' : still ? 'On' : 'Off', run: function () {
+        if (reducedQuery.matches) return;
         still = !still;
         try { localStorage.setItem('strata-still', still ? '1' : '0'); } catch (_) {}
         cabinetEl.classList.toggle('is-still', still);
@@ -2977,7 +2971,7 @@
     if (section === 4) {
       var option = settings()[setting];
       liveEl.textContent = 'Settings. ' + option.label + ' ' + (option.state || '');
-    } else if (section !== 2) {
+    } else {
       var acts = bookActions();
       var words = entries[entry].map(el => el.innerText + ' ' +
         Array.from(el.querySelectorAll('[aria-label]'), n => n.getAttribute('aria-label')).join(' '));
@@ -3156,9 +3150,7 @@
         e.preventDefault();
         return;
       }
-      // On the screens that carry the command strip, the arrows walk its
-      // cursor and Enter presses the chip it rests on. The world keeps the
-      // arrows; a conversation keeps them too (the engine holds its cursor).
+      // On the strip, the arrows walk the cursor and Enter presses its chip.
       if (view.mode === 'title') {
         if (cmd.Move === 'Left' || cmd.Move === 'Right') {
           e.preventDefault();
@@ -3173,7 +3165,7 @@
         }
         return;
       }
-      if (view.mode === 'battle' || view.mode === 'menu' || view.mode === 'victory') {
+      if (view.mode === 'battle' || view.mode === 'victory') {
         if (cmd.Move) {
           e.preventDefault();
           stripMove(cmd.Move);
