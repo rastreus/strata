@@ -50,18 +50,6 @@ pub const AB_VINE_STEP: u8 = 1
 pub const AB_RESONANT_TAP: u8 = 2
 pub const AB_LANTERN_LURE: u8 = 4
 
-// Compact entity descriptor so prepare_raw works for both live strata.seam views and poses.bin
-@derive(Copy)
-pub struct StageEntity {
-    pub kind: u8 // 0=npc, 1=portal, 2=chest, 3=mark, 4=prop, 5=trace
-    pub active: bool
-    pub x: i32
-    pub y: i32
-    pub asks: u8 // 0=none, 1=Sonus, 2=Somnus, 3=Gravitas, 4=Silentium, 5=Vigilia
-    pub model_id: u32 // prop/trace model id if kind 4/5, else NONE_ID
-    pub slug_hash: u32
-}
-
 pub fn asks_code(asks: Option<str>) -> u8 {
     match asks {
         .Some("Sonus") => 1,
@@ -437,6 +425,23 @@ fn kind_code(k: str) -> u8 {
     else { 255 }
 }
 
+/// Which way that many degrees is, in radians and as a step ahead. The renderer's own sine is good
+/// for water and leaves, and gives 0.99984 for a quarter turn. Here a quarter turn is exactly one.
+pub fn heading(degrees: f32) -> (f32, f32, f32) {
+    let turns = picture.round_i32(degrees / 90.0)
+    let r = (degrees - turns.to_f32() * 90.0) * (picture.PI / 180.0)
+    let s = r * r
+    let across = r * (1.0 + s * (-1.0 / 6.0 + s * (1.0 / 120.0 + s * (-1.0 / 5040.0 + s / 362880.0))))
+    let along = 1.0 + s * (-0.5 + s * (1.0 / 24.0 + s * (-1.0 / 720.0 + s / 40320.0)))
+    let (fx, fy) = match turns & 3 {
+        0 => (across, 0.0 - along),
+        1 => (along, across),
+        2 => (0.0 - across, along),
+        _ => (0.0 - along, 0.0 - across),
+    }
+    (degrees * (picture.PI / 180.0), axis(fx), axis(fy))
+}
+
 /// Live-game preparation through `strata.seam` types alone.
 pub fn prepare(
     mut data: [u8],
@@ -445,9 +450,7 @@ pub fn prepare(
     planks: u8,
     px: f32, py: f32, degrees: f32,
 ) -> u32 {
-    let yaw = degrees * (picture.PI / 180.0)
-    let fx = axis(picture.sin_f32(yaw))
-    let fy = axis(0.0 - picture.cos_f32(yaw))
+    let (yaw, fx, fy) = heading(degrees)
     let ex = px + 0.5 - 0.4 * fx
     let ey = py + 0.5 - 0.4 * fy
     let rx = 0.0 - fy

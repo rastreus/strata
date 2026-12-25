@@ -6,7 +6,10 @@ in Unicorn Cortex-M7 across all 213 poses:
   2. Verifies Blood `picture.blood` on `scenes.bin` (Test A): 0 byte diffs / 0 bit diffs.
   3. Verifies Blood `land.blood` + `picture.blood` on all 12 streamed `maps/<id>.bin` (Test B):
      0 byte diffs / 0 bit diffs.
-  4. Checks every map `.bin` is <= 8,388,608 B.
+  4. Opens the save behind each pose through the seam and stages it with `picture.land.prepare`,
+     as a shell does (Test C), and holds that to what the browser's view staged and to the Rust
+     renderer over the same tables. The Doorstep sweep is drawn so too, and gets its hashes here.
+  5. Checks every map `.bin` is <= 8,388,608 B.
 """
 import ctypes
 import json
@@ -194,7 +197,82 @@ def check_diff(label: str, idx: int, map_id: str, got: bytes, want: bytes):
         )
 
 
-def cmd_verify(blood_elf: Path, scenes_dir: Path, art_dir: Path, rust_frames_path: Path, out_json: Path):
+def lives(path: Path):
+    raw = path.read_bytes()
+    magic, count = struct.unpack_from("<2I", raw)
+    assert magic == 0x3156494C
+    off = 8
+    for _ in range(count):
+        map_idx, kind, which, ask_len, pay_len = struct.unpack_from("<5I", raw, off)
+        off += 20
+        asking = raw[off:off + ask_len]
+        off += (ask_len + 3) & ~3
+        yield map_idx, kind, which, asking, raw[off:off + pay_len]
+        off += pay_len
+    assert off == len(raw)
+
+
+def check_live(r: Runner, rust: Runner, frame_off: int, art_dir: Path, rust_frames: bytes) -> dict:
+    """Test C. The eye is worked out here in single precision and by the browser in double, so the two
+    can differ in a last place. That much is allowed, measured, and then drawn with."""
+    sweep = bytearray((art_dir / "sweep.bin").read_bytes())
+    magic, sweeps, save_len, _ = struct.unpack_from("<4I", sweep)
+    assert magic == 0x31505753 and len(sweep) == 16 + 20 * sweeps + save_len
+    loaded, span, art = None, 0, b""
+    journey = same = swept = 0
+    furthest = 0.0
+    took = []
+    for map_idx, kind, which, asking, payload in lives(art_dir / "live.bin"):
+        name = MAP_IDS[map_idx]
+        if map_idx != loaded:
+            for one in (r, rust):
+                if span:
+                    one.uc.mem_unmap(DATA_BASE, span)
+            art = (art_dir / "maps" / f"{name}.bin").read_bytes()
+            span = (len(art) + 0xFFFF) & ~0xFFFF
+            for one in (r, rust):
+                one.uc.mem_map(DATA_BASE, span)
+                one.uc.mem_write(DATA_BASE, art)
+            loaded = map_idx
+        label = "sweep, live" if kind else "journey, live"
+        r.uc.mem_write(POSE_BASE, asking)
+        told, n = r.call("pic_live_draw", CANVAS_BASE, DATA_BASE, len(art), POSE_BASE, len(asking))
+        got = bytes(r.uc.mem_read(CANVAS_BASE + frame_off, FRAME_BYTES))
+        assert told == fnv1a_32(got), f"{label} {which} ({name}): the save did not open"
+        took.append(n)
+
+        # The Rust renderer over what Blood staged.
+        staged = bytes(r.uc.mem_read(DATA_BASE, len(art)))
+        scene = struct.unpack_from("<I", staged, 4)[0]
+        rust.uc.mem_write(DATA_BASE, staged)
+        rust.call("draw_begin", DATA_BASE, scene)
+        for step in PASSES:
+            rust.call("draw_" + step)
+        check_diff(label + ", against Rust", which, name, got, bytes(rust.uc.mem_read(rust.elf.symbols["FRAME"], FRAME_BYTES)))
+
+        # What the browser's view staged, from the same eye.
+        eye = staged[scene + 4:scene + 40]
+        furthest = max(furthest, *(abs(a - b) for a, b in zip(struct.unpack("<9f", eye), struct.unpack_from("<9f", payload, 12))))
+        assert furthest < 1e-5, f"{label} {which} ({name}): the eye is {furthest} away"
+        r.uc.mem_write(POSE_BASE, payload[:12] + eye + payload[48:])
+        r.call("pic_land_draw", CANVAS_BASE, DATA_BASE, len(art), POSE_BASE, len(payload))
+        check_diff(label + ", against the view", which, name, got, bytes(r.uc.mem_read(CANVAS_BASE + frame_off, FRAME_BYTES)))
+        if kind:
+            struct.pack_into("<I", sweep, 16 + 20 * which + 16, told)
+            swept += 1
+        else:
+            same += got == rust_frames[which * FRAME_BYTES:(which + 1) * FRAME_BYTES]
+            journey += 1
+    for one in (r, rust):
+        one.uc.mem_unmap(DATA_BASE, span)
+    assert swept == sweeps
+    struct.pack_into("<I", sweep, 12, 1)
+    (art_dir / "sweep.bin").write_bytes(sweep)
+    return dict(live_journey=journey, live_journey_same_as_reference=same, live_sweep=swept,
+                live_eye_furthest=furthest, live_instructions=spread(took))
+
+
+def cmd_verify(blood_elf: Path, rust_elf: Path, scenes_dir: Path, art_dir: Path, rust_frames_path: Path, out_json: Path):
     rust_frames = rust_frames_path.read_bytes()
     scenes_data = (scenes_dir / "scenes.bin").read_bytes()
     scenes = json.loads((scenes_dir / "scenes.json").read_text())["scenes"]
@@ -273,6 +351,10 @@ def cmd_verify(blood_elf: Path, scenes_dir: Path, art_dir: Path, rust_frames_pat
         if map_span:
             r.uc.mem_unmap(DATA_BASE, map_span)
 
+        # --- Test C: the way a shell comes to a picture ---
+        live = check_live(r, Runner(Elf(rust_elf), Path(work)), frame_off, art_dir, rust_frames)
+        assert live["live_journey"] == len(scenes)
+
     sp = spread(totals)
     summary = {
         "scenes_poses_exact": len(scenes),
@@ -289,6 +371,7 @@ def cmd_verify(blood_elf: Path, scenes_dir: Path, art_dir: Path, rust_frames_pat
         "blood_worst_ms_2cy": round(ms(sp["most"]), 2),
         "blood_passes": {p: spread(v) for p, v in by_pass.items()},
         "blood_land_draw_instructions": spread(land_totals),
+        **live,
     }
     out_json.write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary))
@@ -299,7 +382,7 @@ def main():
     if mode == "rust-dump":
         cmd_rust_dump(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), Path(sys.argv[5]))
     elif mode == "verify":
-        cmd_verify(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), Path(sys.argv[5]), Path(sys.argv[6]))
+        cmd_verify(*map(Path, sys.argv[2:8]))
     else:
         sys.exit(f"unknown mode: {mode}")
 

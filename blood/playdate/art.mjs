@@ -1,5 +1,7 @@
 // Generates standalone per-map STM1 binary art tables for all 12 maps (<= 8 MB resident each),
-// manifest.json, and poses.bin (all 213 journey poses for exact differential and hardware timing).
+// manifest.json, poses.bin (all 213 journey poses for exact differential and hardware timing),
+// sweep.bin (phase 15's 98 Doorstep poses and the save they are taken from) and live.bin (the
+// saves behind both, for verify.py to come to the same pictures by way of the seam).
 //
 // Usage:
 //   node blood/playdate/art.mjs OUT_DIR [RUST_HASHES_JSON]
@@ -487,21 +489,25 @@ function tell(command) {
   wasm.wasm_dealloc(at, bytes.length);
   return JSON.parse(told("view"));
 }
+function saved() {
+  const length = wasm.game_save_prepare();
+  return Buffer.from(Buffer.from(wasm.memory.buffer, wasm.game_save_ptr(), length));
+}
 wasm.game_init(42, 0);
 const trace = JSON.parse(text("tests/journey.json"));
 let was = JSON.parse(told("view"));
 const walked = [];
 const seenMaps = new Set();
-for (const command of trace) {
+for (const [turn, command] of trace.entries()) {
   const now = tell(command);
   const kind = command.NewRun ? "a new journey" : was.map.id !== now.map.id ? "a crossing" :
     was.mode === "overworld" && now.mode === "overworld" && command.Move ? "a step" :
     was.battle || now.battle ? "a battle" : was.dialogue || now.dialogue ? "a conversation" : "the rest";
   if (now.mode === "overworld") {
-    if (!seenMaps.has(now.map.id)) walked.push({ now, way: now.facing.replace(/^./, c => c.toUpperCase()), first: true });
+    if (!seenMaps.has(now.map.id)) walked.push({ now, way: now.facing.replace(/^./, c => c.toUpperCase()), first: true, turn });
     seenMaps.add(now.map.id);
     if (kind === "a step" && (was.player_x !== now.player_x || was.player_y !== now.player_y)) {
-      walked.push({ now, way: command.Move });
+      walked.push({ now, way: command.Move, turn });
     }
   }
   was = now;
@@ -551,10 +557,8 @@ const rustHashes = hashesFile ? JSON.parse(readFileSync(hashesFile, "utf8")) : n
 //     12..48: eye (ex, ey, yaw, fx, fy, rx, ry, level, time as 9 x f32)
 //     48..: ent_count x 16 B (kind u8, active u8, asks u8, pad u8, x i32, y i32, param u32)
 const poseEntries = [];
-let globalIdx = 0;
-for (const { now, way } of picked) {
-  const mapIdx = MAP_IDS.indexOf(now.map.id);
-  const [sx, sy] = Lens.STEPS[way];
+// What `land.blood` stages, from the browser's view: the traveller, the eye and everything there.
+function payloadOf(now, eye) {
   const abMask = (now.abilities.includes("Vine Step") ? 1 : 0)
     | (now.abilities.includes("Resonant Tap") ? 2 : 0)
     | (now.abilities.includes("Lantern Lure") ? 4 : 0);
@@ -581,17 +585,25 @@ for (const { now, way } of picked) {
       ["i", e.x], ["i", e.y], ["u", param],
     ]));
   }
+  return Buffer.concat([
+    record([
+      ["i", now.player_x], ["i", now.player_y], ["b", abMask], ["b", planks], ["h", ents.length],
+      ["f", eye.x], ["f", eye.y], ["f", eye.yaw], ["f", eye.fx], ["f", eye.fy],
+      ["f", eye.rx], ["f", eye.ry], ["f", eye.level], ["f", 1.7],
+    ]),
+    ...ents,
+  ]);
+}
+const lives = []; // [map, 0 for a pose of the journey and 1 for the sweep, which, x, y, degrees, turn, payload]
+let globalIdx = 0;
+for (const { now, way, turn: turned } of picked) {
+  const mapIdx = MAP_IDS.indexOf(now.map.id);
+  const [sx, sy] = Lens.STEPS[way];
   let poseKind = 0;
   for (const [, back, turn] of [["at rest", 0, 0], ["in a step", 0.5, 0], ["in a turn", 0, -Math.PI / 4]]) {
-    const eye = Lens.eyeAt(now.player_x - sx * back, now.player_y - sy * back, Lens.yawOf(way) + turn);
-    const payload = Buffer.concat([
-      record([
-        ["i", now.player_x], ["i", now.player_y], ["b", abMask], ["b", planks], ["h", ents.length],
-        ["f", eye.x], ["f", eye.y], ["f", eye.yaw], ["f", eye.fx], ["f", eye.fy],
-        ["f", eye.rx], ["f", eye.ry], ["f", eye.level], ["f", 1.7],
-      ]),
-      ...ents,
-    ]);
+    const yaw = Lens.yawOf(way) + turn;
+    const [x, y] = [now.player_x - sx * back, now.player_y - sy * back];
+    const payload = payloadOf(now, Lens.eyeAt(x, y, yaw));
     const expHash = rustHashes ? (rustHashes.fnv32[globalIdx] >>> 0) : 0;
     poseEntries.push({
       mapIdx,
@@ -600,10 +612,56 @@ for (const { now, way } of picked) {
       expHash,
       payload,
     });
+    lives.push([mapIdx, 0, globalIdx, x, y, Math.round(yaw * 180 / Math.PI), turned, payload]);
     globalIdx++;
     poseKind++;
   }
 }
+
+// Phase 15's sweep of the Doorstep, cut from the Rust shell that was timed on the console. It was
+// timed where the opening's first battle has ended, so that is where it is taken from here.
+const OPENED = 35;
+const sweepSrc = text("playdate/src/game.rs");
+const path = [...sweepSrc.match(/const PATH_POSES[^=]*= &\[([^;]*)\];/)[1].matchAll(/\((-?\d+), (-?\d+), (-?\d+)\)/g)]
+  .map(m => [5, m[1] / 10, m[2] / 10, Number(m[3])]);
+const benches = [...sweepSrc.matchAll(/b"bench_(\w+)\\0", ([\d.]+), ([\d.]+), ([\d.]+)\)/g)]
+  .map(m => [["rest", "step", "turn"].indexOf(m[1]), Number(m[2]), Number(m[3]), Number(m[4])]);
+const rounds = [...sweepSrc.matchAll(/b"sweep_(spawn|cast)\\0", ([\d.]+), ([\d.]+), \(j \* 15\)/g)]
+  .flatMap(m => Array.from({ length: 24 }, (_, j) => [m[1] === "spawn" ? 3 : 4, Number(m[2]), Number(m[3]), j * 15]));
+const sweep = [...benches, ...rounds, ...path];
+assert.deepEqual([benches.length, rounds.length, path.length], [3, 48, 47], "phase 15's sweep has changed");
+
+// The journey again, for the saves where all of that is.
+const saves = new Map();
+wasm.game_init(42, 0);
+const wanted = new Set(lives.map(l => l[6]));
+for (const [turn, command] of trace.entries()) {
+  const now = tell(command);
+  if (turn === OPENED - 1) {
+    assert.equal(now.map.id, "doorstep");
+    assert.equal(now.mode, "overworld");
+    wanted.add(turn);
+    sweep.forEach(([, x, y, degrees], i) => lives.push([
+      MAP_IDS.indexOf(now.map.id), 1, i, x, y, degrees, turn, payloadOf(now, Lens.eyeAt(x, y, degrees * Math.PI / 180)),
+    ]));
+  }
+  if (wanted.has(turn)) saves.set(turn, saved());
+}
+const whole = bytes => Buffer.concat([bytes, Buffer.alloc(-bytes.length & 3)]);
+// live.bin: magic "LIV1" and how many. Then to each: map, kind, which, how long are the asking and the
+// payload, and those two. The asking is what `pic_live_draw` takes.
+lives.sort((a, b) => a[0] - b[0]);
+writeFileSync(join(outDir, "live.bin"), Buffer.concat([record([["u", 0x3156494c], ["u", lives.length]]),
+  ...lives.flatMap(([map, kind, which, x, y, degrees, turn, payload]) => {
+    const asking = Buffer.concat([record([["f", x], ["f", y], ["f", degrees]]), saves.get(turn)]);
+    return [record([["u", map], ["u", kind], ["u", which], ["u", asking.length], ["u", payload.length]]), whole(asking), payload];
+  })]));
+// sweep.bin, which goes to the console: magic "SWP1", how many, how long is the save and whether there
+// are hashes. To each: x, y, degrees, tag and hash. Then the save. verify.py puts the hashes in.
+const opened = saves.get(OPENED - 1);
+writeFileSync(join(outDir, "sweep.bin"), Buffer.concat([
+  record([["u", 0x31505753], ["u", sweep.length], ["u", opened.length], ["u", 0]]),
+  ...sweep.map(([tag, x, y, degrees]) => record([["f", x], ["f", y], ["f", degrees], ["u", tag], ["u", 0]])), opened]));
 
 // Sort pose entries by map_idx so hardware streams each map once (preserving globalIdx for Rust diff).
 const orderedPoses = poseEntries.slice().sort((a, b) => a.mapIdx - b.mapIdx || a.globalIdx - b.globalIdx);

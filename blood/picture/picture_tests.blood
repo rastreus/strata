@@ -44,3 +44,18 @@ test "PAPER_BITS encodes bayer screen and mark tones" {
     assert PAPER_BITS[4 * 32 + 1] == PAPER_BITS[1]
     assert PAPER_BITS[5 * 32 + 9] == PAPER_BITS[32 + 9]
 }
+
+test "a heading is exact on the quarters and close between" {
+    let quarters: [(f32, f32, f32); 6] = [(0.0, 0.0, -1.0), (90.0, 1.0, 0.0), (180.0, 0.0, 1.0), (270.0, -1.0, 0.0), (-90.0, -1.0, 0.0), (450.0, 1.0, 0.0)]
+    for q in quarters {
+        let (degrees, x, y) = q
+        let (_, fx, fy) = land.heading(degrees)
+        assert fx == x
+        assert fy == y
+    }
+    let half: f32 = 0.70710678
+    let (yaw, fx, fy) = land.heading(315.0)
+    assert abs_f32(yaw - 5.4977871) < 0.000_001
+    assert abs_f32(fx + half) < 0.000_001
+    assert abs_f32(fy + half) < 0.000_001
+}

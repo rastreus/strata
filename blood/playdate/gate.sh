@@ -55,7 +55,7 @@ arm-none-eabi-gcc $cpu -O2 -ffreestanding -fno-builtin -fno-tree-loop-distribute
     -c blood/turns/heap.c -o "$out/heap.o"
 arm-none-eabi-gcc $cpu -nostdlib -T blood/turns/turns.ld \
     -Wl,-e,pic_draw,--gc-sections,--emit-relocs,--no-warn-rwx-segments,-z,noexecstack \
-    -Wl,--undefined=pic_canvas_size,--undefined=pic_frame_offset,--undefined=pic_land_draw \
+    -Wl,--undefined=pic_canvas_size,--undefined=pic_frame_offset,--undefined=pic_land_draw,--undefined=pic_live_draw \
     -Wl,--undefined=pic_pass_begin,--undefined=pic_pass_mix,--undefined=pic_pass_ground \
     -Wl,--undefined=pic_pass_blocks,--undefined=pic_pass_stands,--undefined=pic_pass_outline \
     -Wl,--undefined=pic_pass_develop,--undefined=pic_pass_figures \
@@ -63,8 +63,10 @@ arm-none-eabi-gcc $cpu -nostdlib -T blood/turns/turns.ld \
 
 sh blood/playdate/guard.sh "$out/picture-probe.elf"
 
-# 6. Unicorn pixel-exact check: scenes.bin (Test A) + all 12 streamed STM1 maps (Test B).
-"$PY" blood/playdate/verify.py verify "$out/picture-probe.elf" "$scenes" "$art" "$out/rust-frames.bin" "$out/verify.json"
+# 6. Unicorn pixel-exact check: scenes.bin (Test A), all 12 streamed STM1 maps (Test B), and the
+# way a shell comes to a picture, from a save through the seam (Test C), which also gives the
+# console the hashes its Doorstep sweep is held to.
+"$PY" blood/playdate/verify.py verify "$out/picture-probe.elf" "$rust_elf" "$scenes" "$art" "$out/rust-frames.bin" "$out/verify.json"
 
 # 7. Build StrataBlood.pdx device bundle with all post-link, stack, and recursion guards.
 sh blood/playdate/build.sh device

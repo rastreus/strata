@@ -89,6 +89,23 @@ pub fn pic_land_draw(mut canvas: picture.Canvas, mut data: [u8], pose: [u8]) -> 
     picture.frame_fnv32(canvas)
 }
 
+/// Opens a save and draws where its traveller stands, as a shell would: through the seam and
+/// `picture.land.prepare`. `ask` is the eye's tile and heading, three `f32`s, and then the save.
+/// Gives 0 for a save that does not open.
+@export("pic_live_draw")
+pub fn pic_live_draw(mut canvas: picture.Canvas, mut data: [u8], ask: [u8]) -> u32 {
+    let save = std.text.from_utf8_slice(ask[12..]) catch { std.Malformed { .. } => return 0 }
+    let game = strata.seam.Session.new(0)
+    game.open(save) catch { strata.seam.Refused { .. } => return 0 }
+    let g = strata.seam.Glance {}
+    game.glance(mut g)
+    let planks = picture.land.planks_from(game, g.map.id)
+    let there = game.entities()
+    let scene_off = picture.land.prepare(mut data, g, there, planks, picture.read_f32_le(ask, 0), picture.read_f32_le(ask, 4), picture.read_f32_le(ask, 8))
+    picture.draw_all(mut canvas, data, scene_off)
+    picture.frame_fnv32(canvas)
+}
+
 /// Never runs on hardware; roots every export for frames.mjs and --gc-sections.
 pub fn main() -> u8 {
     let empty: [u8; 4] = [0; 4]
@@ -126,10 +143,6 @@ pub fn main() -> u8 {
     pic_pass_figures(mut cv[0], empty)
     let _ = pic_land_draw(mut cv[0], mut empty, empty2)
     let _ = picture.land.actor_portrait(empty2, "")
-    let g = strata.seam.Glance {}
-    let es: [strata.seam.MapEntityView; 0] = []
-    let _ = picture.land.prepare(mut empty, g, es, 0, 0.0, 0.0, 0.0)
-    let sess = strata.seam.Session.new(0)
-    let _ = picture.land.planks_from(sess, "")
+    let _ = pic_live_draw(mut cv[0], mut empty, empty2)
     0
 }
