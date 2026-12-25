@@ -424,7 +424,7 @@ static void anyhow(void) {
 	enum { CHIPS = sizeof chips / sizeof *chips };
 	static uint32_t met[CHIPS];
 	static const uint32_t keys[] = { UP, UP, UP, UP, UP, UP, LEFT, RIGHT, RIGHT, DOWN, A, A, A, A, A, B };
-	int opened_again = 0;
+	int opened_again = 0, turned_back = 0;
 	menus = 0;
 	playing = boot();
 	settle(playing);
@@ -434,6 +434,14 @@ static void anyhow(void) {
 	for (int i = 0; i < 24000; i++) {
 		tick(playing, keys[roll(16)], roll(9) == 0 ? (float)roll(120) - 60 : 0);
 		for (int k = 0; k < CHIPS; k++) met[k] += says(chips[k]);
+		// A talk of more than one page is turned on, and back.
+		if (shown.paper == 152 && says("\n1/")) {
+			press(playing, RIGHT);
+			HOLDS(shown.paper == 152 && says("\n2/"));
+			press(playing, LEFT);
+			HOLDS(shown.paper == 152 && says("\n1/"));
+			turned_back++;
+		}
 		if (i % 6000 != 5999) continue;
 		// Away with it, and back. What is opened has to be what was put away.
 		static copy was;
@@ -449,9 +457,10 @@ static void anyhow(void) {
 		HOLDS(same(&was));
 		opened_again++;
 	}
+	HOLDS(turned_back > 0);
 	int all = 0;
 	for (int k = 0; k < CHIPS; k++) all += met[k] > 0;
-	printf("{\"pressed\":24000,\"opened_again\":%d,\"met\":%d,\"of\":%d", opened_again, all, CHIPS);
+	printf("{\"pressed\":24000,\"opened_again\":%d,\"turned_back\":%d,\"met\":%d,\"of\":%d", opened_again, turned_back, all, CHIPS);
 	for (int k = 0; k < CHIPS; k++) if (!met[k]) printf(",\"not\":\"%s\"", chips[k]);
 	printf("}\n");
 	fflush(stdout);
