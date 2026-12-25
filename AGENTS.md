@@ -11,6 +11,9 @@ shell in plain HTML, CSS and JavaScript.
 - The Cargo workspace is at the root. Keep decisions in the graph assets in
   `crates/strata-core`. The CLI and Wasm share this engine. Rebuild with
   `sh build-wasm.sh` and include the browser binary when it changes.
+- A shell reaches the core through `strata_core::seam` and nothing else. The laws, the
+  budgets and the known debt are in `PLAYDATE.md`. Read it before changing the seam or
+  starting a shell. The core stays `no_std`: no clock, file, print or thread.
 - The camera belongs to `web/strata-lens.js` and the view to `web/strata-country.js`.
   Turning is free. Keep the player's heading out of engine state and saves.
 - Preserve the one-screen layout, keyboard, touch and gamepad controls, live
@@ -32,6 +35,8 @@ shell in plain HTML, CSS and JavaScript.
 - Use Blood 0.0.22 for `blood/`. Follow its README. Compare the same inputs with
   Rust before adopting a port. Profile first and record controls and candidates
   using `python3 perf/run.py LABEL` and the performance ledger.
+  `perf/playdate.py` judges the Playdate budgets. Changing `web/strata-lens.js` or
+  `web/strata-country.js` can stop it, since it draws their picture at another size.
 
 ## Finish
 

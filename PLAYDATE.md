@@ -42,9 +42,9 @@ key, played a sound or looked at a clock. What it did hold:
 | | `world.rs:53` `to_char` | The map file's own letters, which the web reads as its tiles | Stays. It is data |
 | | `species.rs:60`, `view.rs:21, 87, 134`, `888`, `918` | Creatures named by the web's SVG file | Debt 1 |
 | Input | `step.rs:17-36` `Command` | Nothing. It says what is meant and not what was pressed | Stays |
-| | `step.rs:22` `Interact` | Nothing. The shell says which way, and the core has no heading | Stays |
-| | `view.rs:233`, `953` `available_actions` | Strings for the web's row of buttons, made in every view | Debt 2 |
-| Sound | `step.rs:38-42` `StepResult`, pushed at 44 places in `step.rs`, `dialogue.rs:670`, `folk.rs:663` and the modules they call | Names as loose strings. A wrong one would be silence | Typed: `Cue` and `Event` |
+| | `step.rs:22` `Interact` | Nothing. The shell says which way. The core keeps only the way of the last step | Stays |
+| | `view.rs:233`, `953` `available_actions` | A list in English of what may be done, made in every view. No shell reads it | Debt 2 |
+| Sound | `step.rs:38-42` `StepResult`, 48 sounds and 13 events pushed in `step.rs` and nowhere else | Names as loose strings. A wrong one would be silence | Typed: `Cue` and `Event` |
 | | `web/strata-score.js:302` `cues` | The music is not in the core. The web works it out from two whole views | Debt 3 |
 | Saves | `lib.rs:67`, `lib.rs:71`, `save.rs` | Text in and text out, with no path and no key | Stays, behind `save` and `open` |
 | | `web/strata-app.js:827`, `2750` | The web opens the save to read `run.walked` and `run.familiar` | Debt 4 |
@@ -53,8 +53,8 @@ key, played a sound or looked at a clock. What it did hold:
 | | `world.rs:522`, `graph/mod.rs:39`, `graph/engine.rs:51, 220`, `graph/seed.rs:32, 214` | The first use of each table pays for reading all of it | Stays lazy. A shell may pay at its title |
 | Text | `view.rs` and every line of dialogue | English, cut for a 480×320 page: 215 characters a line, 56 an answer | Stays, and fits: see below |
 | Views | `view.rs:686-850` `ViewWriter` | What is new since last time, worked out inside a JSON writer | Split: `Kept` and `ViewWriter` |
-| System | `use std` in seven files, `OnceLock` in four | An operating system | Gone: `no_std` with `alloc` |
-| Reach | `strata-wasm/src/lib.rs:16, 105`, `strata-cli/src/main.rs:473-503` | Both shells held the `Game` and read its state | Both hold a `Session` |
+| System | `std` in eleven files, `OnceLock` in four of them | An operating system | Gone: `no_std` with `alloc` |
+| Reach | `strata-wasm/src/lib.rs:17, 77`, `strata-cli/src/main.rs:473-503` | Both shells held the `Game` and read its state | Both hold a `Session` |
 
 The web shell keeps everything that is the web's: keys and pads in `strata-pad.js`,
 storage in `strata-app.js:735-880`, clocks from `requestAnimationFrame`, sound in
@@ -96,8 +96,8 @@ Each would change what the web is given, or what the game does, so each is left.
 
 1. **`svg_file` and its cousins.** The web finds its pictures by them and they are in
    the view's bytes. A shell on the console ignores them and uses the slug.
-2. **`available_actions`.** The same. It costs a few strings a turn. A shell that
-   takes `glance` pays for it too.
+2. **`available_actions`.** No shell reads it, but it is in the view's bytes, and one
+   test does. It costs a few strings a turn, and a shell that takes `glance` pays too.
 3. **The music needs two whole views.** `strata-score.js` compares the last view with this
    one. To name its cues in the core would move the score there, with 11 cues
    becoming about 30. A Playdate shell can compare two glances, or play the 11.
@@ -107,9 +107,11 @@ Each would change what the web is given, or what the game does, so each is left.
    on whichever flag stands for each road. The same reason.
 6. **When to save is written twice**, once in each shell. It belongs to a shell by law
    6, but a third will copy the rule again: a new map, a new beat, the end of a battle.
-7. **The view is made of new strings.** `entities` previews a conversation for
-   everybody on the map, to know who has something to say. It is the dearest part of a
-   turn. Whether that matters is measured below.
+7. **Finding out who has something to say.** `entities` previews a conversation for
+   everybody on the map, and each preview works out every story thread again
+   (`folk.rs:402`, `684`, `745`). It is over half of all the work a journey asks of the
+   core. The answer could be kept for a turn with no change to the game, but that is
+   tuning, and this phase does none.
 8. **The save goes through `serde_json`,** and so does the graph's own index. It is the
    deepest stack in the core. A flat save would be another format, and old
    journeys have to open.
@@ -178,12 +180,12 @@ In the order they are likely to hurt.
 1. **The picture in a moving frame.** A step is a glide of 150 ms and a turn of the head
    165 ms, and every frame of either is a new picture of the whole screen. Nothing
    of the last one can be kept.
-2. **What the web keeps in memory.** It keeps a drawing of 5,440 bytes for every distinct tile of
+2. **What the web keeps in memory.** It keeps a drawing of 4,369 bytes for every distinct tile of
    ground, cuts every model from sixteen sides with a float of depth to each cell, and gives
    each creature 48 views. None of that was made to fit in 16 MB.
 3. **The stack.** Rust's `serde` and the long matches of dialogue were written for a
    stack of a megabyte.
-4. **Making the view.** A turn makes strings for a page of buttons that is not there.
+4. **Making the view.** Every turn makes its lists and strings afresh, on a heap that has to last for hours.
 5. **Double precision.** Every number in the web's lens is a double. All of it has to be
    single here, and look the same.
 6. **The crawl of the screen.** The dither is fixed to the glass. On the web it slides by whole
@@ -191,3 +193,90 @@ In the order they are likely to hurt.
    at on the real thing.
 
 Reaction time, frame pacing in play and running out of flash are not among them.
+
+## As measured
+
+`python3 perf/playdate.py` builds the core for the console's processor and plays the
+whole journey of `tests/journey.json` on it, through the seam, in an emulator that counts
+instructions. All 4,315 commands end on the same save as the browser's, byte for byte.
+It takes the country's picture at 400×240 from 71 places on that journey, three ways each.
+`perf/playdate/src/picture.rs` draws it as the web does, in single precision. Against the
+web's own renderer at that size, half the pictures differ by 8 pixels of 96,000 or fewer,
+and the worst by 0.3%.
+
+| | Budget | Worst | | |
+| --- | ---: | ---: | --- | --- |
+| The country, in a moving frame | 20 ms | 68.9 ms | **Missed** | 32.1 ms at the median. All 213 are over |
+| A turn | 5 ms | 30.8 ms | **Missed** | 0.8 ms at the median. 449 of 4,315 are over |
+| Stack, the core at its deepest | 6,144 B | 7,680 B | **Missed** | Opening a save. A turn takes 6,728 |
+| Stack, any one function | 2,000 B | 4,144 B | **Missed** | A sort's own scratch, in `graph/threads.rs` |
+| Heap, a journey | 65,536 B | 84,560 B | **Missed** | 39,168 is the game, 45,912 the view a shell keeps |
+| Heap, the core with world and graph | 2 MB | 1.05 MB | Met | |
+| Pictures kept to hand | 8 MB | 6.1 MB | Met | The Grown Country, packed tighter than the web has it |
+| A step's allocations | 64 | 443 | **Missed** | 12 at the median. 174 of 3,365 steps are over |
+| A step's bytes | 16 KB | 31.7 KB | **Missed** | 336 at the median. Steps keep nothing in the end |
+| Saving | 100 ms | 5.6 ms | Met | 25,645 bytes, before the disk |
+| Starting | 1 s | 164 ms | Met | |
+
+Four of eleven are met. What the misses mean:
+
+- **The picture is the port's real problem.** At one cycle an instruction, the best that
+  could be hoped for, 182 of the 213 would fit. At two, none does. The ground, the
+  outlines and what stands in the country take most of it, about a quarter each or less. The worst
+  pictures are the ones with a creature close to, which cost up to 40.6 ms alone. With
+  no creatures the worst is 46.7 ms. As it is, a glide would run at about half the rate
+  asked for.
+- **The turn is not.** The game's own work, `tell`, is 3% of it. Most turns are done in
+  under a millisecond, and the worst is one frame late in a game that waits. `entities`
+  is 53% of the whole, and debt 7 says why.
+- **The stack is close.** 7.7 KB of about 10 would leave a shell 2.3. It wants
+  the sort and the reading of a save seen to first. Rust has no guard there, so an overflow is a
+  crash and not a warning.
+- **Memory is comfortable.** Code, heap, pictures and the drawing's own tables
+  come to about 8.4 MB of 16 on the heaviest map.
+
+What this does not say: there was no console. Nothing here knows its caches, its flash, its
+own heap, or what type and sound cost. The rate of two cycles is a guess made in advance, and
+only the hardware can correct it. The creatures are weighed from bits, since the web's
+tables for that are 66 KB a view.
+
+## What a shell still needs
+
+1. **A toolchain that packs.** The core links against the SDK's `link_map.ld` and
+   `setup.c`, 545 KB of it, with Rust's own linker. The SDK's `pdc` 2.6.2 then crashes on the
+   result, and does so for ten lines of C linked that way too. It wants the ELF that
+   `arm-none-eabi-gcc` writes. No `.pdx` of Strata has been made yet.
+2. **SDK 3.1.2** for Blood's library, which is written against it. The Rust route needs nothing
+   newer than 2.6.2 has: the frame, the buttons, the crank, files, fonts, sound
+   and the menu. Take 3.1.2 anyway, so that the first measurement on a console is
+   made with the tools it will ship with.
+3. **The picture**, faster than it is here, and the glide that moves it.
+4. **Art as tables.** Cuts, ground and creature views made ahead by a script and read from
+   flash a map at a time. `perf/playdate/scenes.mjs` is a sketch of that script.
+5. **The pages**: talk, battle, Journal and Bestiary, laid out for 400×240, with four
+   glyphs added to a font.
+6. **Sound** for the 11 cues, and then the score.
+7. **The save on disk**, and debt 6's rule for when.
+
+### Rust or Blood
+
+**Rust, for `thumbv7em-none-eabihf`.** The core is some twelve thousand lines of Rust with
+no system under it. It builds for the console as it stands and plays the same game there. A shell is
+a static library, a short C shim for the entry, and hand-written bindings to the few
+dozen functions it calls. The known binding, `crankstart`, calls itself experimental and
+has been quiet since 2024, so it is something to read and not to stand on. What Rust costs here is the
+stack: `serde` and `alloc` were not written for 10 KB, and it has to be watched in every build.
+
+**A port to Blood is not a route.** It means writing the game again: the core, its graph and parser,
+and every proof that they play the same. The Blood in `blood/` is two small kernels, checked against
+the Rust and not shipped.
+
+**A Blood shell over the Rust core** can be made, since both compile to the same kind of object. It buys
+a good library, 559 of the 568 functions, and flat state that suits this machine. It costs a
+second toolchain, a build pinned to Blood 0.0.22 by a script that rewrites its output, and a seam of C
+across which every part of the view has to be flattened by hand. For a shell with little in it that
+could be worth it. This shell is mostly a renderer that wants the core's types and tables, so it is not.
+
+What is worth taking from `playdate-blood` is its habits: the 2,000-byte mark, a state of known
+size, and an `update` that says when nothing was drawn. Its Bone Marrow is turn-based, and the
+closest thing to a model.

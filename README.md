@@ -51,6 +51,8 @@ Neither port replaces the engine yet.
   the reference lists. Run `node pieces.mjs` after a table change.
 - [Design](DESIGN.md) covers play and presentation. [Agent notes](AGENTS.md)
   cover maintenance. [The ledger](perf/LEDGER.md) records measurements.
+- [One country, two shells](PLAYDATE.md) has the seam between the game and what shows it,
+  and what a Playdate would need.
 
 ## Verify
 
