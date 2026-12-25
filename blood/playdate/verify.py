@@ -235,6 +235,7 @@ def check_live(r: Runner, rust: Runner, frame_off: int, art_dir: Path, rust_fram
                 one.uc.mem_write(DATA_BASE, art)
             loaded = map_idx
         label = "sweep, live" if kind else "journey, live"
+        r.uc.mem_write(DATA_BASE, art)
         r.uc.mem_write(POSE_BASE, asking)
         told, n = r.call("pic_live_draw", CANVAS_BASE, DATA_BASE, len(art), POSE_BASE, len(asking))
         got = bytes(r.uc.mem_read(CANVAS_BASE + frame_off, FRAME_BYTES))
@@ -250,12 +251,18 @@ def check_live(r: Runner, rust: Runner, frame_off: int, art_dir: Path, rust_fram
             rust.call("draw_" + step)
         check_diff(label + ", against Rust", which, name, got, bytes(rust.uc.mem_read(rust.elf.symbols["FRAME"], FRAME_BYTES)))
 
-        # What the browser's view staged, from the same eye.
+        # What the browser's view staged, from the same eye. All of it is compared, since most of what
+        # is staged wrong would not show from here.
         eye = staged[scene + 4:scene + 40]
         furthest = max(furthest, *(abs(a - b) for a, b in zip(struct.unpack("<9f", eye), struct.unpack_from("<9f", payload, 12))))
         assert furthest < 1e-5, f"{label} {which} ({name}): the eye is {furthest} away"
+        r.uc.mem_write(DATA_BASE, art)
         r.uc.mem_write(POSE_BASE, payload[:12] + eye + payload[48:])
         r.call("pic_land_draw", CANVAS_BASE, DATA_BASE, len(art), POSE_BASE, len(payload))
+        viewed = bytes(r.uc.mem_read(DATA_BASE, len(art)))
+        if viewed != staged:
+            at = next(i for i, (a, b) in enumerate(zip(staged, viewed)) if a != b)
+            sys.exit(f"FAIL [{label}] {which} ({name}): staged byte {at} is {staged[at]:#04x}, and {viewed[at]:#04x} from the view")
         check_diff(label + ", against the view", which, name, got, bytes(r.uc.mem_read(CANVAS_BASE + frame_off, FRAME_BYTES)))
         if kind:
             struct.pack_into("<I", sweep, 16 + 20 * which + 16, told)
