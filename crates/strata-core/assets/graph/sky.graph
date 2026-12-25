@@ -107,7 +107,7 @@ title A Gap in the Chart
 * Draw a line round the gap -> line {listen+1, flag:gap_named}
 * Peer down the sunlit chime hole [lead:vigilia & chimes>=3] -> gap_watch
 :gap_watch
-> The hole wasn't drilled for a missing piece; it lines right up with the village beacon below whenever the wind clears.
+> The hole goes right through. When the wind clears you can see down it as far as the village beacon, which from up here is about the size of a star.
 * Wipe dust from the chalk rim -> end {bond+6}
 * Mark the sightline with a scratch -> end {item:tidestone+1}
 :pebble

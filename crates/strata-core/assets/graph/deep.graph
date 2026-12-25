@@ -35,7 +35,7 @@ title The Stair That Goes On Down
 * Watch how their heels lift -> again_check
 * Listen for a quiet hum -> again_check
 :again_check
-> Same crooked scarf knot you use yourself when the wind catches your chin.
+> The scarf is done up high, against a wind. There is no wind down here. The silt takes its time settling after each heel.
 * Follow them -> end {strike+1, xp+34, flag:followed}
 * Let them get ahead -> end {hush+1, xp+20, flag:followed}
 :count

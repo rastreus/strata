@@ -85,7 +85,7 @@ when kith>=3
 title Someone Going the Other Way
 :start
 > Someone in a scarf is coming down the path as you go up it. They are humming. They look very well rested.
-> [lead:vigilia] Your watcher traces the scarf's weave. Same loose stitch at the fringe you fixed back on the shore.
+> [lead:vigilia] Your companion looks along the scarf, and stops at the fringe. A stitch was dropped there once. Somebody has caught it up again in a different wool.
 * Nod, and step aside -> nod {hush+1}
 * Ask how it turns out -> ask {bargain+1}
 * Stop them [followed] -> stop {strike+1}

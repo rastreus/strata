@@ -144,7 +144,7 @@ title The Scarecrow in Your Coat
 * Knock the thing down -> knock {strike+1, flag:coat_felled}
 * Hold still beside the borrowed sleeve [lead:silentium & chimes>=1] -> coat_hush
 :coat_hush
-> Under the seam sits a careful stitch in thread you have not bought yet. Somebody mends this coat on the way back through.
+> Under the seam there is a careful stitch, in thread that matches nothing else on the coat. There is a burr caught beside it. It is not from this wood.
 * Smooth the sleeve down -> end {bond+6}
 * Check your own cuff quietly -> end {item:salt_biscuit+1}
 :swap
@@ -414,7 +414,7 @@ keep Step along the vines
 * Check the damp moss beside your heel -> feel_check
 * Hold still to count the weight -> feel_check
 :feel_check
-> The soil holds two faint prints an inch ahead of yours, as if somebody walked the loop slightly earlier every time.
+> The moss beside your heel is springing up again, slowly. So is a patch of it over by the vines, where you have not trodden.
 * Look behind you -> end {strike+1, flag:followed}
 * Do not look behind you -> end {hush+1, flag:followed}
 :root

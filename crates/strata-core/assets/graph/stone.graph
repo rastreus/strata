@@ -183,7 +183,7 @@ title The Clock with One Hand
 * Set it by your stomach -> lunch {bargain+1, flag:clock_lunch}
 * Listen behind the dial in hush [lead:silentium & chimes>=2] -> dial_hush
 :dial_hush
-> Nothing is broken inside; the second hand simply stepped out once to catch the breeze and keeps forgetting to come back.
+> Nothing is broken inside. The other hand has been lifted off its pin, carefully. There is a thumb mark in the dust beside it, and it is still warm.
 * Dust the empty pin -> end {bond+6}
 * Leave the face angled south -> end {item:salt_biscuit+1}
 :wind
