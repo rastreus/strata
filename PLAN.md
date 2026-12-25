@@ -1242,6 +1242,83 @@ instrument). Hold the eleven laws in `PLAYDATE.md`.
 beats, victory), and both matrices (all 5 endings) match the Rust oracle
 byte-for-byte; all 10 non-picture Playdate budgets met.
 
+**Done, 25 December 2026.** `sh blood/gate.sh` passes with phases 17 to 20, the seam, the
+views, `Kept`, the Blood pilot, the laws check, and all ten non-picture console budgets. It takes
+about 72 seconds. The game, the Rust and its shells are unchanged.
+
+*What moved.* `blood/core/` gained `view.blood`, `kept.blood`, `writer.blood` and `seam.blood`.
+Phase 17's finding 3 shaped `Kept`: with no shared copy-on-write, every growing part of the state
+(`flags`, `sanctuary`, `standing`, `closed`, `marks`, `decisions`, `heard`, `kith`) is `priv`
+with a revision count, and only `state.blood` can write it. `blood/shell/` is a headless shell
+over `strata.seam` alone (`laws.mjs` enforces Laws 1, 10 and 11). `blood/pilot/` ports the
+pilots and CLI runner (`--walkthrough`, `--matrix`, `--matrix --heed`, `--dump-json`, `--run`).
+`blood/turns/budgets.py` plays the Arm Cortex-M7 build of `shell/` across the whole 4,315-command
+journey in Unicorn, holding every answer to Rust and judging the console budgets.
+
+*The evidence.* 312,522 cases, with no answer that differs. All 595 lines said in the ported
+files are the same in both sources.
+
+| Cases | Count |
+|---|---|
+| Matrix runs, 18 plain (`seen0..5`): commands / looks | 76,550 / 76,586 |
+| Matrix runs, 18 `--heed` (`heeded0..5`): commands / looks | 80,481 / 80,517 |
+| `walked`: `tests/journey.json` (4,315 commands), `strange words`, `accounts`, `a save refused` | 4 scripts, 8,641 commands, 5,369 looks, 65 ground, 11 saved, 7 refused |
+| `looks-*`: sampled views across days, answers, ground, people, fights, wander | 283,369 commands, 168,117 looks |
+| Blood seed-42 walkthrough trace replayed through `shell.wasm` | 1,126 commands, 1,127 looks |
+| Blood pilot vs `strata-cli` (`--walkthrough`, `--matrix`, `--heed`, `--dump-json`, `--run`, `tests/journey.json`) | byte-identical on all 6 |
+
+| Budget | Limit | Measured |
+|---|---|---|
+| A turn, median / p99 / worst of 4,315 | 5 ms | 0.306 / 2.508 / 3.967 ms |
+| Core stack, runtime / static (`shell.main`) | 6,144 B | 4,608 / 5,984 B |
+| Largest frame (`shell.main`) | 2,000 B | 1,808 B (`std.validate_utf8_nonascii`); ours 1,768 B (`strata.step.within_reach`) |
+| Largest frame (`gate.main`, incl. desk parsers) | 2,000 B | 1,976 B (`strata.parse.thread`) |
+| Journey heap | 65,536 B | 55,320 B |
+| Core heap, world and graph (peak) | 2,097,152 B | 313,792 B |
+| Pictures kept for the heaviest map | 8,388,608 B | 6,137,186 B |
+| A step, allocations / bytes | 64 / 16,384 B | 12 / 13,400 B |
+| Saving | 100 ms | 8.533 ms |
+| Starting | 1,000 ms | 2.417 ms |
+| Recursion (`gate.main` and `shell.main`) | none | none |
+
+The console timings are Unicorn Cortex-M7 instruction counts at 168 MHz, two cycles per
+instruction; no console was timed. The initial draft missed four budgets (`turn` 10.568 ms,
+static stack 8,728 B, journey heap 97,856 B, step 81 asks / 41,880 B). Revision counts for
+`sanctuary`, compact table-backed view structs, cutting flat `GRAFTS` in `decisions.blood`,
+direct byte-scan `words.seek`, `@inline(never)` save/view helpers, `Vec.with_capacity`, and
+unsaved `hub_row`/`node_row` caches on `Decision` brought all ten budgets inside their limits
+(details in `perf/LEDGER.md`).
+
+*Does it catch?* 47 small mistakes were put into scratch copies, one at a time, plus a
+comment-only control that passed: `view`/`seam` (12), `ViewWriter` and `Session.open` (3),
+every `Changed` flag in `Kept` (10), every revision-count bump in `state.blood` (7), `pilot`
+(5), `laws.mjs` (3), and console budgets/frames (7: slow turn, step allocs, step bytes, journey
+heap, wide frame, deep static chain, mutual recursion). Two real gate gaps showed up and were
+closed: `walked` gained `accounts, seen` (covering `late` coalescing and `RunState.hear`'s
+count bump alone), and `pilot_diff` now also compares `strata-cli --run befriend --seed 42`
+JSON output. All 47 are caught.
+
+*What did not fit Blood's shape*, after phase 20's twenty-three:
+
+24. **`std.text.find` drags 1,432 B onto the stack** through `std.bytes.find` and
+    `std.find_pair_slice`. A direct byte-scan loop in `words.seek` removed it.
+25. **Matching `HUBS[h].anchor is .Graft { .. }` copies the 56-byte `Anchor` on every test**,
+    42 times per NPC on every map. Cutting flat `GRAFTS: [Graft; M]` dropped `entities` from
+    294,821 to 68,800 instructions.
+26. **A manual byte-loop comparison lost to `==`**, because `std.text.cmp` uses `memcmp` (four
+    bytes a step) while Blood loops bounds-check each byte.
+27. **A struct holding `str` cannot `@derive(Copy)`**, range patterns (`0..=2`) are unsupported,
+    `package.blood` needs `entry:` for `blood build pkg`, and an entry function returns `()`
+    or `u8`.
+
+*Where it is not the same.* Nothing new. The lists of phases 17 and 18 stand.
+
+*For the phases after.* The core is whole: tables, world, step, dialogue, battles, views,
+`Kept`, `ViewWriter`, `seam`, and the pilot all run in Blood and match Rust byte-for-byte.
+Phase 22 begins the Playdate Blood shell over `strata.seam`. `shell.main`'s deepest chain is
+5,984 B (160 B under 6,144 B), and `strata.parse.thread` in `gate.main` remains 1,976 B (24 B
+under 2,000 B).
+
 ### 22. Playdate Blood shell I: Country renderer and all-map art tables
 
 Port `perf/playdate/src/picture.rs` and `playdate/src/land.rs` to Blood over

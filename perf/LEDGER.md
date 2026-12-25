@@ -343,3 +343,28 @@ itself counts a sample of them. No console was used.
 
 The worst turn of any kind was 2.84 ms, on the gate's sample. The whole gate took 45 s and
 77 s, warm. Phase 19's took 45 s on the same day, where its own record has 72 s.
+
+### Phase 21 · Blood core V (25 December 2026)
+
+`sh blood/gate.sh`, playing the Arm Cortex-M7 build of `blood/shell/` across the whole
+4,315-command journey in Unicorn 2.1.4 at 168 MHz, two cycles per instruction. No console
+was timed.
+
+| `shell.elf` (4,315 turns) | Turn med / p99 / worst | Stack runtime / static | Journey heap | Core heap (peak) | Step asks / bytes | Save / Start |
+|---|---|---|---|---|---|---|
+| control: initial draft | 0.341 / 7.397 / 10.568 ms | 5,560 / 8,728 B | 97,856 B | 395,648 B | 81 / 41,880 B | 8.586 / 2.465 ms |
+| candidate: `sanctuary_count`, compact views, `GRAFT_HUBS`, `@inline(never)` save, `words.seek`, `entity_views` split | 0.306 / 4.291 / 7.182 ms | 4,608 / 5,984 B | 54,744 B | 314,688 B | 14 / 15,640 B | — |
+| candidate: flat `GRAFTS`, reverted `graph.blood` `==`, `with_capacity` | 0.306 / 3.603 / 6.056 ms | 4,608 / 5,984 B | 53,272 B | 311,744 B | 12 / 13,400 B | — |
+| **adopted: unsaved `Decision` `hub_row`/`node_row` cache** | **0.306 / 2.508 / 3.967 ms** | **4,608 / 5,984 B** | **55,320 B** | **313,792 B** | **12 / 13,400 B** | **8.533 / 2.417 ms** |
+
+Pictures kept for the heaviest map: 6,137,186 B (limit 8,388,608 B). Worst turn parts:
+`tell` 207,052, `changed` 7,340, `glance` 89,406, `entities` 68,800, `parts` 199,096
+instructions. Unjudged: `opening_ms` 30.64 ms, `image` 26,723,288 B, `handed` 4,320.
+On `turns.py` (44,840 turns): worst 2.622 ms, battle worst 0.532 ms / 26 asks / 4,552 B,
+step 5 asks / 1,512 B.
+
+| Blood core | Cases | `seen` scripts / cmds / looks | Differ | Functions (`gate` / `shell`) | Largest frame (`gate` / `shell`) | Deepest chain (`gate` / `shell`) | Recursion | `gate.wasm` | `shell.wasm` | `strata-pilot` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| seam, views, `Kept`, `ViewWriter`, pilot as well | 312,522 | 582 / 450,167 / 331,716 (+ 1 / 1,126 / 1,127 walkthrough) | 0 | 1,676 / 1,439 | 1,976 B (`strata.parse.thread`) / 1,808 B (`std.validate_utf8_nonascii`; ours 1,768 B) | 5,784 B / 5,984 B | 0 | 1,705,927 B | 1,628,473 B | 1,590,841 B |
+
+The whole gate took 72 s, warm (`1:11.88`).
