@@ -585,3 +585,33 @@ tie her_eye/start/0,6
 kept Even the keenest watcher tires of interesting afternoons.
 say The owl traded its watch for quiet.
 reply "Best pay there is, after a busy week."
+
+// ---------- Phase 9: the shape settles ----------
+// Threads that were one thing all along, drawn together under one line of
+// their own, and only on the stair. The lines say what belongs together,
+// and stop there. The two scenes that come round again (the line measuring,
+// the word walking home) are named by neither, and no gather holds them.
+
+@gather under
+line Everything held up here is held up from underneath.
+threads floor giant hill_turn two_mittens kettle_stone
+
+@gather overhead
+line What grows here grows from the other side.
+threads roots draught fruit
+
+@gather lights
+line A light that goes out in one place turns up in another.
+threads star warm_loaf shy_lights plain_wing
+
+@gather kept_sound
+line What is not heard here is not lost.
+threads bell echo_first owl_quiet wind_word
+
+@gather written
+line What is written here is written for somebody.
+threads name letter credit
+
+@gather hours
+line An hour here keeps ending up somewhere else.
+threads clock afternoon

@@ -2889,13 +2889,30 @@
     jh += rail + '</div>';
     if (v.threads.length) {
       jh += '<p class="game-subhead">Threads</p>';
+      // On the stair, threads that were always one draw together under a line
+      // of their own. The line arrives with the first of them and says nothing
+      // of what they mean; any of them may be missing from it.
+      var gathered = {};
       v.threads.forEach(function (t) {
-        var acc = t.accounts && t.accounts.length ? '<div class="thread-accounts">' + t.accounts.map(function (a) {
-          return '<p class="thread-account"><cite>' + a.who + ' · ' + a.place + '</cite>' + a.line + '</p>';
-        }).join('') + '</div>' : '';
-        jh += '<div class="game-thread is-' + t.status + '" role="group" aria-label="' +
-          t.status.replace('-', ' ') + '"><strong>' + t.place + '</strong> · ' +
-          t.question + (t.kept ? '<span>' + t.kept + '</span>' : '') + acc + '</div>';
+        if (t.gather && !(t.gather in gathered)) gathered[t.gather] = [];
+      });
+      v.threads.forEach(function (t) {
+        if (t.gather && gathered[t.gather].indexOf(t) < 0) gathered[t.gather].push(t);
+      });
+      v.threads.forEach(function (t) {
+        if (t.gather && gathered[t.gather][0] !== t) return;
+        var group = t.gather ? gathered[t.gather] : [t];
+        if (t.gather) {
+          jh += '<p class="gather-line">' + t.gather + '</p>';
+        }
+        group.forEach(function (m) {
+          var acc = m.accounts && m.accounts.length ? '<div class="thread-accounts">' + m.accounts.map(function (a) {
+            return '<p class="thread-account"><cite>' + a.who + ' · ' + a.place + '</cite>' + a.line + '</p>';
+          }).join('') + '</div>' : '';
+          jh += '<div class="game-thread is-' + m.status + '" role="group" aria-label="' +
+            m.status.replace('-', ' ') + '"><strong>' + m.place + '</strong> · ' +
+            m.question + (m.kept ? '<span>' + m.kept + '</span>' : '') + acc + '</div>';
+        });
       });
     }
     v.beats.forEach(function (b) {

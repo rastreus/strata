@@ -39,6 +39,10 @@ pub struct ThreadView {
     /// What people say of it until it is looked at, and what companions add at any time.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub accounts: Vec<AccountView>,
+    /// On the stair only: the line this thread draws together under. It says
+    /// what belongs together, and stops there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gather: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -425,6 +429,11 @@ fn beat_views(state: &GameState) -> Vec<BeatView> {
 
 fn thread_views(state: &GameState, world: &World) -> Vec<ThreadView> {
     use graph::ThreadStatus;
+    // Decision 13: the threads gather only on the stair, so the shape arrives
+    // late for everyone. Until then no save shows which threads belong together,
+    // in the page, the view or the state layer.
+    let on_the_stair = state.current_beat.act_number() == 3;
+    let g = graph::graph();
     graph::threads(state)
         .into_iter()
         .map(|found| {
@@ -447,6 +456,14 @@ fn thread_views(state: &GameState, world: &World) -> Vec<ThreadView> {
                     line: found.thread.telling(&h.telling)?,
                 }))
                 .collect();
+            let gather = on_the_stair
+                .then(|| {
+                    g.gathers
+                        .iter()
+                        .find(|gather| gather.threads.iter().any(|t| *t == found.thread.id))
+                })
+                .flatten()
+                .map(|gather| gather.line.as_str());
             ThreadView {
                 place: place.clone(),
                 question: &found.thread.question,
@@ -457,6 +474,7 @@ fn thread_views(state: &GameState, world: &World) -> Vec<ThreadView> {
                 },
                 kept: found.tied.map(|_| found.thread.kept.as_str()),
                 accounts,
+                gather,
             }
         })
         .collect()
@@ -651,7 +669,7 @@ pub struct ViewWriter {
     flags_json: String,
     decisions_key: Option<Vec<Decision>>,
     decisions_json: String,
-    threads_key: Option<(u64, std::collections::BTreeSet<String>, Vec<Heard>)>,
+    threads_key: Option<(u64, std::collections::BTreeSet<String>, Vec<Heard>, u8)>,
     threads_json: String,
 }
 
@@ -745,12 +763,21 @@ impl ViewWriter {
             self.decisions_json = to_json(&decision_views(state));
         }
 
-        // Threads share the decisions key. A closed keeper, a different deal or
-        // something said can also change the page without a single decision.
-        if changed || self.threads_key.as_ref().is_none_or(|(seed, closed, heard)| {
-            *seed != state.seed || *closed != state.run.closed || *heard != state.run.heard
+        // Threads share the decisions key. A closed keeper, a different deal,
+        // something said, or the stair opening (which gathers the threads) can
+        // also change the page without a single decision.
+        if changed || self.threads_key.as_ref().is_none_or(|(seed, closed, heard, act)| {
+            *seed != state.seed
+                || *closed != state.run.closed
+                || *heard != state.run.heard
+                || *act != state.current_beat.act_number()
         }) {
-            self.threads_key = Some((state.seed, state.run.closed.clone(), state.run.heard.clone()));
+            self.threads_key = Some((
+                state.seed,
+                state.run.closed.clone(),
+                state.run.heard.clone(),
+                state.current_beat.act_number(),
+            ));
             self.threads_json = to_json(&thread_views(state, world));
         }
 

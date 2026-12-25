@@ -276,10 +276,21 @@ pub struct Ending {
     pub echo: String,
 }
 
+/// Threads that were one thing all along, drawn together on the stair under
+/// one line of their own. The line says they belong together, and stops there.
+#[derive(Debug, Clone)]
+pub struct Gather {
+    pub id: String,
+    pub line: String,
+    /// The threads under the line, in the order the graph names them.
+    pub threads: Vec<String>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Graph {
     pub hubs: Vec<Hub>,
     pub threads: Vec<super::Thread>,
+    pub gathers: Vec<Gather>,
     pub endings: Vec<Ending>,
     /// Opening tells, by appetite.
     pub tells: Vec<(String, String)>,

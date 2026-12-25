@@ -1079,6 +1079,13 @@ button.dex-plate:active .dex-expand {
   font-weight: 600;
 }
 .journal-beat { margin: 0.375rem 0; }
+.gather-line {
+  margin: 0.25rem 0 0.625rem;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.0625em;
+}
+.gather-line + .game-thread { margin-top: 0; }
 .game-thread {
   margin: 0 0 0.75rem;
   padding-left: 0.625rem;

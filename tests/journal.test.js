@@ -69,6 +69,57 @@ test('the phone Journal reads from the crossing to the last path and back', { sk
   } finally { await chrome.close(); }
 });
 
+test('the threads draw together on the stair, and not a step before', { skip: missing }, async () => {
+  const chrome = await launch();
+  try {
+    const page = await chrome.open('./', { width: 390, height: 844, still: true, touch: true });
+    await page.until('window.StrataGame');
+    const seen = await page.run(save => {
+      StrataGame.load(JSON.stringify(save));
+      StrataGame.choose('journal');
+      const panel = document.querySelector('#strata-menu-panel');
+      const before = {
+        lines: [...panel.querySelectorAll('.gather-line')].map(el => el.textContent),
+        keys: Object.keys(StrataGame.view()).filter(k => /gather/i.test(k)),
+        threads: StrataGame.view().threads.map(t => t.gather === undefined),
+      };
+      const later = JSON.parse(JSON.stringify(save));
+      later.current_beat = 'ApproachInmostCave';
+      StrataGame.load(JSON.stringify(later));
+      StrataGame.choose('journal');
+      const fresh = document.querySelector('#strata-menu-panel');
+      const v = StrataGame.view();
+      const after = {
+        lines: [...fresh.querySelectorAll('.gather-line')].map(el => el.textContent),
+        under: (() => {
+          const line = fresh.querySelector('.gather-line');
+          return line ? line.nextElementSibling.className : null;
+        })(),
+        gathered: v.threads.map(t => t.gather).filter(Boolean),
+        members: v.threads.filter(t => t.gather).map(t => t.status),
+        over: fresh.scrollWidth - fresh.clientWidth,
+      };
+      return { before, after };
+    }, old);
+    assert.deepEqual(seen.before.lines, [], 'nothing gathers before the stair');
+    assert.deepEqual(seen.before.keys, [], 'and the view says nothing of it');
+    assert.ok(seen.before.threads.every(Boolean), 'nor any thread of it');
+    assert.deepEqual(seen.after.lines,
+      ['Everything held up here is held up from underneath.', 'What is written here is written for somebody.'],
+      'each line arrives once, with any of its threads missing');
+    assert.deepEqual(seen.after.gathered,
+      ['Everything held up here is held up from underneath.',
+        'What is written here is written for somebody.',
+        'What is written here is written for somebody.'],
+      'three threads, two lines: they were one thing all along');
+    assert.deepEqual(seen.after.under, 'game-thread is-loose',
+      'the thread stands under the line');
+    assert.deepEqual(seen.after.members, ['loose', 'loose', 'loose']);
+    assert.equal(seen.after.over, 0);
+    assert.deepEqual(page.errors, []);
+  } finally { await chrome.close(); }
+});
+
 test('only the weave changes as a pier becomes familiar, even with the save alone', { skip: missing }, async () => {
   const chrome = await launch();
   try {

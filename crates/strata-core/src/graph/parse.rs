@@ -15,6 +15,8 @@
 //! `@graft id on=<dialogue id> always|sometimes` adds answers to an existing
 //! conversation (or to each of several, with commas between), and `@creature <slug>` is the short form for a wild species.
 //! `@talk id with=<person>` is a question for one of `folk`'s people, worded by its `ask` line.
+//! `@gather id` draws threads that were one thing all along under one line of
+//! their own, on the stair only: `line ...` and `threads a b c`.
 //!
 //! A line may have a condition, `> [hour:evening] It is out.`, and is then said after the plain
 //! ones if it holds. `lead:sonus` is the nature of whoever is in front and `road:sonus` what they
@@ -352,6 +354,36 @@ fn parse_block(graph: &mut Graph, block: &[(usize, &str)]) -> Result<(), (usize,
         "@thread" if rest.is_empty() => {
             let thread = super::threads::parse_thread(graph, id, body, n0)?;
             graph.threads.push(thread);
+        }
+        "@gather" if rest.is_empty() => {
+            let mut gather = Gather { id, line: String::new(), threads: Vec::new() };
+            for &(n, line) in body {
+                let (k, v) = line
+                    .split_once(' ')
+                    .ok_or((n, format!("bad gather line '{line}'")))?;
+                match k {
+                    "line" if gather.line.is_empty() => gather.line = v.to_string(),
+                    "threads" if gather.threads.is_empty() => {
+                        gather.threads = v.split_whitespace().map(String::from).collect();
+                    }
+                    _ => return Err((n, format!("unknown or repeated gather line '{k}'"))),
+                }
+            }
+            if gather.line.is_empty()
+                || gather.line.ends_with('?')
+                || gather.line.chars().count() > 215
+                || gather.threads.len() < 2
+                || gather.threads.len() > 5
+                || gather.threads.iter().any(|t| graph.threads.iter().all(|x| x.id != *t))
+            {
+                return Err((n0, format!("incomplete gather {}", gather.id)));
+            }
+            if graph.gathers.iter().any(|g| {
+                g.id == gather.id || g.threads.iter().any(|t| gather.threads.contains(t))
+            }) {
+                return Err((n0, format!("repeated gather or thread in {}", gather.id)));
+            }
+            graph.gathers.push(gather);
         }
         "@ending" => {
             let mut e = Ending {
