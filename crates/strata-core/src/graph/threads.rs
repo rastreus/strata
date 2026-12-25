@@ -206,14 +206,14 @@ pub struct FoundThread {
 
 impl Thread {
     pub fn read(&'static self, state: &GameState) -> Option<FoundThread> {
+        self.read_from(state, state.run.decisions.iter().enumerate())
+    }
+
+    fn read_from<'a>(&'static self, state: &GameState, rows: impl Iterator<Item = (usize, &'a Decision)>) -> Option<FoundThread> {
         let run = &state.run;
-        let mut decisions = run
-            .decisions
-            .iter()
-            .enumerate()
-            .filter(|(_, d)| !d.unpicked);
+        let mut decisions = rows.filter(|(_, d)| !d.unpicked);
         let (opened, first) = decisions.find(|(_, d)| self.open.iter().any(|a| a.matches(d)))?;
-        let present = |id: &str| seed::present(state.seed, graph().hub(id).unwrap());
+        let present = |id: &str| seed::present(state.seed, super::hub_by_id(id).unwrap());
         if !present(&first.hub) || !self.tie.iter().any(|a| present(&a.hub)) {
             return None;
         }
@@ -250,11 +250,18 @@ impl Thread {
 }
 
 pub fn threads(state: &GameState) -> Vec<FoundThread> {
-    let mut found: Vec<_> = graph()
-        .threads
-        .iter()
-        .filter_map(|t| t.read(state))
-        .collect();
+    if state.run.decisions.is_empty() { return Vec::new(); }
+    // Deal each decision only to threads that mention its hub, retaining
+    // its original position and the order of repeated visits.
+    let threads = &graph().threads;
+    let mut rows = vec![Vec::new(); threads.len()];
+    for (i, d) in state.run.decisions.iter().enumerate() {
+        if let Some(entry) = super::entry(&d.hub) {
+            for &thread in &entry.threads { rows[thread].push((i, d)); }
+        }
+    }
+    let mut found: Vec<_> = threads.iter().zip(rows)
+        .filter_map(|(t, row)| t.read_from(state, row.into_iter())).collect();
     // A short list. Keep graph order on ties without the stable sort's 4 KiB scratch.
     for i in 1..found.len() {
         let at = found[..i].partition_point(|t| t.opened <= found[i].opened);

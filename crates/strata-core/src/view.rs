@@ -451,7 +451,7 @@ pub(crate) fn thread_views(state: &GameState, world: &World) -> Vec<ThreadView> 
         .into_iter()
         .map(|found| {
             let opener = &state.run.decisions[found.opened].hub;
-            let hub = graph::graph().hub(opener).unwrap();
+            let hub = graph::hub_by_id(opener).unwrap();
             // A graft belongs to its speaker's room, even after we leave it.
             let place = graph::hub_map(hub)
                 .map(|m| &world.map(m).name)
@@ -753,7 +753,7 @@ pub(crate) fn view_with<T, E, C, I, Bt, Bs, F, D, Th>(
                 let mut lines = e.close.clone();
                 // Each ending takes up what was tied, and leaves out, kindly,
                 // what was not. Nothing is summed, and an empty page stays empty.
-                if graph::threads(state).iter().any(|f| f.tied.is_some()) {
+                if graph::graph().threads.iter().any(|t| t.read(state).is_some_and(|f| f.tied.is_some())) {
                     if !e.takes.is_empty() {
                         lines.push(e.takes.clone());
                     }

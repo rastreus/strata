@@ -49,6 +49,37 @@ pub fn graph() -> &'static Graph {
     })
 }
 
+/// Only the finished graph is indexed. A bucket narrows the search,
+/// and the whole id still decides it, including for an old save.
+struct Entry {
+    hub: &'static Hub,
+    threads: alloc::vec::Vec<usize>,
+}
+
+fn entry(id: &str) -> Option<&'static Entry> {
+    use alloc::vec::Vec;
+    static INDEX: Once<Vec<Vec<Entry>>> = Once::new();
+    let bucket = |key: &str| key.bytes().fold(0u8, |h, b| h.wrapping_mul(31).wrapping_add(b)) as usize;
+    let table = INDEX.get_or_init(|| {
+        let mut table: Vec<Vec<Entry>> = (0..256).map(|_| Vec::new()).collect();
+        for hub in &graph().hubs {
+            table[bucket(&hub.id)].push(Entry { hub, threads: Vec::new() });
+        }
+        for (i, t) in graph().threads.iter().enumerate() {
+            for a in t.open.iter().chain(&t.turn).chain(&t.tie) {
+                let e = table[bucket(&a.hub)].iter_mut().find(|e| e.hub.id == a.hub).unwrap();
+                if e.threads.last() != Some(&i) { e.threads.push(i); }
+            }
+        }
+        table
+    });
+    table[bucket(id)].iter().find(|e| e.hub.id == id)
+}
+
+pub(crate) fn hub_by_id(id: &str) -> Option<&'static Hub> {
+    Some(entry(id)?.hub)
+}
+
 /// The map a mark or grafted conversation lives on, if it is tied to one place.
 pub fn hub_map(hub: &Hub) -> Option<&str> {
     match &hub.anchor {

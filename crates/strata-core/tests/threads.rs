@@ -761,3 +761,23 @@ fn a_save_that_tied_a_thread_since_cut_still_opens() {
     assert!(back.state.run.rewarded.contains("three_shells"));
     assert!(back.view().threads.is_empty());
 }
+
+#[test]
+fn the_index_finds_the_same_threads_as_reading_every_decision() {
+    use strata_core::pilot::{Pilot, Profile};
+    let mut pilot = Pilot::new(42, Profile::Befriend);
+    pilot.run().unwrap();
+    let mut game = Game::new(42);
+    for command in pilot.trace {
+        game.step(command);
+        let s = &game.state;
+        let mut expected: Vec<_> = graph().threads.iter().filter_map(|t| t.read(s)).collect();
+        expected.sort_by_key(|f| f.opened);
+        let actual = graph::threads(s);
+        assert_eq!(actual.len(), expected.len());
+        for (a, b) in actual.iter().zip(&expected) {
+            assert!(std::ptr::eq(a.thread, b.thread));
+            assert_eq!((a.opened, a.turned, a.tied, &a.status), (b.opened, b.turned, b.tied, &b.status));
+        }
+    }
+}
