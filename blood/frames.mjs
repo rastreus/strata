@@ -1,15 +1,21 @@
 // Holds the device build of the gate to the console's stack: every function that can be
 // reached takes 2,000 bytes at most, no chain of calls takes over 6 KB, and none can reach
-// itself. Usage: frames.mjs DIR ENTRY [DESK...], where DIR has the Arm objects and clang's .su
-// files, and DESK are what ENTRY calls that a console never does. PLAYDATE.md says why.
+// itself. Usage: frames.mjs DIR ENTRY [--deepest=BYTES] [--exports=PREFIX] [DESK...], where DIR
+// has the Arm objects and clang's .su files, and DESK are what ENTRY calls that a console never
+// does. A whole cartridge may go deeper than the core. What is exported under PREFIX counts as
+// called by ENTRY, whose own calls after one that is sure to fail are not in the build. PLAYDATE.md
+// says why there is a limit.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const MOST = 2000;
-const DEEPEST = 6 << 10;
-const [dir, entry, ...desk] = process.argv.slice(2);
+const [dir, entry, ...rest] = process.argv.slice(2);
+const desk = rest.filter(word => !word.startsWith("--"));
+const option = name => rest.find(word => word.startsWith(`--${name}=`))?.split("=")[1];
+const DEEPEST = Number(option("deepest") ?? 6 << 10);
+assert.ok(DEEPEST > 0, "--deepest wants a number of bytes");
 const plain = name => name.replace(/\$[0-9a-f]{32}/, "").replace(/^blood\$(?:\w+_(?=\w+\.))?/, "");
 const files = readdirSync(dir);
 const frames = new Map();
@@ -51,6 +57,11 @@ for (const line of code.split("\n")) {
 
 const main = [...frames.keys()].find(name => plain(name) === entry);
 assert.ok(main, `no ${entry} in ${dir}`);
+if (option("exports")) {
+  const given = [...calls.keys()].filter(name => /^\w+$/.test(name) && name.startsWith(option("exports")));
+  assert.ok(given.length, `nothing is exported as ${option("exports")}`);
+  for (const name of given) calls.get(main).add(name);
+}
 // Depth first, the hard way round, since this file may not lean on what it forbids.
 const deepest = new Map();
 const open = new Set([main]);

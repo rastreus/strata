@@ -46,7 +46,7 @@ ls "$out/arm"/*.ll | xargs -P 4 -I {} clang --target=thumbv7em-none-eabihf -mthu
     -c {} -o {}.o
 
 # Stack & recursion gate on pic_probe.main (all reachable fns <= 2,000 B, deepest chain <= 6 KB, 0 recursion).
-node blood/frames.mjs "$out/arm" picprobe.main > "$out/frames-picture.json"
+node blood/frames.mjs "$out/arm" picprobe.main --exports=pic_ > "$out/frames-picture.json"
 cat "$out/frames-picture.json"
 
 # Link picture-probe.elf and run post-link guards (0 MOVW/MOVT, 0 .f64/d16..d31).
@@ -54,21 +54,14 @@ cpu="-mcpu=cortex-m7 -mthumb -mfloat-abi=hard -mfpu=fpv5-sp-d16"
 arm-none-eabi-gcc $cpu -O2 -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns \
     -c blood/turns/heap.c -o "$out/heap.o"
 arm-none-eabi-gcc $cpu -nostdlib -T blood/turns/turns.ld \
-    -Wl,-e,pic_draw,--gc-sections,--no-warn-rwx-segments,-z,noexecstack \
+    -Wl,-e,pic_draw,--gc-sections,--emit-relocs,--no-warn-rwx-segments,-z,noexecstack \
     -Wl,--undefined=pic_canvas_size,--undefined=pic_frame_offset,--undefined=pic_land_draw \
     -Wl,--undefined=pic_pass_begin,--undefined=pic_pass_mix,--undefined=pic_pass_ground \
     -Wl,--undefined=pic_pass_blocks,--undefined=pic_pass_stands,--undefined=pic_pass_outline \
     -Wl,--undefined=pic_pass_develop,--undefined=pic_pass_figures \
     "$out/heap.o" "$out/arm"/*.o -lgcc -o "$out/picture-probe.elf"
 
-if arm-none-eabi-readelf -r "$out/picture-probe.elf" | grep -qE 'R_ARM_THM_MOV[WT]'; then
-    echo "error: MOVW/MOVT relocations remain in picture-probe.elf" >&2
-    exit 1
-fi
-if arm-none-eabi-objdump -d "$out/picture-probe.elf" | awk -F'\t' 'NF>=3 && $3 ~ /^v/{print $3, $4}' | grep -qE '\.f64|\bd(1[6-9]|2[0-9]|3[01])\b'; then
-    echo "error: double-precision or d16-d31 VFP instructions remain in picture-probe.elf" >&2
-    exit 1
-fi
+sh blood/playdate/guard.sh "$out/picture-probe.elf"
 
 # 6. Unicorn pixel-exact check: scenes.bin (Test A) + all 12 streamed STM1 maps (Test B).
 "$PY" blood/playdate/verify.py verify "$out/picture-probe.elf" "$scenes" "$art" "$out/rust-frames.bin" "$out/verify.json"
