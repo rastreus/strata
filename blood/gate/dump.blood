@@ -1,0 +1,279 @@
+// The graph and the maps, told in full: every field of every row. A graph or a map that has
+// just been read is told by the same lines as the ones the game plays on.
+namespace gate
+
+priv fn told_term(t: strata.graph.Term) -> str {
+    let leans = strata.graph.LEAN_KEYS
+    match t {
+        .Flag(f) => "flag:$f",
+        .Story(f) => "story:$f",
+        .Tally { lean, n } => "tally:${leans[strata.state.place(strata.graph.LEANS, lean)]}:$n",
+        .Leaning(lean) => "leaning:${leans[strata.state.place(strata.graph.LEANS, lean)]}",
+        .Chimes(n) => "chimes:$n",
+        .Party(n) => "party:$n",
+        .With(id) => "with:$id",
+        .Friend(id) => "friend:$id",
+        .Item { item, n } => "item:${item.name()}:$n",
+        .Pebbles(n) => "pebbles:$n",
+        .Kith(n) => "kith:$n",
+        .Fights(n) => "fights:$n",
+        .Lead(d) => "lead:${d.name()}",
+        .Road(d) => "road:${d.name()}",
+        .Hour(.Morning) => "hour:0",
+        .Hour(.Noon) => "hour:1",
+        .Hour(.Evening) => "hour:2",
+        .Market => "market",
+    }
+}
+
+priv fn told_cond(cond: [Vec<strata.graph.Literal>]) -> str {
+    let out: str = ""
+    for clause in cond {
+        out.push("&")
+        for l in clause {
+            out.push(if l.negated { "|!" } else { "|" })
+            out.push(if l.at_most { "<" } else { ">" })
+            out.push(told_term(l.term))
+        }
+    }
+    out
+}
+
+priv fn told_effect(e: strata.graph.Effect) -> str {
+    match e {
+        .Tally { lean, n } => "tally:${strata.graph.LEAN_KEYS[strata.state.place(strata.graph.LEANS, lean)]}:$n",
+        .Flag(f) => "flag:$f",
+        .Item { item, n } => "item:${item.name()}:$n",
+        .Pebbles(n) => "pebbles:$n",
+        .Standing { map, n } => "standing:$map:$n",
+        .Bond(n) => "bond:$n",
+        .Hp(n) => "hp:$n",
+        .Heal => "heal",
+        .Xp(n) => "xp:$n",
+        .Join(id) => "join:$id",
+        .JoinFoe => "joinfoe",
+        .PartFoe => "partfoe",
+        .Kith => "kith",
+        .Trust(n) => "trust:$n",
+        .Ire(n) => "ire:$n",
+        .Hurt(n) => "hurt:$n",
+        .Stray { map, species } => "stray:$map:$species",
+        .Omen { tag, kind: .Trust, n } => "omen:$tag:trust:$n",
+        .Omen { tag, kind: .Hp, n } => "omen:$tag:hp:$n",
+        .Omen { tag, kind: .Atk, n } => "omen:$tag:atk:$n",
+        .Win(tag) => "win:$tag",
+        .Fight(tag) => "fight:$tag",
+        .Spar { species, level } => "spar:$species:$level",
+        .Shut(hub) => "shut:$hub",
+        .Unpick => "unpick",
+    }
+}
+
+priv fn told_target(t: strata.graph.Target) -> str {
+    match t {
+        .Node(n) => "node:$n",
+        .Roll(of) => {
+            let out: str = "roll"
+            for n in of { out.push("/$n") }
+            out
+        }
+        .Read(.Hungry) => "read:hungry",
+        .Read(.Lonely) => "read:lonely",
+        .Read(.Wary) => "read:wary",
+        .End => "end",
+        .Leave => "leave",
+    }
+}
+
+priv fn told_who(who: Option<u8>) -> str { if who is .Some(id) { "$id" } else { "-" } }
+
+priv fn put_choice(mut out: std.bytes.Bytes, c: strata.graph.Choice) {
+    line(mut out, "* ${c.label}")
+    line(mut out, "${told_cond(c.cond)} ${told_target(c.target)}")
+    for e in c.effects { line(mut out, told_effect(e)) }
+}
+
+priv fn put_hub(mut out: std.bytes.Bytes, h: strata.graph.Hub) {
+    line(mut out, "@ ${h.id} ${told_who(h.who)} ${h.optional} ${told_cond(h.when)}")
+    line(mut out, h.title)
+    line(mut out, match h.anchor {
+        .Mark(map) => "mark $map",
+        .Graft { dialogue, keep } => "graft $dialogue $keep",
+        .Creature(id) => "creature $id",
+        .Talk { person, ask } => "talk $person $ask",
+    })
+    for n in h.nodes {
+        line(mut out, ": ${n.id} ${told_who(n.who)}")
+        for l in n.lines { line(mut out, l) }
+        for a in n.asides { line(mut out, "[${told_cond(a.when)}] ${a.line}") }
+        for c in n.choices { put_choice(mut out, c) }
+    }
+}
+
+/// Answers as a save would give them.
+priv fn told_answers(hubs: [strata.graph.Hub], kind: str, answers: [strata.graph.Answer]) -> str {
+    let out = kind.clone()
+    for a in answers { out.push(" ${hubs[a.hub].id}/${hubs[a.hub].nodes[a.node].id}/${a.choice}") }
+    out
+}
+
+priv fn put_thread(mut out: std.bytes.Bytes, hubs: [strata.graph.Hub], t: strata.graph.Thread) {
+    line(mut out, "@thread ${t.id}")
+    line(mut out, t.question)
+    line(mut out, told_answers(hubs, "open", t.open))
+    line(mut out, told_answers(hubs, "turn", t.turn))
+    line(mut out, told_answers(hubs, "tie", t.tie))
+    line(mut out, t.kept)
+    line(mut out, t.say)
+    line(mut out, t.reply)
+    line(mut out, t.local)
+    line(mut out, t.away)
+    if t.accounts is .Some(a) {
+        line(mut out, a.asked)
+        line(mut out, a.home)
+        line(mut out, a.abroad)
+        line(mut out, a.late)
+    }
+    for p in t.parts { line(mut out, "${told_answers(hubs, p.nature.name(), [p.answer])} ${p.line}") }
+    for d in t.differ { line(mut out, "differ $d") }
+}
+
+priv fn put_ending(mut out: std.bytes.Bytes, e: strata.graph.Ending) {
+    line(mut out, "@ending ${e.id} ${told_cond(e.when)}")
+    line(mut out, e.title)
+    line(mut out, e.hum)
+    for l in e.homecoming { line(mut out, "> $l") }
+    for l in e.close { line(mut out, "< $l") }
+    line(mut out, e.takes)
+    line(mut out, e.echo)
+}
+
+priv fn put_gather(mut out: std.bytes.Bytes, one: strata.graph.Gather) {
+    line(mut out, "@gather ${one.id}")
+    line(mut out, one.line)
+    for t in one.threads { line(mut out, t) }
+}
+
+priv fn put_tell(mut out: std.bytes.Bytes, t: strata.graph.Tell) { line(mut out, "@tell ${t.want} ${t.line}") }
+
+/// Reads graph files, one after another, and tells what they came to. A byte of one ends each
+/// name and each file.
+@export("gate_graph")
+pub fn read_graph(raw: [u8], mut out: [u8]) -> i32 {
+    let parts = strata.words.split(text(raw), "\u{1}")
+    let g = strata.graph.Graph {}
+    for i in 0..parts.len() / 2 {
+        strata.parse.into(mut g, parts[i * 2], parts[i * 2 + 1]) catch { strata.words.Wrong { why } => return give(why, mut out, true) }
+    }
+    let told = std.bytes.Bytes.new()
+    for h in g.hubs { put_hub(mut told, h) }
+    for t in g.threads { put_thread(mut told, g.hubs, t) }
+    for one in g.gathers { put_gather(mut told, one) }
+    for e in g.endings { put_ending(mut told, e) }
+    for t in g.tells { put_tell(mut told, t) }
+    give(told, mut out, false)
+}
+
+/// The graph the game plays on, and what goes with it.
+@export("gate_decisions")
+pub fn decisions(mut out: [u8]) -> i32 {
+    let told = std.bytes.Bytes.new()
+    for h in strata.graph.HUBS { put_hub(mut told, h) }
+    for t in strata.graph.THREADS { put_thread(mut told, strata.graph.HUBS, t) }
+    for one in strata.graph.GATHERS { put_gather(mut told, one) }
+    for e in strata.graph.ENDINGS { put_ending(mut told, e) }
+    for t in strata.graph.TELLS { put_tell(mut told, t) }
+    for h in 0..strata.graph.HUBS.len() { line(mut told, strata.graph.hub_map(h) ?? "-") }
+    for i in 0..strata.graph.APPETITES.len() {
+        let act = strata.state.place(strata.state.ACTS, strata.graph.APPETITES[i].act())
+        line(mut told, "${strata.graph.APPETITE_KEYS[i]} ${strata.state.ACTS_KEYS[act]}")
+    }
+    for c in strata.told.CUES { line(mut told, c.name()) }
+    for t in 0..strata.graph.THREADS.len() {
+        for key in ["home", "away", "late", "Sonus", "Vigilia", "nobody"] { line(mut told, strata.threads.telling(t, key) ?? "-") }
+    }
+    give(told, mut out, false)
+}
+
+priv fn row_or(i: Option<u64>) -> str { if i is .Some(n) { "$n" } else { "-" } }
+
+/// What stands at each place that has anything, going one past the edge.
+@inline(never)
+priv fn put_places(mut out: std.bytes.Bytes, m: strata.world.Map) {
+    let edge: i32 = -1
+    for y in edge..m.height + 1 {
+        for x in edge..m.width + 1 {
+            let (portal, npc, chest, sign) = (m.portal_at(x, y), m.npc_at(x, y), m.chest_at(x, y), m.sign_at(x, y))
+            if portal.is_some() || npc.is_some() || chest.is_some() || sign.is_some() {
+                line(mut out, "$x $y ${row_or(portal)} ${row_or(npc)} ${row_or(chest)} ${row_or(sign)}")
+            }
+        }
+    }
+}
+
+priv fn put_ground(mut out: std.bytes.Bytes, m: strata.world.Map, ground: [u32]) {
+    for i in 0..m.width * m.height {
+        let at = i.to_u64()
+        if (ground[at / 32] >> (at % 32).to_u32()) & 1 != 0 { line(mut out, "${i / m.height},${i % m.height}") }
+    }
+}
+
+priv fn put_map(mut out: std.bytes.Bytes, m: strata.world.Map) {
+    line(mut out, "${m.id} ${m.interior} ${m.wild_rate} ${m.spawn_x} ${m.spawn_y} ${m.width} ${m.height}")
+    line(mut out, m.name)
+    line(mut out, m.region_name)
+    for id in m.wild_pool { line(mut out, "wild $id") }
+    // Going past the edge, where it is wall.
+    let edge: i32 = -1
+    for y in edge..m.height + 1 {
+        let row: str = ""
+        for x in edge..m.width + 1 { row.push_byte(m.tile(x, y) & 127) }
+        line(mut out, row)
+    }
+    put_things(mut out, m)
+    put_places(mut out, m)
+}
+
+/// Whatever stands on a map, as its file lists it.
+@inline(never)
+priv fn put_things(mut out: std.bytes.Bytes, m: strata.world.Map) {
+    for p in m.portals { line(mut out, "P ${p.x} ${p.y} ${p.target_map} ${p.target_x} ${p.target_y} ${p.req_flag ?? "-"}") }
+    for n in m.npcs { line(mut out, "N ${n.x} ${n.y} ${n.id} ${n.species_id}") }
+    for c in m.chests { line(mut out, "C ${c.x} ${c.y} ${c.id} ${c.item_spec} ${c.qty}") }
+    for s in m.signs { line(mut out, "S ${s.x} ${s.y} ${s.text}") }
+    for t in m.traces { line(mut out, "T ${t.x} ${t.y} ${t.id} ${t.board_x} ${t.board_y} ${t.name}") }
+}
+
+/// Reads a map file and tells what it came to, with the ground a mark could lie on.
+@export("gate_map")
+pub fn read_map(raw: [u8], mut out: [u8]) -> i32 {
+    let m = strata.world.read(text(raw)) catch { strata.words.Wrong { why } => return give(why, mut out, true) }
+    let told = std.bytes.Bytes.new()
+    put_map(mut told, m)
+    put_ground(mut told, m, strata.world.mark_ground(m))
+    give(told, mut out, false)
+}
+
+/// The maps the game plays on, everywhere their people ever stand, and every tile.
+@export("gate_maps")
+pub fn maps(mut out: [u8]) -> i32 {
+    let told = std.bytes.Bytes.new()
+    for i in 0..strata.world.MAPS.len() {
+        put_map(mut told, strata.world.MAPS[i])
+        put_ground(mut told, strata.world.MAPS[i], strata.world.GROUND[i])
+        for (x, y) in strata.folk.spots(strata.world.MAPS[i].id) { line(mut told, "spot $x $y") }
+    }
+    line(mut told, strata.world.MAPS[strata.world.map("nowhere")].id)
+    for t in strata.world.TILES {
+        let row: str = "${strata.world.tile_name(t)} ${strata.world.blocked_message(t) ?? "-"}"
+        // Able to do one thing at a time, and then with a key.
+        for i in 0..6u64 {
+            let p = strata.state.Player {}
+            if i < 4 { p.abilities.add(i) }
+            if i == 4 { p.key_items.add(strata.state.place(strata.state.KEY_ITEMS, .HematiteKey)) }
+            row.push(if strata.world.walkable(t, p) { "1" } else { "0" })
+        }
+        line(mut told, row)
+    }
+    give(told, mut out, false)
+}

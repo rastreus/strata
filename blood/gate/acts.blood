@@ -1,0 +1,82 @@
+// One thing done to a state, and the state after it. An act is a few words with bars between.
+namespace gate
+
+/// What came of an act besides the state: a word or two for the line above the save.
+priv fn heard_of(cue: Option<strata.told.Cue>) -> str { if cue is .Some(c) { c.name() } else { "-" } }
+
+priv fn portal_of(words: [str]) -> strata.world.Portal {
+    let map = strata.world.map(words[1])
+    strata.world.MAPS[map].portals[(strata.words.natural(words[2]) ?? 0).to_u64()].clone()
+}
+
+priv fn act_on_road(mut s: strata.state.GameState, words: [str]) -> str {
+    match words[0] {
+        "blocked" => strata.roads.blocked(mut s, portal_of(words)),
+        "arrive" => strata.roads.arrive(mut s, portal_of(words)),
+        "road" => return heard_of(strata.roads.answer(mut s, words[1])),
+        "recall" => strata.roads.recall(mut s),
+        "land" => strata.doorstep.land(mut s),
+        _ => return "no such act",
+    }
+    ""
+}
+
+priv fn act_among_folk(mut s: strata.state.GameState, words: [str]) -> str {
+    match words[0] {
+        "tick" => return "${strata.folk.tick(mut s)}",
+        "crossed" => strata.folk.crossed(mut s, words[1]),
+        "heard" => strata.folk.heard(mut s, words[1]),
+        "finish" => return heard_of(strata.folk.finish(mut s, words[1])),
+        "ask" => return "${strata.folk.ask(mut s, words[1])}",
+        "answer" => return heard_of(strata.folk.answer(mut s, words[1])),
+        "meet" => {
+            let drawn = (strata.words.natural(words[2]) ?? 0).to_u8()
+            return "${strata.seed.vary_encounter(mut s, words[1], drawn)}"
+        }
+        "stand" => {
+            let .Some(hub) = strata.graph.hub(words[1]) else { return "no such hub" }
+            let .Some(node) = strata.graph.node_in(strata.graph.HUBS[hub].nodes, words[2]) else { return "no such node" }
+            strata.engine.open_node(mut s, hub, node)
+        }
+        _ => return act_on_road(mut s, words),
+    }
+    ""
+}
+
+/// Reads a save, with nothing put right, does the act that comes before it, and gives what came
+/// of it and the save after.
+@export("gate_act")
+pub fn act(raw: [u8], mut out: [u8]) -> i32 {
+    let end: u64 = 0
+    while raw[end] != 0 { end += 1 }
+    let words = strata.words.split(text(raw[..end]), "|")
+    let kept = strata.state.GameState.blank()
+    let place = kept.view_of_mut()
+    strata.save.read(text(raw[end + 1..]), mut place[0]) catch { strata.json.Bad { want, .. } => return give(want, mut out, true) }
+    if words[0] == "pay" { return pay(mut place[0], words, mut out) }
+    let said = act_among_folk(mut place[0], words)
+    let told = std.bytes.Bytes.with_capacity(8192)
+    line(mut told, said)
+    strata.save.write(place[0], mut told)
+    give(told, mut out, false)
+}
+
+/// Makes a decision, and tells only what the threads make of it. The rest of what an answer
+/// does comes with phase 19.
+priv fn pay(mut s: strata.state.GameState, words: [str], mut out: [u8]) -> i32 {
+    s.run.decisions.push(strata.state.Decision {
+        hub: words[1].clone(), node: words[2].clone(), choice: strata.words.natural(words[3]) ?? 0, unpicked: false,
+    })
+    strata.threads.reward(mut s)
+    strata.threads.overhear(mut s)
+    let kept = strata.state.GameState.blank()
+    let place = kept.view_of_mut()
+    place[0].begin(0)
+    place[0].lesson_due = s.lesson_due
+    place[0].run.seeking_hours = s.run.seeking_hours
+    place[0].run.rewarded = s.run.rewarded.clone()
+    place[0].run.familiar = s.run.familiar.clone()
+    place[0].run.standing = s.run.standing.clone()
+    place[0].run.heard = s.run.heard.clone()
+    give_save(place[0], mut out)
+}

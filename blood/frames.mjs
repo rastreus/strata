@@ -1,13 +1,15 @@
 // Holds the device build of the gate to the console's stack: every function that can be
-// reached takes 2,000 bytes at most, and none can reach itself. Usage: frames.mjs DIR ENTRY,
-// where DIR has the Arm objects and clang's .su files. PLAYDATE.md says why.
+// reached takes 2,000 bytes at most, no chain of calls takes over 6 KB, and none can reach
+// itself. Usage: frames.mjs DIR ENTRY [DESK...], where DIR has the Arm objects and clang's .su
+// files, and DESK are what ENTRY calls that a console never does. PLAYDATE.md says why.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const MOST = 2000;
-const [dir, entry] = process.argv.slice(2);
+const DEEPEST = 6 << 10;
+const [dir, entry, ...desk] = process.argv.slice(2);
 const plain = name => name.replace(/\$[0-9a-f]{32}/, "").replace(/^blood\$(?:\w+_(?=\w+\.))?/, "");
 const files = readdirSync(dir);
 const frames = new Map();
@@ -77,13 +79,18 @@ while (stack.length) {
 const reached = [...deepest.keys()].filter(name => name !== main && frames.has(name));
 const wide = reached.filter(name => frames.get(name) > MOST).map(name => `${plain(name)} ${frames.get(name)}`);
 const largest = reached.sort((a, b) => frames.get(b) - frames.get(a)).slice(0, 8);
-const way = [...calls.get(main)].map(to => deepest.get(to)).sort((a, b) => b.bytes - a.bytes)[0];
+const atDesk = name => desk.includes(plain(name));
+const [aside, played] = [true, false].map(at => [...calls.get(main)].filter(to => atDesk(to) === at)
+  .map(to => deepest.get(to)).sort((a, b) => b.bytes - a.bytes));
+assert.equal(aside.length, desk.length, "the entry does not call all of that");
+const way = played[0];
 console.log(JSON.stringify({
   functions: reached.length,
   largest: Object.fromEntries(largest.map(name => [plain(name), frames.get(name)])),
   deepest: way.bytes, way: way.way.map(name => `${plain(name)} ${frames.get(name) ?? "?"}`),
-  loops,
+  desk: aside[0]?.bytes, loops,
 }, null, 1));
 assert.ok(reached.length > 100 && calls.get(main).size > 3, "the entry reaches too little to judge");
 assert.deepEqual(wide, [], `over ${MOST} bytes of stack`);
+assert.ok(way.bytes <= DEEPEST, `the deepest chain takes ${way.bytes} bytes, over ${DEEPEST}`);
 assert.deepEqual(loops, [], "a function reaches itself");

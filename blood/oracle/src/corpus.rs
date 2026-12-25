@@ -19,6 +19,8 @@ use strata_core::{
     StoryBeat, World, ALL_SPECIES,
 };
 
+use crate::{asked, ties};
+
 const SAVE: u8 = 0;
 const NEW: u8 = 1;
 const DICE: u8 = 2;
@@ -26,15 +28,26 @@ const MOVES: u8 = 3;
 const CAST: u8 = 4;
 const WORDS: u8 = 5;
 const END: u8 = 6;
+pub const GRAPH: u8 = 7;
+pub const DECISIONS: u8 = 8;
+pub const MAP: u8 = 9;
+pub const MAPS: u8 = 10;
+pub const DEAL: u8 = 11;
+pub const TIES: u8 = 12;
+pub const SIGHT: u8 = 13;
+pub const ACT: u8 = 14;
 
 /// In place of a length: the answer is the input, byte for byte.
 const SAME: u32 = u32::MAX;
 
-struct Corpus {
+pub struct Corpus {
     out: BufWriter<Stdout>,
     tally: BTreeMap<String, u32>,
-    /// Saves the Rust itself falls over on, by a sum too large. There is nothing to match.
-    fell: u32,
+    /// What the Rust itself falls over on: a sum too large, or a line of a map cut short.
+    /// There is nothing to match.
+    pub fell: u32,
+    /// Openings followed to a tie, a seed to each.
+    pub tied: u32,
 }
 
 impl Corpus {
@@ -43,7 +56,7 @@ impl Corpus {
         self.out.write_all(b).unwrap();
     }
 
-    fn case(&mut self, label: &str, kind: u8, seed: u64, input: &[u8], answers: &[Result<Vec<u8>, String>]) {
+    pub fn case(&mut self, label: &str, kind: u8, seed: u64, input: &[u8], answers: &[Result<Vec<u8>, String>]) {
         *self.tally.entry(label.to_string()).or_default() += 1;
         self.bytes(label.as_bytes());
         self.out.write_all(&[kind]).unwrap();
@@ -146,11 +159,11 @@ fn ages(c: &mut Corpus, from: &Value) {
     }
 }
 
-pub const PARTS: [&str; 4] = ["runs", "matrix", "heed", "spoiled"];
+pub const PARTS: [&str; 11] = ["runs", "matrix", "heed", "spoiled", "graph", "days0", "days1", "ties0", "ties1", "ties2", "ties3"];
 
 pub fn write(part: &str) {
     let out = BufWriter::with_capacity(1 << 20, std::io::stdout());
-    let mut c = Corpus { out, tally: BTreeMap::new(), fell: 0 };
+    let mut c = Corpus { out, tally: BTreeMap::new(), fell: 0, tied: 0 };
     std::panic::set_hook(Box::new(|_| {}));
     match part {
         "runs" => {
@@ -162,9 +175,18 @@ pub fn write(part: &str) {
         }
         "matrix" => matrix(&mut c, false),
         "heed" => matrix(&mut c, true),
+        "graph" => {
+            // First, while the core has read no files and can be held to a console's heap.
+            asked::deals(&mut c);
+            asked::rare(&mut c);
+            asked::graphs(&mut c);
+            asked::maps(&mut c);
+        }
+        "days0" | "days1" => asked::days(&mut c, part[4..].parse().unwrap()),
+        "ties0" | "ties1" | "ties2" | "ties3" => ties::follow(&mut c, part[4..].parse().unwrap()),
         _ => {
             // Only the scenes are wanted here, and "runs" has the rest.
-            let mut unheard = Corpus { out: BufWriter::new(std::io::stdout()), tally: BTreeMap::new(), fell: 0 };
+            let mut unheard = Corpus { out: BufWriter::new(std::io::stdout()), tally: BTreeMap::new(), fell: 0, tied: 0 };
             let scenes = scenes(&mut unheard, false);
             old_words(&mut c, &scenes);
             scenes.iter().for_each(|s| spoil(&mut c, s));
@@ -172,7 +194,7 @@ pub fn write(part: &str) {
         }
     }
     // The last of it: a case of no kind, that says how many there should have been.
-    let told = json!({ "fell": c.fell, "of": c.tally }).to_string();
+    let told = json!({ "fell": c.fell, "tied": c.tied, "of": c.tally }).to_string();
     c.case("", END, 0, told.as_bytes(), &[]);
     c.out.flush().unwrap();
 }
@@ -211,6 +233,9 @@ fn scenes(c: &mut Corpus, keep: bool) -> Vec<Value> {
             if i % 61 == 0 {
                 ages(c, &value(&g));
             }
+            if i % 13 == 0 {
+                asked::about(c, "seen on the journey", &g.state, i);
+            }
         }
     }
     scenes.into_values().collect()
@@ -234,6 +259,9 @@ fn matrix(c: &mut Corpus, heeds: bool) {
                 }
                 if i % 397 == 0 {
                     ages(c, &value(&g));
+                }
+                if i % 83 == 0 {
+                    asked::about(c, "seen along the way", &g.state, i);
                 }
             }
             assert_eq!(g.to_save_json(), pilot.game.to_save_json());

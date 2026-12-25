@@ -16,28 +16,59 @@ blood-anything gate or confidence verdict.
 
 ## core
 
-The distinctives, the species, the dice, the state and the save. `core/cast.blood` and
-`core/country.blood` are cut from the Rust and never edited: after a change in
-`crates/strata-core` run `sh gate.sh cut`. `country.blood` has only what opening an old save
-asks of the maps and the graph, until phase 18 brings the rest.
+The distinctives, the species, the dice, the state and the save; the maps and the graph, with
+their parsers; what a seed deals; the threads, the roads and the people. Taking an answer,
+walking, lessons and battles are still to come.
 
-`gate.sh` takes about a quarter of a minute and does three things:
+Four files are tables, cut from the Rust and never edited: after a change in
+`crates/strata-core` run `sh gate.sh cut`.
 
-1. It cuts the tables again and compares them with the committed ones.
-2. `oracle/`, a Rust program of its own that uses only the public face of `strata-core`, pours
-   out saves with what Rust makes of each. `gate.mjs` puts the same bytes through the Blood
-   core in Wasm, by way of `gate/`, and compares every byte that comes back. A save is asked
-   for twice: read and written again as it was, and opened as the game opens it.
-3. It builds the same code for the Cortex-M7, and `frames.mjs` holds every function that can be
-   reached to 2,000 bytes of stack and allows no recursion.
+- `cast.blood`: the species and the distinctives.
+- `maps.blood`: the twelve maps, and the ground on each that can take a mark.
+- `decisions.blood`: the graph and its threads.
+- `prose.blood`: what the people say and where they stand, the roads, and where each
+  conversation is held. The Rust keeps these to itself, so they are cut from its source.
+
+The game plays on the tables. `parse.blood`, `thread_lines.blood` and the reading half of
+`world.blood` make the same rows from the `.graph` and `.map` files. No shell calls them. The
+gate holds them to the tables and to Rust, so that they can cut the tables when Rust is gone.
+
+`gate.sh` takes over half a minute and does three things:
+
+1. It cuts the tables again and compares them with the committed ones, and holds every line
+   the folk can say to the Rust source, whichever Blood file it is in.
+2. `oracle/`, a Rust program of its own, pours out cases with what Rust makes of each.
+   `gate.mjs` puts the same bytes through the Blood core in Wasm, by way of `gate/`, and
+   compares every byte that comes back. It also holds the core's memory, tables included, to
+   2 MiB. The eleven parts of the corpus run side by side:
+   - `runs`, `matrix`, `heed`, `spoiled`: saves, each read and written again as it was, and
+     opened as the game opens it. Some are also looked at from every side (`gate/sight.blood`)
+     and have a few things done to them (`gate/acts.blood`).
+   - `graph`: what 10,000 seeds deal, states few journeys come to, then the graph and the maps
+     as tables, as files, and as files with one line spoiled (`gate/dump.blood`).
+   - `days0`, `days1`: six travellers on every map at every hour of eight days.
+   - `ties0` to `ties3`: every way a thread can open, followed to its tie on 10,000 seeds. The
+     one who follows is the witness in `strata-core`'s own `tests/threads.rs`, included.
+3. It builds the same code for the Cortex-M7. `frames.mjs` holds every function that can be
+   reached to 2,000 bytes of stack and every chain of calls to 6 KB, and allows no recursion.
+   The parsers' chains are measured but not held to 6 KB, since no console runs them.
+
+The oracle uses only the public face of `strata-core`, but for `roads.rs`, which is private: it
+compiles that same file again.
 
 To add to the gate, export a question from `gate/gate.blood`, call it from `main` there so that
 the console's build keeps it, and give `oracle/src/corpus.rs` the cases and Rust's answers.
 
+In a function that reads the tables, index a table and pass what is in the row to another
+function. A row of a `const` array is read where it lies, but a row of a list inside one is
+copied to the stack first, and so is a list or a record that a method is called on.
+
 What is outside the contract, because no game ever wrote it: records spelled as JSON lists and
 enums spelled as objects, which serde takes and Blood refuses; and counts above 32 bits in the
 fields Rust calls `usize`, which the browser's Rust refuses too. The words after
-`invalid save json: ` are Blood's own. Every other refusal is the same word for word.
+`invalid save json: ` are Blood's own. Every other refusal is the same word for word, and so is
+every refusal of a `.graph` or `.map` file, except that Rust panics on an entity line of a map
+that is cut short, where Blood refuses it. The parsers take only ASCII space for space.
 
 ## walkable
 

@@ -1,5 +1,5 @@
 // Holds the Blood core to the frozen Rust, case by case. Reads one part of the oracle's corpus
-// from a pipe: node gate.mjs GATE.wasm < part. `sh gate.sh` runs all four.
+// from a pipe: node gate.mjs GATE.wasm < part. `sh gate.sh` runs them all.
 import assert from "node:assert/strict";
 import { readFileSync, readSync } from "node:fs";
 
@@ -47,6 +47,7 @@ const run = () => next(u32());
 
 const SAME = 0xffffffff;
 const [SAVE, NEW, DICE, MOVES, CAST, WORDS, END] = [0, 1, 2, 3, 4, 5, 6];
+const [GRAPH, DECISIONS, MAP, MAPS, DEAL, TIES, SIGHT, ACT] = [7, 8, 9, 10, 11, 12, 13, 14];
 const asks = {
   [SAVE]: [["copy", (n) => blood.gate_copy(input, n, output, ROOM)], ["open", (n) => blood.gate_open(input, n, output, ROOM)]],
   [NEW]: [["new", (n, seed) => blood.gate_new(seed, output, ROOM)]],
@@ -54,13 +55,29 @@ const asks = {
   [MOVES]: [["moves", (n, seed) => blood.gate_moves(seed, input, n, output, ROOM)]],
   [CAST]: [["cast", () => blood.gate_cast(output, ROOM)]],
   [WORDS]: [["words", () => blood.gate_words(output, ROOM)]],
+  [GRAPH]: [["read", n => blood.gate_graph(input, n, output, ROOM)]],
+  [DECISIONS]: [["table", () => blood.gate_decisions(output, ROOM)]],
+  [MAP]: [["read", n => blood.gate_map(input, n, output, ROOM)]],
+  [MAPS]: [["table", () => blood.gate_maps(output, ROOM)]],
+  [DEAL]: [["deal", (n, seed) => blood.gate_deal(seed, output, ROOM)]],
+  [TIES]: [["ties", n => blood.gate_ties(input, n, output, ROOM)]],
+  [SIGHT]: [["sight", n => blood.gate_sight(input, n, output, ROOM)]],
+  [ACT]: [["act", n => blood.gate_act(input, n, output, ROOM)]],
 };
+// Reading the files is work for the desk. Everything else is what a console would do.
+const PARSED = [GRAPH, DECISIONS, MAP, MAPS];
+// The console's 8 MiB hold the core's tables and everything it ever takes: PLAYDATE.md's budget.
+const HEAP = 2 << 20;
+// The buffers here, and the shadow stack that comes with every wasm.
+const NOT_THE_CORE = 2 * ROOM + (1 << 20);
 const JSON_ERROR = "invalid save json: ";
 
 const tally = {};
 const verdicts = {};
 const wrong = [];
 let settled = 0;
+let marks = 0;
+let held = 0;
 let cases = 0;
 let told;
 for (;;) {
@@ -92,6 +109,10 @@ for (;;) {
     }
     let same = !trap && did === ok;
     if (same && ok) same = got.equals(want);
+    if (same && kind === NEW && seed < 200n) marks += JSON.parse(got).run.marks.length;
+    // One of the parser's, or one of the maps', or an act's.
+    if (same && !ok && (kind === GRAPH || kind === MAP)) same = got.equals(want);
+    if ((kind === GRAPH || kind === MAP) && same) verdicts[ok ? "read" : "refused"] = (verdicts[ok ? "read" : "refused"] ?? 0) + 1;
     // A save that is not JSON is refused by both, each in its own words. Every other refusal is
     // the game's, and has to be said the same.
     if (same && !ok && name === "open") {
@@ -112,10 +133,13 @@ for (;;) {
     }
     if (trap) throw new Error(`a trap: ${trap}`);
   }
+  if (!PARSED.includes(kind)) held = blood.memory.buffer.byteLength - NOT_THE_CORE;
   // Everything a case takes it gives back, so the heap stops growing.
   if (cases === 500) settled = blood.memory.buffer.byteLength;
 }
 assert.equal(wrong.length, 0, `${wrong.length} answers differ`);
 assert.deepEqual(tally, told.of, "every case that was sent came");
+assert.ok(held <= HEAP, `the core holds ${held} bytes, over ${HEAP}`);
+if (marks) assert.equal(marks, 8787, "the marks of seeds 0 to 199");
 const grown = settled ? blood.memory.buffer.byteLength - settled : 0;
-console.log(JSON.stringify({ cases, of: tally, opened: verdicts, rust_fell: told.fell, heap: blood.memory.buffer.byteLength, grown }));
+console.log(JSON.stringify({ cases, of: tally, opened: verdicts, marks, tied: told.tied, rust_fell: told.fell, heap: held, grown }));

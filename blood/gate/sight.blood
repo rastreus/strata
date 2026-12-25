@@ -1,0 +1,184 @@
+// Everything the core has to say about a state it is given, without changing it.
+namespace gate
+
+priv fn put_talk(mut out: std.bytes.Bytes, d: strata.state.DialogueState) {
+    line(mut out, "${d.id}|${d.speaker}|${d.speaker_slug ?? "-"}|${d.after_action ?? "-"}|${d.line_idx}|${d.choice_idx}")
+    for l in d.lines { line(mut out, "> $l") }
+    for c in d.choices { line(mut out, "* ${c.label} -> ${c.next_id}") }
+}
+
+priv fn put_day(mut out: std.bytes.Bytes, s: strata.state.GameState) {
+    let day: str = if strata.folk.now(s) is .Some(n) {
+        "${n.day} ${n.name()} ${n.wedding()} ${n.wed()} ${n.market()} ${n.contest()}"
+    } else {
+        "-"
+    }
+    let scene = strata.folk.scene(s)
+    let at: str = if scene.at is .Some((x, y)) { "$x,$y" } else { "-" }
+    let hour: str = if scene.now is .Some(n) { n.name() } else { "-" }
+    line(mut out, "$day ${strata.folk.on_doorstep(s)} ${strata.folk.hushed(s)} $hour ${scene.planks} $at")
+}
+
+priv fn put_reading(mut out: std.bytes.Bytes, s: strata.state.GameState) {
+    let lean: str = if strata.engine.leaning(s) is .Some(l) { strata.graph.LEAN_KEYS[strata.state.place(strata.graph.LEANS, l)].clone() } else { "-" }
+    line(mut out, "$lean ${strata.graph.ENDINGS[strata.engine.resolve_ending(s)].id}")
+    for l in strata.graph.LEANS { line(mut out, "${strata.engine.tally(s, l)}") }
+    for f in strata.threads.all(s) {
+        let status: str = match f.status { .Loose => "loose", .Tied => "tied", .GoneBy => "gone by" }
+        line(mut out, "${strata.graph.THREADS[f.thread].id} ${f.opened} ${row_or(f.turned)} ${row_or(f.tied)} $status")
+    }
+}
+
+/// Which hubs are open, and at every node which answers can be given.
+priv fn put_open(mut out: std.bytes.Bytes, s: strata.state.GameState) {
+    for h in 0..strata.graph.HUBS.len() {
+        let row: str = if strata.engine.is_open(s, h) { "open" } else { "shut" }
+        for n in 0..strata.graph.HUBS[h].nodes.len() { row.push(" ${mask(s, h, n)}") }
+        line(mut out, row)
+        if strata.graph.HUBS[h].anchor is .Graft { dialogue, .. } {
+            for id in strata.words.split(dialogue, ",") { line(mut out, "$id ${strata.engine.offers(s, id)}") }
+        }
+    }
+}
+
+/// The answers open at a node, a bit to each.
+priv fn mask(s: strata.state.GameState, hub: u64, node: u64) -> u32 {
+    let bits: u32 = 0
+    for i in strata.engine.available(s, hub, node) { bits = bits | (1 << i) }
+    bits
+}
+
+priv fn put_people(mut out: std.bytes.Bytes, s: strata.state.GameState) {
+    for m in 0..strata.world.MAPS.len() {
+        for p in strata.folk.people(s, m) {
+            let found: str = if strata.folk.person_at(s, m, p.x, p.y) is .Some(q) { q.id.clone() } else { "-" }
+            line(mut out, "${p.id} ${told_who(p.species_id)} ${p.x} ${p.y} ${strata.folk.name_of(p)} $found ${strata.folk.doing(s, p.id) ?? "-"}")
+        }
+    }
+    let here = strata.world.map(s.player.map_id)
+    for y in 0..strata.world.MAPS[here].height {
+        let row: str = ""
+        for x in 0..strata.world.MAPS[here].width { row.push_byte(strata.folk.tile(s, here, x, y) & 127) }
+        line(mut out, row)
+    }
+}
+
+/// Whether the map would show this one as having something more to say.
+priv fn beckons(s: strata.state.GameState, id: str) -> bool {
+    let .Some(d) = strata.folk.opening(s, id, true) else { return false }
+    d.choices.is_empty() && strata.engine.offers(s, d.id)
+}
+
+@inline(never)
+priv fn put_one(mut out: std.bytes.Bytes, s: strata.state.GameState, id: str) {
+    line(mut out, "@ $id ${strata.folk.home_of(id) ?? "-"} ${beckons(s, id)}")
+    line(mut out, strata.folk.gossip(s, id) ?? "-")
+    line(mut out, strata.folk.doing(s, id) ?? "-")
+}
+
+priv fn put_folk(mut out: std.bytes.Bytes, s: strata.state.GameState) {
+    let last: str = ""
+    for p in strata.folk.POSTS {
+        if p.id == last { continue }
+        last = p.id.clone()
+        put_one(mut out, s, p.id)
+        if strata.folk.talk(s, p.id) is .Some(d) { put_talk(mut out, d) }
+    }
+    line(mut out, "${strata.folk.talk(s, "nobody").is_none()}")
+}
+
+priv fn put_roads(mut out: std.bytes.Bytes, s: strata.state.GameState) {
+    let here = strata.world.map(s.player.map_id)
+    for p in strata.world.MAPS[here].portals {
+        let asks: str = if strata.roads.asks(s, p) is .Some(d) { d.name() } else { "-" }
+        line(mut out, "${p.target_map} ${strata.roads.ready(s, p)} $asks")
+    }
+    for c in strata.roads.desk(s) { line(mut out, "* ${c.label} -> ${c.next_id}") }
+    line(mut out, row_or(strata.raising.lead(s)))
+    for c in 0..s.party.len() {
+        let row: str = ""
+        for d in strata.distinctive.DISTINCTIVES { row.push(if strata.raising.can_study(s, c, d) { "1" } else { "0" }) }
+        line(mut out, row)
+    }
+}
+
+/// Reads a save, with nothing put right, and says all that can be said of it.
+@export("gate_sight")
+pub fn sight(raw: [u8], mut out: [u8]) -> i32 {
+    let kept = strata.state.GameState.blank()
+    let place = kept.view_of_mut()
+    strata.save.read(text(raw), mut place[0]) catch { strata.json.Bad { want, .. } => return give(want, mut out, true) }
+    let told = std.bytes.Bytes.new()
+    put_day(mut told, place[0])
+    put_reading(mut told, place[0])
+    put_open(mut told, place[0])
+    put_people(mut told, place[0])
+    put_folk(mut told, place[0])
+    put_roads(mut told, place[0])
+    give(told, mut out, false)
+}
+
+/// What a seed deals: which hubs there are, what each species wants, who wanders where, and
+/// how every gamble goes.
+@export("gate_deal")
+pub fn deal(seed: u64, mut out: [u8]) -> i32 {
+    let told = std.bytes.Bytes.new()
+    let row: str = ""
+    for h in 0..strata.graph.HUBS.len() { row.push(if strata.seed.present(seed, h) { "1" } else { "0" }) }
+    line(mut told, row)
+    for s in strata.species.ALL_SPECIES {
+        let want = strata.state.place(strata.graph.APPETITES, strata.seed.appetite(seed, s.slug))
+        line(mut told, "$want ${strata.seed.tell(seed, s.slug)}")
+    }
+    for m in strata.world.MAPS { line(mut told, told_who(strata.seed.visitor(seed, m.id))) }
+    for h in 0..strata.graph.HUBS.len() { put_rolls(mut told, seed, h) }
+    give(told, mut out, false)
+}
+
+priv fn put_rolls(mut out: std.bytes.Bytes, seed: u64, h: u64) {
+    for n in strata.graph.HUBS[h].nodes {
+        for c in 0..n.choices.len() {
+            if n.choices[c].target is .Roll(of) { line(mut out, of[strata.seed.roll(seed, strata.graph.HUBS[h].id, n.id, c.to_u32(), of.len())]) }
+        }
+    }
+}
+
+priv fn put_answers(mut out: std.bytes.Bytes, s: strata.state.GameState, answers: [strata.graph.Answer]) {
+    for a in answers {
+        line(mut out, "${strata.seed.present(s.seed, a.hub)} ${strata.engine.is_open(s, a.hub)} ${mask(s, a.hub, 0)} ${mask(s, a.hub, a.node)}")
+    }
+}
+
+/// How one thread stands in a save, for every seed in a list that comes to that save: a count
+/// and the seeds, the thread's row, then the save.
+@export("gate_ties")
+pub fn ties(raw: [u8], mut out: [u8]) -> i32 {
+    let (count, thread) = (number_at(raw, 0), number_at(raw, 8))
+    let kept = strata.state.GameState.blank()
+    let place = kept.view_of_mut()
+    strata.save.read(text(raw[16 + count * 8..]), mut place[0]) catch { strata.json.Bad { want, .. } => return give(want, mut out, true) }
+    let told = std.bytes.Bytes.new()
+    for i in 0..count {
+        place[0].seed = number_at(raw, 16 + i * 8)
+        put_tie(mut told, place[0], thread)
+    }
+    give(told, mut out, false)
+}
+
+priv fn put_tie(mut out: std.bytes.Bytes, s: strata.state.GameState, thread: u64) {
+    if strata.threads.read(s, thread) is .Some(f) {
+        let status: str = match f.status { .Loose => "loose", .Tied => "tied", .GoneBy => "gone by" }
+        line(mut out, "${f.opened} ${row_or(f.turned)} ${row_or(f.tied)} $status")
+    } else {
+        line(mut out, "-")
+    }
+    put_answers(mut out, s, strata.graph.THREADS[thread].open)
+    put_answers(mut out, s, strata.graph.THREADS[thread].turn)
+    put_answers(mut out, s, strata.graph.THREADS[thread].tie)
+}
+
+priv fn number_at(raw: [u8], at: u64) -> u64 {
+    let n: u64 = 0
+    for i in 0..8u64 { n = n | (raw[at + i].to_u64() << (i * 8).to_u32()) }
+    n
+}

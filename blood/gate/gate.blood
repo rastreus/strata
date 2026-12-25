@@ -181,5 +181,7 @@ pub fn main() -> u8 {
     let out: [u8; 64] = [0; 64]
     dice(42, mut dice_out)
     let n = copy_save(raw, mut out) + open_save(raw, mut out) + new_save(42, mut out) + moves(42, raw, mut out)
-    if n + cast(mut out) + words(mut out) > 0 { 0 } else { 1 }
+        + cast(mut out) + words(mut out) + sight(raw, mut out) + deal(42, mut out) + ties(raw, mut out) + act(raw, mut out)
+        + read_graph(raw, mut out) + decisions(mut out) + read_map(raw, mut out) + maps(mut out)
+    if n > 0 { 0 } else { 1 }
 }
