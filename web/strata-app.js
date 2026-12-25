@@ -842,12 +842,12 @@
     if (!loaded) return null;
     view = loaded;
     resetReading();
-    prepareBook();
     lookAfter();
     stopGlide();
     glide.reset();
     gazes = {};
     recallTrail();
+    prepareBook();
     stopDissolve();
     stopBattleMotion();
     if (arrival) arrival.run(false);
@@ -888,7 +888,6 @@
     if (beforeMode === 'title' || evs.includes('new_game')) say('');
     view = res.view;
     resetReading();
-    prepareBook();
     var arrivedGate = lookAfter(cmd, was, evs.includes('new_game') || beforeMode === 'title');
     if (evs.includes('new_game')) trail = { seed: view.seed, seen: {} };
     if (view.map.id !== beforeMap || evs.includes('new_game')) {
@@ -939,6 +938,12 @@
     var stopped = cmd.Move && beforeMode === 'overworld' && beforeMap === view.map.id &&
       was.player_x === view.player_x && was.player_y === view.player_y;
     if (stopped && view.mode === 'overworld') glide.bump(cmd.Move, performance.now(), isReduced);
+    // Acting on a book entry spends its one command. Leave the book
+    // open over the reply, just as it was over the previous one.
+    if (beforeMode === 'menu' && (cmd.Lead !== undefined || cmd.TendCompanion || cmd.SwapParty || cmd.UseFieldItem)) {
+      view = bookView(view, was.menu_tab);
+    }
+    prepareBook();
     announce(stopped && cmd.Move);
     var snapshot = crossing && !isReduced && inViewport && !document.hidden && captureFrame();
     if (snapshot) startDissolve(snapshot, enteringBattle);
@@ -2248,7 +2253,10 @@
       list.push(Object.assign({ id: id, label: label, run: run }, opts));
     }
     function send(cmd) {
-      return function () { dispatch(cmd); };
+      return function () {
+        if (cmd.MenuTab !== undefined) return openSection(cmd.MenuTab);
+        dispatch(cmd);
+      };
     }
     function turnTo(sub) {
       return function () {
@@ -2326,7 +2334,7 @@
       PAGES.forEach(function (t, idx) {
         add(t.toLowerCase(), t, t === 'Bestiary' ? openDex : send({ MenuTab: idx }), { active: view.menu_tab === idx });
       });
-      add('close', 'Close', send('Cancel'));
+      add('close', 'Close', closeBook);
       if (view.menu_tab === 0) {
         view.party.forEach(function (c, i) {
           add('feed-' + c.slug, 'Feed ' + c.name, send({ TendCompanion: { index: i, kind: 'Feed' } }), { aside: true });
@@ -2980,14 +2988,38 @@
     }
   }
 
+  // The book is a view. The Blood shell also turns its pages without
+  // taking a turn. Raw step commands and old saves still have a real Menu.
+  function bookView(reply, tab) {
+    return Object.assign({}, reply, { mode: 'menu', menu_tab: tab, menu_cursor: 0 });
+  }
+
+  function closeBook() {
+    var reply = engine.view();
+    if (reply.mode === 'menu') return dispatch('Cancel');
+    view = reply;
+    prepareBook();
+    if (audio) audio.cue('back');
+    syncUI();
+    announce();
+    render();
+  }
+
   function openSection(tab) {
     if (dex.isOpen()) dex.close();
     if (tab === 2) return openDex(true);
-    if (tab !== 4) return dispatch({ MenuTab: tab });
-    section = 4;
-    setting = 0;
-    action = -1;
-    menuPanelEl.hidden = true;
+    stopDissolve();
+    if (tab === 4) {
+      section = 4;
+      setting = 0;
+      action = -1;
+      menuPanelEl.hidden = true;
+    } else {
+      view = bookView(view, tab);
+      prepareBook();
+    }
+    if (audio) audio.cue('page', { degree: tab });
+    syncUI();
     announceBook();
     render();
   }
@@ -3001,7 +3033,7 @@
     var step = key === 'Left' || key === 'Up' ? -1 : 1;
     var acts = bookActions();
     if (key === 'Cancel' || key === 'OpenMenu') {
-      if (action < 0) return dispatch('Cancel');
+      if (action < 0) return closeBook();
       action = -1;
     } else if (action >= 0) {
       if (key === 'Confirm') {
@@ -3143,7 +3175,7 @@
       if (view.mode === 'menu' || (view.mode === 'overworld' && (cmd === 'OpenMenu' || cmd === 'Cancel'))) {
         e.preventDefault();
         if (view.mode === 'menu') bookKey(cmd.Move || cmd);
-        else dispatch({ MenuTab: 3 });
+        else openSection(3);
         return;
       }
       if (readKey(cmd.Move || cmd)) {
@@ -3260,7 +3292,8 @@
     var key = cmd.game ? cmd.game.Move || cmd.game : cmd.ui === 'Choose' ? cmd.dir :
       cmd.ui === 'Activate' ? 'Confirm' : cmd.ui === 'Back' ? 'Cancel' : null;
     if (!dex.isOpen() && !padPanel.isOpen()) {
-      if (view.mode === 'overworld' && (key === 'Cancel' || key === 'OpenMenu')) return dispatch({ MenuTab: 3 });
+      if (cmd.game && cmd.game.MenuTab !== undefined) return openSection(cmd.game.MenuTab);
+      if (view.mode === 'overworld' && (key === 'Cancel' || key === 'OpenMenu')) return openSection(3);
       if (view.mode === 'menu' && typeof key === 'string') return bookKey(key);
     }
     if (key && !dex.isOpen() && !padPanel.isOpen() && readKey(key)) return;

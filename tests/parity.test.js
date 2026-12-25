@@ -125,3 +125,53 @@ test('the system menu and every controller page fit and work from the deck', { s
     assert.deepEqual(page.errors, []);
   }
 });
+
+test('the whole book costs no turns, and an action costs exactly its own', { skip: missing }, async t => {
+  const chrome = await launch();
+  t.after(() => chrome.close());
+  const page = await chrome.open('./', { width: 320, height: 568, touch: true, still: true });
+  await page.until('window.StrataGame');
+  const outcome = await page.run(async trace => {
+    const oracle = await StrataWasm.load('web/strata.wasm');
+    oracle.init(42);
+    let latest;
+    for (const cmd of trace) {
+      if (oracle.step(cmd).view.mode === 'overworld') latest = oracle.save();
+    }
+    const game = StrataGame;
+    game.load(latest);
+    const tap = key => document.querySelector('[data-deck="' + key + '"]').click();
+    const paper = document.querySelector('#strata-menu-panel');
+    tap('b');
+    const sizes = [];
+    for (const name of ['Journal', 'Party', 'Bag']) {
+      if (paper.getAttribute('aria-label') !== name) throw Error(name);
+      sizes.push(+paper.dataset.entries);
+      for (let i = 0; i < +paper.dataset.entries; i++) {
+        if (+paper.dataset.entry !== i) throw Error(name + " skipped " + i);
+        if (paper.scrollHeight > paper.clientHeight || paper.scrollWidth > paper.clientWidth) throw Error(name + ' ' + paper.dataset.entry);
+        tap('down');
+      }
+      tap('right');
+    }
+    if (game.screen() !== 'bestiary') throw Error('missing Bestiary');
+    tap('down');
+    tap('a');
+    tap('a');
+    tap('right');
+    tap('right');
+    tap('b');
+    if (game.save() !== latest || game.screen() !== 'overworld') throw Error('reading spent a turn');
+    game.choose('party');
+    tap('down');
+    tap('a');
+    tap('right');
+    tap('a');
+    oracle.load(latest);
+    oracle.step({ Lead: 1 });
+    if (game.save() !== oracle.save()) throw Error('wrong companion or extra turns');
+    return sizes;
+  }, journey);
+  assert.deepEqual(outcome, [98, 39, 10]);
+  assert.deepEqual(page.errors, []);
+});
