@@ -15,8 +15,27 @@ priv fn item_of(word: str) -> strata.state.ItemKind {
     strata.state.ITEMS[i]
 }
 
+priv fn act_of(word: str) -> strata.state.ActKind {
+    let i: u64 = 0
+    while strata.state.ACTS_KEYS[i] != word { i += 1 }
+    strata.state.ACTS[i]
+}
+
+/// A turn of a battle, after the word that says it is one.
+priv fn action(words: [str]) -> strata.battle.BattleAction {
+    match words[1] {
+        "Fight" => .Fight,
+        "Act" => .Act(act_of(words[2])),
+        "Befriend" => .Befriend,
+        "Skill" => .Skill,
+        "Item" => .Item(item_of(words[2])),
+        "SwapCompanion" => .SwapCompanion(number(words[2])),
+        "Flee" => .Flee,
+        _ => .Speak,
+    }
+}
+
 /// A command, which is its name in the Rust and then what it is given, with bars between.
-/// Of the turns of a battle there is only Speak yet.
 priv fn command(words: [str]) -> strata.step.Command {
     match words[0] {
         "NewGame" => .NewGame,
@@ -33,7 +52,7 @@ priv fn command(words: [str]) -> strata.step.Command {
         "UseFieldItem" => .UseFieldItem(item_of(words[1])),
         "ContinueAfterVictory" => .ContinueAfterVictory,
         "NewRun" => .NewRun { seed: long(words[1]), echo: if words.len() > 2 { .Some(words[2].clone()) } else { .None } },
-        _ => .Battle(.Speak),
+        _ => .Battle(action(words)),
     }
 }
 

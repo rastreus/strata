@@ -19,7 +19,7 @@ use strata_core::{
     StoryBeat, World, ALL_SPECIES,
 };
 
-use crate::{asked, play, ties};
+use crate::{asked, fights, play, ties};
 
 const SAVE: u8 = 0;
 const NEW: u8 = 1;
@@ -49,9 +49,13 @@ pub struct Corpus {
     pub fell: u32,
     /// Openings followed to a tie, a seed to each.
     pub tied: u32,
-    /// Commands taken, turns of battles that were passed over, and events told, by kind.
+    /// Commands taken, and which of them were turns of a battle, by what was done. Every line that
+    /// stood in a battle's log.
     pub steps: u32,
     pub turns: u32,
+    pub fought: BTreeMap<String, u32>,
+    pub logs: BTreeSet<String>,
+    /// Events told, by kind, and how battles ended.
     pub events: BTreeMap<String, u32>,
     /// Answers of the graph that were given, by node and place. Conditions that could not be
     /// brought about, and conditions of two halves met by one.
@@ -64,7 +68,7 @@ impl Corpus {
     fn new() -> Self {
         Self {
             out: BufWriter::with_capacity(1 << 20, std::io::stdout()), tally: BTreeMap::new(), fell: 0, tied: 0, steps: 0, turns: 0,
-            events: BTreeMap::new(), answered: BTreeSet::new(), unmet: 0, halves: 0,
+            fought: BTreeMap::new(), logs: BTreeSet::new(), events: BTreeMap::new(), answered: BTreeSet::new(), unmet: 0, halves: 0,
         }
     }
 
@@ -176,9 +180,10 @@ fn ages(c: &mut Corpus, from: &Value) {
     }
 }
 
-pub const PARTS: [&str; 25] = [
+pub const PARTS: [&str; 27] = [
     "runs", "matrix", "heed", "spoiled0", "spoiled1", "spoiled2", "graph", "days0", "days1", "ties0", "ties1", "ties2", "ties3",
     "journey", "played0", "played1", "played2", "played3", "answers0", "answers1", "ground0", "ground1", "people", "wander0", "wander1",
+    "fights0", "fights1",
 ];
 
 pub fn write(part: &str) {
@@ -207,6 +212,7 @@ pub fn write(part: &str) {
         "answers0" | "answers1" => play::answers(&mut c, part[7..].parse().unwrap()),
         "ground0" | "ground1" => play::ground(&mut c, part[6..].parse().unwrap()),
         "people" => play::people(&mut c),
+        "fights0" | "fights1" => fights::all(&mut c, part[6..].parse().unwrap()),
         "wander0" | "wander1" => play::wander(&mut c, part[6..].parse().unwrap()),
         "ties0" | "ties1" | "ties2" | "ties3" => ties::follow(&mut c, part[4..].parse().unwrap()),
         _ => {

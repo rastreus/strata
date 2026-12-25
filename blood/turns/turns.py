@@ -4,9 +4,9 @@ emulator over cases of the gate that play the game.
     strata-oracle corpus journey | python turns.py TURNS.elf [EVERY] > verdict.json
 
 It takes one case in EVERY, checks what Blood told and saved in each as gate.mjs does, and fails
-if a turn takes over 5 ms or a step over 64 allocations or 16 KB. As in perf/playdate.py,
-instructions are counted exactly, a turn is judged at two cycles to each, and only the step
-itself is counted: not the reading of the save, nor the writing.
+if a turn takes over 5 ms, or a step or a turn of a battle over 64 allocations or 16 KB. As in
+perf/playdate.py, instructions are counted exactly, a turn is judged at two cycles to each, and
+only the step itself is counted: not the reading of the save, nor the writing.
 
 It wants unicorn 2.1.4, which gate.sh puts in target/unicorn.
 """
@@ -133,6 +133,11 @@ def scene(save):
     return re.search(rb'"mode":"(\w+)"', save)[1], re.search(rb'"map_id":"(\w+)"', save)[1]
 
 
+def fought(word, save):
+    """Whether a command is a turn of a battle that is not over."""
+    return re.match("Battle|Confirm|Cancel", word) and scene(save)[0] == b"Battle" and json.loads(save)["battle"]["outcome"] == "Ongoing"
+
+
 def spread(values):
     values = sorted(values)
     return dict(median=values[len(values) // 2], p99=values[int(len(values) * 0.99)], most=values[-1]) if values else None
@@ -141,7 +146,7 @@ def spread(values):
 def main():
     elf = Elf(Path(sys.argv[1]).read_bytes())
     every = int(sys.argv[2]) if len(sys.argv) > 2 else 1
-    turns, steps, dear, cases = [], [], [], 0
+    turns, steps, blows, dear, cases = [], [], [], [], 0
     kinds = collections.defaultdict(list)
     with tempfile.TemporaryDirectory() as work:
         console = Console(elf, work)
@@ -161,16 +166,22 @@ def main():
                 dear.append((cost, asks, size, f"{label}: {word}, turn {json.loads(after[i])['turn']} " + want.split(b"\n")[2 * i].decode()))
                 if word.startswith("Move") and scene(before[i]) == scene(after[i]) and scene(after[i])[0] == b"Overworld":
                     steps.append((cost, asks, size))
+                if fought(word, before[i]):
+                    blows.append((cost, asks, size))
         held = console.now()[4]
     ms = lambda n: round(n * PACE / CLOCK * 1000, 3)
     dear.sort(reverse=True)
-    worst = dict(turn_ms=ms(max(turns)), step_asks=max((s[1] for s in steps), default=0), step_bytes=max((s[2] for s in steps), default=0))
+    worst = dict(turn_ms=ms(max(turns)), step_asks=max((s[1] for s in steps), default=0), step_bytes=max((s[2] for s in steps), default=0),
+                 battle_ms=ms(max((b[0] for b in blows), default=0)), battle_asks=max((b[1] for b in blows), default=0),
+                 battle_bytes=max((b[2] for b in blows), default=0))
     print(json.dumps(dict(
         cases=cases, turns=len(turns), instructions=spread(turns), ms={k: ms(v) for k, v in spread(turns).items()},
         steps=len(steps), step=dict(instructions=spread([s[0] for s in steps]), asks=spread([s[1] for s in steps]), bytes=spread([s[2] for s in steps])),
+        battle=dict(turns=len(blows), instructions=spread([b[0] for b in blows]), asks=spread([b[1] for b in blows]), bytes=spread([b[2] for b in blows])),
         kinds={k: dict(count=len(v), **spread(v)) for k, v in kinds.items()}, worst=worst, dearest=[dict(ms=ms(d[0]), asks=d[1], bytes=d[2], what=d[3][:160]) for d in dear[:6]],
         heap=held)))
-    over = [f"{k} {worst[k]} is over {most}" for k, most in (("turn_ms", TURN_MS), ("step_asks", STEP_ASKS), ("step_bytes", STEP_BYTES)) if worst[k] > most]
+    over = [f"{k} {worst[k]} is over {most}" for k, most in (("turn_ms", TURN_MS), ("step_asks", STEP_ASKS), ("step_bytes", STEP_BYTES),
+                                                             ("battle_asks", STEP_ASKS), ("battle_bytes", STEP_BYTES)) if worst[k] > most]
     if over:
         sys.exit("; ".join(over))
 

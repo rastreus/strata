@@ -18,9 +18,9 @@ blood-anything gate or confidence verdict.
 
 The distinctives, the species, the dice, the state and the save; the maps and the graph, with
 their parsers; what a seed deals; the threads, the roads and the people; and the game itself:
-`strata.step.game` takes a command and says what was heard and what happened. Of a battle there
-is only how it begins, Speak, and how it is settled. The turns are still to come, and so is all
-that a shell is shown.
+`strata.step.game` takes a command and says what was heard and what happened. `battle.blood` has
+how a battle begins and how it is settled, and `turn.blood` the turns between. What a shell is
+shown is still to come.
 
 Four files are tables, cut from the Rust and never edited: after a change in
 `crates/strata-core` run `sh gate.sh cut`.
@@ -49,14 +49,17 @@ gate holds them to the tables and to Rust, so that they can cut the tables when 
      opened as the game opens it. Some are also looked at from every side (`gate/sight.blood`)
      and have a few things done to them (`gate/acts.blood`).
    - `journey`, `played0` to `played3`: games played a command at a time (`gate/steps.blood`),
-     the journey and all 36 runs of the matrices. After every command Blood gives what it told
-     and the whole save. A battle's turns are Rust's, until they are ported.
+     the journey and all 36 runs of the matrices, battles and all. After every command Blood
+     gives what it told and the whole save.
    - `answers0`, `answers1`: every answer of the graph, wherever it can be given, and every line
      that hangs on two things, with both, either and neither.
    - `ground0`, `ground1`: a step and a reach from every tile, each way.
    - `people`: every opening and ending of a talk, lessons, battles met and left, and what the
      shore may not give away.
    - `wander0`, `wander1`: commands at random, from states at random.
+   - `fights0`, `fights1`: every creature met by every kind of companion, battles played by
+     chance to whatever end they come to, and battles stood at each of their edges. The oracle
+     stops if there is a line in `battle.rs` that none of them says.
    - `graph`: what 10,000 seeds deal, states few journeys come to, then the graph and the maps
      as tables, as files, and as files with one line spoiled (`gate/dump.blood`).
    - `days0`, `days1`: six travellers on every map at every hour of eight days.
@@ -67,8 +70,8 @@ gate holds them to the tables and to Rust, so that they can cut the tables when 
    The parsers' chains are measured but not held to 6 KB, since no console runs them.
 4. It links that build with a small heap of its own (`turns/`) and plays some of the same games
    in an emulator of the processor. No turn may take over 5 ms, at two cycles to an instruction,
-   and no step over 64 allocations or 16 KB. It checks what the game told there as well. The
-   first run puts unicorn in target.
+   and no step, or turn of a battle, over 64 allocations or 16 KB. It checks what the game told
+   there as well. The first run puts unicorn in target.
 
 The oracle uses only the public face of `strata-core`, but for `roads.rs`, which is private: it
 compiles that same file again.

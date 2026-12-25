@@ -57,7 +57,8 @@ turns() {
 
 # The parts stand alone. Each ends with the count of what was sent, so a cut pipe fails.
 parts="runs matrix heed spoiled0 spoiled1 spoiled2 graph days0 days1 ties0 ties1 ties2 ties3
-    journey played0 played1 played2 played3 answers0 answers1 ground0 ground1 people wander0 wander1"
+    journey played0 played1 played2 played3 answers0 answers1 ground0 ground1 people wander0 wander1
+    fights0 fights1"
 running=
 for part in $parts; do
     "$oracle" corpus "$part" | node gate.mjs "$out/gate.wasm" > "$out/$part.json" &
@@ -78,7 +79,7 @@ cat "$out/frames.txt"
 # The journey whole, and of the other games one case in so many.
 whole
 running=
-costed="journey:1 played0:11 played1:11 played2:13 played3:13 answers0:7 answers1:7 ground0:23 ground1:29 people:17 wander0:7 wander1:7"
+costed="journey:1 played0:11 played1:11 played2:13 played3:13 answers0:7 answers1:7 ground0:23 ground1:29 people:17 wander0:7 wander1:7 fights0:11 fights1:13"
 for one in $costed; do
     turns "$one" > "$out/turns-${one%:*}.json" &
     running="$running turns-$one:$!"

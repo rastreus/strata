@@ -13,7 +13,7 @@ const ROADS: &str = include_str!("../../../crates/strata-core/src/roads.rs");
 const DOORSTEP: &str = include_str!("../../../crates/strata-core/src/doorstep.rs");
 const RAISING: &str = include_str!("../../../crates/strata-core/src/raising.rs");
 const STEP: &str = include_str!("../../../crates/strata-core/src/step.rs");
-const BATTLE: &str = include_str!("../../../crates/strata-core/src/battle.rs");
+pub const BATTLE: &str = include_str!("../../../crates/strata-core/src/battle.rs");
 const ENGINE: &str = include_str!("../../../crates/strata-core/src/graph/engine.rs");
 const GRAPH: &str = include_str!("../../../crates/strata-core/src/graph/mod.rs");
 
@@ -321,7 +321,7 @@ pub fn write() -> String {
 }
 
 /// A line with whatever is put into it left out. Rust writes `{x}` and Blood `$x` or `${x}`.
-fn bare(line: &str) -> String {
+pub fn bare(line: &str) -> String {
     let mut out = String::new();
     let mut chars = line.chars().peekable();
     while let Some(c) = chars.next() {
@@ -353,25 +353,17 @@ pub fn compare(dir: &Path) {
     for src in [crate::said::DIALOGUE, DOORSTEP, RAISING, STEP, ENGINE] {
         rust.extend(lines(src.split("#[cfg(test)]").next().unwrap()));
     }
-    // How a battle begins and is settled, and what is said to a creature that will say no more.
-    // Whatever else is said during one is not ported yet.
-    rust.extend(lines(BATTLE.split("if action == BattleAction::Speak {").nth(1).unwrap().split("return Some(Cue::Cancel)").next().unwrap()));
-    for head in [
-        "pub fn begin_battle(", "fn colour_battle(", "fn finish_battle_befriend(", "pub fn settle_befriend(", "pub fn settle_part(",
-        "pub fn gain_xp(", "fn grant_xp_and_loot(", "pub fn close_finished_battle(",
-    ] {
-        rust.extend(lines(body(BATTLE, head)));
-    }
+    rust.extend(lines(BATTLE));
     let mut blood = BTreeSet::new();
-    for file in ["prose", "folk", "talk", "roads", "doorstep", "dialogue", "raising", "step", "engine", "choosing", "battle"] {
+    for file in ["prose", "folk", "talk", "roads", "doorstep", "dialogue", "raising", "step", "engine", "choosing", "battle", "turn"] {
         blood.extend(lines(&std::fs::read_to_string(dir.join(file).with_extension("blood")).unwrap()));
     }
     let mut apart: BTreeSet<_> = rust.symmetric_difference(&blood).map(String::as_str).collect();
     // What nobody says, what was looked for in an old save, and what the two put together out
     // of different pieces. The games of the corpus hear those last ones whole.
     for known in [
-        "the last ending is unconditional", "validated graph target", "Owl Feather",
-        " _", "_ _", "_ grows to Lv. _. ", "_ grows to Lv. _. _.",
+        "the last ending is unconditional", "validated graph target", "handled above", "Owl Feather",
+        " _", "_ grows to Lv. _. ", "_ grows to Lv. _. _.",
     ] {
         assert!(apart.remove(known), "no longer apart: {known}");
     }

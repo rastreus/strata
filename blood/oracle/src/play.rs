@@ -1,8 +1,7 @@
 //! The game played, a command at a time: the recorded journey, the matrix, and everything that
 //! can be answered, walked into, taught or given, from states that few journeys come to. For
-//! each command Blood has to tell the same things and leave the same save.
-//!
-//! A turn of a battle is phase 20's. Rust takes it alone, and Blood takes up the state after.
+//! each command Blood has to tell the same things and leave the same save. Battles are played
+//! here as they come; fights.rs has the ones that few journeys come to.
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -13,7 +12,7 @@ use strata_core::pilot::{Pilot, Profile};
 use strata_core::rng::Rng;
 use strata_core::state::{Companion, Decision, DialogueChoice, DialogueState, Memory, Omen};
 use strata_core::{
-    folk, ActKind, BattleAction, BattleOutcome, Chime, Command, Dir, Game, GameState, ItemKind, KeyItem, Mode,
+    folk, ActKind, BattleAction, BattleOutcome, Chime, Command, Dir, Event, Game, GameState, ItemKind, KeyItem, Mode,
     StoryBeat, TendKind, World, ALL_SPECIES,
 };
 
@@ -26,13 +25,13 @@ const KEYS: [KeyItem; 10] = [
     KeyItem::FieldGlass, KeyItem::GlimmerSpore, KeyItem::FlintSpark, KeyItem::AmberBead, KeyItem::WovenOarCloth,
     KeyItem::OpalPenny, KeyItem::HematiteKey, KeyItem::StrataCharm, KeyItem::OwlFeather, KeyItem::WakingChord,
 ];
-const TAGS: [&str; 9] = [
+pub const TAGS: [&str; 9] = [
     "threshold", "chime_growth", "chime_stone", "libra_vault", "chime_deep", "chime_sky", "ordeal", "road_back", "resurrection",
 ];
 
-/// As `gate/steps.blood` reads one. None for a turn of a battle.
-fn spelled(cmd: &Command) -> Option<String> {
-    Some(match cmd {
+/// As `gate/steps.blood` reads one.
+fn spelled(cmd: &Command) -> String {
+    match cmd {
         Command::NewGame => "NewGame".into(),
         Command::Move(d) => format!("Move|{d:?}"),
         Command::Confirm => "Confirm".into(),
@@ -41,7 +40,12 @@ fn spelled(cmd: &Command) -> Option<String> {
         Command::OpenMenu => "OpenMenu".into(),
         Command::MenuTab(n) => format!("MenuTab|{n}"),
         Command::Select(n) => format!("Select|{n}"),
-        Command::BattleAction(_) => "Battle".into(),
+        Command::BattleAction(a) => match a {
+            BattleAction::Act(kind) => format!("Battle|Act|{kind:?}"),
+            BattleAction::Item(i) => format!("Battle|Item|{i:?}"),
+            BattleAction::SwapCompanion(n) => format!("Battle|SwapCompanion|{n}"),
+            simple => format!("Battle|{simple:?}"),
+        },
         Command::TendCompanion { index, kind: TendKind::Feed } => format!("Tend|{index}"),
         Command::SwapParty { party_idx, sanctuary_idx } => format!("SwapParty|{party_idx}|{sanctuary_idx}"),
         Command::Lead(n) => format!("Lead|{n}"),
@@ -49,22 +53,28 @@ fn spelled(cmd: &Command) -> Option<String> {
         Command::ContinueAfterVictory => "ContinueAfterVictory".into(),
         Command::NewRun { seed, echo: None } => format!("NewRun|{seed}"),
         Command::NewRun { seed, echo: Some(e) } => format!("NewRun|{seed}|{e}"),
-    })
+    }
 }
 
-/// Whether a command would take a turn of a battle.
-fn turn(s: &GameState, cmd: &Command) -> bool {
-    s.mode == Mode::Battle && s.battle.as_ref().is_some_and(|b| b.outcome == BattleOutcome::Ongoing)
-        && matches!(cmd, Command::Confirm | Command::Cancel | Command::BattleAction(_))
-        && *cmd != Command::BattleAction(BattleAction::Speak)
+/// Which turn of a battle a command would take, if it would take one.
+fn turn(s: &GameState, cmd: &Command) -> Option<String> {
+    let on = s.mode == Mode::Battle && s.battle.as_ref().is_some_and(|b| b.outcome == BattleOutcome::Ongoing);
+    match cmd {
+        _ if !on => None,
+        Command::Confirm => Some("Fight".into()),
+        Command::Cancel => Some("Flee".into()),
+        Command::BattleAction(BattleAction::SwapCompanion(_)) => Some("SwapCompanion".into()),
+        Command::BattleAction(_) => Some(spelled(cmd)["Battle|".len()..].into()),
+        _ => None,
+    }
 }
 
 /// As much of a journey as goes into one case: Blood holds the state from the first to the last.
 const LONG: usize = 48;
 
-struct Player {
+pub struct Player {
     label: &'static str,
-    game: Game,
+    pub game: Game,
     /// The save the case begins from, the commands since, and what Rust said to them.
     from: String,
     took: Vec<String>,
@@ -72,14 +82,14 @@ struct Player {
 }
 
 impl Player {
-    fn new(label: &'static str, s: GameState) -> Self {
+    pub fn new(label: &'static str, s: GameState) -> Self {
         let mut game = Game::new(0);
         game.state = s;
         let from = game.to_save_json();
         Self { label, game, from, took: Vec::new(), said: String::new() }
     }
 
-    fn end(&mut self, c: &mut Corpus) {
+    pub fn end(&mut self, c: &mut Corpus) {
         if !self.took.is_empty() {
             let input = format!("{}\0{}", self.took.join("\n"), self.from);
             c.steps += self.took.len() as u32;
@@ -90,23 +100,23 @@ impl Player {
     }
 
     /// False if Rust fell over, and there is no going on.
-    fn take(&mut self, c: &mut Corpus, cmd: Command) -> bool {
-        if turn(&self.game.state, &cmd) {
-            self.end(c);
-            c.turns += 1;
-            let fell = catch_unwind(AssertUnwindSafe(|| drop(self.game.step(cmd)))).is_err();
-            self.from = self.game.to_save_json();
-            return !fell;
-        }
-        let word = spelled(&cmd).unwrap();
+    pub fn take(&mut self, c: &mut Corpus, cmd: Command) -> bool {
+        let turn = turn(&self.game.state, &cmd);
+        let word = spelled(&cmd);
         let Ok(told) = catch_unwind(AssertUnwindSafe(|| self.game.step(cmd))) else {
             c.fell += 1;
             self.end(c);
             return false;
         };
         for e in &told.events {
-            *c.events.entry(e.to_string().split(':').next().unwrap().into()).or_default() += 1;
+            let (e, kind) = (e.to_string(), if matches!(e, Event::BattleEnd(_)) { 2 } else { 1 });
+            *c.events.entry(e.split(':').take(kind).collect::<Vec<_>>().join(":")).or_default() += 1;
         }
+        if let Some(turn) = turn {
+            c.turns += 1;
+            *c.fought.entry(turn).or_default() += 1;
+        }
+        c.logs.extend(self.game.state.battle.iter().flat_map(|b| b.log.iter().cloned()));
         self.took.push(word);
         self.said += &format!("{}\n{}\n", serde_json::to_string(&told).unwrap(), self.game.to_save_json());
         if self.took.len() == LONG || self.said.len() > 900_000 {
@@ -177,7 +187,7 @@ pub fn matrix(c: &mut Corpus, quarter: usize) {
 // ---------- States ----------
 
 /// Eight travellers: one just begun, one just ashore, and six along the way.
-fn bases() -> Vec<GameState> {
+pub fn bases() -> Vec<GameState> {
     let mut all = vec![Game::new(5).state, Game::ashore(11).state];
     all[0].mode = Mode::Overworld;
     all.extend(crate::asked::travellers());
@@ -195,7 +205,7 @@ fn stood(s: &mut GameState, map: &str, x: i32, y: i32) {
 
 /// Things a journey changes and few journeys change much: who is in the party and how they are,
 /// how near everybody is to a level, how many notes have been heard.
-fn stir(s: &mut GameState, dice: &mut Rng) {
+pub fn stir(s: &mut GameState, dice: &mut Rng) {
     let mut of = |n: u32| dice.range(0, n - 1);
     s.step_counter = of(6);
     s.lesson_due = of(2) == 0;
@@ -715,13 +725,16 @@ fn battles(c: &mut Corpus, bases: &[GameState]) {
 fn anything(dice: &mut Rng, s: &GameState) -> Command {
     let mut of = |n: u32| dice.range(0, n - 1) as usize;
     if s.mode == Mode::Battle && of(2) == 0 {
-        return match of(6) {
-            0 | 1 => Command::BattleAction(BattleAction::Speak),
-            2 => Command::BattleAction(BattleAction::Befriend),
-            3 => Command::BattleAction(BattleAction::Act([ActKind::Listen, ActKind::Offer, ActKind::Soothe][of(3)])),
-            4 => Command::BattleAction(BattleAction::Flee),
-            _ => Command::Confirm,
-        };
+        return Command::BattleAction(match of(9) {
+            0 | 1 => BattleAction::Speak,
+            2 => BattleAction::Befriend,
+            3 => BattleAction::Act(ActKind::ALL[of(5)]),
+            4 => BattleAction::Flee,
+            5 => BattleAction::Skill,
+            6 => BattleAction::Item(ItemKind::ALL[of(4)]),
+            7 => BattleAction::SwapCompanion(of(4)),
+            _ => BattleAction::Fight,
+        });
     }
     match of(100) {
         0..=39 => Command::Move(DIRS[of(4)]),
@@ -777,7 +790,7 @@ pub fn wander(c: &mut Corpus, half: usize) {
 pub fn told(c: &Corpus) -> serde_json::Value {
     let all: usize = nodes().map(|(.., n)| n.choices.len()).sum();
     serde_json::json!({
-        "steps": c.steps, "turns": c.turns, "unmet": c.unmet, "halves": c.halves, "answered": c.answered.len(), "answers": all,
+        "steps": c.steps, "turns": c.turns, "fought": c.fought, "unmet": c.unmet, "halves": c.halves, "answered": c.answered.len(), "answers": all,
         "events": c.events.iter().map(|(k, v)| (k.clone(), *v)).collect::<BTreeMap<_, _>>(),
     })
 }

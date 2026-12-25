@@ -9,6 +9,7 @@ extern crate alloc;
 mod asked;
 mod corpus;
 mod cut;
+mod fights;
 mod play;
 mod prose;
 mod said;
