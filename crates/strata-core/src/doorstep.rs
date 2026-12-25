@@ -3,6 +3,7 @@
 //! for, spend a lesson at a gate, and open the journal. There is no way back, and nothing on
 //! it that can be got wrong for good. `tests/doorstep.rs` plays it every way there is.
 
+use alloc::string::String;
 use crate::dialogue::{close_dialogue, make_dialogue, open_dialogue, DialogueEffect};
 use crate::folk::Said;
 use crate::species::{species_by_id, species_by_slug};

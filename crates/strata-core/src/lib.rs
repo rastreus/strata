@@ -1,9 +1,21 @@
+//! The game, whole. It draws nothing, plays nothing, keeps no files and reads no clock, and
+//! needs an allocator and nothing else under it.
+#![no_std]
+
+#[macro_use]
+extern crate alloc;
+#[cfg(test)]
+extern crate std;
+
+use alloc::{string::{String, ToString}, vec::Vec};
+
 pub mod battle;
 pub mod dialogue;
 pub mod distinctive;
 pub mod doorstep;
 pub mod folk;
 pub mod graph;
+mod once;
 pub mod pilot;
 pub mod raising;
 pub mod rng;

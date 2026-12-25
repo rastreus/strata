@@ -2,7 +2,8 @@
 //! from the title to an ending. Used by the CLI and the tests; nothing in the
 //! game calls it, so it is stripped from the WASM build.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use alloc::{string::{String, ToString}, vec::Vec};
+use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use crate::battle::BattleAction;
 use crate::dialogue::preview_npc_dialogue;

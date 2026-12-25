@@ -1,3 +1,4 @@
+use alloc::{string::{String, ToString}, vec::Vec};
 use serde::Serialize;
 
 use crate::dialogue::preview_npc_dialogue;
@@ -683,7 +684,7 @@ pub struct ViewWriter {
     flags_json: String,
     decisions_key: Option<Vec<Decision>>,
     decisions_json: String,
-    threads_key: Option<(u64, std::collections::BTreeSet<String>, Vec<Heard>, u8)>,
+    threads_key: Option<(u64, alloc::collections::BTreeSet<String>, Vec<Heard>, u8)>,
     threads_json: String,
 }
 

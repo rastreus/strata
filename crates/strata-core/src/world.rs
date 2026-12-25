@@ -1,6 +1,7 @@
+use alloc::{string::{String, ToString}, vec::Vec};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use alloc::collections::BTreeMap;
+use crate::once::Once;
 
 use crate::species::species_by_slug;
 use crate::state::{Ability, KeyItem, Player};
@@ -519,7 +520,7 @@ const RAW_MAPS: &[&str] = &[
 impl World {
     /// The world maps, parsed once.
     pub fn shared() -> &'static Self {
-        static WORLD: OnceLock<World> = OnceLock::new();
+        static WORLD: Once<World> = Once::new();
         WORLD.get_or_init(Self::load)
     }
 

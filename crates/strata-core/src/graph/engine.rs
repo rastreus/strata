@@ -1,6 +1,7 @@
 //! Evaluates conditions, applies effects, and walks the player through nodes.
 
-use std::sync::OnceLock;
+use alloc::{string::{String, ToString}, vec::Vec};
+use crate::once::Once;
 
 use super::model::*;
 use super::{graph, seed};
@@ -30,7 +31,7 @@ fn has_graph_flag(state: &GameState, name: &str) -> bool {
         buf[0] = b'g';
         buf[1] = b':';
         buf[2..2 + name.len()].copy_from_slice(name.as_bytes());
-        if let Ok(key) = std::str::from_utf8(&buf[..2 + name.len()]) {
+        if let Ok(key) = core::str::from_utf8(&buf[..2 + name.len()]) {
             return state.has_flag(key);
         }
     }
@@ -48,7 +49,7 @@ pub fn add_tally(state: &mut GameState, lean: Lean, by: u32) {
 /// How much of each lean the whole graph has to give, plus one each for the
 /// nine story battles, which are always either won or befriended.
 fn supply() -> &'static [u32; 5] {
-    static SUPPLY: OnceLock<[u32; 5]> = OnceLock::new();
+    static SUPPLY: Once<[u32; 5]> = Once::new();
     SUPPLY.get_or_init(|| {
         let mut n = [9, 9, 0, 0, 0];
         let all = graph().hubs.iter().flat_map(|h| &h.nodes);
@@ -217,7 +218,7 @@ pub fn open_node(state: &mut GameState, hub: &'static Hub, node_id: &str) {
 }
 
 fn graft_hubs() -> &'static [&'static Hub] {
-    static GRAFTS: OnceLock<Vec<&'static Hub>> = OnceLock::new();
+    static GRAFTS: Once<Vec<&'static Hub>> = Once::new();
     GRAFTS.get_or_init(|| {
         graph()
             .hubs
@@ -394,7 +395,7 @@ fn remember(state: &mut GameState, choice: &Choice) {
 
 /// Notes go to the battle log mid-battle, or to one toast outside it.
 fn settle_notes(state: &mut GameState) {
-    let notes = std::mem::take(&mut state.run.notes);
+    let notes = core::mem::take(&mut state.run.notes);
     if notes.is_empty() {
         return;
     }

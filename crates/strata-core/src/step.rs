@@ -1,3 +1,4 @@
+use alloc::{string::{String, ToString}, vec::Vec};
 use serde::{Deserialize, Serialize};
 
 use crate::battle::{begin_battle, close_finished_battle, execute_battle_action, BattleAction};
@@ -664,7 +665,7 @@ fn apply_swap_party(
     res: &mut StepResult,
 ) {
     if party_idx < state.party.len() && sanctuary_idx < state.sanctuary.len() {
-        std::mem::swap(&mut state.party[party_idx], &mut state.sanctuary[sanctuary_idx]);
+        core::mem::swap(&mut state.party[party_idx], &mut state.sanctuary[sanctuary_idx]);
         let name = species_by_id(state.party[party_idx].species_id).name;
         state.toast = Some(format!("{name} steps in."));
         res.sounds.push("confirm".to_string());

@@ -22,6 +22,7 @@
 //! ones if it holds. `lead:sonus` is the nature of whoever is in front and `road:sonus` what they
 //! have been taught. `hour:noon` and `market` are the same in every seed.
 
+use alloc::{string::{String, ToString}, vec::Vec};
 use super::model::*;
 use crate::distinctive::Distinctive;
 use crate::folk::Hour;

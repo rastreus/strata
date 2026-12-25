@@ -1,5 +1,6 @@
 //! Field lessons belong to the walker in front. The desk reads the same
 //! roads as the gates, including their landing squares and story locks.
+use alloc::{string::String, vec::Vec};
 use crate::dialogue::{make_dialogue, open_dialogue};
 use crate::species::species_by_id;
 use crate::state::{DialogueChoice, GameState, Mood};
@@ -230,7 +231,7 @@ pub fn arrive(s: &mut GameState, world: &World, p: &PortalDef) {
             lead.mood = Mood::Eager;
         }
     }
-    let from = std::mem::replace(&mut s.player.map_id, p.target_map.clone());
+    let from = core::mem::replace(&mut s.player.map_id, p.target_map.clone());
     s.player.x = p.target_x;
     s.player.y = p.target_y;
     s.toast = Some(world.map(&p.target_map).name.clone());
@@ -275,6 +276,7 @@ fn no_passage_or_desk_fare_depends_on_seeking() {
 /// one who has earned none of it.
 #[test]
 fn nothing_along_a_whole_journey_reads_what_seeking_earned() {
+    use alloc::string::ToString;
     use crate::graph::{self, graph};
     use crate::pilot::{Pilot, Profile};
     let world = World::shared();

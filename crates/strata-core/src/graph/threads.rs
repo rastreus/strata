@@ -1,5 +1,6 @@
 //! The graph names answers by the same address the save uses. We never
 //! infer an answer from a flag, a visible choice or the title of a mark.
+use alloc::{string::String, vec::Vec};
 use super::{graph, seed, Anchor, Graph, Target};
 use crate::distinctive::Distinctive;
 use crate::state::{Decision, GameState, Heard};
@@ -122,7 +123,7 @@ pub(super) fn parse_thread(
                     "abroad" => &mut a.abroad,
                     _ => &mut a.late,
                 };
-                if !std::mem::replace(line, value.into()).is_empty() {
+                if !core::mem::replace(line, value.into()).is_empty() {
                     return Err((n, format!("repeated thread line {key}")));
                 }
                 continue;

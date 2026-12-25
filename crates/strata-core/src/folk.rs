@@ -5,6 +5,7 @@
 //!
 //! Ribs, never spine. Nobody here holds a gate, and `tests/folk.rs` walks round all of them.
 
+use alloc::{string::{String, ToString}, vec::Vec};
 use crate::dialogue::{make_dialogue, DialogueEffect};
 use crate::graph::seed::mix;
 use crate::graph::{self, Anchor, Hub, Thread, ThreadStatus};

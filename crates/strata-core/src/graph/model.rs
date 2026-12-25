@@ -1,6 +1,7 @@
 //! The declared shape of the decision graph: hubs, nodes, choices (edges),
 //! conditions, and effects. Nothing in here knows how to run; see `engine`.
 
+use alloc::{string::String, vec::Vec};
 use crate::distinctive::Distinctive;
 use crate::folk::Hour;
 use crate::state::{ActKind, ItemKind};

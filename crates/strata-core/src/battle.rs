@@ -1,3 +1,4 @@
+use alloc::{string::{String, ToString}, vec::Vec};
 use serde::{Deserialize, Serialize};
 
 use crate::dialogue::grant_boss_victory_rewards;

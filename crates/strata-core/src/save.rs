@@ -1,4 +1,5 @@
 //! Validate resumable state before replacing the running game.
+use alloc::string::String;
 use crate::{graph, GameState, Mode, World, ALL_SPECIES};
 
 pub(super) fn validate(s: &GameState, world: &World) -> Result<(), String> {

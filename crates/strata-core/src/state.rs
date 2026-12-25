@@ -1,5 +1,6 @@
+use alloc::{string::{String, ToString}, vec::Vec};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use alloc::collections::{BTreeMap, BTreeSet};
 
 use crate::distinctive::Distinctive;
 use crate::rng::Rng;

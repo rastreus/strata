@@ -6,6 +6,7 @@
 //! answers grafted onto existing conversations, creatures spoken to
 //! mid-battle, and things to ask a neighbour on a second stop. It can push the story forward; it has no means to pull it back.
 
+use alloc::string::String;
 pub mod engine;
 pub mod model;
 pub mod parse;
@@ -13,8 +14,8 @@ pub mod seed;
 mod threads;
 pub use threads::*;
 
-use std::collections::BTreeSet;
-use std::sync::OnceLock;
+use alloc::collections::BTreeSet;
+use crate::once::Once;
 
 pub use engine::*;
 pub use model::*;
@@ -36,7 +37,7 @@ const FILES: &[(&str, &str)] = &[
 
 /// The whole graph, parsed once.
 pub fn graph() -> &'static Graph {
-    static GRAPH: OnceLock<Graph> = OnceLock::new();
+    static GRAPH: Once<Graph> = Once::new();
     GRAPH.get_or_init(|| {
         let mut g = Graph::default();
         for (name, raw) in FILES {

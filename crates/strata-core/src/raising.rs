@@ -1,5 +1,6 @@
 //! How creatures grow: by level, from battles, and by lessons, at a rest.
 
+use alloc::{string::{String, ToString}, vec::Vec};
 use crate::Distinctive;
 use crate::dialogue::{close_dialogue, make_dialogue, open_dialogue};
 use crate::species::{species_by_id, SpeciesDef};

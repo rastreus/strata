@@ -2,8 +2,9 @@
 //! function of the seed and a name, so nothing here touches the battle and
 //! encounter stream in `GameState::rng`.
 
-use std::collections::VecDeque;
-use std::sync::OnceLock;
+use alloc::{string::{String, ToString}, vec::Vec};
+use alloc::collections::VecDeque;
+use crate::once::Once;
 
 use super::model::*;
 use super::graph;
@@ -29,7 +30,7 @@ pub fn mix(seed: u64, name: &str) -> u64 {
 
 /// Optional mark IDs grouped by map, built once from the static graph.
 fn optional_marks_for(map: &str) -> &'static [&'static str] {
-    static BY_MAP: OnceLock<Vec<(&'static str, Vec<&'static str>)>> = OnceLock::new();
+    static BY_MAP: Once<Vec<(&'static str, Vec<&'static str>)>> = Once::new();
     let table = BY_MAP.get_or_init(|| {
         let mut by: Vec<(&'static str, Vec<&'static str>)> = Vec::new();
         for h in &graph().hubs {
@@ -211,7 +212,7 @@ struct MapPlan {
 
 /// Static reachable mark ground and setting-filtered subsets for each embedded map.
 fn plant_plans(world: &World) -> &'static [MapPlan] {
-    static PLANS: OnceLock<Vec<MapPlan>> = OnceLock::new();
+    static PLANS: Once<Vec<MapPlan>> = Once::new();
     PLANS.get_or_init(|| {
         let mut plans = Vec::with_capacity(world.maps.len());
         for map in world.maps.values() {
