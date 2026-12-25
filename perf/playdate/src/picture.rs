@@ -2,7 +2,7 @@
 //! precision. perf/playdate/scenes.mjs lays out what it reads, and has the web's own renderer
 //! take each picture too, so that a fast wrong answer cannot pass for a fast one.
 //!
-//! This is a measure and not a shell: it says what the web's way of drawing would cost.
+//! The probe and the Playdate shell share these passes.
 use core::ptr::addr_of_mut;
 
 const WIDE: usize = 200;
@@ -92,6 +92,9 @@ fn floor(x: f32) -> i32 {
 fn ceil(x: f32) -> i32 { -floor(-x) }
 fn round(x: f32) -> i32 { floor(x + 0.5) }
 fn abs(x: f32) -> f32 { f32::from_bits(x.to_bits() & 0x7fff_ffff) }
+#[cfg(not(target_arch = "arm"))]
+fn sqrt(x: f32) -> f32 { x.sqrt() }
+#[cfg(target_arch = "arm")]
 fn sqrt(x: f32) -> f32 {
     let out: f32;
     unsafe { core::arch::asm!("vsqrt.f32 {}, {}", out(sreg) out, in(sreg) x, options(pure, nomem, nostack)) };

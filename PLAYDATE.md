@@ -298,3 +298,18 @@ link_map.ld and GNU ld retaining relocations, the little C entry took
 63 bytes of text and 5 of BSS. ld warns about a writable executable LOAD
 segment in that layout. SDK 3.1.2 pdc packed it into a 125-byte pdex.bin
 in target/proof/Proof.pdx. No change to the SDK or the game.
+
+The compiler is `/opt/homebrew/bin/arm-none-eabi-gcc`. Repeating the
+same C proof with Rust's bundled `rust-lld -flavor gnu`, the SDK script
+and `--emit-relocs` also packs (127 bytes). This clears the 2.6.2 packer
+failure on that input. The device build uses GNU ld.
+
+### The picture
+
+Run `sh playdate/build.sh bench` and open
+`target/playdate/bench/Strata.pdx` in the 3.1.2 Simulator. Wait for a fresh
+`ns.txt` there beside the bundle, then run `python3 playdate/report.py`.
+The Apple M3 Max took 0.206 ms at the median and 2.577 ms at worst for
+213 pictures through the SDK frame buffer. Every byte matched the Arm
+probe. See [the ledger](perf/LEDGER.md) for the bounds of the clock.
+The host draws much faster. This leaves the hardware question open.

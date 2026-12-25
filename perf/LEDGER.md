@@ -153,3 +153,25 @@ in play, so it can fall below zero.
 | [playdate-phase12](playdate-phase12.json) | release | 842556 | 298099 | 8.302 | 10.072 | 9.882 | 1126 | 0.235 | 0.251 | 764.8 (747.7 + 75 µs) | browser step 24.7 µs, opening 48 | 1455 → 156 |
 | [p13-control](p13-control.json) | release | 842556 | 298099 | 8.012 | 10.285 | 10.693 | 1126 | 0.229 | 0.240 | 796.4 (778.4 + 78 µs) | browser step 23.4 µs, opening 53 | 1455 → 156 |
 | [p13-final](p13-final.json) | release | 850617 | 299145 | 8.664 | 10.338 | 9.410 | 1126 | 0.138 | 0.144 | 570.5 (567.2 + 15 µs) | browser step 11.4 µs, opening 16; 544 matches, +2555 B, 2.99 ns/call; paths 258404 matches, +6028 B, batch of 1 / 256 1532 / 1502 ns, packing 4660, Rust 4454, Rust packed 1878 | 1455 → 156 |
+
+### Phase 14 · Simulator, 24 December 2026
+
+Apple M3 Max, SDK 3.1.2, native release dylib. One tour to warm, one to
+measure, a single picture per update. Rust Instant around draw_begin through
+the copy to getFrame and markUpdatedRows. No file writes, display refresh,
+scene preparation, text or game turns inside that clock. Chrome tests were
+also running. The maximum includes any time the host took away.
+
+| Simulator wall time | pictures | median ms | max ms |
+| --- | ---: | ---: | ---: |
+| At rest | 71 | 0.218 | 0.500 |
+| In a step | 71 | 0.207 | 0.581 |
+| In a turn | 71 | 0.200 | 2.577 |
+| All | 213 | 0.206 | 2.577 |
+
+All 2,658,240 bytes match the previous Arm frame dump. Against the web at
+400×240 the median difference is 8 pixels and the largest 296. Reproduce
+with the bench build and playdate/report.py in [PLAYDATE.md](../PLAYDATE.md).
+
+The separate Unicorn run repeated phase 13 (24.7 / 47.4 ms modelled at two
+cycles per instruction, 44 within 20 ms). There is no device timing.

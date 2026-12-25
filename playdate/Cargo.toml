@@ -1,0 +1,22 @@
+[package]
+name = "strata-playdate"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+strata-core = { path = "../crates/strata-core" }
+
+[features]
+default = []
+bench = []
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
