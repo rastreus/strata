@@ -765,3 +765,83 @@ endings), and Blood 0.0.22 (544 tile and 258,404 path cases) all pass.
 Doorstep preview; later maps, font glyphs, and sound cues remain. Adding
 `playdate/src/` to `crates/strata-core/tests/seam.rs` awaits a core-touching
 phase.
+
+### 15. On the console (24 December 2026)
+
+Tested on a physical Playdate (`PDU1-Y011515`, `dvt1`, `pcbver=0x01`, Playdate
+OS `3.1.2` build `213590`, Cortex-M7 at 168 MHz, single-precision `fpv5-sp-d16`,
+`3.4 Gi` disk with `2.3 Gi` free) over USB serial (`/dev/cu.usbmodemPDU1_Y0115151`)
+and `pdutil`. Zero changes to the game. Decisions 17–19 remain marked as
+Russell's.
+
+1. **Install (`737f4c3`).** Added `playdate/device.py` (Python 3 stdlib USB
+   serial, `datadisk`, `eject`, `screen`, `measure`, `play-opening`, and
+   `verify-continue`). Rebuilt `Strata.pdx` at `39a16eb` (matching phase 14
+   sizes), recorded pre-existing `crashlog.txt` / `errorlog.txt` and device
+   state, copied cleanly to `/Games/Strata.pdx`, and ejected cleanly.
+2. **Three real-hardware bugs found and fixed in `playdate/`.**
+   - **`MOVW`/`MOVT` relocations (`5802aba`, `09fbd4e`).** Launching the
+     phase-14 bundle crashed immediately (`cfsr=0x00000082`, `mmfar=0x0007f8b8`)
+     in `alloc::fmt::format::format_inner` -> `core::fmt::write`: Playdate OS
+     3.1.2's loader does **not** relocate `R_ARM_THM_MOVW_ABS_NC` /
+     `R_ARM_THM_MOVT_ABS`. Adding `-Zbuild-std=core,alloc` alongside
+     `+no-movt` eliminated all 66 pairs (guarded post-link in
+     `playdate/build.sh`).
+   - **Single-precision FPU (`2c12d78`).** Both `Strata.pdx` and
+     `StrataMeasure.pdx` then hit `UNDEFINSTR` (`cfsr=0x00010000`) at
+     `vcvt.f64.f32 d1, s0` inside `compiler_builtins::sinf` upon arriving at
+     Doorstep `(5, 17)`: `-C target-cpu=cortex-m7` emitted 234 `.f64`
+     instructions on a `fpv5-sp-d16` unit. Fixed with `-fp64,-d32` and a
+     post-link `.f64`/`d16..d31` VFP guard in `playdate/build.sh`.
+   - **Save overwrite (`2c12d78`).** `pd->file->rename("new.tmp", "journey.json")`
+     does not overwrite an existing `journey.json` on Playdate OS hardware
+     (unlike POSIX `rename()` in the Simulator). Fixed in `playdate/shim.c`
+     (`store()`) with an `old.tmp` backup-and-rename fallback.
+3. **Hardware measures (`2c12d78`, `StrataMeasure.pdx`, real console timing).**
+   - **Opening country (19 frames):** `render` 36.916 min / **49.026 median** /
+     **62.362 ms worst** (19 of 19 over 20 ms); `update` 52.374 / 67.857 ms.
+   - **Moving Doorstep sweep (95 frames):** `render` 24.912 min /
+     **44.795 median** / 60.903 p99 / **62.016 ms worst** (95 of 95 over
+     20 ms).
+   - **Doorstep benchmark poses (`render` ms):** `bench_rest` 36.103,
+     `bench_step` 39.070, `bench_turn` 38.589.
+   - **Per-pass median / worst (98 sweep frames, ms):** `ground` 15.288 /
+     28.415, `stands` 14.627 / 29.355, `outline` 4.985 / 8.149, `blocks`
+     3.457 / 5.708, `develop` 3.002 / 3.245, `figures` 1.316 / 17.478, `prep`
+     1.008 / 1.560, `present` 0.606 / 0.819, `mix` 0.243 / 0.817.
+   - **Opening turns (63):** median 2.263 ms, worst 60.842 ms (`NewGame`),
+     23.544 ms / 23.010 ms on flash save turns.
+   - **Boot and heap:** `Game::new()` took **1,688.4 ms** (over 1 s budget).
+     Post-opening Rust heap `live` 780,751 B / `peak` 789,107 B (`+8-hdr`
+     903,504 / 911,896 B, 16,013 allocs); OS `mem alloced` 925,736 B,
+     `mem reserved` 5,267,168 B, `mem total` 16,416,308 B (11.15 MB
+     unreserved; zero leak across the 98-frame sweep).
+   - **What this says to Decision 18 (still Russell's):** the exact Doorstep
+     picture misses the 20 ms budget on *every* measured hardware frame
+     (36–62 ms, ~16–27 fps moving, ~20 fps median on the lightest outdoor map,
+     before heavier maps like Shallows or Grown). Unicorn's 24.7 / 47.4 ms
+     model at two cycles/instruction was optimistic for the Doorstep. Either a
+     slower moving frame rate (~15–20 fps) or a faster/coarser moving picture
+     is needed, and Russell's decision 18 now has real console numbers to
+     answer from.
+4. **Opening played on hardware (`c00f664`).** Unmodified `/Games/Strata.pdx`
+   (`pdex.bin` 881,485 B, max stack frame 1,704 B) played the full 35-command
+   opening plus Journal, Company, and Bestiary over serial `btn`. All 12
+   captured 400×240 screenshots were verified visually. Pulled off the data
+   disk, `/Data/com.rastreus.strata/journey.json` contained no leftover temp
+   files and matched `web/strata.wasm` byte for byte (**3,512 bytes**).
+   Relaunching showed `> Continue` and resumed pixel-exact to the post-battle
+   Doorstep (`ff2ae0f921ac1824`).
+
+**What stayed.** Zero changes vs `39a16eb` across `crates/`, `web/`,
+`index.html`, `bestiary/`, `country/`, `pieces.js`, `dex.js`, `blood/`,
+`tests/`, `README.md`, `llms.txt`, `llms-full.txt`, `views/`, `blink.js`,
+`theme.js`, `webmcp.js`, and `perf/playdate/`. Cargo (153 passed across 21
+suites), Node/Chrome (234 passed after serial retry of `tests/eye.test.js`;
+all 67 rest views pixel-exact), seed 42 (1,126 turns, 12 beats, victory), and
+both matrices (all five endings) pass.
+
+**Still open for Russell's hands:** crank feel and dither crawl on the real
+screen. Beyond the Doorstep preview, later maps, the four missing glyphs in
+Roobert 10 Bold, sound cues, and adding `playdate/src/` to
+`crates/strata-core/tests/seam.rs` remain. Nothing was pushed.
