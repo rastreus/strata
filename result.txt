@@ -1,232 +1,140 @@
-Phase 10 — Independent review of the fog-of-war arc (phases 1–9)
-24 December 2026 · main · reviewed at 5975068 · no game code changed
+Phase 11 — What the phase 10 review found, mended
+24 December 2026 · main · from d777fe0 · not pushed
 
-VERDICT: not ready for the three-player playtest.
-The engine, the fog, the secrecy and phase 7's writing hold up. Phase 8's
-threads do not: 27 of its 28 are tied by an answer whose scene does not contain
-the finding. The crescendo reproduces as a number but comes from that and from
-forks that change nothing. Phase 9's two callbacks are in every seed, but a
-player walking past gets no sign of them.
+B1, B2 and B3 are fixed, W1 to W5 are done, and T6's records are corrected.
+Counted honestly, the later acts are thinner than the first. That figure now waits
+on you: see DENSITIES, at the end.
 
 Graph files below are in crates/strata-core/assets/graph/.
 
 
-1. LOAD-BEARING CHECKS
-
-Cargo suite                  REPRODUCED. 135 passed, 0 failed, 0 ignored, --locked,
-                             in a clean clone. One unused-mut warning in tests/folk.rs.
-Node suite, run serially     REPRODUCED. 232 passed, 0 failed, 0 skipped, 149 s,
-                             Node 24.18.0, Chrome present, first run. All 67 rest
-                             views pass. The depth.test.js flake did not recur.
-Seed 42                      REPRODUCED. 1,126 turns, 12 beats, victory.
-Both matrices                REPRODUCED. Seeds 42/7/1234, ordinary and --heed:
-                             36 runs, all 12 beats, all five endings in each.
-Phase 9 moved nothing        REPRODUCED. Walk, matrices and --threads output are
-                             byte-identical to ef6a890. A clean Wasm build matches
-                             the shipped web/strata.wasm.
-Densities                    REPRODUCED. All 16 rows equal perf/THREADS.md's
-                             phase-8 tables.
-The crescendo                NUMBER REPRODUCED, CLAIM NOT SUPPORTED. See B2.
-
-Per 100 turns, Act I / II / III:
-                                             ordinary            --heed
-  Hooks, as the tool counts them         1.25 1.26 1.79      1.16 1.20 1.76
-  Answers that touch any thread          1.25 0.97 0.70      1.16 0.93 0.69
-  Decisions, as the tool counts them     4.18 4.22 4.34      3.92 4.07 4.32
-  Decisions without no-effect forks      4.18 3.30 3.28      3.92 3.18 3.29
-
-
-2. SPOILER AUDIT (my own search)
-
-Stair and the five endings   PASS. No page, llms.txt, llms-full.txt or README names
-                             either. The only hits are the common noun, in creature
-                             descriptions:
-                               llms.txt:64, 90
-                               llms-full.txt:183, 190, 204, 209
-                               pieces.js:50, 57, 71, 76
-                             For example "a small door ajar in its side with a stair
-                             going up", and a skill called "Stair Gate".
-                             AGENTS.md:21 says "the Stair" and "the sleeper" in the
-                             rule that forbids them. It is not a public page.
-One related leak             index.html:25. See W4.
-Source tradition             NO HIT in DESIGN.md, PLAN.md or the arc's commit
-                             messages. I never saw the motif brief, so I searched
-                             broadly for names of traditions and authors. You can
-                             settle it with one search for the real name.
-
-
-3. FOG LAWS IN PLAY
-
-L and the live words         PASS. 102 random spots, three seeds, six countries, in
-                             the browser: no mark titles, no totals. They named 563
-                             of the 1,388 things present.
-"of 12" until Act III        PASS. 103,843 commands of play, no early total.
-Journal never tallies        PASS.
-Nothing sought is read       PASS. The gate conditions have no term for threads,
-                             standing, hearsay or hours. One nuance: the barred
-                             gate's advice, not its passage, reads whether a lesson
-                             is due.
-No gate asks two things      PASS WITH AN EXCEPTION. The last crossing, Sky to Rim,
-                             asks for Silentium and for the way opened at the
-                             Excubitor. It did before the arc, and decision 12
-                             leaves spine gates as they are. The test meant to
-                             guard this cannot fail. See W5.
-
-
-4. CALLBACKS
-
-Standing in every seed       PASS. `seventh` and `stray_name` each stand exactly once
-                             in all 10,000 seeds from 0 to 9999.
-Late, and unexplained        PASS on the words. Each says only what is there.
-Come round for the player    FAIL. See B3.
-Longest thread               NOT EXPLAINED outright, in the Journal or elsewhere. No
-                             document says which thread is the longest, so decision 14
-                             cannot be tested. Three lines lean on it. See W3.
-
-
-5. THE NEW WRITING
-
-Phase 7 accounts             PASS, and the best writing in the arc. All 59 home and
-                             away tellings differ in exactly one word. In play 292
-                             were told at home and 603 abroad, none in the wrong place.
-Digits in spoken lines       PASS. None found.
-Phase 8 field-note asides    FAIL the no-refusal guard. See W1.
-Phase 8 facts                Three contradict the game. See W2.
-Phase 9 gathering            PASS on tone. Loose fits listed under Taste.
-
-
-6. CREATURE REPAIRS
-
-PASS. I picked furca-rutile, ala-selenite, vesica-borax, lingua-suevite and
-ovum-regolith, then four more: stilla-calcite, clathrus-cinnabar,
-scissio-breccia and tripus-taenite. All nine agree with species.rs, and the old
-lines I compared did contradict it.
-
-
 BLOCKING
 
-B1. Phase 8's threads are tied by answers that do not contain the finding.
-    threads.graph, from `spore_rain` (281) to `owl_quiet` (578). DESIGN.md says an
-    answer is something found. I read every tying scene: 27 of the 28 never show
-    the `kept` line. `parcel_trail` (567) is arguable.
-      - Asking Mola Strata "What was it like?" (rim.graph, her_eye) ties nine
-        threads. She speaks of being the bottom of something. The Journal then
-        records, as found, "Even the keenest watcher tires of interesting
-        afternoons." (threads.graph:585)
-      - "Ask if it hurt, the lightning" (cervus_glass) can tie `shy_lights`,
-        `warm_loaf`, `plain_wing`, `small_key` and `stair_draft`. It tied all five
-        at once in the real trace behind tests/journey.json.
-      - `hill_turn` (threads.graph:529) ties on two of her answers. The one that
-        does say "We take it in turns, you see" (rim.graph:484) is not among them.
-      - 33 answers tied four or more threads at once in 48 runs.
-    A player who follows a question gets an unrelated answer. That undoes what the
-    Journal is for, and playtest questions 2 and 4 depend on it.
+B1. Findings are found.
+      Every thread is tied by an answer whose scene shows what the Journal keeps.
+      Phase 8's twenty-eight:
+        14 tied anew   spore_rain echo_first cairn_height loose_stitch shy_lights
+                       warm_loaf crow_hoard kettle_stone bare_loom hill_turn
+                       small_key wind_word parcel_trail owl_quiet
+        14 cut         maze_string map_crease three_shells cloud_shape daisy_pace
+                       awake_tile two_mittens plain_wing sticky_gloves three_spores
+                       vigil_sister seabed_steps boat_fare stair_draft
+      The cut ones had no scene that showed their finding. There were 59 threads and
+      there are 45. For four of the kept ones the finding is now written into the
+      scene the question belongs to. Older threads with the same fault were mended
+      too, among them the weather, the quarry and the fourth stone.
+      No answer ties more than two threads, and few tie two.
+      Tests, in crates/strata-core/tests/threads.rs:
+        every tie is read against its scene, by tests/fixtures/findings.txt
+        ten of the old ties are kept, and must be refused
+        a cap on ties per answer, with a case that breaks it
+        a save that tied a thread since cut still opens
+      The match between finding and scene is a check on shared words. It catches an
+      unrelated scene. It cannot tell you that a line is good.
 
-B2. The crescendo is made by the counting.
-    crates/strata-cli/src/threads.rs:44-90 counts one hook per thread touched, so
-    one answer that ties nine counts nine. In Act III, 9.40 ties a run come from
-    4.87 answers. Counted by answer, hooks fall from act to act. Decisions rise
-    because of 208 `_check` forks where every option has no effect and leads to
-    the same place. Without them the later acts are at or below phase 2's baseline
-    of 4.18 / 3.33 / 3.33. PLAN.md's phase 8 risk names this: figures "can be met
-    by padding".
+B2. Honest counting.
+      strata-cli --threads counts an answer once, however many threads it touches, and
+      leaves out forks whose ways do not differ. It prints the old count beside the
+      new. On phase 9's graph it gives the review's own figures exactly. Nothing was
+      padded, tied or added to raise a number. The old test that the crescendo rises
+      is gone, because it does not. The old tables stay in perf/THREADS.md, marked.
 
-B3. Nobody will notice the callbacks.
-    crates/strata-core/assets/maps/quiet_rim.map:49 and :52. Each board is on a
-    gate tile. Nothing draws it, and neither L, the live words nor strata_state
-    mentions it. Stepping on the tile crosses the gate at once. The only way to
-    read it is to press Interact at a gate you are about to walk through. In 48
-    pilot runs with 52 crossings of the way home, no board was read. The pilots do
-    not look for boards, but a browser check from the next tile showed no cue
-    either. The tests place the player on the tile, so they miss this.
-    Playtest question 4 asks about exactly these scenes.
+B3. The callbacks can be noticed.
+      By the landing lies a stone with a line round it. By the way home lies a row of
+      small letters. Each is drawn, is told by L, is given to agents, and reads its
+      board when faced or stood on. The live words tell each a step before it is
+      beside you, because the way home passes the letters at a slant. Neither says
+      what is written there. The boards have not moved and still read as they did.
+      No channel had to be stopped, and no fence was touched.
+      Test, in tests/fog.test.js: it comes in through the last gate, notices the
+      stone by eye and ear, turns and reads it, then walks the journey's own way home
+      and does the same for the letters. It fails with the drawings blank, and it
+      fails with the live words silent.
 
 
 WORTH FIXING
 
-W1. Asides that only say wait. Of the 146 asides shown when a player has half of
-    what is needed, 45 end by naming what to wait for, and 26 say "Wait until" or
-    "Wait for". Phase 8 asked for a consequence, "not only a refusal".
-      stone.graph:267  "...yet the crease stays closed. Wait for both chimes to
-                        equalize the room's air."
-      stone.graph:306  "Wait for both chimes to align the weave."
-      grown.graph:101  "...yet the count stays deadlocked. Nothing shifts until the
-                        wood answers back."
-      grown.graph:140  "Wait until the first chime stirs the clearing."
-      grown.graph:297  "Wait for Growth to wake the floorboards."
-      deep.graph:63    "Wait until both chimes reach the deep shelf."
-      deep.graph:230   "Wait for both chimes to carry the bass."
-      deep.graph:308   "Wait until both chimes lift the sound apart."
-      sky.graph:7      "Wait until three chimes open the ridge."
-      creatures.graph:396  "Wait until the second chime rings in the stone."
-    They also repeat one shape: 55 of the 146 turn on ", yet".
+W1. 73 half-met asides rewritten as field notes, the 45 among them. A test refuses one
+    that says to wait, or that ends on what is missing. At most three may use the
+    ", yet" shape.
+W2. The three contradictions are corrected, in sky.graph, stone.graph and rim.graph.
+    The stitch on the scarf is now one that somebody else caught up.
+W3. The three leaning lines are rewritten. They show moss, a burr and a high knot, and
+    nothing about who is ahead.
+W4. The front page's description says "a low shore, four countries behind it, and 64 of
+    the Bestiary's 80 creatures". A test reads every page's title and description.
+W5. The decision 12 check counts what a gate asks for. The last crossing asks for two
+    things, as it did before the arc, and is named as the only exception.
+    The cause check follows every way through the four scenes, plays all sixteen pairs
+    of ways and reads both boards after each, and reads everything said elsewhere. It
+    found one real fault: "Keep watch till the ink dries" would have ended the word's
+    walk. It is now "Keep watch till it walks on".
 
-W2. Three phase 8 lines contradict the game.
-      sky.graph:110    "The hole wasn't drilled for a missing piece"
-                       against :102, "a neat hole drilled ready for a star".
-      stone.graph:186  "the second hand simply stepped out once to catch the breeze"
-                       against sky.graph:295, where the sun is holding it.
-      rim.graph:88     "Same loose stitch at the fringe you fixed back on the shore."
-                       No scene has the player fix it.
-
-W3. Three lines lean toward explaining who is walking ahead of the player.
-      grown.graph:147  "Somebody mends this coat on the way back through."
-      grown.graph:417  "...as if somebody walked the loop slightly earlier every time."
-      deep.graph:38    "Same crooked scarf knot you use yourself when the wind
-                        catches your chin."
-
-W4. index.html:25, the front page's description, says "around the sleeping Mola
-    Strata". Search results and link previews show it, while decision 6 holds her
-    back until the roads. It predates the arc (79d8563).
-
-W5. Tests that do not test their claim.
-      crates/strata-core/tests/crescendo.rs:145 asserts that an Option holds at most
-        one thing. That is always true, so decision 12 is unguarded.
-      crates/strata-core/tests/settles.rs, `the_causes_still_hold_after_every_answer`,
-        checks flags and shut places, never the cause.
-      No test compares a thread's finding with the scene that ties it.
+T6. perf/THREADS.md has its phase 9 entry, the second fog-phase7 row is gone from
+    perf/LEDGER.md, and PLAN.md says fifty-nine where it said fifty-three.
 
 
-TASTE
+PROOF
 
-T1. Lines using only, just, simply or merely went from 32 to 123 since phase 7,
-    including 25 of the 39 creature `:probe` nodes. They explain what the scene has
-    already shown: "It only ever needed one quiet listener."
-T2. `parcel_trail` (threads.graph:567-576) moralises: "Heavy work becomes light when
-    five share it."
-T3. Gathering: 41 of 128 gathered lines stood over a single thread. `plain_wing`,
-    `fruit` and `owl_quiet` fit loosely. "A light that goes out in one place turns up
-    in another." (threads.graph:604) is the closest to consolation.
-T4. By the end of the journey trace the Journal holds 33 threads and is 36 screens
-    long on a 390px phone. Nothing overflows sideways.
-T5. The repaired creatures' opening lines nearly restate their descriptions, and
-    some of the old absurdity went with the errors.
-T6. Records: perf/THREADS.md has no phase 9 entry, perf/LEDGER.md has the fog-phase7
-    row twice, and PLAN.md says fifty-three threads where there are 59 with the
-    accounts.
-T7. strata-cli's `look` prints mark titles and a total to find. It is a developer
-    tool, but it is no guide to what a player sees.
+Cargo suite        146 passed, 0 failed, --locked.
+Node suite         234 passed, 0 failed, 0 skipped, run serially with Chrome, 158 s.
+                   An earlier serial run had two failures, both real faults of mine and
+                   not flakes: the letters were wider than their frame, and three kept
+                   lines used words the Journal does not. Both were fixed before the
+                   run above. No known flake appeared.
+Seed 42            1,126 turns, 12 beats, victory.
+Both matrices      All five endings, 12 beats, ordinary and --heed.
+Rest views         All 67 pixel-exact. No reference was recorded again.
+Pages              Three pages, desktop and phone, light and dark: no overflow and no
+                   console errors. The theme carries across pages. Nothing moves under
+                   reduced motion.
+Speed              perf/fog-phase11.json. Browser step 27.6 µs, against 30.0 in phase 9.
 
 
-NOT CHECKED
-I did not look over every page by eye at both sizes and in both themes. The site
-tests cover overflow, console and theme there. Whether the game is enjoyable is for
-the playtest.
+WHAT MOVED
+
+Walk               Nothing. Byte-identical to d777fe0.
+Matrices           Nothing. Byte-identical.
+Planted marks      Nothing, in seeds 0 to 199.
+Rest views         Nothing.
+Journey trace      The commands are byte-identical, so tests/journey.json is unchanged.
+                   What they tie has changed, because of B1. That journey used to end
+                   with 26 threads tied, 5 gone by and 2 loose. It now ends with 10
+                   tied, 10 gone by and 3 loose. It still wins The Chord Held.
+Old saves          Open as before. Storage keys are unchanged.
 
 
-RECOMMENDATION
+DENSITIES
 
-Not ready for the three-player gate. The smallest set of fixes:
+Per 100 turns, Act I / II / III, 15 runs on each route:
 
-  1. Tie each phase 8 thread to an answer whose scene shows the finding. Cut any
-     that has no such scene. Add a test that no answer ties a handful at once. (B1)
-  2. Count answers, not threads touched, and leave out forks that change nothing.
-     Report what is left. You then decide whether that density is enough or more
-     scenes are needed. (B2)
-  3. Make both callback scenes noticeable from the path, to eye and ear alike,
-     without moving the 1,126 turns or the rest views. (B3)
-  4. Correct the three contradictions, the "Wait" asides, the three leaning lines
-     and the front page's description. (W1–W4)
+                                          ordinary            --heed
+  Hooks
+    old way, as phase 9 shipped       1.25 1.26 1.79      1.16 1.20 1.76
+    old way, now                      1.25 0.86 0.51      1.16 0.82 0.50
+    new way, as phase 9 shipped       1.25 0.97 0.70      1.16 0.93 0.69
+    NEW WAY, NOW                      1.25 0.79 0.46      1.16 0.75 0.45
+  Decisions
+    old way, then and now             4.18 4.22 4.34      3.92 4.07 4.32
+    NEW WAY, THEN AND NOW             4.18 3.30 3.28      3.92 3.18 3.29
 
-W5 is best done alongside 1 and 3. The rest can wait. Fresh players are fresh only
-once, so I would not spend them on this build.
+Hooks fall from act to act. Decisions fall once, into Act II, and then hold. DESIGN.md
+says that neither should fall, and I left that law as it stands: it is not met.
+Phase 2 measured hooks at 1.25, 0.42 and 0.30 the old way. The new way can only be equal
+or lower, so the later acts are still fuller than they were before phase 8.
+
+
+WHAT TO LOOK AT WHEN YOU PLAY
+
+1. Act II, from the second chime on. Does it feel thin, or only quieter? This is the
+   decision the three players wait on. If it is thin, it needs new scenes. More ties to
+   the scenes that are there would bring B1 back.
+2. A thread as it ties. Read the scene, then the Journal. Does the kept line feel like
+   something you found out there?
+3. Threads that go by. Ten did on the seed 42 journey, where five did before. Is that a
+   country with more in it than one walk, or a page of things you missed?
+4. The landing on the Rim, and the way home. Did you notice the stone and the letters
+   before you thought to look for them? You know they are there, so a fresh player's
+   answer is worth more than yours or mine.
+5. A meeting with half of what it wants. The new asides should make you want to come
+   back, without telling you when.

@@ -1,8 +1,8 @@
 # The unknown, in phases
 
 How the game gets to the law under *The unknown* in [DESIGN.md](DESIGN.md). Phases 1 through 9 are
-built, and the fog-of-war plan is complete. What remains for the arc is not a phase: the
-three fresh players below. Each phase is one job, leaves the game whole, and can ship alone.
+built, phase 10 reviewed them, and phase 11 mended what the review found. What remains is
+Russell's word on the later acts' density, and then the three fresh players below. Each phase is one job, leaves the game whole, and can ship alone.
 Russell's decisions are at the end, and each phase names the ones it waits for. He took all
 sixteen as recommended on 2026-12-24.
 
@@ -380,6 +380,7 @@ to Act I, and no spine gate asking for two things at once (decision 12).
   and mean Decisions/100 from `4.05, 3.28, 3.33` to `4.05, 4.15, 4.33` — strictly rising across
   acts in both ordinary (`1.25 / 1.26 / 1.79` hooks, `4.18 / 4.22 / 4.34` decisions) and heeding
   (`1.16 / 1.20 / 1.76` hooks, `3.92 / 4.07 / 4.32` decisions) routes.
+  *Phase 10 found that this rise is in the counting. Phase 11 has the honest figures.*
 
 The seed 42 walkthrough (1,126 turns, 12 beats, victory), all 8,787 planted marks across seeds 0
 through 199, and all 67 rest views match `7ed173c` byte for byte or pixel for pixel. Both matrices
@@ -488,6 +489,40 @@ that nobody had pointed out to them.
 **If it does not,** mend the meeting that failed before adding anything. Then find new players, as
 nobody is fresh twice. The record gives counts and what was changed. It names no player and quotes
 nothing that gives away an ending.
+
+### 11. What the review found
+
+Commissioned by Russell on 2026-12-24, after phase 10, which is *Review of the arc* at the end of this
+file.
+
+**Built 2026-12-24.**
+
+- **Findings are found.** Each thread is tied by an answer whose scene shows what the Journal keeps.
+  Of the twenty-eight threads phase 8 added, fourteen are tied anew and fourteen are cut, because
+  nothing in the game showed their finding. That leaves forty-five. Older threads with the same fault
+  were put right too. No answer ties more than two. `crates/strata-core/tests/threads.rs` reads every
+  tie against `tests/fixtures/findings.txt`, and ten of the old ties are kept there to be refused.
+- **Honest counting.** `--threads` counts an answer once however many threads it touches, and
+  leaves out forks whose ways do not differ. It prints the old count beside the new. Nothing was
+  added to bring a figure back up.
+- **The boards show from the road.** A stone with a line round it lies by the landing, and a row of
+  small letters by the way home. Each is drawn, told in the live words and by L, given to agents, and
+  reads its board. Neither says what is written. `tests/fog.test.js` walks past both.
+- **Asides, contradictions and leaning lines.** Seventy-three half-met asides say what was seen, what
+  was tried, what is not known and what to bring. Three contradictions and three leaning lines are
+  rewritten. The front page no longer names the sleeper.
+- **Guards that can fail.** The check for decision 12 counts what each gate asks for. The check on the
+  two causes follows every way through their scenes and reads everything said elsewhere. It found one
+  answer that dried the walking word's ink, now reworded.
+
+**Decision 12, as it stands.** The last crossing asks for the traded key as well as its distinctive. It
+did so before the arc, and the check now names it as the one exception.
+
+**Not met: phase 8's *Done when*.** Counted honestly, on ordinary routes, hooks per 100 turns are 1.25,
+0.79 and 0.46 by act, and decisions 4.18, 3.30 and 3.28. The old way gives 1.25, 0.86 and 0.51, and
+4.18, 4.22 and 4.34. The tables are in `perf/THREADS.md`.
+
+**Waiting on Russell:** whether that density is enough, or whether the later acts need new scenes.
 
 ## Decisions for Russell
 
