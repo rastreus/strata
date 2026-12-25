@@ -1,0 +1,180 @@
+// What the Playdate shell keeps between two updates.
+//
+// The library hands `update` one flat block, which may hold no list and no text. The pictures are
+// big and flat and lie in it (`Stage`). The game and all that is shown of it are not, so they are
+// a `Held` on the heap, and the block keeps the number that `std.hot` gave for it. An update takes
+// the `Held` out by that number, and puts it back before it returns.
+namespace play
+
+/// A map's tables, one map at a time.
+pub const MAP_CAP: u64 = 6553600
+
+/// A face as faces.bin has it: ink and outline at 128 square, then both at 64.
+pub const FACE_BYTES: u64 = 5120
+
+@repr(C)
+pub struct Stage {
+    pub canvas: picture.Canvas
+    pub map_buf: [u8; 6553600]
+    pub face_buf: [u8; 5120]
+    /// The `Held`, by `std.hot`'s number for it.
+    pub held: u64
+}
+
+/// What fills the screen. It follows from the game's own mode, but for the book, which the game is
+/// never told of.
+@derive(Copy, Eq)
+pub enum Screen { Title, Country, Talk, Battle, Book, Ending }
+
+/// The sections of the book, in the order they are turned.
+@derive(Copy, Eq)
+pub enum Section { Journal, Company, Bag, Bestiary }
+
+/// Which row of actions a battle, or a page of the company, is offering.
+@derive(Copy, Eq)
+pub enum Offer { Root, Act, Item, Swap }
+
+/// What an update has to go by. `keys` are the console's own bits, pressed since the last update,
+/// `down` the ones still held, and `turn` how far the crank went, in degrees.
+@derive(Copy)
+pub struct Hand {
+    pub keys: u32
+    pub down: u32
+    pub turn: f32
+    pub save: bool
+    pub still: bool
+    pub sound: bool
+    /// The clock, in milliseconds.
+    pub now: u32
+}
+
+/// Something that can be chosen, and the command it is.
+pub struct Choice {
+    pub label: str
+    pub does: Does
+    pub barred: bool = false
+}
+
+pub enum Does {
+    Tell(strata.step.Command),
+    Open(Offer),
+}
+
+/// A picture of a creature that is ready to be drawn, and whose it is.
+pub struct Face {
+    pub slug: str
+    pub bits: playdate.Bitmap
+}
+
+pub struct Held {
+    pub game: strata.seam.Session
+    pub kept: strata.seam.Kept
+    pub view: strata.seam.Glance
+    pub actors: Vec<strata.seam.MapEntityView> = []
+    pub party: Vec<strata.seam.CompanionView> = []
+    pub sanctuary: Vec<strata.seam.CompanionView> = []
+    pub items: Vec<strata.seam.ItemView> = []
+    pub beats: Vec<strata.seam.BeatView> = []
+    pub bestiary: Vec<strata.seam.BestiaryItemView> = []
+    pub threads: Vec<strata.seam.ThreadView> = []
+    pub decisions: Vec<strata.seam.DecisionView> = []
+    /// Parts of the view that are older than the game. Only a page of the book needs them.
+    pub due: strata.seam.Changed = strata.seam.Changed {}
+
+    /// Which way the head is turned, in degrees from north. The game is never told.
+    pub angle: f32 = 0.0
+    /// Updates until a head let go of settles to the nearest of the four ways.
+    pub settle: u32 = 0
+    /// Turns of the crank not yet worth a page.
+    pub crank: f32 = 0.0
+    pub book: bool = false
+    pub section: Section = .Journal
+    pub offer: Offer = .Root
+    /// Which of the choices, or which entry of a section.
+    pub cursor: u32 = 0
+    /// Which page of the words.
+    pub leaf: u32 = 0
+    /// The words of this screen, a line of the page to each, and what may be chosen under them.
+    pub lines: Vec<str> = []
+    pub choices: Vec<Choice> = []
+    /// Said at the foot of the screen until the next button.
+    pub notice: str = ""
+
+    /// There is a journey put away.
+    pub resume: bool = false
+    pub endings: Vec<str> = []
+    pub echo: Option<str> = .None
+    pub still: bool = false
+    pub sound: bool = true
+
+    /// The map whose tables are in, and the country has changed since it was last drawn.
+    pub map: str = ""
+    pub stale: bool = true
+    /// The name of the next map is on the screen, and its tables are to be read.
+    pub crossing: bool = false
+    pub fault: str = ""
+
+    /// When a button held down speaks again.
+    pub again: u32 = 0
+    pub repeating: bool = false
+
+    pub font: playdate.Font
+    pub title: playdate.Bitmap
+    pub faces: Vec<u32> = []
+    pub foe: Face
+    pub lead: Face
+    pub card: Face
+    pub voices: Voices
+    pub score: Score
+
+    /// How many commands the game has been told, how often it was put away, and the sum of the
+    /// last save, for a rehearsal to go by.
+    pub told: u32 = 0
+    pub saves: u32 = 0
+    pub save_sum: u32 = 0
+}
+
+pub fn Held.screen(h: Held) -> Screen {
+    if h.book || h.view.mode == "menu" { return .Book }
+    if h.view.mode == "title" { return .Title }
+    if !h.view.dialogue.is_empty() { return .Talk }
+    if !h.view.battle.is_empty() { return .Battle }
+    if h.view.mode == "victory" { return .Ending }
+    .Country
+}
+
+/// The journey has not reached the mainland yet.
+pub fn Held.offshore(h: Held) -> bool { h.view.map.id.starts_with("doorstep") }
+
+/// Asks for the parts that are new since they were last asked for.
+@inline(never)
+pub fn Held.catch_up(mut h: Held) {
+    if h.due.party { h.party = h.game.party() }
+    if h.due.sanctuary { h.sanctuary = h.game.sanctuary() }
+    if h.due.items {
+        h.items.clear()
+        // What she has none of is not in the bag.
+        for it in move h.game.items() { if it.qty > 0 { h.items.push(move it) } }
+    }
+    if h.due.beats { h.beats = h.game.beats() }
+    if h.due.bestiary { h.bestiary = h.game.bestiary() }
+    if h.due.decisions { h.decisions = h.game.decisions() }
+    if h.due.threads { h.threads = h.game.threads() }
+    h.due = strata.seam.Changed {}
+}
+
+/// Looks again at the game, after a command or a save opened.
+@inline(never)
+pub fn Held.look(mut h: Held) {
+    let new = h.game.changed(mut h.kept)
+    h.game.glance(mut h.view)
+    if new.entities { h.actors = h.game.entities() }
+    h.due.party = h.due.party || new.party
+    h.due.sanctuary = h.due.sanctuary || new.sanctuary
+    h.due.items = h.due.items || new.items
+    h.due.beats = h.due.beats || new.beats
+    h.due.bestiary = h.due.bestiary || new.bestiary
+    h.due.decisions = h.due.decisions || new.decisions
+    h.due.threads = h.due.threads || new.threads
+    h.stale = true
+}

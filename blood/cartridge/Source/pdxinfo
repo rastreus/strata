@@ -1,0 +1,6 @@
+name=Strata Blood
+author=Russell Dillin
+bundleID=com.rastreus.strata.blood
+version=0.23
+buildNumber=23
+imagePath=launcher

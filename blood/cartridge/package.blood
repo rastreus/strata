@@ -1,0 +1,26 @@
+Package {
+    name: "cartridge"
+    version: "0.23.0"
+    entry: "cartridge.main"
+    deps: [
+        Dep {
+            name: "play"
+            source: .Path { path: "../play" }
+            allow_ffi: true
+        },
+        Dep {
+            name: "picture"
+            source: .Path { path: "../picture" }
+        },
+        Dep {
+            name: "playdate"
+            source: .Git {
+                url: "https://github.com/kubukoz/playdate-blood.git"
+                rev: "f46b99d8e744077fa4fadec8e605097d991db24d"
+                path: "playdate"
+            }
+            allow_ffi: true
+        },
+    ]
+    ffi: Ffi { symbols: ["pd_game_*", "strata_on_save"] }
+}

@@ -1,0 +1,23 @@
+Package {
+    name: "play"
+    version: "0.23.0"
+    deps: [
+        Dep {
+            name: "strata"
+            source: .Path { path: "../core" }
+        },
+        Dep {
+            name: "picture"
+            source: .Path { path: "../picture" }
+        },
+        Dep {
+            name: "playdate"
+            source: .Git {
+                url: "https://github.com/kubukoz/playdate-blood.git"
+                rev: "f46b99d8e744077fa4fadec8e605097d991db24d"
+                path: "playdate"
+            }
+            allow_ffi: true
+        },
+    ]
+}

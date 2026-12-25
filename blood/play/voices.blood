@@ -1,0 +1,167 @@
+// The eleven things the game names to be heard (`strata.told.Cue`), each made here as it is wanted
+// from a few of the console's own synthesizers. There are no files. The notes are the web's
+// (web/strata-score.js): five tones over one root, D below middle C, in just intonation, with the
+// four chimes flat until their keepers are met.
+namespace play
+
+/// Two to a chime: enough for all that a cue sounds, and for a phrase of the score beside it.
+const VOICES: u64 = 12
+const ROOT: f32 = 146.83
+/// Samples to a second on the sound's own clock.
+const RATE: f32 = 44100.0
+/// The web's gains are for a room and a limiter. This speaker has neither.
+const LOUD: f32 = 3.2
+
+pub struct Voices {
+    priv synths: Vec<playdate.Synth> = []
+    priv next: u64 = 0
+    priv foot: bool = false
+}
+
+/// Has the synthesizers made, once for as long as the game runs.
+@inline(never)
+pub fn Voices.make() -> Voices needs { playdate.Synths, playdate.Envelopes } {
+    let v = Voices {}
+    for _ in 0..VOICES {
+        let s = playdate.Synths.new()
+        playdate.Synths.set_sustain_level(s, 0.0)
+        playdate.Synths.set_release_time(s, 0.02)
+        // A struck thing dies away quickly and then slowly.
+        playdate.Envelopes.set_curvature(playdate.Synths.envelope(s), 0.8)
+        v.synths.push(s)
+    }
+    v
+}
+
+pub fn Voices.hush(v: Voices) needs { playdate.Synths } { for s in v.synths { playdate.Synths.stop(s) } }
+
+/// One tone: up in `rise`, away by `ring`, `at` seconds from now.
+priv fn tone(mut v: Voices, wave: playdate.Waveform, at: f32, hz: f32, gain: f32, rise: f32, ring: f32) needs { playdate.Synths, playdate.Sound } {
+    if v.synths.is_empty() { return }
+    let s = v.synths[v.next]
+    v.next = (v.next + 1) % v.synths.len()
+    playdate.Synths.set_waveform(s, wave)
+    playdate.Synths.set_attack_time(s, rise)
+    playdate.Synths.set_decay_time(s, ring)
+    let when: u32 = if at <= 0.0 { 0 } else { playdate.Sound.time() + (at * RATE).to_u32() }
+    playdate.Synths.play_note(s, hz, std.num.min(gain * LOUD, 1.0), rise + ring, when)
+}
+
+/// Wood, earth, or a stone put down.
+priv fn tap(mut v: Voices, at: f32, hz: f32, gain: f32, ring: f32) needs { playdate.Synths, playdate.Sound } {
+    tone(mut v, .Sine, at, hz, gain * 1.5, 0.003, ring * 1.5)
+    tone(mut v, .Sine, at, hz * 2.76, gain * 0.6, 0.003, ring * 0.8)
+}
+
+priv fn breath(mut v: Voices, at: f32, seconds: f32, gain: f32) needs { playdate.Synths, playdate.Sound } {
+    tone(mut v, .Noise, at, 1000.0, gain * 0.5, seconds * 0.4, seconds * 0.6)
+}
+
+/// A struck tube. Asleep, it is dull, and beats against itself.
+priv fn chime(mut v: Voices, at: f32, hz: f32, gain: f32, ring: f32, asleep: bool) needs { playdate.Synths, playdate.Sound } {
+    tone(mut v, .Sine, at, hz, gain * 0.85, 0.006, ring)
+    if asleep { tone(mut v, .Sine, at, hz * 1.007, gain * 0.45, 0.006, ring * 0.9) } else { tone(mut v, .Sine, at, hz * 2.0, gain * 0.26, 0.006, ring * 0.6) }
+}
+
+/// Hummed: no beginning to it.
+priv fn lull(mut v: Voices, at: f32, hz: f32, gain: f32, ring: f32) needs { playdate.Synths, playdate.Sound } {
+    tone(mut v, .Sine, at, hz, gain * 0.8, ring * 0.32, ring * 0.68)
+}
+
+// ---------- The four chimes ----------
+
+const CHIMES: [str; 4] = ["Chime of Deep", "Chime of Stone", "Chime of Growth", "Chime of Sky"]
+const RATIOS: [f32; 4] = [1.0, 1.5, 2.5, 4.5]
+/// Strikes the chime of one of the four roads, as it is now.
+priv fn strike(mut v: Voices, view: strata.seam.Glance, i: u64, at: f32, gain: f32, ring: f32) needs { playdate.Synths, playdate.Sound } {
+    let t = tuning(view.chimes, view.beats_visited, view.mode == "victory")
+    chime(mut v, at, t.hz[i], gain, if t.lit[i] { ring } else { ring * 0.55 }, !t.lit[i])
+}
+
+/// Whose chime hangs over a place, or none.
+priv fn hanging(map: str) -> Option<u64> {
+    match map {
+        "deep" => .Some(0),
+        "stone" | "loom_vault" => .Some(1),
+        "grown" | "conservatory" => .Some(2),
+        "sky" | "quiet_rim" => .Some(3),
+        _ => .None,
+    }
+}
+
+// ---------- The eleven ----------
+
+/// Sounds what a command did.
+@inline(never)
+pub fn Voices.hear(mut v: Voices, said: strata.told.StepResult, view: strata.seam.Glance, on: bool) needs { playdate.Synths, playdate.Sound } {
+    if !on { return }
+    for i in 0..said.sounds.len() {
+        // Told twice of the same thing at once, it is heard once.
+        let again = false
+        for k in 0..i { again = again || said.sounds[k] == said.sounds[i] }
+        if !again { v.sound(said.sounds[i], view) }
+    }
+}
+
+@inline(never)
+priv fn Voices.sound(mut v: Voices, cue: strata.told.Cue, view: strata.seam.Glance) needs { playdate.Synths, playdate.Sound } {
+    match cue {
+        .Blip => tap(mut v, 0.0, ROOT * 2.0, 0.035, 0.05),
+        .Confirm => {
+            tap(mut v, 0.0, ROOT * 2.0, 0.09, 0.12)
+            chime(mut v, 0.01, ROOT * 3.0, 0.045, 1.2, false)
+        }
+        .Cancel => tap(mut v, 0.0, 84.0, 0.09, 0.08),
+        .Step => {
+            v.foot = !v.foot
+            tap(mut v, 0.0, if v.foot { 115.6 } else { 108.0 }, 0.045, 0.06)
+        }
+        .Door => if view.map.interior {
+            tap(mut v, 0.0, 170.0, 0.08, 0.12)
+            tap(mut v, 0.16, 128.0, 0.07, 0.14)
+        } else {
+            breath(mut v, 0.0, 1.2, 0.055)
+            if hanging(view.map.id) is .Some(i) { strike(mut v, view, i, 0.45, 0.07, 4.5) } else { tap(mut v, 0.4, 128.0, 0.05, 0.12) }
+        },
+        .Heal => {
+            breath(mut v, 0.0, 1.2, 0.045)
+            lull(mut v, 0.2, ROOT * 1.25, 0.07, 1.6)
+            lull(mut v, 1.2, ROOT, 0.08, 2.4)
+        }
+        .Hit => {
+            tap(mut v, 0.0, 118.0, 0.17, 0.12)
+            breath(mut v, 0.0, 0.2, 0.07)
+        }
+        .Trust => {
+            chime(mut v, 0.05, ROOT * 5.0, 0.0675, 1.6, false)
+            lull(mut v, 0.05, ROOT * 2.5, 0.05, 1.2)
+        }
+        .Tame => {
+            chime(mut v, 0.0, ROOT * 4.0, 0.085, 3.2, false)
+            chime(mut v, 0.34, ROOT * 6.0, 0.06, 3.6, false)
+            chime(mut v, 2.0, ROOT * 2.0, 0.07, 4.5, false)
+        }
+        .Chime => for i in 0..4u64 { strike(mut v, view, i, 0.42 * i.to_f32(), 0.075, 5.0) },
+        .Victory => {
+            for i in 0..4u64 { strike(mut v, view, i, 0.8 * i.to_f32(), 0.085, 9.0) }
+            // The fifth part is hers.
+            lull(mut v, 4.2, ROOT * 5.0 / 3.0, 0.1, 7.0)
+        }
+    }
+}
+
+// ---------- The shell's own, for what the game is not told of ----------
+
+pub fn Voices.page(mut v: Voices, on: bool) needs { playdate.Synths, playdate.Sound } { if on { tap(mut v, 0.0, ROOT * 2.25, 0.03, 0.05) } }
+
+pub fn Voices.back(mut v: Voices, on: bool) needs { playdate.Synths, playdate.Sound } { if on { tap(mut v, 0.0, 130.0, 0.04, 0.09) } }
+
+pub fn Voices.stopped(mut v: Voices, on: bool) needs { playdate.Synths, playdate.Sound } { if on { tap(mut v, 0.0, 84.0, 0.09, 0.08) } }
+
+/// A stone set down, and it stays.
+pub fn Voices.saved(mut v: Voices, on: bool) needs { playdate.Synths, playdate.Sound } {
+    if !on { return }
+    tap(mut v, 0.0, 150.0, 0.08, 0.12)
+    tap(mut v, 0.2, 100.0, 0.09, 0.18)
+    chime(mut v, 0.22, ROOT * 2.0, 0.03, 1.6, false)
+}

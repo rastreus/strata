@@ -1,0 +1,431 @@
+// What the screen shows. There is one frame: the country, or the stage of a battle, stays in sight,
+// and words are seated under it. Only the book, which is opened and shut, has the whole screen.
+namespace play
+
+const FACES: str = "faces.bin"
+const FACE_WIDE: i32 = 128
+const LEAD_WIDE: i32 = 64
+
+/// Where the seated box begins, in talk and under an ending.
+const SEAT_Y: i32 = 152
+/// Rows of the country that go off the top while the box is up, so that who is spoken to is seen
+/// over it and not behind it.
+const RAISED: i32 = 46
+/// The floor of a battle's stage, its log under that, and the strip of actions under the log.
+const FLOOR_Y: i32 = 134
+const LOG_Y: i32 = 142
+const STRIP_Y: i32 = 198
+
+const BAR_HIGH: i32 = 17
+
+priv fn say(words: [u8], x: i32, y: i32) needs { playdate.Graphics } { let _ = playdate.Graphics.draw_text(words, .Utf8, x, y) }
+
+/// Ends at `x`.
+priv fn say_to(h: Held, words: str, x: i32, y: i32) needs { playdate.Graphics } { say(words, x - h.width(words), y) }
+
+priv fn ink(x: i32, y: i32, w: i32, high: i32) needs { playdate.Graphics } { playdate.Graphics.fill_rect(x, y, w, high, playdate.BLACK) }
+
+priv fn paper(x: i32, y: i32, w: i32, high: i32) needs { playdate.Graphics } { playdate.Graphics.fill_rect(x, y, w, high, playdate.WHITE) }
+
+/// Paper from `y` down, with an edge.
+priv fn seat(y: i32) needs { playdate.Graphics } {
+    paper(0, y, 400, 240 - y)
+    ink(0, y, 400, 2)
+}
+
+/// Something that can be chosen: ink with the words cut out of it where the cursor is, and struck
+/// through where it is barred.
+@inline(never)
+priv fn chip(h: Held, one: Choice, x: i32, y: i32, w: i32, on: bool) needs { playdate.Graphics } {
+    if on {
+        ink(x, y, w, LINE)
+        let _ = playdate.Graphics.set_draw_mode(.FillWhite)
+    }
+    say(one.label, x + 6, y + 1)
+    if on { let _ = playdate.Graphics.set_draw_mode(.Copy) }
+    if one.barred { playdate.Graphics.fill_rect(x + 6, y + 8, h.width(one.label), 1, if on { playdate.WHITE } else { playdate.BLACK }) }
+}
+
+/// Which page is open of how many, or nothing if there is one.
+@inline(never)
+priv fn page_mark(h: Held, y: i32) needs { playdate.Graphics } {
+    let n = h.leaves()
+    if n > 1 { say_to(h, "${h.leaf + 1}/$n${if h.leaf + 1 < n { " ▸" } else { "" }}", 392, y) }
+}
+
+@inline(never)
+priv fn set_lines(h: Held, from: u32, rows: u32, x: i32, y: i32) needs { playdate.Graphics } {
+    let n = h.lines.len().to_u32()
+    for i in 0..rows {
+        if from + i < n { say(h.lines[(from + i).to_u64()], x, y + LINE * i.to_i32()) }
+    }
+}
+
+priv fn meter(x: i32, y: i32, w: i32, have: i32, most: i32) needs { playdate.Graphics } {
+    playdate.Graphics.draw_rect(x, y, w, 6, playdate.BLACK)
+    let full = std.num.clamp(have * (w - 2) / std.num.max(most, 1), 0, w - 2)
+    if full > 0 { ink(x + 1, y + 1, full, 4) }
+}
+
+// ---------- Faces ----------
+
+/// Has the portrait of `slug` ready, small or whole. False if there is none.
+@inline(never)
+priv fn fetch(mut buf: [u8], faces: [u32], mut one: Face, slug: str, small: bool) -> bool needs { playdate.Files, playdate.Graphics } {
+    if one.slug == slug { return true }
+    let sum = picture.fnv1a_32(slug)
+    let at: u64 = 0
+    while at < faces.len() && faces[at] != sum { at += 1 }
+    if at == faces.len() { return false }
+    let f = playdate.Files.open(FACES, playdate.READ)
+    if f.is_none() { return false }
+    let from = 8 + faces.len() * 4 + at * FACE_BYTES
+    let ok = playdate.Files.seek(f, from.to_i32(), .Start) == 0 && playdate.Files.read(f, mut buf) == FACE_BYTES.to_i32()
+    let _ = playdate.Files.close(f)
+    if !ok { return false }
+    let (a, b, c) = if small { (4096u64, 4608u64, 5120u64) } else { (0u64, 2048u64, 4096u64) }
+    let _ = playdate.Graphics.write_bitmap(one.bits, 0, buf[a..b])
+    let _ = playdate.Graphics.write_bitmap_mask(one.bits, 0, buf[b..c])
+    one.slug = slug.clone()
+    true
+}
+
+pub fn open_faces(mut out: Vec<u32>) needs { playdate.Files } {
+    let f = playdate.Files.open(FACES, playdate.READ)
+    if f.is_none() { return }
+    let word: [u8; 8] = [0; 8]
+    if playdate.Files.read(f, mut word) == 8 {
+        for _ in 0..picture.read_u32_le(word, 4) {
+            if playdate.Files.read(f, mut word[0..4]) != 4 { break }
+            out.push(picture.read_u32_le(word, 0))
+        }
+    }
+    let _ = playdate.Files.close(f)
+}
+
+pub fn Face.blank(wide: i32) -> Face needs { playdate.Graphics } { Face { slug: "", bits: playdate.Graphics.new_bitmap(wide, wide, playdate.CLEAR) } }
+
+// ---------- The country ----------
+
+/// Draws the country as it is seen from where she stands.
+@inline(never)
+priv fn see(mut stage: Stage, h: Held) -> u32 {
+    let planks = picture.land.planks_from(h.game, h.view.map.id)
+    picture.land.prepare(mut stage.map_buf, h.view, h.actors, planks, h.view.player_x.to_f32(), h.view.player_y.to_f32(), h.angle)
+}
+
+@inline(never)
+priv fn show_country(mut stage: Stage, mut h: Held, raised: bool) needs { playdate.Graphics } {
+    if h.stale {
+        let at = see(mut stage, h)
+        picture.draw_all(mut stage.canvas, stage.map_buf, at)
+        h.stale = false
+    }
+    let above: u64 = if raised { RAISED.to_u64() * 52 } else { 0 }
+    let _ = playdate.Graphics.write_frame(0, stage.canvas.frame[above..12480])
+}
+
+/// Reads a map's tables from the cartridge, over the ones there were.
+@inline(never)
+pub fn load_map(mut buf: [u8], id: str) -> bool needs { playdate.Files } {
+    let path = "maps/$id.bin"
+    let st = playdate.FileStat.zero()
+    if playdate.Files.stat(path, mut st) != 0 || st.size.to_u64() > MAP_CAP { return false }
+    let f = playdate.Files.open(path, playdate.READ)
+    if f.is_none() { return false }
+    let size = st.size.to_u64()
+    let got: u64 = 0
+    while got < size {
+        let n = playdate.Files.read(f, mut buf[got..std.num.min(got + 65536, size)])
+        if n <= 0 { break }
+        got += n.to_u64()
+    }
+    let _ = playdate.Files.close(f)
+    got == size && picture.read_u32_le(buf, 0) == picture.land.STM1_MAGIC
+}
+
+const WAYS: [str; 4] = ["N", "E", "S", "W"]
+
+/// The bar over the country: which way, where, and how she is.
+@inline(never)
+priv fn bar(h: Held) needs { playdate.Graphics } {
+    paper(0, 0, 400, BAR_HIGH)
+    ink(0, BAR_HIGH, 400, 1)
+    say(WAYS[h.heading().to_u64()], 8, 2)
+    say(h.view.map.name, 26, 2)
+    say_to(h, "HP ${h.view.hp}/${h.view.max_hp} · SP ${h.view.sp}/${h.view.max_sp}", 392, 2)
+}
+
+@inline(never)
+priv fn show_foot(h: Held) needs { playdate.Graphics } {
+    let n = std.num.min(h.lines.len().to_i32(), TALK_ROWS.to_i32())
+    if n == 0 { return }
+    let y = 240 - n * LINE - 7
+    seat(y)
+    set_lines(h, 0, n.to_u32(), 12, y + 5)
+}
+
+// ---------- Talk ----------
+
+@inline(never)
+priv fn seat_talk(h: Held) needs { playdate.Graphics } {
+    seat(SEAT_Y)
+    say(h.view.dialogue[0].speaker, 12, SEAT_Y + 5)
+    page_mark(h, SEAT_Y + 5)
+    ink(12, SEAT_Y + 20, 60, 1)
+    let first = h.first_asking()
+    let y = SEAT_Y + 23
+    let from = h.leaf * TALK_ROWS
+    set_lines(h, from, TALK_ROWS, 12, y)
+    if !h.asking() {
+        // Something is still to be said, or this is all.
+        if h.leaf + 1 == h.leaves() { say_to(h, if h.view.dialogue[0].has_more { "▸" } else { "◦" }, 392, SEAT_Y + 5) }
+        return
+    }
+    let said = h.lines.len().to_u32()
+    let row = if from < said { said - from } else { 0 }
+    let at = if row > 0 { 0 } else { (h.leaf - first) * TALK_ROWS }
+    while row < TALK_ROWS && at.to_u64() < h.choices.len() {
+        chip(h, h.choices[at.to_u64()], 8, y + LINE * row.to_i32(), 384, at == h.cursor)
+        row += 1
+        at += 1
+    }
+}
+
+@inline(never)
+priv fn seat_ending(h: Held) needs { playdate.Graphics } {
+    seat(SEAT_Y)
+    say(if h.view.ending.is_empty() { h.view.map.name } else { h.view.ending[0].title }, 12, SEAT_Y + 5)
+    page_mark(h, SEAT_Y + 5)
+    ink(12, SEAT_Y + 20, 60, 1)
+    set_lines(h, h.leaf * TALK_ROWS, TALK_ROWS, 12, SEAT_Y + 23)
+}
+
+// ---------- A battle ----------
+
+/// The ground they meet on: paper, with the strata under it.
+@inline(never)
+priv fn floor() needs { playdate.Graphics } {
+    playdate.Graphics.clear(playdate.WHITE)
+    playdate.Graphics.fill_ellipse(136, FLOOR_Y - 12, 128, 14, 0.0, 0.0, playdate.Color.shade(9))
+    playdate.Graphics.fill_ellipse(292, FLOOR_Y - 9, 72, 10, 0.0, 0.0, playdate.Color.shade(9))
+    ink(0, FLOOR_Y, 400, 1)
+    playdate.Graphics.fill_rect(0, FLOOR_Y + 1, 400, 3, playdate.Color.shade(11))
+    playdate.Graphics.fill_rect(0, FLOOR_Y + 4, 400, 4, playdate.Color.shade(5))
+}
+
+@inline(never)
+priv fn show_stage(mut stage: Stage, mut h: Held) needs { playdate.Graphics, playdate.Files } {
+    h.catch_up()
+    floor()
+    let slug = h.view.battle[0].enemy_slug.clone()
+    if fetch(mut stage.face_buf, h.faces, mut h.foe, slug, false) { playdate.Graphics.draw_bitmap(h.foe.bits, 136, FLOOR_Y - 127, .None) }
+    show_foe(h)
+    if h.party.is_empty() {
+        say_to(h, "HP ${h.view.hp}/${h.view.max_hp}", 392, 6)
+        meter(292, 22, 100, h.view.hp, h.view.max_hp)
+        say_to(h, "SP ${h.view.sp}/${h.view.max_sp}", 392, 30)
+        return
+    }
+    let led = h.party[0].slug()
+    if fetch(mut stage.face_buf, h.faces, mut h.lead, led, true) { playdate.Graphics.draw_bitmap(h.lead.bits, 296, FLOOR_Y - 64, .None) }
+    show_ours(h)
+}
+
+@inline(never)
+priv fn show_foe(h: Held) needs { playdate.Graphics } {
+    let b = h.view.battle[0]
+    say(b.enemy_name, 8, 6)
+    say("${b.distinctive} · Lv.${b.enemy_level}", 8, 22)
+    say(b.temperament, 8, 38)
+    say("HP ${b.enemy_hp}/${b.enemy_max_hp}", 8, 56)
+    meter(8, 71, 100, b.enemy_hp, b.enemy_max_hp)
+    say("Trust ${b.trust}/${b.trust_needed}", 8, 80)
+    meter(8, 95, 100, b.trust, b.trust_needed)
+    let y: i32 = 102
+    for a in b.preferred_acts {
+        if y <= 118 { say(a, 8, y) }
+        y += 14
+    }
+}
+
+@inline(never)
+priv fn show_ours(h: Held) needs { playdate.Graphics } {
+    say_to(h, "HP ${h.view.hp}/${h.view.max_hp} · SP ${h.view.sp}/${h.view.max_sp}", 392, 6)
+    let c = h.party[0]
+    say_to(h, c.name(), 392, 24)
+    say_to(h, "${c.distinctive()} · Lv.${c.level}", 392, 40)
+    say_to(h, "HP ${c.hp}/${c.max_hp}", 392, 56)
+    // How the lead's blows land here, and what comes back.
+    let b = h.view.battle[0]
+    if b.strikes == "hard" { say("▲", 368, 84) }
+    if b.struck == "hard" { say("▼", 380, 84) }
+}
+
+@inline(never)
+priv fn seat_battle(h: Held) needs { playdate.Graphics } {
+    paper(0, LOG_Y, 400, 240 - LOG_Y)
+    // The last page is full where it can be, or it could be the end of a sentence and no more.
+    let n = h.lines.len().to_u32()
+    let from = if h.leaf + 1 == h.leaves() && n > LOG_ROWS { n - LOG_ROWS } else { h.leaf * LOG_ROWS }
+    set_lines(h, from, LOG_ROWS, 12, LOG_Y + 5)
+    ink(0, STRIP_Y, 400, 1)
+    if h.leaf + 1 < h.leaves() || h.choices.is_empty() {
+        page_mark(h, STRIP_Y + 13)
+        say("Ⓐ", 12, STRIP_Y + 13)
+        return
+    }
+    let w = h.across()
+    let wide = 392 / w.to_i32()
+    for i in 0..h.choices.len().to_u32() {
+        let row = (i / w).to_i32()
+        // Six things to give or swap to at the most, in three rows, and the log is behind them.
+        chip(h, h.choices[i.to_u64()], 4 + wide * (i % w).to_i32(), STRIP_Y + 4 + 18 * row, wide - 2, i == h.cursor)
+    }
+}
+
+// ---------- The book ----------
+
+const NAMES: [str; 4] = ["Journal", "Company", "Bag", "Bestiary"]
+
+@inline(never)
+priv fn show_book(mut stage: Stage, mut h: Held) needs { playdate.Graphics, playdate.Files } {
+    playdate.Graphics.clear(playdate.WHITE)
+    let open = place_of(h.section).to_i32()
+    for i in 0..4i32 {
+        let on = i == open
+        if on {
+            ink(4 + 98 * i, 3, 94, LINE)
+            let _ = playdate.Graphics.set_draw_mode(.FillWhite)
+        }
+        say(NAMES[i.to_u64()], 10 + 98 * i, 4)
+        if on { let _ = playdate.Graphics.set_draw_mode(.Copy) }
+    }
+    ink(0, 20, 400, 2)
+    let n = h.entries()
+    if n == 0 {
+        say(if h.section == .Company { "Alone." } else { "Nothing yet." }, 12, 52)
+    } else {
+        let at = h.cursor.to_u64()
+        match h.section {
+            .Company => show_member(mut stage, mut h, at),
+            .Bestiary => show_card(mut stage, mut h, at),
+            _ => {}
+        }
+        let head = h.section == .Company || h.section == .Bestiary
+        let choosing = h.offer == .Act
+        set_lines(h, if choosing { 0 } else { h.leaf * BOOK_ROWS }, if choosing { BOOK_ROWS - 1 } else { BOOK_ROWS }, 12, if head { 62 } else { 32 })
+    }
+    foot(h, n)
+}
+
+@inline(never)
+priv fn show_member(mut stage: Stage, mut h: Held, at: u64) needs { playdate.Graphics, playdate.Files } {
+    let n = h.party.len()
+    let (slug, name) = if at < n { (h.party[at].slug(), h.party[at].name()) } else { (h.sanctuary[at - n].slug(), h.sanctuary[at - n].name()) }
+    say(name, 12, 32)
+    portrait(mut stage, mut h, slug)
+}
+
+@inline(never)
+priv fn show_card(mut stage: Stage, mut h: Held, at: u64) needs { playdate.Graphics, playdate.Files } {
+    let b = h.bestiary[at]
+    let how = if b.befriended { " · befriended" } else if b.seen { " · met" } else { "" }
+    say(b.name(), 12, 28)
+    say("${b.distinctive()} · ${b.temperament()}$how", 12, 43)
+    portrait(mut stage, mut h, b.slug())
+}
+
+@inline(never)
+priv fn portrait(mut stage: Stage, mut h: Held, slug: str) needs { playdate.Graphics, playdate.Files } {
+    if fetch(mut stage.face_buf, h.faces, mut h.card, slug, false) { playdate.Graphics.draw_bitmap(h.card.bits, 262, 60, .None) }
+}
+
+@inline(never)
+priv fn foot(h: Held, n: u32) needs { playdate.Graphics } {
+    ink(0, 219, 400, 1)
+    if h.offer == .Act {
+        for i in 0..h.choices.len() { chip(h, h.choices[i], 4 + 98 * i.to_i32(), 222, 94, i.to_u32() == h.leaf) }
+        return
+    }
+    if h.leaves() > 1 { say("${h.leaf + 1}/${h.leaves()}", 184, 222) }
+    if !h.choices.is_empty() && h.leaf + 1 == h.leaves() {
+        let x: i32 = 34
+        say("Ⓐ", 12, 222)
+        for c in h.choices {
+            let w = h.width(c.label)
+            say(c.label, x, 222)
+            if c.barred { ink(x, 229, w, 1) }
+            x += w + 12
+        }
+    }
+    if n > 0 { say_to(h, "${h.cursor + 1} / $n", 392, 222) }
+}
+
+// ---------- The title ----------
+
+@inline(never)
+priv fn show_title(h: Held) needs { playdate.Graphics } {
+    playdate.Graphics.clear(playdate.WHITE)
+    if !h.title.is_none() { playdate.Graphics.draw_bitmap(h.title, 0, 0, .None) }
+    let n = h.choices.len().to_i32()
+    let left = 200 - n * 50
+    paper(left - 4, 212, n * 100 + 8, 24)
+    playdate.Graphics.draw_rect(left - 4, 212, n * 100 + 8, 24, playdate.BLACK)
+    for i in 0..n { chip(h, h.choices[i.to_u64()], left + 100 * i, 216, 100, i.to_u32() == h.cursor) }
+}
+
+// ---------- All of it ----------
+
+/// The name of a place on a band across what is there, while its tables are read.
+@inline(never)
+priv fn plate(name: str, h: Held) needs { playdate.Graphics } {
+    paper(0, 106, 400, 28)
+    ink(0, 106, 400, 2)
+    ink(0, 132, 400, 2)
+    say(name, 200 - h.width(name) / 2, 113)
+}
+
+/// Shows where things stand. False while there is another map to be read first: its name is up,
+/// and the next update has the picture.
+@inline(never)
+pub fn paint(mut stage: Stage, mut h: Held) needs { playdate.Graphics, playdate.Files } {
+    playdate.Graphics.set_font(h.font)
+    let screen = h.screen()
+    let staged = !h.view.battle.is_empty()
+    let country = screen == .Country || screen == .Ending || screen == .Talk && !staged
+    if country && h.map != h.view.map.id && h.fault.is_empty() {
+        if !h.crossing {
+            h.crossing = true
+            return plate(h.view.map.name, h)
+        }
+        h.crossing = false
+        h.map = ""
+        if load_map(mut stage.map_buf, h.view.map.id) { h.map = h.view.map.id.clone() } else { h.fault = "This cartridge has no tables for ${h.view.map.name}." }
+        h.stale = true
+    }
+    if country && !h.fault.is_empty() {
+        playdate.Graphics.clear(playdate.WHITE)
+        say(h.fault, 12, 32)
+    } else if country {
+        show_country(mut stage, mut h, screen != .Country)
+    } else if screen == .Battle || screen == .Talk {
+        show_stage(mut stage, mut h)
+    }
+    match screen {
+        .Title => show_title(h),
+        .Country => {
+            bar(h)
+            show_foot(h)
+        }
+        .Talk => seat_talk(h),
+        .Battle => seat_battle(h),
+        .Book => show_book(mut stage, mut h),
+        .Ending => seat_ending(h),
+    }
+    if !h.notice.is_empty() {
+        seat(217)
+        say(h.notice, 12, 222)
+    }
+    playdate.Graphics.mark_updated_rows(0, 239)
+}

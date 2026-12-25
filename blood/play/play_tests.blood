@@ -1,0 +1,207 @@
+// Written by score.mjs. What strata-score.js plays in the same place, by `Score.phrase`. The dice, the pauses and every
+// note have to be the web's.
+namespace play
+
+@derive(Copy)
+struct Said { at: f32, tone: u32, hz: f32, gain: f32, ring: f32 }
+
+priv fn number(t: Tone) -> u32 { match t { .Chime => 0, .Asleep => 1, .Lull => 2, .Stone => 3, .Damped => 4, .Glass => 5, .Breath => 6 } }
+
+priv fn near(a: f32, b: f32) -> bool { std.num.max(a - b, b - a) <= 0.0002 * std.num.max(std.num.max(a, b), 1.0) }
+
+priv fn holds(m: Mood, n: u32, rest: f32, said: [Said]) -> bool {
+    let notes: Vec<Note> = []
+    if !near(phrase(m, n, 42, mut notes), rest) || notes.len() != said.len() { return false }
+    for i in 0..said.len() {
+        let a = notes[i]
+        let b = said[i]
+        if number(a.tone) != b.tone || !near(a.at, b.at) || !near(a.hz, b.hz) || !near(a.gain, b.gain) || !near(a.ring, b.ring) { return false }
+    }
+    true
+}
+
+priv fn mood(chimes: [str], beats: u32) -> Mood { Mood { tuning: tuning(chimes, beats, false), beats: beats } }
+
+test "the shore" {
+    let m = mood([], 0)
+    m.map = "doorstep"
+    assert(holds(m, 0, 28.99967, [
+        Said { at: 0.00000, tone: 1, hz: 641.92516, gain: 0.06666, ring: 2.20000 },
+        Said { at: 1.36898, tone: 1, hz: 641.92516, gain: 0.05607, ring: 2.20000 },
+    ]))
+    assert(holds(m, 1, 31.14020, [
+        Said { at: 0.00000, tone: 1, hz: 143.97451, gain: 0.05008, ring: 2.20000 },
+    ]))
+    assert(holds(m, 2, 29.20917, [
+        Said { at: 0.00000, tone: 1, hz: 641.92516, gain: 0.06544, ring: 2.20000 },
+    ]))
+    assert(holds(m, 3, 26.60901, []))
+    assert(holds(m, 4, 29.18535, [
+        Said { at: 0.00000, tone: 1, hz: 212.98856, gain: 0.05367, ring: 2.20000 },
+    ]))
+}
+
+test "the Grown Country, one awake" {
+    let m = mood(["Chime of Growth"], 5)
+    m.map = "grown"
+    m.lead = "Silentium"
+    assert(holds(m, 0, 24.57471, [
+        Said { at: 0.00000, tone: 0, hz: 367.07500, gain: 0.07079, ring: 4.75000 },
+        Said { at: 2.27450, tone: 1, hz: 645.79920, gain: 0.05206, ring: 2.61250 },
+    ]))
+    assert(holds(m, 1, 26.44768, []))
+    assert(holds(m, 2, 24.75803, [
+        Said { at: 0.00000, tone: 0, hz: 367.07500, gain: 0.07136, ring: 4.75000 },
+        Said { at: 2.18940, tone: 1, hz: 645.79920, gain: 0.06839, ring: 2.61250 },
+    ]))
+}
+
+test "a room, all four awake" {
+    let m = mood(["Chime of Deep", "Chime of Stone", "Chime of Growth", "Chime of Sky"], 11)
+    m.map = "cottage"
+    m.interior = true
+    m.lead = "Sonus"
+    m.mola = true
+    assert(holds(m, 0, 19.00412, [
+        Said { at: 0.00000, tone: 0, hz: 367.07500, gain: 0.07079, ring: 6.43750 },
+        Said { at: 1.31868, tone: 0, hz: 146.83000, gain: 0.05206, ring: 6.43750 },
+        Said { at: 2.52938, tone: 0, hz: 660.73500, gain: 0.05024, ring: 6.43750 },
+        Said { at: 3.83602, tone: 0, hz: 146.83000, gain: 0.06459, ring: 6.43750 },
+        Said { at: 5.08849, tone: 0, hz: 146.83000, gain: 0.05707, ring: 6.43750 },
+        Said { at: 5.98849, tone: 2, hz: 244.71667, gain: 0.06000, ring: 4.50000 },
+    ]))
+    assert(holds(m, 1, 20.65635, [
+        Said { at: 0.00000, tone: 0, hz: 220.24500, gain: 0.06093, ring: 6.43750 },
+        Said { at: 0.90000, tone: 2, hz: 244.71667, gain: 0.06000, ring: 4.50000 },
+    ]))
+    assert(holds(m, 2, 19.16583, [
+        Said { at: 0.00000, tone: 0, hz: 220.24500, gain: 0.07136, ring: 6.43750 },
+        Said { at: 1.30621, tone: 0, hz: 660.73500, gain: 0.06839, ring: 6.43750 },
+        Said { at: 2.59768, tone: 0, hz: 220.24500, gain: 0.06645, ring: 6.43750 },
+        Said { at: 3.98439, tone: 0, hz: 146.83000, gain: 0.05922, ring: 6.43750 },
+        Said { at: 5.29861, tone: 0, hz: 146.83000, gain: 0.05415, ring: 6.43750 },
+        Said { at: 6.19861, tone: 2, hz: 244.71667, gain: 0.06000, ring: 4.50000 },
+    ]))
+    assert(holds(m, 4, 19.14744, [
+        Said { at: 0.00000, tone: 0, hz: 146.83000, gain: 0.06518, ring: 6.43750 },
+        Said { at: 1.18621, tone: 0, hz: 367.07500, gain: 0.05966, ring: 6.43750 },
+        Said { at: 2.08621, tone: 2, hz: 244.71667, gain: 0.06000, ring: 4.50000 },
+    ]))
+    assert(holds(m, 5, 14.68845, [
+        Said { at: 0.00000, tone: 0, hz: 220.24500, gain: 0.05533, ring: 6.43750 },
+        Said { at: 1.16560, tone: 0, hz: 660.73500, gain: 0.06449, ring: 6.43750 },
+        Said { at: 2.06560, tone: 2, hz: 244.71667, gain: 0.06000, ring: 4.50000 },
+    ]))
+}
+
+test "asked to be still" {
+    let m = mood(["Chime of Deep", "Chime of Stone"], 7)
+    m.map = "stone"
+    m.still = true
+    assert(holds(m, 0, 36.13519, [
+        Said { at: 0.00000, tone: 0, hz: 220.24500, gain: 0.07079, ring: 5.31250 },
+        Said { at: 1.95589, tone: 0, hz: 146.83000, gain: 0.05206, ring: 5.31250 },
+    ]))
+    assert(holds(m, 1, 38.97808, [
+        Said { at: 0.00000, tone: 0, hz: 220.24500, gain: 0.06093, ring: 5.31250 },
+    ]))
+    assert(holds(m, 2, 36.41343, []))
+}
+
+test "the title" {
+    let m = mood([], 0)
+    m.map = "doorstep"
+    m.scene = .Title
+    assert(holds(m, 0, 26.00000, [
+        Said { at: 0.00000, tone: 1, hz: 641.92516, gain: 0.04000, ring: 2.20000 },
+    ]))
+    assert(holds(m, 1, 26.00000, [
+        Said { at: 0.00000, tone: 1, hz: 143.97451, gain: 0.04000, ring: 2.20000 },
+    ]))
+    assert(holds(m, 2, 26.00000, [
+        Said { at: 0.00000, tone: 1, hz: 641.92516, gain: 0.04000, ring: 2.20000 },
+    ]))
+}
+
+test "a battle with Sonus" {
+    let m = mood([], 0)
+    m.map = "doorstep"
+    m.scene = .Battle
+    m.foe = "Sonus"
+    assert(holds(m, 0, 9.84411, [
+        Said { at: 0.00000, tone: 0, hz: 587.32000, gain: 0.04250, ring: 3.20000 },
+        Said { at: 0.34000, tone: 0, hz: 880.98000, gain: 0.03000, ring: 3.60000 },
+    ]))
+    assert(holds(m, 1, 7.05830, [
+        Said { at: 0.00000, tone: 0, hz: 587.32000, gain: 0.04250, ring: 3.20000 },
+        Said { at: 0.34000, tone: 0, hz: 880.98000, gain: 0.03000, ring: 3.60000 },
+    ]))
+}
+
+test "a battle with Somnus" {
+    let m = mood([], 0)
+    m.map = "doorstep"
+    m.scene = .Battle
+    m.foe = "Somnus"
+    m.won = true
+    assert(holds(m, 0, 10.84411, [
+        Said { at: 0.00000, tone: 2, hz: 183.53750, gain: 0.06000, ring: 1.90000 },
+        Said { at: 1.35000, tone: 2, hz: 146.83000, gain: 0.06000, ring: 2.60000 },
+        Said { at: 4.15000, tone: 2, hz: 146.83000, gain: 0.05000, ring: 3.00000 },
+    ]))
+    assert(holds(m, 1, 8.05830, [
+        Said { at: 0.00000, tone: 2, hz: 183.53750, gain: 0.06000, ring: 1.90000 },
+        Said { at: 1.35000, tone: 2, hz: 146.83000, gain: 0.06000, ring: 2.60000 },
+        Said { at: 4.15000, tone: 2, hz: 146.83000, gain: 0.05000, ring: 3.00000 },
+    ]))
+}
+
+test "a battle with Gravitas" {
+    let m = mood([], 0)
+    m.map = "doorstep"
+    m.scene = .Battle
+    m.foe = "Gravitas"
+    assert(holds(m, 0, 12.84411, [
+        Said { at: 0.00000, tone: 3, hz: 146.83000, gain: 0.06000, ring: 1.30000 },
+        Said { at: 0.62000, tone: 3, hz: 110.12250, gain: 0.07000, ring: 2.40000 },
+    ]))
+    assert(holds(m, 1, 10.05830, [
+        Said { at: 0.00000, tone: 3, hz: 146.83000, gain: 0.06000, ring: 1.30000 },
+        Said { at: 0.62000, tone: 3, hz: 110.12250, gain: 0.07000, ring: 2.40000 },
+    ]))
+}
+
+test "a battle with Silentium" {
+    let m = mood([], 0)
+    m.map = "doorstep"
+    m.scene = .Battle
+    m.foe = "Silentium"
+    m.won = true
+    assert(holds(m, 0, 18.84411, [
+        Said { at: 0.00000, tone: 6, hz: 900.00000, gain: 0.02500, ring: 1.00000 },
+        Said { at: 0.95000, tone: 4, hz: 440.49000, gain: 0.02500, ring: 0.22000 },
+        Said { at: 1.37000, tone: 2, hz: 146.83000, gain: 0.05000, ring: 3.00000 },
+    ]))
+    assert(holds(m, 1, 16.05830, [
+        Said { at: 0.00000, tone: 6, hz: 900.00000, gain: 0.02500, ring: 1.00000 },
+        Said { at: 0.95000, tone: 4, hz: 440.49000, gain: 0.02500, ring: 0.22000 },
+        Said { at: 1.37000, tone: 2, hz: 146.83000, gain: 0.05000, ring: 3.00000 },
+    ]))
+}
+
+test "a battle with Vigilia" {
+    let m = mood([], 0)
+    m.map = "doorstep"
+    m.scene = .Battle
+    m.foe = "Vigilia"
+    assert(holds(m, 0, 11.84411, [
+        Said { at: 0.00000, tone: 5, hz: 1174.64000, gain: 0.01700, ring: 1.80000 },
+        Said { at: 0.80000, tone: 5, hz: 1321.47000, gain: 0.01400, ring: 1.80000 },
+        Said { at: 2.00000, tone: 5, hz: 1174.64000, gain: 0.01300, ring: 2.60000 },
+    ]))
+    assert(holds(m, 1, 9.05830, [
+        Said { at: 0.00000, tone: 5, hz: 1174.64000, gain: 0.01700, ring: 1.80000 },
+        Said { at: 0.80000, tone: 5, hz: 1321.47000, gain: 0.01400, ring: 1.80000 },
+        Said { at: 2.00000, tone: 5, hz: 1174.64000, gain: 0.01300, ring: 2.60000 },
+    ]))
+}

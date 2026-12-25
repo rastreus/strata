@@ -1,0 +1,130 @@
+// The journey on the console's disk, in the browser's own format, and the two small notes kept
+// beside it: which endings have been seen, and whether there is sound.
+//
+// On the console `rename` will not write over a file, whatever the SDK's notes say (PLAYDATE.md,
+// phase 15). So the last save steps aside as old.tmp until the new one has its name, and a journey
+// that is only there as old.tmp, since the power went between the two, is found again.
+namespace play
+
+const JOURNEY: str = "journey.json"
+const NEXT: str = "new.tmp"
+const LAST: str = "old.tmp"
+const ENDINGS: str = "endings.txt"
+const ENDINGS_LAST: str = "endings.old"
+const SETTINGS: str = "settings.txt"
+const SETTINGS_LAST: str = "settings.old"
+const NOTE_CAP: u32 = 1024
+
+/// More than any journey takes.
+const SAVE_CAP: u32 = 131072
+
+/// Puts `data` in `name`, or leaves what was there, which steps aside as `last` for a moment. Says
+/// whether it did.
+@inline(never)
+pub fn put(name: str, last: str, data: [u8]) -> bool needs { playdate.Files } {
+    if !playdate.write_file(NEXT, data) { return false }
+    if playdate.Files.rename(NEXT, name) == 0 { return true }
+    let _ = playdate.Files.unlink(last, false)
+    let backed = playdate.Files.rename(name, last) == 0
+    if playdate.Files.rename(NEXT, name) == 0 {
+        if backed { let _ = playdate.Files.unlink(last, false) }
+        return true
+    }
+    if backed { let _ = playdate.Files.rename(last, name) }
+    false
+}
+
+/// How long `name` is, or 0 if there is none or it is longer than `cap`. The power can have gone
+/// with it still under the name `last`.
+@inline(never)
+priv fn size_of(name: str, last: str, cap: u32) -> u32 needs { playdate.Files } {
+    let st = playdate.FileStat.zero()
+    if playdate.Files.stat(name, mut st) != 0 {
+        if playdate.Files.rename(last, name) != 0 { return 0 }
+        if playdate.Files.stat(name, mut st) != 0 { return 0 }
+    }
+    if st.size > cap { 0 } else { st.size }
+}
+
+/// How long the journey put away is, or 0 if there is none.
+pub fn journey_size() -> u32 needs { playdate.Files } { size_of(JOURNEY, LAST, SAVE_CAP) }
+
+/// All `size` bytes of a file in the data folder.
+@inline(never)
+priv fn take(name: str, size: u32) -> Option<str> needs { playdate.Files } {
+    let raw: Vec<u8> = Vec.with_capacity(size.to_u64())
+    for _ in 0..size { raw.push(0) }
+    let f = playdate.Files.open(name, playdate.READ_DATA)
+    if f.is_none() { return .None }
+    let got: u64 = 0
+    while got < raw.len() {
+        let n = playdate.Files.read(f, mut raw.items.slice_mut(got, raw.len()))
+        if n <= 0 { break }
+        got += n.to_u64()
+    }
+    let _ = playdate.Files.close(f)
+    if got != raw.len() { return .None }
+    .Some(std.text.from_utf8(raw) catch { std.Malformed { .. } => return .None })
+}
+
+/// Puts the journey away. There is nothing to keep of the title.
+@inline(never)
+pub fn Held.put_away(mut h: Held) -> bool needs { playdate.Files } {
+    if h.view.mode == "title" { return false }
+    let out = std.bytes.Bytes.with_capacity(32768)
+    h.game.save(mut out)
+    h.saves += 1
+    h.save_sum = picture.fnv1a_32(out)
+    let kept = put(JOURNEY, LAST, out)
+    if kept { h.resume = true }
+    kept
+}
+
+/// Goes on with the journey put away. The one there was stays if that will not open.
+@inline(never)
+pub fn Held.go_on(mut h: Held) -> bool needs { playdate.Files } {
+    let size = journey_size()
+    if size == 0 { return false }
+    let .Some(save) = take(JOURNEY, size) else { return false }
+    h.game.open(save) catch { strata.seam.Refused { .. } => return false }
+    h.look()
+    true
+}
+
+/// Notes an ending, once each, with the last one first: the next run is told of that one.
+@inline(never)
+pub fn Held.note_ending(mut h: Held, id: str) needs { playdate.Files } {
+    let all = id.clone()
+    let seen: Vec<str> = [id.clone()]
+    for e in h.endings {
+        if e == id { continue }
+        all.push("\n")
+        all.push(e)
+        seen.push(e.clone())
+    }
+    h.endings = move seen
+    h.echo = .Some(id.clone())
+    let _ = put(ENDINGS, ENDINGS_LAST, all)
+}
+
+priv fn small(name: str, last: str) -> str needs { playdate.Files } {
+    let size = size_of(name, last, NOTE_CAP)
+    if size == 0 { "" } else { take(name, size) ?? "" }
+}
+
+/// What was noted beside the journey, the last time.
+@inline(never)
+pub fn Held.recall(mut h: Held, reduced: bool) needs { playdate.Files } {
+    h.resume = journey_size() > 0
+    h.endings = small(ENDINGS, ENDINGS_LAST).lines()
+    if !h.endings.is_empty() { h.echo = .Some(h.endings[0].clone()) }
+    let said = small(SETTINGS, SETTINGS_LAST)
+    h.sound = !said.contains("quiet")
+    h.still = if said.is_empty() { reduced } else { said.contains("still") }
+}
+
+/// Keeps what the system menu was set to.
+@inline(never)
+pub fn Held.note_settings(h: Held) needs { playdate.Files } {
+    let _ = put(SETTINGS, SETTINGS_LAST, "${if h.sound { "sound" } else { "quiet" }} ${if h.still { "still" } else { "moving" }}\n")
+}

@@ -1,0 +1,259 @@
+// The accompaniment, after web/strata-score.js: a few notes, and then a long rest. It is made of the
+// four chimes as they are now, so a journey can be heard to go somewhere, and in a battle of the
+// creature's own few notes. The web's tide, the noise under it all, is left out: this speaker is too
+// small for it.
+namespace play
+
+@derive(Copy, Eq)
+pub enum Tone { Chime, Asleep, Lull, Stone, Damped, Glass, Breath }
+
+@derive(Copy)
+pub struct Note {
+    pub at: f32
+    pub tone: Tone
+    pub hz: f32
+    pub gain: f32
+    pub ring: f32
+}
+
+/// How the four stand: the first of the roads is the lowest.
+@derive(Copy)
+pub struct Tuning {
+    pub lit: [bool; 4]
+    pub hz: [f32; 4]
+}
+
+@derive(Copy, Eq)
+pub enum Scene { Title, World, Choice, Battle, Ending }
+
+pub struct Score {
+    pub voices: Voices
+    /// Phrases since this journey was begun or opened.
+    pub count: u32 = 0
+    /// When the next may start, on the console's clock.
+    pub next: u32 = 0
+    pub seed: u64 = 0
+    pub scene: Scene = .Title
+    pub place: str = ""
+}
+
+/// Small, seeded, and nothing to do with the game's own dice.
+@derive(Copy)
+pub struct Dice { a: u32 }
+
+pub fn Dice.of(seed: u64, n: u32) -> Dice {
+    let s = (seed & 0xffff_ffff).to_u32()
+    Dice { a: (s ^ 0x5bd1_e995).wrapping_mul(2654435761) ^ (n + 1).wrapping_mul(1597334677) }
+}
+
+pub fn Dice.roll(mut d: Dice) -> f32 {
+    d.a = d.a.wrapping_add(0x6d2b_79f5)
+    let t = (d.a ^ (d.a >> 15)).wrapping_mul(d.a | 1)
+    t = t ^ t.wrapping_add((t ^ (t >> 7)).wrapping_mul(t | 61))
+    ((t ^ (t >> 14)) >> 8).to_f32() / 16777216.0
+}
+
+priv fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+
+const CENTS: [f32; 4] = [0.0 - 34.0, 0.0 - 58.0, 0.0 - 42.0, 0.0 - 50.0]
+
+/// A chime still asleep comes some of the way back as the journey goes on, but only its keeper can
+/// bring it true.
+@inline(never)
+pub fn tuning(chimes: [str], beats: u32, over: bool) -> Tuning {
+    let walked = std.num.min(beats.to_f32() / 12.0, 1.0)
+    let out = Tuning { lit: [false; 4], hz: [0.0; 4] }
+    for i in 0..4u64 {
+        let lit = over
+        for c in chimes { lit = lit || c == CHIMES[i] }
+        // Two to the power of so few cents, to a part in a hundred thousand.
+        let x = if lit { 0.0 } else { CENTS[i] * (1.0 - walked / 2.0) * 0.000_577_622_65 }
+        out.lit[i] = lit
+        out.hz[i] = ROOT * RATIOS[i] * (1.0 + x + x * x / 2.0)
+    }
+    out
+}
+
+priv fn struck(t: Tuning, i: u64, at: f32, gain: f32, ring: f32) -> Note {
+    Note { at: at, tone: if t.lit[i] { .Chime } else { .Asleep }, hz: t.hz[i], gain: gain, ring: if t.lit[i] { ring } else { ring * 0.55 } }
+}
+
+/// A creature's own few notes, by its distinctive.
+@inline(never)
+pub fn signature(kind: str, loud: f32, mut out: Vec<Note>) {
+    match kind {
+        "Sonus" => {
+            out.push(Note { at: 0.0, tone: .Chime, hz: ROOT * 4.0, gain: 0.085 * loud, ring: 3.2 })
+            out.push(Note { at: 0.34, tone: .Chime, hz: ROOT * 6.0, gain: 0.06 * loud, ring: 3.6 })
+        }
+        "Somnus" => {
+            out.push(Note { at: 0.0, tone: .Lull, hz: ROOT * 1.25, gain: 0.12 * loud, ring: 1.9 })
+            out.push(Note { at: 1.35, tone: .Lull, hz: ROOT, gain: 0.12 * loud, ring: 2.6 })
+        }
+        "Gravitas" => {
+            out.push(Note { at: 0.0, tone: .Stone, hz: ROOT, gain: 0.12 * loud, ring: 1.3 })
+            out.push(Note { at: 0.62, tone: .Stone, hz: ROOT * 0.75, gain: 0.14 * loud, ring: 2.4 })
+        }
+        "Silentium" => {
+            out.push(Note { at: 0.0, tone: .Breath, hz: 900.0, gain: 0.05 * loud, ring: 1.0 })
+            out.push(Note { at: 0.95, tone: .Damped, hz: ROOT * 3.0, gain: 0.05 * loud, ring: 0.22 })
+        }
+        "Vigilia" => {
+            out.push(Note { at: 0.0, tone: .Glass, hz: ROOT * 8.0, gain: 0.034 * loud, ring: 1.8 })
+            out.push(Note { at: 0.8, tone: .Glass, hz: ROOT * 9.0, gain: 0.028 * loud, ring: 1.8 })
+            out.push(Note { at: 2.0, tone: .Glass, hz: ROOT * 8.0, gain: 0.026 * loud, ring: 2.6 })
+        }
+        _ => {}
+    }
+}
+
+/// How long a creature keeps still between one time and the next.
+priv fn stillness(kind: str) -> f32 {
+    match kind { "Sonus" => 7.0, "Somnus" => 8.0, "Gravitas" => 10.0, "Silentium" => 16.0, _ => 9.0 }
+}
+
+pub fn ends(notes: [Note]) -> f32 {
+    let end: f32 = 0.0
+    for n in notes { end = std.num.max(end, n.at + n.ring) }
+    end
+}
+
+/// What the accompaniment goes by.
+pub struct Mood {
+    pub scene: Scene = .World
+    pub map: str = ""
+    pub interior: bool = false
+    pub beats: u32 = 0
+    pub tuning: Tuning
+    pub lead: str = ""
+    pub foe: str = ""
+    pub won: bool = false
+    pub mola: bool = false
+    pub ending: str = ""
+    pub still: bool = false
+}
+
+/// The nth phrase: its notes go into `out`, and the seconds of rest after them come back.
+@inline(never)
+pub fn phrase(m: Mood, n: u32, seed: u64, mut out: Vec<Note>) -> f32 {
+    let roll = Dice.of(seed, n)
+    let lit: u32 = 0
+    for l in m.tuning.lit { if l { lit += 1 } }
+    let settled = if m.scene == .Ending { 1.0 } else { std.num.min(lit.to_f32() / 4.0 * 0.7 + std.num.min(m.beats.to_f32() / 12.0, 1.0) * 0.3, 1.0) }
+    let slow: f32 = if m.still { 1.7 } else { 1.0 }
+    if m.interior { slow *= 1.3 }
+    let rest = mix(mix(20.0, 9.0, settled) * slow, mix(32.0, 16.0, settled) * slow, roll.roll())
+    if m.scene == .Choice { return rest }
+    if m.scene == .Battle {
+        signature(m.foe, 0.5, mut out)
+        if out.is_empty() { return rest }
+        if m.won { out.push(Note { at: ends(out) + 0.2, tone: .Lull, hz: ROOT, gain: 0.05, ring: 3.0 }) }
+        return stillness(m.foe) * (if m.still { 1.8 } else { 1.0 }) + roll.roll() * 3.0
+    }
+    // One phrase in so many is not played: that is Silentium's part.
+    let held: u32 = if m.lead == "Silentium" || m.map == "quiet_rim" { 2 } else if m.still { 3 } else { 4 }
+    if m.ending == "quiet" || (n > 0 && n % held == held - 1) { return std.num.max(rest, 18.0) }
+    if m.ending == "bell" {
+        out.push(struck(m.tuning, 2, 0.0, 0.07, 9.0))
+        return rest
+    }
+    if m.scene == .Title {
+        out.push(struck(m.tuning, (roll.roll() * 4.0).to_u64(), 0.0, 0.04, 4.0))
+        return 26.0
+    }
+    wander(m, settled, lit, mut roll, mut out)
+    if m.mola { out.push(Note { at: out[out.len() - 1].at + 0.9, tone: .Lull, hz: ROOT * 5.0 / 3.0, gain: 0.06, ring: 4.5 }) }
+    rest
+}
+
+/// Awake chimes, the one that hangs here, and one more that is still flat.
+@inline(never)
+priv fn wander(m: Mood, settled: f32, lit: u32, mut roll: Dice, mut out: Vec<Note>) {
+    let t = m.tuning
+    let pool: Vec<u64> = []
+    let asleep: Vec<u64> = []
+    for i in 0..4u64 { if t.lit[i] { pool.push(i) } else { asleep.push(i) } }
+    let home = hanging(m.map)
+    if home is .Some(i) { if !pool.contains(i) { pool.push(i) } }
+    if !asleep.is_empty() {
+        let stray = asleep[(roll.roll() * asleep.len().to_f32()).to_u64()]
+        if !pool.contains(stray) { pool.push(stray) }
+    }
+    let most: f32 = if m.still || lit < 1 { 2.0 } else if lit < 3 { 3.0 } else { 5.0 }
+    let count = std.num.max((mix(1.0, most, roll.roll()) + 0.5).to_u32(), 1)
+    let at: f32 = 0.0
+    let last: u64 = 9
+    for i in 0..count {
+        let open: Vec<u64> = []
+        for p in pool { if p != last { open.push(p) } }
+        if open.is_empty() { open.push(last) }
+        // The one that hangs here begins, and then there is nothing to roll for.
+        let one = if i == 0 && home.is_some() { home ?? 0 } else { open[(roll.roll() * open.len().to_f32()).to_u64()] }
+        // Once the lowest is true, a longer phrase knows where to end.
+        if i == count - 1 && count > 2 && t.lit[0] { one = 0 }
+        out.push(struck(t, one, at, 0.05 + roll.roll() * 0.025, mix(4.0, 6.5, settled)))
+        last = one
+        // Uneven at first, and even by the end.
+        at += mix(2.3, 1.25, settled) + (roll.roll() - 0.5) * mix(2.4, 0.2, settled)
+    }
+}
+
+// ---------- Playing it ----------
+
+priv fn Voices.play(mut v: Voices, n: Note) needs { playdate.Synths, playdate.Sound } {
+    match n.tone {
+        .Chime => chime(mut v, n.at, n.hz, n.gain, n.ring, false),
+        .Asleep => chime(mut v, n.at, n.hz, n.gain, n.ring, true),
+        .Lull => lull(mut v, n.at, n.hz, n.gain, n.ring),
+        .Stone => tap(mut v, n.at, n.hz, n.gain, n.ring * 0.6),
+        .Damped => tone(mut v, .Sine, n.at, n.hz, n.gain, 0.006, n.ring),
+        .Glass => tone(mut v, .Triangle, n.at, n.hz, n.gain, 0.02, n.ring),
+        .Breath => breath(mut v, n.at, n.ring, n.gain),
+    }
+}
+
+priv fn scene_of(h: Held) -> Scene {
+    if h.view.mode == "title" { return .Title }
+    if h.view.mode == "victory" { return .Ending }
+    if !h.view.dialogue.is_empty() && !h.view.dialogue[0].choices.is_empty() { return .Choice }
+    if !h.view.battle.is_empty() && h.view.battle[0].outcome == "ongoing" { .Battle } else { .World }
+}
+
+/// The world is another than it was. A new place or face is met with a pause, not a tune.
+@inline(never)
+pub fn Held.attend(mut h: Held, now: u32) needs { playdate.Synths } {
+    let scene = scene_of(h)
+    if h.view.seed != h.score.seed {
+        h.score.seed = h.view.seed
+        h.score.count = 0
+    }
+    if scene == h.score.scene && h.view.map.id == h.score.place { return }
+    if (scene == .Battle) != (h.score.scene == .Battle) || h.score.scene == .Title { h.score.voices.hush() }
+    h.score.scene = scene
+    h.score.place = h.view.map.id.clone()
+    h.score.next = now.wrapping_add(6000)
+}
+
+/// Plays the next phrase if it is time, whatever else is on.
+@inline(never)
+pub fn Held.accompany(mut h: Held, now: u32) needs { playdate.Synths, playdate.Sound } {
+    // The clock may go round.
+    if !h.sound || h.score.scene == .Choice || now.wrapping_sub(h.score.next) > 0x7fff_ffff { return }
+    let m = Mood {
+        scene: h.score.scene, map: h.view.map.id.clone(), interior: h.view.map.interior, beats: h.view.beats_visited
+        tuning: tuning(h.view.chimes, h.view.beats_visited, h.score.scene == .Ending), still: h.still
+    }
+    if !h.party.is_empty() { m.lead = h.party[0].distinctive().clone() }
+    if !h.view.battle.is_empty() {
+        m.foe = h.view.battle[0].distinctive.clone()
+        m.won = h.view.battle[0].trust >= h.view.battle[0].trust_needed
+    }
+    if !h.view.ending.is_empty() { m.ending = h.view.ending[0].id.clone() }
+    for f in h.game.flags() { m.mola = m.mola || f == "mola_awake" }
+    m.mola = m.mola || m.scene == .Ending
+    let notes: Vec<Note> = []
+    let rest = phrase(m, h.score.count, h.view.seed, mut notes)
+    for n in notes { h.score.voices.play(n) }
+    h.score.count += 1
+    h.score.next = now.wrapping_add(((ends(notes) + rest) * 1000.0).to_u32())
+}

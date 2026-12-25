@@ -1,0 +1,431 @@
+// The buttons and the crank, and what each means on the screen that is up. PLAYDATE.md has the
+// table. The crank only looks: it turns the head in the country and the pages everywhere else. It
+// never walks, answers, strikes or passes an hour.
+namespace play
+
+const LEFT: u32 = 1
+const RIGHT: u32 = 2
+const UP: u32 = 4
+const DOWN: u32 = 8
+const B: u32 = 16
+const A: u32 = 32
+
+/// As far as the crank goes for a page.
+const PAGE_TURN: f32 = 45.0
+/// Updates from the crank's last move until the head settles.
+const SETTLE: u32 = 4
+
+/// A button held down speaks again after the first of these, and then after each of the second.
+const FIRST_MS: u32 = 380
+const THEN_MS: u32 = 210
+
+priv fn cycle(i: u32, n: u32, back: bool) -> u32 {
+    if n == 0 { 0 } else { (i + if back { n - 1 } else { 1 }) % n }
+}
+
+/// Which of the four ways the head is turned to, or nearest to: north, east, south, west.
+pub fn Held.heading(h: Held) -> u32 { ((h.angle + 45.0) / 90.0).to_u32() % 4 }
+
+priv fn face(mut h: Held, way: u32) {
+    let to = (way % 4).to_f32() * 90.0
+    if h.angle != to { h.stale = true }
+    h.angle = to
+    h.settle = 0
+}
+
+priv fn way(i: u32) -> strata.state.Dir {
+    match i % 4 { 0 => .Up, 1 => .Right, 2 => .Down, _ => .Left }
+}
+
+/// The lowest button that was pressed, or one of the four ways that has been held for long enough.
+priv fn heard(mut h: Held, hand: Hand) -> u32 {
+    let ways = LEFT | RIGHT | UP | DOWN
+    if hand.keys != 0 {
+        h.again = hand.now.wrapping_add(FIRST_MS)
+        h.repeating = true
+        for i in 0..6u32 { if hand.keys & (1 << i) != 0 { return 1 << i } }
+    }
+    let held = hand.down & ways
+    if held == 0 || held & (held - 1) != 0 {
+        h.repeating = false
+        return 0
+    }
+    // The clock may go round.
+    if !h.repeating || hand.now.wrapping_sub(h.again) > 0x7fff_ffff { return 0 }
+    h.again = hand.now.wrapping_add(THEN_MS)
+    // A quarter-turn is a press each, or she would spin.
+    if h.screen() == .Country && held & (LEFT | RIGHT) != 0 { 0 } else { held }
+}
+
+/// Takes what the hand did. Says whether there is anything new to see.
+@inline(never)
+pub fn Held.take(mut h: Held, hand: Hand) -> bool needs { playdate.Api } {
+    if hand.still != h.still || hand.sound != h.sound {
+        h.still = hand.still
+        h.sound = hand.sound
+        if !h.sound {
+            h.voices.hush()
+            h.score.voices.hush()
+        }
+        h.note_settings()
+    }
+    let key = heard(mut h, hand)
+    let screen = h.screen()
+    if hand.save {
+        h.notice = if screen == .Title { "There is no journey yet." } else if h.put_away() { "Saved." } else { "The save failed." }
+        if h.notice == "Saved." { h.voices.saved(h.sound) }
+        return true
+    }
+    if key == 0 { return if screen == .Country { look_about(mut h, hand.turn) } else { leaf_through(mut h, hand.turn) } }
+    let noticed = !h.notice.is_empty()
+    h.notice = ""
+    h.crank = 0.0
+    if screen == .Country { return country(mut h, key) }
+    let moved = match screen {
+        .Title => title(mut h, key),
+        .Talk => talk(mut h, key),
+        .Battle => battle(mut h, key),
+        .Book => book(mut h, key),
+        _ => ending(mut h, key),
+    }
+    moved || noticed
+}
+
+// ---------- The crank ----------
+
+priv fn look_about(mut h: Held, turn: f32) -> bool {
+    if turn > 0.01 || turn < -0.01 {
+        let to = h.angle + turn
+        while to >= 360.0 { to -= 360.0 }
+        while to < 0.0 { to += 360.0 }
+        h.angle = to
+        h.settle = SETTLE
+        h.stale = true
+        // Asked to be still, she is shown only where the head comes to rest.
+        return !h.still
+    }
+    if h.settle == 0 { return false }
+    h.settle -= 1
+    if h.settle > 0 { return false }
+    face(mut h, h.heading())
+    h.stale = true
+    true
+}
+
+priv fn leaf_through(mut h: Held, turn: f32) -> bool needs { playdate.Api } {
+    h.crank += turn
+    let back = h.crank < 0.0
+    if h.crank < PAGE_TURN && h.crank > 0.0 - PAGE_TURN { return false }
+    while h.crank >= PAGE_TURN { h.crank -= PAGE_TURN }
+    while h.crank <= 0.0 - PAGE_TURN { h.crank += PAGE_TURN }
+    h.notice = ""
+    match h.screen() {
+        .Book => section(mut h, back),
+        .Title => false,
+        _ => leaf(mut h, back),
+    }
+}
+
+/// Turns one page of what is being said, and stops at either end of it.
+priv fn leaf(mut h: Held, back: bool) -> bool needs { playdate.Api } {
+    let n = h.leaves()
+    if if back { h.leaf == 0 } else { h.leaf + 1 >= n } { return false }
+    h.leaf = if back { h.leaf - 1 } else { h.leaf + 1 }
+    if h.screen() == .Talk && h.asking() && h.leaf > h.first_asking() { h.cursor = (h.leaf - h.first_asking()) * TALK_ROWS } else { h.cursor = 0 }
+    h.voices.page(h.sound)
+    true
+}
+
+// ---------- One screen at a time ----------
+
+/// Tells the game something, and turns to what has come of it.
+@inline(never)
+pub fn Held.tell(mut h: Held, cmd: strata.step.Command) needs { playdate.Api } {
+    let map = h.view.map.id.clone()
+    let beats = h.view.beats_visited
+    let said = h.game.tell(cmd)
+    h.told += 1
+    let book = h.book
+    h.look()
+    h.voices.hear(said, h.view, h.sound)
+    let gate = h.view.map.id != map || h.view.beats_visited > beats
+    let ended = false
+    for e in said.events {
+        if e is .Victory { ended = true }
+        if e is .BattleEnd(_) { gate = true }
+    }
+    h.offer = .Root
+    h.leaf = 0
+    h.crank = 0.0
+    if !book { h.cursor = 0 }
+    if ended && !h.view.ending.is_empty() { h.note_ending(h.view.ending[0].id) }
+    if (gate || ended) && !h.put_away() && h.view.mode != "title" { h.notice = "The save failed." }
+    h.lay()
+}
+
+/// A seed for a new journey, from the hour it is begun at. The web takes its own from the same span.
+priv fn new_seed() -> u64 needs { playdate.System } {
+    let ms: u32 = 0
+    let s = playdate.System.seconds_since_epoch(mut ms)
+    let mixed: u64 = (s.to_u64() * 1000 + ms.to_u64()) % 0xffff_ffff
+    1 + mixed * 2654435761 % 4294967296 % 999999
+}
+
+@inline(never)
+priv fn title(mut h: Held, key: u32) -> bool needs { playdate.Api } {
+    if key != A {
+        if key == B || h.choices.len() < 2 { return false }
+        h.cursor = h.cursor ^ 1
+        h.voices.page(h.sound)
+        return true
+    }
+    if h.resume && h.cursor == 0 {
+        if !h.go_on() {
+            h.notice = "That journey does not open."
+            return true
+        }
+        h.cursor = 0
+        h.leaf = 0
+        h.lay()
+        return true
+    }
+    h.begin(new_seed())
+    true
+}
+
+/// Begins a journey on a seed.
+pub fn Held.begin(mut h: Held, seed: u64) needs { playdate.Api } {
+    face(mut h, 0)
+    h.tell(.NewRun { seed: seed, echo: h.echo.clone() })
+}
+
+@inline(never)
+priv fn country(mut h: Held, key: u32) -> bool needs { playdate.Api } {
+    let at = h.heading()
+    if key == LEFT || key == RIGHT {
+        face(mut h, cycle(at, 4, key == LEFT))
+        return true
+    }
+    face(mut h, at)
+    match key {
+        A => h.tell(.Interact(way(at))),
+        B => open_book(mut h),
+        UP => h.tell(.Move(way(at))),
+        _ => h.tell(.Move(way(at + 2))),
+    }
+    true
+}
+
+@inline(never)
+priv fn talk(mut h: Held, key: u32) -> bool needs { playdate.Api } {
+    if key == B {
+        h.tell(.Cancel)
+        return true
+    }
+    if key == LEFT || key == RIGHT { return leaf(mut h, key == LEFT) }
+    if !h.asking() {
+        if key != A { return leaf(mut h, key == UP) }
+        if leaf(mut h, false) { return true }
+        h.tell(.Confirm)
+        return true
+    }
+    if key == A {
+        h.tell(.Select(h.cursor))
+        return true
+    }
+    let n = h.choices.len().to_u32()
+    // Up from the first answer is back to what was said.
+    if key == UP && h.cursor == 0 && h.leaf > 0 { return leaf(mut h, true) }
+    if n < 2 { return false }
+    h.cursor = cycle(h.cursor, n, key == UP)
+    h.follow_cursor()
+    h.voices.page(h.sound)
+    true
+}
+
+/// Moves among what stands in rows. Past an edge there is nothing.
+priv fn among(mut h: Held, key: u32) -> bool needs { playdate.Api } {
+    let n = h.choices.len().to_u32()
+    let w = h.across()
+    let to = match key {
+        LEFT => if h.cursor % w == 0 { return false } else { h.cursor - 1 },
+        RIGHT => if h.cursor % w == w - 1 { return false } else { h.cursor + 1 },
+        UP => if h.cursor < w { return false } else { h.cursor - w },
+        _ => h.cursor + w,
+    }
+    // Down onto a shorter row is to the end of it.
+    if to >= n { to = if key == DOWN && h.cursor / w < (n - 1) / w { n - 1 } else { return false } }
+    h.cursor = to
+    h.voices.page(h.sound)
+    true
+}
+
+@inline(never)
+priv fn battle(mut h: Held, key: u32) -> bool needs { playdate.Api } {
+    // All that happened is read before anything more does.
+    if h.leaf + 1 < h.leaves() {
+        if key == A || key == RIGHT || key == DOWN { return leaf(mut h, false) }
+        return key != B && leaf(mut h, true)
+    }
+    if h.view.battle[0].outcome != "ongoing" {
+        if key != A && key != B { return leaf(mut h, true) }
+        h.tell(.Confirm)
+        return true
+    }
+    if key == B {
+        if h.offer == .Root { return false }
+        return open(mut h, .Root)
+    }
+    if key != A { return among(mut h, key) }
+    choose(mut h)
+}
+
+/// Turns to another row of actions, on the same screen.
+priv fn open(mut h: Held, to: Offer) -> bool needs { playdate.Api } {
+    let leaf = h.leaf
+    h.offer = to
+    h.cursor = 0
+    h.lay()
+    h.leaf = leaf
+    h.voices.page(h.sound)
+    true
+}
+
+/// Does what the cursor is at.
+@inline(never)
+priv fn choose(mut h: Held) -> bool needs { playdate.Api } {
+    if h.cursor.to_u64() >= h.choices.len() { return false }
+    let one = h.choices.remove(h.cursor.to_u64()) catch { std.NotFound { .. } => return false }
+    if one.barred {
+        h.voices.stopped(h.sound)
+        h.lay()
+        return false
+    }
+    match one.does {
+        .Open(to) => open(mut h, to),
+        .Tell(cmd) => {
+            h.tell(cmd)
+            true
+        }
+    }
+}
+
+@inline(never)
+priv fn ending(mut h: Held, key: u32) -> bool needs { playdate.Api } {
+    if key == LEFT || key == UP { return leaf(mut h, true) }
+    if leaf(mut h, false) { return true }
+    if key != A && key != B { return false }
+    h.tell(.ContinueAfterVictory)
+    true
+}
+
+// ---------- The book ----------
+
+priv fn open_book(mut h: Held) needs { playdate.Api } {
+    h.book = true
+    h.section = .Journal
+    h.cursor = 0
+    h.leaf = 0
+    h.offer = .Root
+    h.lay()
+    h.voices.page(h.sound)
+}
+
+const SECTIONS: [Section; 4] = [.Journal, .Company, .Bag, .Bestiary]
+
+pub fn place_of(s: Section) -> u32 {
+    match s { .Journal => 0, .Company => 1, .Bag => 2, .Bestiary => 3 }
+}
+
+pub fn Held.offer_place(h: Held) -> u32 {
+    match h.offer { .Root => 0, .Act => 1, .Item => 2, .Swap => 3 }
+}
+
+priv fn section(mut h: Held, back: bool) -> bool needs { playdate.Api } {
+    h.section = SECTIONS[cycle(place_of(h.section), 4, back).to_u64()]
+    h.cursor = 0
+    h.leaf = 0
+    h.offer = .Root
+    h.lay()
+    h.voices.page(h.sound)
+    true
+}
+
+priv fn entry(mut h: Held, back: bool) -> bool needs { playdate.Api } {
+    let n = h.entries()
+    if n < 2 { return false }
+    h.cursor = cycle(h.cursor, n, back)
+    h.leaf = 0
+    h.lay()
+    h.voices.page(h.sound)
+    true
+}
+
+@inline(never)
+priv fn book(mut h: Held, key: u32) -> bool needs { playdate.Api } {
+    // `offer` is `Act` while a choice about a companion or a thing is up, and `leaf` is then which.
+    if h.offer == .Act { return book_choice(mut h, key) }
+    match key {
+        B => {
+            h.book = false
+            h.cursor = 0
+            h.leaf = 0
+            // Only a save from the browser can have been put away with its menu open.
+            if h.view.mode == "menu" { h.tell(.Cancel) } else { h.lay() }
+            h.voices.back(h.sound)
+            true
+        }
+        LEFT | RIGHT => section(mut h, key == LEFT),
+        UP | DOWN => entry(mut h, key == UP),
+        _ => if h.leaf + 1 < h.leaves() {
+            leaf_book(mut h)
+        } else if !h.choices.is_empty() {
+            h.offer = .Act
+            h.leaf = 0
+            h.voices.page(h.sound)
+            true
+        } else {
+            entry(mut h, false)
+        },
+    }
+}
+
+/// The next page of one long entry.
+priv fn leaf_book(mut h: Held) -> bool needs { playdate.Api } {
+    h.leaf += 1
+    h.voices.page(h.sound)
+    true
+}
+
+@inline(never)
+priv fn book_choice(mut h: Held, key: u32) -> bool needs { playdate.Api } {
+    let n = h.choices.len().to_u32()
+    match key {
+        B => {
+            h.offer = .Root
+            h.leaf = 0
+            h.voices.back(h.sound)
+            true
+        }
+        A => {
+            let one = h.choices.remove(h.leaf.to_u64()) catch { std.NotFound { .. } => return false }
+            if one.barred {
+                h.voices.stopped(h.sound)
+                h.lay()
+                return false
+            }
+            if one.does is .Tell(cmd) { h.tell(cmd) }
+            // The company may stand in another order now, and she who leads is first.
+            if h.section == .Company { h.cursor = 0 }
+            h.lay()
+            if h.view.toast is .Some(t) { h.notice = t.clone() }
+            true
+        }
+        _ => {
+            if n < 2 { return false }
+            h.leaf = cycle(h.leaf, n, key == LEFT || key == UP)
+            h.voices.page(h.sound)
+            true
+        }
+    }
+}

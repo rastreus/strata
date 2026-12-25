@@ -1,1 +1,1 @@
-Workspace { members: ["core", "gate", "paths", "picprobe", "picture", "pilot", "playdate", "shell", "walkable"] }
+Workspace { members: ["cartridge", "core", "gate", "paths", "picprobe", "picture", "pilot", "play", "playdate", "shell", "walkable"] }

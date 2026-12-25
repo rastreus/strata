@@ -1,0 +1,76 @@
+// Beginning, going on, and putting away: what a cartridge calls. The cartridge itself only has the
+// console's three entries in it, and so has the rehearsal, which plays by itself.
+namespace play
+
+/// Makes what an update takes out and puts back. `Stage` is as the library gave it: all zeros.
+@inline(never)
+pub fn make(mut stage: Stage) needs { playdate.Api } {
+    let made = Box.new(Held {
+        game: strata.seam.Session.new(42)
+        kept: strata.seam.Kept.new()
+        view: strata.seam.Glance {}
+        font: playdate.Graphics.load_font("Strata-10")
+        title: playdate.Graphics.load_bitmap("launcher/launchImage")
+        foe: Face.blank(FACE_WIDE)
+        lead: Face.blank(LEAD_WIDE)
+        card: Face.blank(FACE_WIDE)
+        voices: Voices.make()
+        score: Score { voices: Voices.make() }
+    })
+    let h = made.view_of_mut()
+    settle_in(mut h[0])
+    stage.held = std.hot.box_new(move made)
+}
+
+@inline(never)
+priv fn settle_in(mut h: Held) needs { playdate.Api } {
+    open_faces(mut h.faces)
+    h.recall(playdate.System.reduce_flashing())
+    h.look()
+    h.lay()
+}
+
+/// One update. Says whether anything was drawn.
+@inline(never)
+pub fn update(mut stage: Stage, hand: Hand) -> bool needs { playdate.Api } {
+    let b: std.Box<Held> = std.hot.box_take(stage.held)
+    let h = b.view_of_mut()
+    let drew = step(mut stage, mut h[0], hand)
+    std.hot.box_put(stage.held, move b)
+    drew
+}
+
+pub fn step(mut stage: Stage, mut h: Held, hand: Hand) -> bool needs { playdate.Api } {
+    // The rest of a crossing comes before anything more is asked.
+    let new = h.crossing || h.take(hand)
+    if new { h.attend(hand.now) }
+    h.accompany(hand.now)
+    if !new { return false }
+    paint(mut stage, mut h)
+    true
+}
+
+/// The first picture, before anything is pressed.
+@inline(never)
+pub fn first(mut stage: Stage) needs { playdate.Api } {
+    let b: std.Box<Held> = std.hot.box_take(stage.held)
+    let h = b.view_of_mut()
+    paint(mut stage, mut h[0])
+    std.hot.box_put(stage.held, move b)
+}
+
+/// The console is about to stop, or to sleep with little left. The journey is put away as it is.
+@inline(never)
+pub fn leave(mut stage: Stage) needs { playdate.Api } {
+    let b: std.Box<Held> = std.hot.box_take(stage.held)
+    let h = b.view_of_mut()
+    if h[0].told > 0 { let _ = h[0].put_away() }
+    std.hot.box_put(stage.held, move b)
+}
+
+pub fn wants_sound(stage: Stage) -> (bool, bool) {
+    let b: std.Box<Held> = std.hot.box_take(stage.held)
+    let said = (b.view_of()[0].sound, b.view_of()[0].still)
+    std.hot.box_put(stage.held, move b)
+    said
+}

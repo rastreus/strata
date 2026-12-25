@@ -1,0 +1,330 @@
+// Words set into lines, lines into pages, and what may be chosen under them. Nothing scrolls and
+// nothing shrinks: what is longer than its place is on the next page of the same place.
+namespace play
+
+/// From one line of words to the next.
+pub const LINE: i32 = 16
+/// How wide words are set, across the screen and beside a portrait.
+pub const WIDE: i32 = 376
+pub const BESIDE: i32 = 238
+
+/// Lines in the seated box of a conversation, in a battle's log, and in the book.
+pub const TALK_ROWS: u32 = 4
+pub const LOG_ROWS: u32 = 3
+pub const BOOK_ROWS: u32 = 9
+
+pub fn Held.width(h: Held, words: [u8]) -> i32 needs { playdate.Graphics } { playdate.Graphics.text_width(h.font, words, .Utf8, 0) }
+
+/// Adds `words` to `out` in lines no wider than `width`.
+@inline(never)
+pub fn wrap(font: playdate.Font, words: str, width: i32, mut out: Vec<str>) needs { playdate.Graphics } {
+    let raw: [u8] = words
+    let from: u64 = 0
+    // The end of the last word that fits, and how wide the line is up to there.
+    let last: u64 = 0
+    let wide: i32 = 0
+    for i in 0..=raw.len() {
+        let end = i == raw.len()
+        if !end && raw[i] != ' ' && raw[i] != '\n' { continue }
+        let more = playdate.Graphics.text_width(font, raw[last..i], .Utf8, 0)
+        if last > from && wide + more > width {
+            out.push(words[from..last].clone())
+            from = last + 1
+            wide = playdate.Graphics.text_width(font, raw[from..i], .Utf8, 0)
+        } else {
+            wide += more
+        }
+        last = i
+        if end || raw[i] == '\n' {
+            out.push(words[from..i].clone())
+            from = i + 1
+            last = from
+            wide = 0
+        }
+    }
+}
+
+priv fn pages(lines: u32, rows: u32) -> u32 { if lines == 0 { 0 } else { (lines + rows - 1) / rows } }
+
+/// The answers fit under the last of what was said.
+priv fn under(h: Held) -> bool {
+    let n = h.lines.len().to_u32()
+    let c = h.choices.len().to_u32()
+    n > 0 && c > 0 && (n - 1) % TALK_ROWS + 1 + c <= TALK_ROWS
+}
+
+/// The first page that has answers on it.
+pub fn Held.first_asking(h: Held) -> u32 {
+    let said = pages(h.lines.len().to_u32(), TALK_ROWS)
+    if under(h) { said - 1 } else { said }
+}
+
+pub fn Held.leaves(h: Held) -> u32 {
+    let n = h.lines.len().to_u32()
+    let all = match h.screen() {
+        .Talk => if h.choices.is_empty() || under(h) { pages(n, TALK_ROWS) } else { pages(n, TALK_ROWS) + pages(h.choices.len().to_u32(), TALK_ROWS) },
+        .Ending => pages(n, TALK_ROWS),
+        .Battle => pages(n, LOG_ROWS),
+        .Book => pages(n, BOOK_ROWS),
+        _ => 1,
+    }
+    if all == 0 { 1 } else { all }
+}
+
+/// Answers are on the page that is open.
+pub fn Held.asking(h: Held) -> bool { !h.choices.is_empty() && h.leaf >= h.first_asking() }
+
+/// Opens the page that has the answer the cursor is at.
+pub fn Held.follow_cursor(mut h: Held) {
+    h.leaf = h.first_asking() + if under(h) { 0 } else { h.cursor / TALK_ROWS }
+}
+
+/// Sets out the words of the screen that is up.
+@inline(never)
+pub fn Held.lay(mut h: Held) needs { playdate.Graphics } {
+    h.lines.clear()
+    h.choices.clear()
+    match h.screen() {
+        .Title => title_choices(mut h),
+        .Talk => lay_talk(mut h),
+        .Battle => lay_battle(mut h),
+        .Book => lay_book(mut h),
+        .Ending => lay_ending(mut h),
+        .Country => if h.view.toast is .Some(t) { wrap(h.font, t, WIDE, mut h.lines) },
+    }
+}
+
+priv fn title_choices(mut h: Held) {
+    if h.resume { h.choices.push(Choice { label: "Continue", does: .Open(.Root) }) }
+    h.choices.push(Choice { label: "Begin", does: .Tell(.NewGame) })
+}
+
+@inline(never)
+priv fn lay_talk(mut h: Held) needs { playdate.Graphics } {
+    wrap(h.font, h.view.dialogue[0].text, WIDE, mut h.lines)
+    for i in 0..h.view.dialogue[0].choices.len() {
+        h.choices.push(Choice { label: h.view.dialogue[0].choices[i].clone(), does: .Tell(.Select(i.to_u32())) })
+    }
+}
+
+@inline(never)
+priv fn lay_ending(mut h: Held) needs { playdate.Graphics } {
+    if h.view.ending.is_empty() {
+        wrap(h.font, h.view.ended_note ?? "The strata are awake.", WIDE, mut h.lines)
+    } else {
+        for l in h.view.ending[0].lines { wrap(h.font, l, WIDE, mut h.lines) }
+        // The figures of the journey have a page of their own.
+        while h.lines.len().to_u32() % TALK_ROWS != 0 { h.lines.push("") }
+        h.lines.push("${h.view.turn} turns · Endings found ${h.endings.len()} of ${h.view.ending[0].total}")
+        h.lines.push("Met ${h.view.seen_count} · Befriended ${h.view.befriend_count} · Fought ${h.view.battles_won_fight}")
+        h.lines.push("Seed ${h.view.seed}")
+    }
+}
+
+// ---------- A battle ----------
+
+priv fn tell(action: strata.battle.BattleAction) -> Does { .Tell(.Battle(move action)) }
+
+const ACTS: [str; 5] = ["Inspect", "Listen", "Offer", "Mirror", "Soothe"]
+
+priv fn act_kind(i: u64) -> strata.state.ActKind {
+    match i { 0 => .Inspect, 1 => .Listen, 2 => .Offer, 3 => .Mirror, _ => .Soothe }
+}
+
+pub fn item_kind(id: str) -> strata.state.ItemKind {
+    match id {
+        "SaltBiscuit" => .SaltBiscuit,
+        "PrismBiscuit" => .PrismBiscuit,
+        "Tidestone" => .Tidestone,
+        _ => .StrataTonic,
+    }
+}
+
+@inline(never)
+priv fn lay_battle(mut h: Held) needs { playdate.Graphics } {
+    h.catch_up()
+    for l in h.view.battle[0].log { wrap(h.font, l, WIDE, mut h.lines) }
+    if h.view.battle[0].outcome != "ongoing" { return }
+    match h.offer {
+        .Root => root_actions(mut h),
+        .Act => for i in 0..ACTS.len() {
+            let liked = h.view.battle[0].preferred_acts.contains(ACTS[i])
+            h.choices.push(Choice { label: if liked { "${ACTS[i]} *" } else { ACTS[i].clone() }, does: tell(.Act(act_kind(i))) })
+        },
+        .Item => for it in h.items {
+            h.choices.push(Choice { label: "${it.name()} ×${it.qty}", does: tell(.Item(item_kind(it.id()))) })
+        },
+        .Swap => for i in 1..h.party.len() {
+            h.choices.push(Choice { label: "${h.party[i].name()} ${h.party[i].hp}/${h.party[i].max_hp}", does: tell(.SwapCompanion(i.to_u32())), barred: h.party[i].hp == 0 })
+        },
+    }
+}
+
+@inline(never)
+priv fn root_actions(mut h: Held) {
+    if h.view.battle[0].can_speak { h.choices.push(Choice { label: "Speak", does: tell(.Speak) }) }
+    h.choices.push(Choice { label: "Fight", does: tell(.Fight) })
+    h.choices.push(Choice { label: "Act", does: .Open(.Act) })
+    h.choices.push(Choice { label: "Befriend", does: tell(.Befriend) })
+    // Not before there is anywhere to have learned the one, or anything in the bag.
+    if !h.offshore() {
+        h.choices.push(Choice { label: "Skill", does: tell(.Skill), barred: h.view.sp < 4 })
+        h.choices.push(Choice { label: "Item", does: .Open(.Item), barred: h.items.is_empty() })
+    }
+    if h.party.len() > 1 { h.choices.push(Choice { label: "Swap", does: .Open(.Swap) }) }
+    if h.view.battle[0].can_flee { h.choices.push(Choice { label: "Flee", does: tell(.Flee) }) }
+}
+
+/// How many actions stand side by side in the strip.
+pub fn Held.across(h: Held) -> u32 { if h.screen() == .Battle && (h.offer == .Root || h.offer == .Act) { 4 } else { 2 } }
+
+// ---------- The book ----------
+
+/// How many entries the open section has.
+pub fn Held.entries(h: Held) -> u32 {
+    let n = match h.section {
+        .Journal => 1 + h.threads.len() + told_beats(h) + if h.hears_roundel() { 1 } else { 0 } + if h.decisions.is_empty() { 0 } else { 1 },
+        .Company => h.party.len() + h.sanctuary.len(),
+        .Bag => h.items.len() + h.view.key_items.len() + if h.view.abilities.is_empty() { 0 } else { 1 },
+        .Bestiary => h.bestiary.len(),
+    }
+    n.to_u32()
+}
+
+priv fn told_beats(h: Held) -> u64 {
+    let n: u64 = 0
+    for b in h.beats { if !b.label().is_empty() { n += 1 } }
+    n
+}
+
+/// The Roundel has been met.
+pub fn Held.hears_roundel(h: Held) -> bool {
+    for f in h.game.flags() { if f == "called_to_adventure" { return true } }
+    false
+}
+
+@inline(never)
+priv fn lay_book(mut h: Held) needs { playdate.Graphics } {
+    h.catch_up()
+    let n = h.entries()
+    if n == 0 { return }
+    if h.cursor >= n { h.cursor = n - 1 }
+    match h.section {
+        .Journal => lay_journal(mut h, h.cursor.to_u64()),
+        .Company => lay_company(mut h, h.cursor.to_u64()),
+        .Bag => lay_bag(mut h, h.cursor.to_u64()),
+        .Bestiary => wrap(h.font, h.bestiary[h.cursor.to_u64()].field_note(), BESIDE, mut h.lines),
+    }
+}
+
+@inline(never)
+priv fn lay_journal(mut h: Held, at: u64) needs { playdate.Graphics } {
+    if at == 0 {
+        for b in h.beats { if b.question() is .Some(q) { wrap(h.font, q, WIDE, mut h.lines) } }
+        h.lines.push("")
+        h.lines.push(h.view.map.name.clone())
+        h.lines.push(if h.view.when is .Some(when) { "${h.view.act} · $when" } else { h.view.act.clone() })
+        return
+    }
+    let i = at - 1
+    if i < h.threads.len() { return lay_thread(mut h, i) }
+    i -= h.threads.len()
+    for k in 0..h.beats.len() {
+        if h.beats[k].label().is_empty() { continue }
+        if i == 0 {
+            h.lines.push(h.beats[k].label())
+            h.lines.push("")
+            return wrap(h.font, h.beats[k].summary(), WIDE, mut h.lines)
+        }
+        i -= 1
+    }
+    if h.hears_roundel() {
+        if i == 0 {
+            h.lines.push("The Roundel")
+            h.lines.push("")
+            return wrap(h.font, h.view.hum, WIDE, mut h.lines)
+        }
+    }
+    h.lines.push("Paths")
+    for k in 0..h.decisions.len() { lay_path(mut h, k) }
+}
+
+/// An answer that was given, under its place if the last one was given somewhere else.
+@inline(never)
+priv fn lay_path(mut h: Held, k: u64) needs { playdate.Graphics } {
+    let place = h.decisions[k].place()
+    let same = k > 0 && h.decisions[k - 1].place() == place
+    let said = h.decisions[k].choice()
+    if h.decisions[k].unpicked { said.push(" (unpicked)") }
+    wrap(h.font, if same { "   · $said" } else { "$place — $said" }, WIDE, mut h.lines)
+}
+
+@inline(never)
+priv fn lay_thread(mut h: Held, i: u64) needs { playdate.Graphics } {
+    if h.threads[i].gather() is .Some(line) {
+        // Said once, over the first of those that draw together.
+        if i == 0 || h.threads[i - 1].gather() != .Some(line.clone()) {
+            wrap(h.font, line, WIDE, mut h.lines)
+            h.lines.push("")
+        }
+    }
+    let how = match h.threads[i].status() { "tied" => " · tied", "gone-by" => " · gone by", _ => "" }
+    h.lines.push("${h.threads[i].place}$how")
+    wrap(h.font, h.threads[i].question(), WIDE, mut h.lines)
+    if h.threads[i].kept() is .Some(kept) { wrap(h.font, kept, WIDE, mut h.lines) }
+    for k in 0..h.threads[i].accounts.len() {
+        h.lines.push("")
+        h.lines.push("${h.threads[i].accounts[k].who} · ${h.threads[i].accounts[k].place}")
+        wrap(h.font, h.threads[i].accounts[k].line, WIDE, mut h.lines)
+    }
+}
+
+priv fn push_member(mut out: Vec<str>, c: strata.seam.CompanionView, where: str) {
+    out.push("${c.distinctive()} · Lv.${c.level} · ${c.mood()}")
+    out.push(where.clone())
+    out.push("HP ${c.hp}/${c.max_hp}   Bond ${c.bond_xp}/${c.bond_next}")
+    out.push("Atk ${c.attack} · Def ${c.defence}")
+    out.push("Lessons ${c.lessons}/${c.lessons_max} · ${c.skill_name()}")
+    let roads = c.roads()
+    if !roads.is_empty() { out.push("Roads · ${std.text.join(roads, " · ")}") }
+}
+
+@inline(never)
+priv fn lay_company(mut h: Held, at: u64) needs { playdate.Graphics } {
+    let n = h.party.len()
+    let i = at.to_u32()
+    if at < n {
+        push_member(mut h.lines, h.party[at], if at == 0 { "Leads" } else { "Walks with you" })
+        if at > 0 { h.choices.push(Choice { label: "Lead", does: .Tell(.Lead(i)), barred: h.party[at].hp == 0 }) }
+        h.choices.push(Choice { label: "Feed", does: .Tell(.Tend { index: i, kind: .Feed }), barred: count(h, "SaltBiscuit") == 0 })
+    } else {
+        push_member(mut h.lines, h.sanctuary[at - n], "In the sanctuary")
+        if n > 0 { h.choices.push(Choice { label: "Swap in", does: .Tell(.SwapParty { party: 0, sanctuary: i - n.to_u32() }) }) }
+    }
+}
+
+priv fn count(h: Held, id: str) -> u32 {
+    for it in h.items { if it.id() == id { return it.qty } }
+    0
+}
+
+@inline(never)
+priv fn lay_bag(mut h: Held, at: u64) needs { playdate.Graphics } {
+    if at < h.items.len() {
+        let it = h.items[at]
+        h.lines.push("${it.name()} ×${it.qty}")
+        h.lines.push("")
+        wrap(h.font, it.desc(), WIDE, mut h.lines)
+        if it.id() != "Tidestone" { h.choices.push(Choice { label: "Use", does: .Tell(.UseFieldItem(item_kind(it.id()))) }) }
+        return
+    }
+    let i = at - h.items.len()
+    if i < h.view.key_items.len() {
+        h.lines.push(h.view.key_items[i].name.clone())
+        h.lines.push("")
+        return wrap(h.font, h.view.key_items[i].desc, WIDE, mut h.lines)
+    }
+    h.lines.push("Abilities")
+    h.lines.push("")
+    for a in h.view.abilities { h.lines.push(a.clone()) }
+}
