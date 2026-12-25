@@ -50,7 +50,7 @@ test('the phone Journal reads from the crossing to the last path and back', { sk
           count: Object.keys(v).filter(k => /thread/i.test(k)),
           labels: [...panel.querySelectorAll('.game-subhead')].map(el => el.textContent),
           html: panel.innerHTML, over: panel.scrollWidth - panel.clientWidth,
-          steps: Math.ceil((panel.scrollHeight - panel.clientHeight) / 120) + 1
+          steps: Number(panel.dataset.entries) - 1
         };
       }, old);
       assert.deepEqual(seen.rows, seen.expected);
@@ -60,10 +60,13 @@ test('the phone Journal reads from the crossing to the last path and back', { sk
       assert.doesNotMatch(seen.html, /Meeting the Mentor|\d+\s+threads?|threads?\s*[:(]?\s*\d+|[✓%]/i);
       assert.equal(seen.over, 0);
       assert.ok(seen.steps > 2);
-      for (let i = 0; i < seen.steps; ++i) await page.press('ArrowDown');
-      await page.until('panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 1');
+      for (let i = 0; i < seen.steps; ++i) {
+        await page.press('ArrowDown');
+        assert.deepEqual(await page.run('[+panel.dataset.entry, panel.scrollTop, panel.scrollHeight - panel.clientHeight]'), [i + 1, 0, 0]);
+      }
+      assert.ok(await page.run("panel.querySelector('.game-decisions li:last-child').offsetHeight"));
       for (let i = 0; i < seen.steps; ++i) await page.press('ArrowUp');
-      await page.until('panel.scrollTop === 0');
+      await page.until('panel.dataset.entry === "0" && !panel.scrollTop');
       assert.deepEqual(page.errors, []);
     }
   } finally { await chrome.close(); }
@@ -210,6 +213,8 @@ test('conflicting accounts stand side by side until looked at, while a companion
         StrataGame.load(JSON.stringify(save));
         StrataGame.choose('journal');
         const panel = document.querySelector('#strata-menu-panel');
+        const next = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        next();
         const looseCards = [...panel.querySelectorAll('.thread-account')];
         const loose = {
           count: looseCards.length,
@@ -225,6 +230,7 @@ test('conflicting accounts stand side by side until looked at, while a companion
         save.run.decisions.push({ hub: 'full_bucket', node: 'legs', choice: 0, unpicked: false });
         StrataGame.load(JSON.stringify(save));
         StrataGame.choose('journal');
+        next();
         const tiedCards = [...panel.querySelectorAll('.thread-account')];
         const tied = {
           count: tiedCards.length,

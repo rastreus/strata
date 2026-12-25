@@ -32,7 +32,10 @@
   var reducedQuery = window.matchMedia
     ? window.matchMedia('(prefers-reduced-motion: reduce)')
     : null;
-  var isReduced = reducedQuery ? reducedQuery.matches : false;
+  var still = false;
+  try { still = localStorage.getItem('strata-still') === '1'; } catch (_) {}
+  var isReduced = still || reducedQuery.matches;
+  cabinetEl.classList.toggle('is-still', still);
   var inViewport = true;
   var bootTime = Date.now();
   var dissolveRaf = 0;
@@ -308,7 +311,7 @@
   if (window.ResizeObserver) new ResizeObserver(fitStage).observe(stageEl);
   if (reducedQuery && reducedQuery.addEventListener) {
     reducedQuery.addEventListener('change', function (e) {
-      isReduced = e.matches;
+      isReduced = still || e.matches;
       if (isReduced) {
         stopDissolve();
         stopGlide();
@@ -839,6 +842,7 @@
     if (!loaded) return null;
     view = loaded;
     resetReading();
+    prepareBook();
     lookAfter();
     stopGlide();
     glide.reset();
@@ -884,6 +888,7 @@
     if (beforeMode === 'title' || evs.includes('new_game')) say('');
     view = res.view;
     resetReading();
+    prepareBook();
     var arrivedGate = lookAfter(cmd, was, evs.includes('new_game') || beforeMode === 'title');
     if (evs.includes('new_game')) trail = { seed: view.seed, seen: {} };
     if (view.map.id !== beforeMap || evs.includes('new_game')) {
@@ -1097,7 +1102,7 @@
     } else if (view.mode === 'overworld') {
       liveEl.textContent = surroundings(stopped);
     } else if (view.mode === 'menu') {
-      liveEl.textContent = (view.toast ? view.toast + ' ' : '') + PAGES[view.menu_tab] + '. On the strip: ' + pointedAt() + '.';
+      announceBook();
     } else {
       liveEl.textContent = 'Title. On the strip: ' + pointedAt() + '.';
     }
@@ -2209,13 +2214,9 @@
   function renderScene(progress, atTime) {
     if (!view) return;
     beginTextFrame(progress);
+    if (view.mode === 'menu' || dex.isOpen()) return renderBook();
     if (view.mode === 'title') renderTitle();
     else if (view.mode === 'overworld') renderOverworld(undefined, atTime);
-    else if (view.mode === 'menu') {
-      // Its page lies over the whole picture, but for the strip.
-      ctx.fillStyle = colors.bg;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    }
     else if (view.mode === 'dialogue') renderDialogue();
     else if (view.mode === 'battle') renderBattle();
     else if (view.mode === 'victory') renderVictory();
@@ -2408,8 +2409,6 @@
     ];
   }
 
-  // The rows of chips for this screen. Row 0 is the lowest on the picture. In the menu that
-  // is what the game does for itself, then the pages, then what can be done on this one.
   function stripRows() {
     if (!view) return [];
     if (view.mode !== 'dialogue' && leaf + 1 < pages.length) {
@@ -2426,20 +2425,12 @@
       return [main];
     }
     if (view.mode === 'battle') return [main];
-    if (view.mode === 'menu') {
-      var close = main.pop();
-      var acts = list.filter(function (c) { return c.aside; });
-      return [[
-        { id: 'save', label: 'Save', run: function () { persistSave(false); } },
-        { id: 'sound', label: audio && audio.isMuted() ? 'Muted' : 'Sound', run: toggleMute }
-      ].concat(pageChips(), close), main].concat(acts.length ? [acts] : []);
-    }
     return [];
   }
 
   function stripSelection(rows) {
     if (hudRow >= rows.length) hudRow = rows.length - 1;
-    if (hudRow < 0) hudRow = view.mode === 'menu' ? 1 : 0;
+    if (hudRow < 0) hudRow = 0;
     var items = rows[hudRow] || [];
     var remembered = hudSelMem[stripContext() + '|' + hudRow];
     var idx = items.findIndex(function (c) { return c.id === remembered && !c.disabled; });
@@ -2458,8 +2449,6 @@
       stripSelection(rows); // or a menu just opened has no row yet
       var next = hudRow + (dir === 'Up' ? 1 : -1);
       if (next < 0 || next >= rows.length) {
-        // Past the last row lies the menu's page, which can be longer than the screen.
-        if (view.mode === 'menu') scrollPane(menuPanelEl, dir);
         return;
       }
       hudRow = next;
@@ -2636,9 +2625,6 @@
       drawChips(placed, 0, selected);
       return;
     }
-    if (view.mode === 'menu') {
-      menuPanelEl.style.setProperty('--strip-fraction', String(bandH / VIEW_H));
-    }
     ctx.fillStyle = colors.bg;
     ctx.fillRect(0, bandY, VIEW_W, bandH);
     ledge(0, bandY, VIEW_W, 6);
@@ -2671,19 +2657,6 @@
     cabinetEl.dataset.mode = view.mode;
     cabinetEl.dataset.region = slug(view.map.region);
     cabinetEl.dataset.distinctive = curKind ? curKind.toLowerCase() : '';
-
-    // The menu's page takes over the screen. It shows; the command strip
-    // under it is where its actions are taken.
-    if (view.mode !== 'menu') {
-      menuPanelEl.hidden = true;
-      menuPanelEl.innerHTML = '';
-    } else {
-      var page = PAGES[view.menu_tab];
-      menuPanelEl.hidden = false;
-      menuPanelEl.innerHTML = renderMenuHtml(view);
-      if (menuPanelEl.getAttribute('aria-label') !== page) menuPanelEl.scrollTop = 0;
-      menuPanelEl.setAttribute('aria-label', page);
-    }
 
     // Bring all of the device on screen as the title goes and as the country comes back, never on each step.
     if (enteringWorld) bringIntoView();
@@ -2867,10 +2840,7 @@
       }
       return out + '</div>';
     }
-    if (v.menu_tab === 2) {
-      // The strip's Bestiary chip opens it; this page only counts.
-      return '<p class="game-muted">' + v.seen_count + '/64 seen · ' + v.befriend_count + '/64 befriended</p>';
-    }
+    if (v.menu_tab === 2) return '';
     var jh = '<div class="game-journal">';
     var open = v.beats.find(function (b) { return b.current; });
     if (open) jh += '<p class="journal-question">' + open.question + '</p>';
@@ -2934,6 +2904,164 @@
     return jh + '</ul>';
   }
 
+  // Tab numbers are part of the command language. The order on paper is
+  // the cartridge's, with the system menu at the back of the book.
+  var sections = [3, 0, 1, 2, 4];
+  var section, entry, entries = [], action = -1, setting = 0;
+
+  function prepareBook() {
+    if (dex.isOpen()) dex.close();
+    menuPanelEl.hidden = true;
+    menuPanelEl.replaceChildren();
+    entries = [];
+    action = -1;
+    if (view.mode !== 'menu') return;
+    section = view.menu_tab;
+    entry = 0;
+    if (section === 2) return openDex();
+    menuPanelEl.setAttribute('aria-label', PAGES[section]);
+    menuPanelEl.innerHTML = renderMenuHtml(view);
+    // One companion, item, question or account at a time. Keep the headings
+    // with the entry they introduce, and the two tellings side by side.
+    var pending = [];
+    function gather(el) {
+      if (el.matches('.game-party-grid,.game-chip-row,.game-bag-list,.game-key-list,.game-decisions')) {
+        Array.from(el.children).forEach(gather);
+      } else {
+        pending.push(el);
+        if (!el.matches('.game-subhead,.gather-line')) {
+          entries.push(pending);
+          pending = [];
+        }
+      }
+    }
+    Array.from(menuPanelEl.children).forEach(gather);
+    showEntry(0);
+  }
+
+  function showEntry(i) {
+    entry = (i + entries.length) % entries.length;
+    entries.forEach((group, n) => group.forEach(el => { el.hidden = entry !== n; }));
+    menuPanelEl.dataset.entry = entry;
+    menuPanelEl.dataset.entries = entries.length;
+    menuPanelEl.hidden = false;
+  }
+
+  function settings() {
+    return [
+      { label: 'Save', run: () => persistSave(false) },
+      { label: 'Sound', state: audio && audio.isMuted() ? 'Off' : 'On', run: toggleMute },
+      { label: 'Still', state: isReduced ? 'On' : 'Off', run: function () {
+        still = !still;
+        try { localStorage.setItem('strata-still', still ? '1' : '0'); } catch (_) {}
+        cabinetEl.classList.toggle('is-still', still);
+        isReduced = still || reducedQuery.matches;
+        if (isReduced) { stopDissolve(); stopGlide(); stopBattleMotion(); }
+        startLoop();
+      } }
+    ].concat(pageChips());
+  }
+
+  function bookActions() {
+    if (section !== 0 && section !== 1) return [];
+    var member = view.party.concat(view.sanctuary)[entry];
+    var item = view.items[entry];
+    return choices().filter(c => c.aside && (section === 0
+      ? member && ['feed-', 'lead-', 'swap-in-'].some(prefix => c.id === prefix + member.slug)
+      : item && c.id === 'use-' + slug(item.name)));
+  }
+
+  function announceBook() {
+    if (section === 4) {
+      var option = settings()[setting];
+      liveEl.textContent = 'Settings. ' + option.label + ' ' + (option.state || '');
+    } else if (section !== 2) {
+      var acts = bookActions();
+      var words = entries[entry].map(el => el.innerText + ' ' +
+        Array.from(el.querySelectorAll('[aria-label]'), n => n.getAttribute('aria-label')).join(' '));
+      liveEl.textContent = (view.toast ? view.toast + ' ' : '') + PAGES[section] + '. ' +
+        words.join(' ') + (action >= 0 ? acts[action].label : acts.length ? ' Actions.' : '');
+    }
+  }
+
+  function openSection(tab) {
+    if (dex.isOpen()) dex.close();
+    if (tab === 2) return openDex();
+    if (tab !== 4) return dispatch({ MenuTab: tab });
+    section = 4;
+    setting = 0;
+    action = -1;
+    menuPanelEl.hidden = true;
+    announceBook();
+    render();
+  }
+
+  function turnSection(step) {
+    var at = sections.indexOf(dex.isOpen() ? 2 : section);
+    openSection(sections[(at + step + sections.length) % sections.length]);
+  }
+
+  function bookKey(key) {
+    var step = key === 'Left' || key === 'Up' ? -1 : 1;
+    var acts = bookActions();
+    if (key === 'Cancel' || key === 'OpenMenu') {
+      if (action < 0) return dispatch('Cancel');
+      action = -1;
+    } else if (action >= 0) {
+      if (key === 'Confirm') {
+        if (!acts[action].disabled) acts[action].run();
+        return;
+      }
+      action = (action + step + acts.length) % acts.length;
+    } else if (key === 'Left' || key === 'Right') return turnSection(step);
+    else if (section === 4) {
+      if (key === 'Confirm') settings()[setting].run();
+      else setting = (setting + step + 5) % 5;
+    } else if (key === 'Confirm' && acts.length) action = 0;
+    else showEntry(entry + step);
+    announceBook();
+    render();
+  }
+
+  function renderBook() {
+    var tab = dex.isOpen() ? 2 : section;
+    menuPanelEl.hidden = tab === 4 || tab === 2 || padPanel.isOpen();
+    ctx.fillStyle = colors.bg;
+    ctx.fillRect(0, 0, 480, 320);
+    panel(8, 42, 464, 229, colors.bgSoft);
+    ledge(8, 271, 464, 8);
+    var tabs = sections.map(i => ({ label: PAGES[i] || 'Settings', run: () => openSection(i) }));
+    if (view.mode === 'menu' && !padPanel.isOpen()) {
+      tabs.forEach((item, i) => {
+        var p = { item, x: 5 + i * 94, y: 9, w: 94 };
+        drawChip(p, sections[i] === tab);
+        targets.push({ x: p.x, y: 0, w: p.w, h: 39, press: item.run });
+      });
+    }
+    if (tab === 2 || padPanel.isOpen()) return;
+    if (tab === 4) settings().forEach((item, i) => {
+      var y = 60 + i * 42;
+      drawChip({ item, x: 97, y, w: 180 }, i === setting);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = colors.ink;
+      if (item.state) drawText(item.state, 304, y + 15);
+      targets.push({ x: 70, y: y - 9, w: 340, h: 40, press: () => { setting = i; bookKey('Confirm'); } });
+    });
+    var acts = bookActions();
+    var footer = action >= 0 ? acts : [
+      { label: '▲', run: () => bookKey('Up') },
+      { label: (tab === 4 ? setting + 1 : entry + 1) + ' / ' + (tab === 4 ? 5 : entries.length), run: () => bookKey('Down') },
+      { label: '▼', run: () => bookKey('Down') },
+      { label: acts.length ? 'Actions' : 'Next', run: () => bookKey('Confirm') }
+    ];
+    if (tab === 4) footer[3].label = 'Choose';
+    footer = footer.concat({ label: action >= 0 ? 'Back' : 'Close', run: () => bookKey('Cancel') });
+    layoutRow(footer, action, 289).placed.forEach(p => {
+      drawChip(p, p.item === acts[action]);
+      if (!p.item.disabled) targets.push({ x: p.x, y: 280, w: p.w, h: 40, press: p.item.run });
+    });
+  }
+
   // Keyboard support (only captures game keys when not inside footer/inputs)
   window.addEventListener('keydown', function (e) {
     if (cabinetEl) cabinetEl.classList.remove('is-pad');
@@ -2945,7 +3073,7 @@
       dex.back();
     }
     if (dex && (dex.isOpen() || inDex)) return;
-    if (isTheatre && e.key === 'Escape' && !(padPanel && padPanel.isOpen())) {
+    if (isTheatre && view.mode !== 'menu' && e.key === 'Escape' && !(padPanel && padPanel.isOpen())) {
       e.preventDefault();
       leaveFull();
       return;
@@ -3003,6 +3131,12 @@
         }
         keyDir = cmd.Move;
         keyAt = now;
+      }
+      if (view.mode === 'menu' || (view.mode === 'overworld' && (cmd === 'OpenMenu' || cmd === 'Cancel'))) {
+        e.preventDefault();
+        if (view.mode === 'menu') bookKey(cmd.Move || cmd);
+        else dispatch({ MenuTab: 3 });
+        return;
       }
       if (readKey(cmd.Move || cmd)) {
         e.preventDefault();
@@ -3064,7 +3198,7 @@
   // controls are in the game, so they are pressed in the game. (The text layer
   // above the canvas lets every touch through.)
   function targetAt(e) {
-    if (!view || (dex && dex.isOpen()) || (padPanel && padPanel.isOpen())) return null;
+    if (!view || padPanel.isOpen() || (dex.isOpen() && view.mode !== 'menu')) return null;
     var rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     var x = (e.clientX - rect.left) * VIEW_W / rect.width;
@@ -3080,7 +3214,7 @@
     if (target) {
       target.press();
       render();
-    } else if (view && view.mode === 'title' && !hasSavedGame) startRun(); // a kept journey is left alone
+    } else if (view && !dex.isOpen() && !padPanel.isOpen() && view.mode === 'title' && !hasSavedGame) startRun(); // a kept journey is left alone
   });
 
   canvas.addEventListener('pointermove', function (e) {
@@ -3165,6 +3299,10 @@
   function runPadCommand(cmd) {
     var key = cmd.game ? cmd.game.Move || cmd.game : cmd.ui === 'Choose' ? cmd.dir :
       cmd.ui === 'Activate' ? 'Confirm' : cmd.ui === 'Back' ? 'Cancel' : null;
+    if (!dex.isOpen() && !padPanel.isOpen()) {
+      if (view.mode === 'overworld' && (key === 'Cancel' || key === 'OpenMenu')) return dispatch({ MenuTab: 3 });
+      if (view.mode === 'menu' && typeof key === 'string') return bookKey(key);
+    }
     if (key && !dex.isOpen() && !padPanel.isOpen() && readKey(key)) return;
     if (cmd.game === 'Confirm' && view.mode === 'overworld') act();
     else if (cmd.game) dispatch(cmd.game);

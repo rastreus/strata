@@ -608,19 +608,19 @@ test('every page of the menu takes over the screen, inside the frame, and Down r
       const seen = await page.run(() => {
         const box = el => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
         const [l, t, r, b] = box(document.querySelector('#strata-canvas'));
-        const [pl, pt, pr, pb] = box(document.querySelector('#strata-menu-panel'));
-        const strip = parseFloat(document.querySelector('#strata-menu-panel').style.getPropertyValue('--strip-fraction'));
+        const paper = document.querySelector(StrataDex.isOpen() ? '#strata-dex' : '#strata-menu-panel');
+        const [pl, pt, pr, pb] = box(paper);
         const graph = document.querySelector('.strata-graph');
-        return { covers: Math.max(Math.abs(pl - l), Math.abs(pt - t), Math.abs(pr - r)) <= 1 && Math.abs(pb - (b - strip * (b - t))) <= 2,
-          map: !graph || box(graph)[3] <= pb, over: document.documentElement.scrollWidth - innerWidth,
-          heard: document.querySelector('#strata-live').textContent };
+        return { inside: pl >= l - 1 && pt >= t - 1 && pr <= r + 1 && pb <= b + 1 && paper.clientHeight > 0,
+          map: !graph || box(graph)[3] <= pb, over: paper.scrollHeight - paper.clientHeight,
+          screen: StrataGame.screen() };
       });
-      assert.deepEqual(seen, { covers: true, map: true, over: 0, heard: seen.heard }, tab + JSON.stringify(size));
-      assert.match(seen.heard, new RegExp('^' + tab + '\\. On the strip: ' + tab + '\\.$', 'i'));
+      assert.deepEqual(seen, { inside: true, map: true, over: 0, screen: i === 2 ? 'bestiary' : 'menu' }, tab + JSON.stringify(size));
     }
     const at = await page.run('scrollY');
-    for (let i = 0; i < 3; i++) await page.press('ArrowDown');
-    await page.until('document.querySelector("#strata-menu-panel").scrollTop > 60');
+    await page.press('ArrowDown');
+    await page.until('document.querySelector("#strata-menu-panel").dataset.entry === "1"');
+    assert.equal(await page.run('document.querySelector("#strata-menu-panel").scrollTop'), 0);
     assert.equal(await page.run('scrollY'), at, 'the page behind stays where it is');
     assert.equal(await page.run('StrataGame.view().menu_tab'), 3);
     await page.press('Escape');
@@ -665,17 +665,16 @@ test('all the game has to show or say is inside the frame', async () => {
     await page.run('ashore(42)');
     assert.deepEqual((await words()).filter(t => /tide village/i.test(t)), ['TIDE VILLAGE', 'Tide Village.'], 'the bar, and the toast of arriving');
     await page.press('m');
+    await page.press('ArrowLeft');
     const menu = await words();
-    for (const word of ['Save', 'Sound', 'Controller', 'Full Screen', 'Close']) assert.ok(menu.includes(word), word);
-    await page.press('ArrowDown');
+    for (const word of ['Save', 'Sound', 'Still', 'Controller', 'Full Screen', 'Close']) assert.ok(menu.includes(word), word);
     await page.press('Enter');
     assert.equal(await page.run('document.querySelector("#strata-status").textContent'), 'Saved.');
     assert.deepEqual(await outside(), []);
     await page.until('!document.querySelector("#strata-status").textContent');
 
     // The settings are a page over the picture, and give the focus and the strip back
-    await page.press('ArrowRight');
-    await page.press('ArrowRight');
+    for (let i = 0; i < 3; i++) await page.press('ArrowDown');
     await page.press('Enter');
     assert.equal(await page.run('StrataGame.screen()'), 'settings');
     assert.deepEqual(await outside(), []);
@@ -730,10 +729,10 @@ test('full screen is a choice on the strip, and so is the way back', async () =>
   for (const size of SIZES) {
     const page = await openGame({ still: true, ...size });
     await page.press('m');
-    await page.press('ArrowDown');
-    for (let i = 0; i < 3; i++) await page.press('ArrowRight');
-    const at = () => page.run('document.querySelector("#strata-live").textContent.split("strip: ")[1]');
-    assert.equal(await at(), 'Full Screen.');
+    await page.press('ArrowLeft');
+    await page.press('ArrowUp');
+    const at = () => page.run('document.querySelector("#strata-live").textContent.split("Settings. ")[1].trim()');
+    assert.equal(await at(), 'Full Screen');
     await page.press('Enter');
     const isFull = 'document.querySelector(".game-cabinet").classList.contains("is-theatre")';
     assert.equal(await page.run(isFull), true);
@@ -756,8 +755,8 @@ test('only a click presses a chip, and a kept journey is safe from a stray one',
   };
   const tabs = async (button, types) => {
     for (let x = 60; x < 300; x += 12) {
-      await mouse(x, 279, button, types); // the row of pages
-      if (await page.run('StrataGame.view().menu_tab')) return true;
+      await mouse(x, 20, button, types); // the row of pages
+      if (await page.run('StrataGame.view().menu_tab !== 3')) return true;
     }
     return false;
   };

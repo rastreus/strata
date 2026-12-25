@@ -11,6 +11,10 @@ window.StrataViews = (function () {
   const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
 
+  function reduced() {
+    return still.matches || !!document.querySelector('.game-cabinet.is-still');
+  }
+
   function picture(src) {
     const image = new Image();
     image.src = src;
@@ -74,14 +78,14 @@ window.StrataViews = (function () {
       clearTimeout(timer);
       clearTimeout(returnTimer);
       timer = returnTimer = 0;
-      if (still.matches && at !== to) { // asked to be still halfway round
+      if (reduced() && at !== to) { // asked to be still halfway round
         at = to = 0;
         cover = 16;
         glanceHold = 0;
         draw();
       }
       if (arriving && home() && cover === 16) settled = true;
-      if (!running || !solid || still.matches || (arriving && settled && resting() && at === to && !glanceHold)) return;
+      if (!running || !solid || reduced() || (arriving && settled && resting() && at === to && !glanceHold)) return;
       if (glanceHold && at === to && !home()) {
         const hold = glanceHold;
         returnTimer = setTimeout(() => {
@@ -108,7 +112,7 @@ window.StrataViews = (function () {
 
     // Brief turn away and back home, for battle reactions
     function glance(cuts, holdMs) {
-      if (!solid || still.matches || (arriving && !settled) || !cuts) return;
+      if (!solid || reduced() || (arriving && !settled) || !cuts) return;
       clearTimeout(returnTimer);
       returnTimer = 0;
       glanceHold = holdMs == null ? 220 : holdMs;
@@ -128,7 +132,7 @@ window.StrataViews = (function () {
       glanceHold = 0;
       to = (Math.round((quick ? to : at) / EIGHTH) + direction) * EIGHTH;
       quick = true;
-      if (still.matches) {
+      if (reduced()) {
         at = to;
         cover = home() ? 16 : 0;
       } else advance();
@@ -169,7 +173,7 @@ window.StrataViews = (function () {
     turn.canvas.hidden = true;
     plate.classList.add('turns');
     plate.append(turn.canvas);
-    const update = () => turn.run(!still.matches && !document.hidden);
+    const update = () => turn.run(!reduced() && !document.hidden);
     const push = e => {
       const box = plate.getBoundingClientRect();
       turn.step(e.clientX < box.left + box.width / 2 ? -1 : 1);

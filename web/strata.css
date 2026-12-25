@@ -823,25 +823,30 @@ button.dex-plate:active .dex-expand {
   pointer-events: none;
 }
 .game-glass > * { pointer-events: auto; }
-/* A page of the menu: all of the picture, down to the command strip */
+/* Type and engraved plates sit in the paper drawn by renderBook. */
 .game-menu-panel {
   position: absolute;
-  inset: 0 0 calc(var(--strip-fraction, 0.2) * 100%);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  overflow-wrap: anywhere;
-  touch-action: pan-y;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ink-faint) transparent;
-  background: var(--bg-soft);
-  padding: 0.875rem 1rem;
-  font-size: 0.875rem;
+  inset: 15% 4% 17%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: clamp(10px, 3.65cqw, 18px);
+  line-height: 1.35;
 }
-.game-menu-panel[hidden] { display: none; }
-@container glass (max-width: 30rem) {
-  .game-menu-panel { padding: 0.5rem; }
-  .strata-node text { font-size: 16px; }
-}
+.game-menu-panel[hidden], #strata-menu-panel [hidden] { display: none; }
+.game-menu-panel :is(.game-subhead, .game-muted, .game-card-kind, .game-chip) { font-size: 0.92em; }
+.game-menu-panel .game-subhead { margin: 0 0 0.3em; }
+.game-menu-panel .game-journal { height: 100%; display: flex; flex-direction: column; text-align: center; }
+.game-journal .strata-graph { min-height: 0; flex: 1; margin-bottom: 0.3em; max-height: none; }
+.game-journal .beat-rail { margin: 0; }
+.game-journal .journal-question { margin-bottom: 0.25em; }
+.game-menu-panel .game-card { gap: 2cqw; padding: 2cqw; flex-wrap: nowrap; }
+.game-menu-panel .game-card-body { gap: .2em; }
+.game-menu-panel .game-card-sprite { width: 20cqw; height: 20cqw; }
+.game-menu-panel .game-card-meter { grid-template-columns: 2.6em 1fr auto; }
+.game-menu-panel .thread-accounts { grid-template-columns: repeat(auto-fit, minmax(38cqw, 1fr)); }
+.game-menu-panel .game-thread { margin: 0; }
+.game-cabinet.is-still * { transition: none; animation: none; }
 .game-muted { color: var(--ink-soft); font-size: 0.8125rem; }
 .game-empty { margin: 0; color: var(--ink-soft); }
 .game-subhead {
@@ -1045,6 +1050,7 @@ button.dex-plate:active .dex-expand {
   font-weight: 600;
   fill: var(--ink-soft);
 }
+.strata-graph.is-island .strata-node text { font-size: 16px; }
 .strata-node.is-here text { fill: var(--accent); }
 .beat-rail {
   display: flex;
