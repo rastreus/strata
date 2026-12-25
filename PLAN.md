@@ -1664,6 +1664,41 @@ shell. **Retire `crates/strata-wasm` only once the entire battery passes whole.*
 views pixel-exact), `tests/journey.json`, legacy saves, and `perf/LEDGER.md`
 size/speed comparison against Rust Wasm.
 
+**25 December 2026 · main, from `aa6330d`.** The browser now plays the Blood core
+that the Playdate cartridge plays. The one file changed in `web/` is `strata.wasm`.
+The loader, screen, controls, storage keys, journey and rest pictures stand as they were.
+
+*What moved.*
+- `blood/core/command.blood` reads the browser’s commands at the seam with the same
+  JSON reader as a save. `blood/browser/browser.blood` keeps one session per instance,
+  its view writer, events and save. A refusal leaves the journey and the last reply alone.
+- `abi.c` keeps the handle and the addresses and lengths for JavaScript, and passes
+  allocations and frees to Blood. The module takes no imports. `sh build-wasm.sh`
+  builds just the two Blood packages and the glue, with no Playdate checkout.
+- `tests/wasm.test.js` holds the loader contract, including both halves of the seed,
+  opening before init, legacy saves, failed reads and play across a reload. Give it
+  `STRATA_ORACLE` to hold each reply and save to Rust (see `blood/README.md`).
+
+*How it was held.*
+- In the two Wasms, **4,315** commands of `tests/journey.json`, every view, event reply
+  and save alike, with **45** reopens. Separately, replaying the Blood pilot’s walkthrough
+  and the CLI’s 36 matrix traces through both modules gave **158,157** matching views
+  and event replies and 37 matching final saves. Seed 42 won in **1,126** turns at
+  **12** beats. Both matrices found all five endings.
+- Ten mistakes in scratch builds, ten caught. A shift by 31, the wrong return before
+  init, the wrong UTF-8 error, a changed load event, an empty turn reply, Move taken
+  for Interact, Select for Lead, a short view, the view for the save, and a command
+  with trailing junk accepted.
+- The Blood core, picture and play gates passed, as did the **544** tile and **258,404**
+  path comparisons. The console work left open in phase 23 stays open.
+- **237/237** Node tests in Chrome and Node with the files run serially, **67/67**
+  rest pictures pixel-exact. Two motion checks missed their frames in the parallel
+  run. Both passed serially on the parent and on Blood. **153** Cargo tests passed.
+  Only then did `9f513f6` retire `crates/strata-wasm`. The Rust core and CLI stay.
+- [The ledger](perf/LEDGER.md) records both builds. At gzip 9 the browser pays
+  **37,823 B** more. Opening went from **15.22 to 18.47 µs**, a step including the
+  written view from **11.34 to 6.92 µs**.
+
 ### 25. Design parity: Playdate considerations folded back into web
 
 Unify presentation and navigation across Playdate and web so both platforms

@@ -525,4 +525,22 @@ time and says nothing of the console's.
 | Power cut at each step of a save, on two kinds of disk | 12 cuts, 0 lost |
 | Presses at random, from 6 browser saves | 144,000, each action met, 24 of 24 opened as put away |
 | Mistakes seeded | 22, of which 3 got past the first form of the gate and 0 the last |
+
+## Phase 24 · The browser, 25 December 2026
+
+The same 4,315 commands through the two shipping builds. Blood costs **550,287 B**
+more on disk and **37,823 B** more at gzip 9 (+12.6%). A step with its written
+view and events fell from **11.34 to 6.92 µs** (39% less time). Opening rose from
+**15.22 to 18.47 µs**. These are Node 24 medians of three runs of `view.mjs`,
+nine timed samples apiece after two warmups. Inputs are in Wasm before timing.
+The timer ends before JavaScript reads the reply or draws anything.
+
+Both clean builds matched their checked-in binaries. The Rust control is
+`aa6330d`, the Blood build `9f513f6` (0.0.22, `--opt z`). The native columns
+in both rows still measure the Rust CLI. Only the last timing column measures
+the browser engine.
+
+| Run | Native | Wasm B | gzip B | Wasm build s | CLI build s | Walk ms | Turns | Matrix s | Heed s | ns/step | Browser | Opening B |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
 | [p24-rust](p24-rust.json) | release | 850617 | 299145 | 8.713 | 9.723 | 9.121 | 1126 | 0.127 | 0.132 | 527.9 (524.7 + 14 µs) | browser step 11.3 µs, opening 15 | 1455 → 156 |
+| [p24-blood](p24-blood.json) | release | 1400904 | 336968 | 2.120 | 10.325 | 9.324 | 1126 | 0.137 | 0.145 | 572.9 (569.6 + 15 µs) | browser step 6.9 µs, opening 18 | 1455 → 156 |
