@@ -2004,3 +2004,88 @@ using the same cache. Run again alone, it opened.
 from `main` once for each, on one day:
 `python3 blood/playdate/profile.py run --pdx PDX --out TSV`. Two builds of the same picture
 have differed there by a tenth, so 4.89 ms at the median may not show.
+
+## Phase 28 · Talk in the world, and a turn that floats
+
+25 December 2026, from `8ab5a00`. Two changes Russell directed after playing. His words:
+
+1. "I dislike that the dialogue communication goes completely out of the over world game
+   environment. It completely removes you from the action. It should be a half dialog or
+   something better designed. Similar to Final Fantasy possibly."
+2. "I love the clank, but the 'snapping' when it is in-between directions is too quick. It should
+   float in-between until the d-pad is used for movement again."
+
+One design for the web and the Playdate (Decision 17). It is all in the shells. `crates/`, `blood/core`,
+`web/strata.wasm` and every table are as they were at `8ab5a00`.
+
+*What was there.* The page Russell was taken out to is the Rust shell's, `Strata.pdx`, which phase 15 put
+on his console. The web and `StrataPlay.pdx` kept the country up already, but with the words on bare
+paper under it. All three have the same window now.
+
+*"Clank"* is in no file here. It is read as **the crank**, which is what snapped: let go of, it
+settled to the nearest of the four ways in four updates. If the sound of a step was meant,
+that holds too. No sound, and no timing of a step, has been touched.
+
+*The window.* A frame over the lower part of the country, or of the stage where a battle speaks. The
+name is on a plate at its left corner, where the scene gives one, and the page at its right.
+Four lines to a page, turned by the confirm button, with the answers in the same window. The world
+above it is the picture there was, 46 rows higher on the Playdate, and it holds still until the last
+word. The web's own time stops with it and goes on from there. The book is as phase 25 left it.
+
+*The float.* A turn eases to 30° short of the new way and rests there, for as long as she is
+left. The way she faces changes at once, as it did, so the letter in the bar, the words read aloud and
+the next step are the same. A step squares her, ahead or back, and so does one that is
+refused. Reaching, the book, a talk and a save do not. The crank rests wherever it is
+let go of. The web takes 260 ms to get there, and was 165 to the square. The Playdate takes three
+pictures, and was one. With reduced motion or Still it is one picture, and that one is between
+the two ways as well.
+
+*What it costs.* [The measures](perf/LEDGER.md#phase-28--the-window-and-the-float). In the emulator the
+window opens in 0.74 ms and turns a line in 0.61, without the SDK's own type. `8ab5a00` drew the
+country again for each line, for 59.5 ms. No second country is drawn. A quarter turn is 183 ms of
+work over three updates, where it was 36 in one. **None of this is the console's time.**
+
+*References.* **None that was there has been struck again.** All 67 rest views are looked at square, and match
+`tests/eye.json` untouched, as do the 213, 213, 311 and 426 pictures of the Playdate.
+What did change, and why:
+
+| | Was | Is | Why |
+|---|---|---|---|
+| `tests/talk.json` | not there | four pictures | A talk faced, one from the side, a head at rest between two ways, and Speak over the stage |
+| `tests/parity.test.js`, the box of a long reply | 126 high at 184 | 108 high at 202 | The window is lower, and the name has left it |
+| `tests/eye.test.js`, on the real walk | looked at after a turn | says she floats, then squares her, then looks | The old picture is of the square view |
+| `host.c`, `interchange.c`, where the paper of a talk begins | row 152 | row 155 | The window's edge |
+| `playdate/smoke.h` | 77 keys | 87 | Four turns left alone |
+
+The rehearsal's sum of its screens has changed with the talk and the turns. No check holds it to a number.
+
+*Mistakes.* **45 were seeded in scratch copies, with a clean control beside each shell: 20 against talk in
+the world and 25 against the float. 44 are caught.** Four of those got past the checks as first
+written: three in how the web's country is held behind the window, and a head on the Playdate that came to
+rest past the new way instead of short of it. Each check was made to see its own. The one not
+caught lets the Blood shell keep the old country when a talk goes on somewhere else. No talk
+in the recorded journey does, so nothing here can show it.
+
+| | Talk out of the world | A head that snaps | All |
+|---|---:|---:|---:|
+| Web | 10 of 10 | 10 of 10 | 20 of 20 |
+| Blood, Playdate | 6 of 7 | 9 of 9 | 15 of 16 |
+| Rust, Playdate | 3 of 3 | 6 of 6 | 9 of 9 |
+
+*The gate.* Node and Chrome 256 passed on Node 24.18.0, none failed or skipped, in one run on the committed
+source. Cargo 153. The core gate, the picture gate and the play gate open, with 544 tiles and
+258,404 paths, and the emulator plays the whole journey: 142 saves, 43 sums, 12 maps, nothing leaked. The
+Simulator, alone, does the same. That is the solo run phase 23 owed. The walk of seed 42 is
+1,126 turns, 12 beats and victory. It, both matrices with all five endings, and
+`tests/journey.json` come out byte for byte as a build of `8ab5a00` makes them. Saves pass both ways between
+the browser and the console's code, byte for byte, and `web/strata.wasm` builds to the same file. The
+Rust shell's 87 screens and its save hold in the Simulator, and its 12 power cuts lose nothing. The
+shared table is 20 of 22, with both accepted misses where they were. Three pages were looked
+at on desktop and phone in both themes, and the game at 320 as well, with no overflow and an empty console.
+[The run](result.txt).
+
+*Not verified.*
+- **The console.** Nothing was installed, timed or looked at there. How the crank feels with nothing
+  bringing it back, how three pictures of a turn read, and the window on the real LCD are for Russell's hands.
+- The Rust shell's check does not count how often it draws the country, only that the picture is the same.
+- The web was looked at in Chrome alone.

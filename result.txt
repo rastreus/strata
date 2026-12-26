@@ -1,94 +1,87 @@
-Phase 27 review — The optimization pass, measured again
-25 December 2026 · main · from 27b0928 · not pushed
+Phase 28 — Talk stays in the world, and a turn floats
+25 December 2026 · main · from 8ab5a00 · not pushed
 
-Fixes landed in source. Seven commits: six of source and checks, one of
-records. Phase 27's counted numbers all came out as written, and no
-pixel, look or save differed. One defect had come in with it, on the
-Wasm road budget, and is fixed. Twenty of the twenty-two checks pass.
-The same two miss. No console time was taken. The record is in PLAN.md,
-perf/LEDGER.md and perf/p27-review-budgets.json.
+Both changes are in, on the web and on the Playdate. The game underneath
+is untouched: same journey, same saves, same endings, byte for byte.
+Nothing was run on the console. The record is in PLAN.md, with the costs
+in perf/LEDGER.md and the design in DESIGN.md and PLAYDATE.md.
 
 
-THE THREE TARGETS        phase 26 -> phase 27 -> now, all measured here
+WHAT TALK LOOKS LIKE NOW
 
-Playdate frame  MISS   20 ms
-                Unicorn, 168 MHz, two cycles an instruction. Median/worst
-                44.80 / 99.25 -> 39.65 / 78.73 -> 34.76 / 75.09 ms.
-                This is an emulator's count, not the console's time.
+The country stays up. Whoever speaks stands in it, over a framed window
+on the lower part of the screen. The name is on a dark plate at the
+window's left corner, where the scene gives one, and the page at its
+right. Four lines to a page. Confirm turns it, and the answers are in
+the same window. Behind it nothing moves until the last word.
+In a battle, Speak opens the same window over the stage.
+The book is as it was. So is the rest of the battle.
 
-Wasm journey    MISS   65,536 B
-                As recorded     248,952 -> 166,224 -> 168,304 B
-                Most of 36      249,024 -> 223,640 -> 169,744 B
-                The fix costs the recorded journey 2,080 B. Blood's
-                handle table is 65,608 B, over the budget by itself.
-
-Wasm pictures   MET    8,388,608 B
-                grown           30,767,729 -> 6,144,593 -> 6,144,593 B
-                All twelve maps, crossed in turn: 7,996,532 B now.
-                That was not measured before.
+The page that took you out of the game was the Rust build's, Strata.pdx,
+the one phase 15 put on the console. The web and StrataPlay.pdx already
+kept the country up, with the words on bare paper. All three match now.
 
 
-WHAT WAS WRONG, AND IS FIXED
+HOW THE FLOAT BEHAVES
 
-Road step       Phase 27 said at most 13,720 B. True of one journey. In
-                four of the 36 games the reply doubled its buffer, and 45
-                road steps asked for more than 16,384 B, the worst
-                51,744. Phase 26 had none. Now none, and 13,720 at most.
-The gates       The Wasm heap gate played one journey. It plays 36.
-                A known miss could get worse and pass. It fails now.
-                Nothing failed if the page kept every cut. It does now.
-                Two mistakes in the console's picture passed all 213
-                poses. 426 harder places are drawn beside Rust as well.
-                One test weighed a drawing with the code it tested.
-                The table said Node 24 whichever Node ran.
-Profiler        It waited for ever on a locked Mac. It stops and says so.
+Left or Right eases the view to 30 degrees short of the new way, and it
+stays there. The way you face changes at once, as before. Only a step
+squares the view, ahead or back, even one that is blocked. Reaching,
+talking, saving and the book leave it. The crank rests exactly where
+you let go. With reduced motion, or Still, it is there in one picture.
 
-REFACTORED      One shelf for cuts and turned views, one way to draw a
-                figure, one rule for each kind of list in the reply, and
-                the water and columns of a cut written once.
+"Clank" is nowhere in the project, so it was read as the crank, which is
+what snapped. If the sound of a step was meant, that is untouched too.
+
+
+REFERENCES
+
+Struck again    None. All 67 rest views match the old file.
+New             Four, in tests/talk.json: a talk faced, a talk from the
+                side, a head at rest between two ways, and Speak.
+Moved numbers   The long-reply box, 126 high at 184 to 108 high at 202.
+                The Playdate's paper of a talk, row 152 to row 155.
+Asked otherwise The real walk checks that she floats, then squares her
+                and compares with the old pictures.
+
+
+WHAT IT COSTS        emulator, two cycles an instruction, 8ab5a00 -> now
+
+Window opens    59.63 -> 0.74 ms
+Next line       59.50 -> 0.61 ms
+Quarter turn    35.83 -> 183.15 ms, now three pictures and not one
+
+The country is not drawn again for a line. The SDK's own type and boxes
+are not counted. None of this is the console's time.
 
 
 THE GATE
 
-Node and Chrome 249 passed, 0 failed, 0 skipped, on Node 26.15.1. The
-                README asks for 24.
-Rest views      All 67 match their hashes. No reference rewritten.
-Browser canvas  12,330 samples against phase 26, 0 differ.
-Playdate        213 + 213 poses, 311 live frames, 426 harder places,
-                0 differ.
-Replies         View, events and save bytes match phase 26 on 157,139
-                sets over 36 games.
+Node and Chrome 256 passed, 0 failed, 0 skipped, on Node 24.18.0.
 Cargo           153 passed.
 Blood           Check, lint, 51 tests. Core, picture and play gates open.
-                544 tiles, 258,404 paths. The known Collision advice
-                remains.
-Saves           Browser and Arm interchange pass.
-Seed 42         1,126 turns, 12 beats, victory.
-Matrices        Both reach all five endings.
+                544 tiles, 258,404 paths.
+Playdate        213 + 213 poses, 311 live frames, 426 harder places,
+                0 differ. The whole journey in the emulator, and in the
+                Simulator alone: 142 saves, 0 leaked.
+Rust build      87 screens and the save hold. 12 power cuts, 0 lost.
+Saves           Browser and Arm interchange, byte-identical.
+Seed 42         1,126 turns, 12 beats, victory, as 8ab5a00 prints it.
+Matrices        Both reach all five endings, as 8ab5a00 prints them.
+Budgets         20 of 22. The same two accepted misses, no worse.
 Site            Three pages, desktop and phone, both themes, looked at.
-                Overflow, console, theme and reduced motion tests pass.
-Mistakes        32 seeded in scratch copies, 31 caught, at least seven
-                only by checks made here. Not caught: the ground's guard
-                at the left edge alone. It looks the same on these maps.
-
-The core gate's first run stopped because blood check was using the same
-cache. Run again alone, on the last source commit, it opened. The rest
-of the battery ran one commit earlier. Only profile.py changed after it.
+Mistakes        45 seeded in scratch copies, 44 caught. Talk out of the
+                world 19 of 20, a head that snaps 25 of 25. Four got past
+                the first checks, which were made to see them. Not
+                caught: a talk that moves to another place and keeps the
+                old country. No talk in the recorded journey does that.
 
 
-OWED ON THE CONSOLE
+NOT VERIFIED
 
-PDU1-Y011515 is on USB in disk mode, but the Mac was locked each time I
-looked. macOS opened no file on its disk and would not let the disk go. It was
-not forced, since saves are on it. Nothing was written to it. With both
-unlocked, run sh blood/playdate/gate.sh in checkouts of eb31104, 27b0928
-and main. Then from main, on one day, for each:
-
-  python3 blood/playdate/profile.py run --pdx PDX --out TSV
-
-
-NOT DERIVED AGAIN
-
-Console time: 55.978 / 97.662 ms is phase 22's, of an older build.
-Phase 27's thirteen mistakes: they were not kept.
-The Simulator, a console rehearsal, and the LCD by eye.
+The console. Nothing was installed, timed or looked at there.
+The feel of the crank with nothing bringing it back.
+A turn of three pictures at the console's own speed. It is three times
+the pictures there were, and may look slow.
+The window on the real LCD. It was looked at in the Simulator's pictures.
+Browsers other than Chrome.
