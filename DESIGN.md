@@ -448,9 +448,16 @@ and rests at Crown Basin before Cervus and Mola.
   edge line stops where the tip did. The Sky has no water under it, so its underside
   hangs ragged. A road is rounded at its turns, with a broken verge of small stones.
 - **The picture walks after the step.** The game takes a step at once and the
-  eye follows within about 140 ms, or 160 for a quarter turn. The screen turns with
+  eye follows within 150 ms. The screen turns with
   the eye by whole squares of itself, so it does not crawl over a turn. No view, turn, or
   glide may send a command or enter the save.
+- **A turn floats.** Turned and not yet walked, she rests between two ways: 30° short of
+  the new one, and nearer to it than to any other, so the letter in the bar and the picture
+  agree. The eye eases there in about a quarter of a second and stays as long as she does.
+  Another turn goes a quarter further, and a turn back swings to the other side. Only a step,
+  ahead or back, taken or refused, squares her to the way she faces, inside the step's own time.
+  Reaching, talking and the book leave her as she is. On the Playdate the crank rests wherever
+  it is let go, and a turn by the buttons is three pictures.
 - **Reduced motion** leaves the drawing at rest, steps by hand, and a picture
   that arrives with the step.
 - **The bill.** At most 12 KiB for a strip on the 64 grid and 40 KiB on the 128,
@@ -558,7 +565,11 @@ at the title.
   resolution the screen actually shows: the picture keeps its 480×320 grain,
   the glyphs do not inherit it. They are the only copy anyone sees, so on a
   phone they are set larger, up to 1.4 times, to come out near 13px.
-  A conversation has four rows, including its answers. The battle log has three. Turn the page before a word would be lost. The speaker or the battle
+  A conversation has four rows, including its answers, in one framed window over the
+  lower part of the country. The speaker's name is on a plate at its left corner, where the scene
+  gives one, and the page at its right. The world above is the very picture there was, and it
+  holds still until the last word: nothing breathes, and nothing behind is drawn again for a line.
+  Speak, in a battle, opens the same window over the stage. Dialogue never has the screen to itself. The battle log has three. Turn the page before a word would be lost. The speaker or the battle
   stands in sight above the same edge on every page. In a crossing the leaving frame's words
   dissolve with its picture, and the incoming words fade in on the same clock.
 - **Layered crossings.** Moving across houses, regions, and shrines dissolves
@@ -584,7 +595,7 @@ at the title.
   A chip answers a click of the main button.
 - **The country is inhabited.** She walks the way she faces, and backs away without
   turning round. Left and Right turn her a quarter, and a letter in the bar says which way
-  that is. What she speaks to she looks at, and the horizon rises so that it stands clear of
+  that is. What she speaks to is in front of her, and the horizon rises so that it stands clear of
   its words. The creatures keep their own time, dealt by the hash of their drawing: some
   bob, some sway, some hold still. Each looks along its own road until you come near, then
   turns to face you, hops once, and attends while you stand close. The ground's few marks

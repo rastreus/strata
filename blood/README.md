@@ -200,7 +200,8 @@ Phase 23 is the whole game on a Playdate, in Blood, over the same library.
   em dash and lacks `×`, `·` and `→`, which are drawn into its free cells with `▲` and `▼`. The
   SDK's files stay out of the repository.
 - `play/host.c` stands in for the console on the Mac, with no window. It also cuts the power at each
-  step of a save, holds each screen's words to the screen, and the talk box under the picture.
+  step of a save, holds each screen's words to the screen, a talk to its window with the country over
+  it, and a turned head to where it floats.
 
 From the root:
 

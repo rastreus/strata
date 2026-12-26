@@ -123,7 +123,7 @@ Each would change what the web is given, or what the game does, so each is left.
 | | In the country | In a list, a page or a battle |
 | --- | --- | --- |
 | Up, Down | A step ahead, a step back | Move the choice |
-| Left, Right | A quarter-turn of the head | Move across, or turn the page |
+| Left, Right | A quarter-turn of the head, which floats short of square until a step | Move across, or turn the page |
 | A | Reach ahead | Choose |
 | B | Open the Journal | Back |
 | Crank | Turn the head, freely | Turn the pages |
@@ -132,8 +132,8 @@ Save, sound and reduced motion go in the system menu, which has room for three i
 
 **The crank earns one use, which is looking.** A turn of the head is already free, is
 never told to the game, and is held to four ways by a cross of buttons and nothing
-else. The crank gives it back its circle. Letting go settles to the nearest of the four, as does a
-step. In the Journal and the Bestiary it turns pages, for the same reason: that too is only
+else. The crank gives it back its circle. Let go of, it rests where it is, between two ways or on one, and a
+step brings it round to the nearest of the four. In the Journal and the Bestiary it turns pages, for the same reason: that too is only
 looking. It never walks, answers, strikes or passes an hour. Nothing needs
 it, so a folded crank loses nothing. The web's law stands: the heading is not in the
 save.
@@ -336,11 +336,12 @@ The shell implements the mapping above:
 - **Country (Doorstep):** Up and Down step ahead and back, Left and Right
   turn a quarter, A reaches ahead, B opens the book (Journal, Company,
   Bestiary) without sending a command to the core, and the crank turns the
-  head freely with a 4-frame settle back to the nearest cardinal (suppressed
-  when `Still` is checked, initialized from `getReduceFlashing()`).
-- **Dialogue and battle:** D-pad moves through choices (four per page in
-  dialogue) or battle actions (`Speak` and `Flee` when legal), A confirms,
-  B goes back.
+  head freely. Since phase 28 a turned head floats and nothing settles by itself:
+  see [below](#phase-28--the-window-and-the-float). `Still` is initialized from
+  `getReduceFlashing()`.
+- **Dialogue and battle:** D-pad moves through choices or battle actions
+  (`Speak` and `Flee` when legal), A confirms, B goes back. Since phase 28
+  dialogue is in a window over the country and not on a page of its own.
 - **Book:** Left, Right, or crank turns of ±45° switch between Journal,
   Company and Bestiary; Up, Down and A cycle entries; B returns.
 - **System menu:** `Save` and `Still`.
@@ -349,7 +350,7 @@ The shell implements the mapping above:
   the map changes, a beat advances, or a battle ends.
 
 `sh playdate/build.sh smoke` builds an isolated bundle (`com.rastreus.strata.smoke`)
-with `playdate/smoke.h` driving 77 scripted frames through title, the crossing,
+with `playdate/smoke.h` driving scripted frames (77 then, 87 since phase 28) through title, the crossing,
 movement and turns, Lophius Geode's conversation, the Hippocampus Fern battle
 (befriend), the book pages via crank, free crank head turning and settle, and a
 manual save. In Playdate Simulator 3.1.2 (with `ShowPerfWarning=0` in
@@ -643,8 +644,8 @@ the post-battle Doorstep (`12-resumed.png`, 36,960 ink px, sha256
 
 **Left for Russell's hands (no tool can judge these):**
 
-1. **Crank feel** — physical resistance, free turning, and the 4-frame settle
-   back to the nearest cardinal on the real crank.
+1. **Crank feel** — physical resistance and free turning on the real crank. The
+   4-frame settle that was to be judged here went in phase 28.
 2. **Dither crawl on the real screen** — how the fixed ordered screen reads
    during turns and glides on the reflective LCD at 16–40 fps.
 
@@ -820,16 +821,16 @@ double precision.
 has its own bundle, `com.rastreus.strata.blood`, so it neither replaces phase 15's
 `Strata.pdx` nor shares its save.
 
-**One frame.** The country stays up while anyone talks. The box is seated under it at row 152, four
-lines to a page, and the picture stands 46 rows higher for as long as the box is there, or
+**One frame.** The country stays up while anyone talks. The box was seated under it at row 152, four
+lines to a page, until phase 28 made it a window, and the picture stands 46 rows higher for as long as the box is there, or
 who is speaking would be behind it. A battle has its stage above, three lines of the log and
 a strip of actions, and Act, Item and Swap open in that same strip. An ending is seated like talk.
 Only the book has the whole screen, and it is opened and shut. Nothing scrolls.
 
 **The buttons** are the table above. In the book, Left, Right and the crank turn its sections:
 Journal, Company, Bag and Bestiary. Up and Down turn an entry, and A turns the page of a long one or
-opens what can be done there. A page is 45° of the crank. Let go of, the head settles in four
-updates. With Still on, a turn of the crank is only shown where it comes to rest.
+opens what can be done there. A page is 45° of the crank. Let go of, the head settled in four
+updates, until phase 28. With Still on, a turn of the crank is only shown where it comes to rest.
 
 **The disk.** The browser's own save, written to `new.tmp` and renamed. Where a rename will not write
 over a file, as on the console, the last save steps aside as `old.tmp` and is looked for there. It is
@@ -840,3 +841,26 @@ console locks, runs low or leaves the game.
 seen over the whole journey in the emulator, of about 10,000.
 
 **Not adopted.** A step draws one picture. Nothing of decision 18 is settled here.
+
+## Phase 28 · The window and the float
+
+Both Playdate shells, and the web after the same drawing.
+
+**The window.** Whoever speaks does it over the country, or over the stage of the battle. The frame
+is two rows of ink from row 157 to row 237, three columns in from the sides, with two rows of
+paper outside it, so the weave never touches the line. The name stands on its upper edge at the
+left, cut out of ink, where the scene gives one. The page stands at the right, `1/3 ▸`, and `◦` when there
+is no more. There are four lines of 16 rows to a page. Answers are on the last of the pages, in the same
+window. The picture stands 46 rows higher while the window is up, as it did under phase 23's box.
+
+**Nothing is drawn twice for a talk.** The country is held in the picture there was. A line, a page or an
+answer lays the window over it again and leaves the renderer alone. The country is drawn for a talk
+only where whoever is met was not in the picture yet, or has only now been put there.
+
+**The float.** Left and Right turn the head a quarter and leave it 30° short of the new way, which is
+still the way it is nearest to. It comes there in three pictures: half of what is left, half
+again, and the rest. The crank leaves it exactly where it was let go of. No clock brings
+it round. A step does, ahead or back, and so does a step that is refused. A, B, the book, a talk
+and a save leave it. With Still on, a turn is one picture, already at rest between the two.
+
+The heading is still the shell's. The game is not told, and no save has it.
