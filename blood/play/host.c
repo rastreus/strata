@@ -158,8 +158,8 @@ int32_t pdb_files_rename(const uint8_t *from, size_t fn, const uint8_t *to, size
 // ---------- The screen ----------
 
 static uint8_t frame[12480];
-// What the last update did: whether it put the country up, how high its paper came, and its words.
-static struct { bool country; int paper; char words[8192]; size_t n; } shown;
+// What the last update did: whether it put the country up, or a creature, how high its paper came, and its words.
+static struct { bool country, face; int paper; char words[8192]; size_t n; } shown;
 static int wide[0x10000];
 static void read_font(void) {
 	uint32_t size = 0, i = 0;
@@ -205,7 +205,8 @@ int32_t pdb_graphics_draw_text(const uint8_t *s, size_t n, uint32_t encoding, in
 	return w;
 }
 void pdb_graphics_clear(uint32_t c) { shown.paper = 0; }
-void pdb_graphics_draw_bitmap(uint64_t b, int32_t x, int32_t y, uint32_t flip) {}
+/// Who is met stands at 136 on the stage. Paper from before that is behind it.
+void pdb_graphics_draw_bitmap(uint64_t b, int32_t x, int32_t y, uint32_t flip) { if (x == 136) { shown.face = true; shown.paper = 240; } }
 void pdb_graphics_draw_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t c) {}
 void pdb_graphics_fill_ellipse(int32_t x, int32_t y, int32_t w, int32_t h, float a, float b, uint32_t c) {}
 void pdb_graphics_fill_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t c) { if (w == 400 && y < shown.paper) shown.paper = y; }
@@ -284,7 +285,7 @@ enum { LEFT = 1, RIGHT = 2, UP = 4, DOWN = 8, B = 16, A = 32, LOCK = 2, TERMINAT
 static bool tick(void *game, uint32_t keys, float turn) {
 	pushed = keys; turned = turn; clock_ms += 33;
 	typeof(shown) before = shown;
-	shown.country = false; shown.paper = 240; shown.n = 0; shown.words[0] = 0;
+	shown.country = shown.face = false; shown.paper = 240; shown.n = 0; shown.words[0] = 0;
 	bool drew = pd_game_update(game);
 	if (!drew) shown = before;
 	return drew;
@@ -330,13 +331,71 @@ static void reopen(void) {
 #define HOLDS(what) do { if (!(what)) { printf("line %d: %s\n%s", __LINE__, #what, shown.words); exit(1); } } while (0)
 static bool says(const char *words) { return strstr(shown.words, words) != NULL; }
 
+// How high the paper of the talk window comes, and of the country, how many rows go off the top meanwhile.
+enum { WINDOW = 155, RAISED = 46 };
+/// Somebody is talking, in the window, and what they are talking in is still there over it: the
+/// country, with something in it, or the stage with who is met on it. A page of paper is neither.
+static bool in_the_world(void) {
+	if (shown.paper != WINDOW) return false;
+	if (!shown.country) return shown.face;
+	int rows = 0;
+	for (int y = 0; y < 145; y++) {
+		int ink = 0;
+		for (int i = 0; i < 50; i++) ink += 8 - __builtin_popcount(frame[y * 52 + i]);
+		rows += ink > 4 && ink < 396;
+	}
+	return rows > 40;
+}
+static uint8_t *looked; // what a child saw last, for the others
+
 // Two ways to come to the same step. The heading is the shell's, so the saves have to be one.
-static void by_buttons(void) { press(playing, RIGHT); press(playing, UP); put_away(); }
+static void by_buttons(void) { press(playing, RIGHT); press(playing, UP); memcpy(looked, frame, sizeof frame); put_away(); }
 static void by_crank(void) {
 	for (int i = 0; i < 9; i++) tick(playing, 0, 11);
 	settle(playing);
 	press(playing, UP);
+	if (memcmp(looked, frame, sizeof frame) != 0) WRONG("a step does not bring the head round to the same way\n");
 	put_away();
+}
+/// Left between two ways, by the buttons or the crank, the head floats there, however long. Reaching,
+/// saving and the book leave it be, and only a step brings it round.
+static void floating(void) {
+	uint8_t north[sizeof frame], first[sizeof frame], rest[sizeof frame];
+	memcpy(north, frame, sizeof frame);
+	tick(playing, RIGHT, 0);
+	memcpy(first, frame, sizeof frame);
+	settle(playing);
+	memcpy(rest, frame, sizeof frame);
+	if (memcmp(north, first, sizeof frame) == 0 || memcmp(first, rest, sizeof frame) == 0) WRONG("a turn is not eased\n");
+	for (int i = 0; i < 900; i++) if (tick(playing, 0, 0)) WRONG("a floating head is not left alone, after %d updates\n", i);
+	press(playing, B);
+	press(playing, B);
+	if (memcmp(rest, frame, sizeof frame) != 0) WRONG("the book turned her head\n");
+	// Two thirds of the way round to where she was turned: by the crank it is 60 degrees back to where she was.
+	tick(playing, 0, -60);
+	if (memcmp(north, frame, sizeof frame) != 0) WRONG("the head does not rest short of the new way\n");
+	tick(playing, 0, 60);
+	if (memcmp(rest, frame, sizeof frame) != 0) WRONG("the crank does not come back to where the buttons left her\n");
+	// The crank has the whole round, and where it is let go of is where it stays.
+	tick(playing, 0, 30);
+	uint8_t east[sizeof frame];
+	memcpy(east, frame, sizeof frame);
+	if (memcmp(rest, east, sizeof frame) == 0 || memcmp(rest, north, sizeof frame) == 0) WRONG("the head does not rest between two ways\n");
+	tick(playing, 0, -40);
+	memcpy(first, frame, sizeof frame);
+	for (int i = 0; i < 900; i++) if (tick(playing, 0, 0)) WRONG("a crank let go of is not left alone, after %d updates\n", i);
+	if (memcmp(first, east, sizeof frame) == 0 || memcmp(first, rest, sizeof frame) == 0) WRONG("the crank does not turn the head\n");
+	// Back again: north, and short of it from the other side.
+	press(playing, LEFT);
+	if (memcmp(frame, north, sizeof frame) == 0 || memcmp(frame, rest, sizeof frame) == 0) WRONG("a turn back does not rest between two ways\n");
+	press(playing, RIGHT);
+	if (memcmp(frame, rest, sizeof frame) != 0) WRONG("the same turn does not come to the same rest\n");
+	// Asked to be still she is there at once, and in the same place.
+	press(playing, LEFT);
+	menu[2].value = 1;
+	settle(playing);
+	tick(playing, RIGHT, 0);
+	if (memcmp(frame, rest, sizeof frame) != 0) WRONG("still, a turn does not come to rest at once\n");
 }
 static void only_crank(void) {
 	for (int i = 0; i < 100; i++) tick(playing, 0, i < 50 ? 17 : -31);
@@ -358,10 +417,13 @@ static void screens(void) {
 	HOLDS(says("Begin"));
 	press(playing, A);
 	settle(playing);
-	// Somebody is talking, and the country is still over it. Not one line of paper goes above the box.
-	HOLDS(shown.country && shown.paper == 152 && !says("HP "));
+	// Somebody is talking, and the country is still over it. Not one line of paper goes above the window.
+	HOLDS(shown.country && in_the_world() && !says("HP "));
 	int pages = 0;
-	while (shown.paper == 152 && pages++ < 40) { HOLDS(shown.country); press(playing, A); }
+	static uint8_t behind[sizeof frame];
+	memcpy(behind, frame, sizeof frame);
+	// And nothing goes on behind it.
+	while (shown.paper == WINDOW && pages++ < 40) { HOLDS(in_the_world() && memcmp(behind, frame, sizeof frame) == 0); press(playing, A); }
 	HOLDS(pages > 1 && shown.country && says("HP ") && says("The Doorstep"));
 	put_away();
 	copy_save(&at);
@@ -372,13 +434,7 @@ static void screens(void) {
 	HOLDS(!same(&at));
 	alone(by_crank, -1);
 	HOLDS(same(&other));
-	// Let go of between two ways, the head comes to rest at the nearer.
-	uint8_t north[sizeof frame];
-	memcpy(north, frame, sizeof frame);
-	for (int i = 0; i < 4; i++) tick(playing, 0, 10);
-	HOLDS(shown.country && memcmp(north, frame, sizeof frame) != 0);
-	settle(playing);
-	HOLDS(memcmp(north, frame, sizeof frame) == 0);
+	alone(floating, -1);
 	// The book, with the crank and with the buttons.
 	const char *in[] = { "The shore", "Alone.", "Nothing yet.", "1 / 64" };
 	press(playing, B);
@@ -397,8 +453,11 @@ static void screens(void) {
 	press(playing, A);
 	HOLDS(shown.country && says("HP ") && !says("Lophius Geode"));
 	press(playing, RIGHT);
+	// It speaks where it stands, to the side of a head that floats, and the picture is the very one there was.
+	memcpy(behind, frame, sizeof frame);
 	press(playing, A);
-	HOLDS(shown.country && shown.paper == 152 && says("Lophius Geode"));
+	HOLDS(shown.country && in_the_world() && says("Lophius Geode"));
+	HOLDS(memcmp(behind + RAISED * 52, frame, 52 * (240 - RAISED)) == 0);
 	put_away();
 	// A save that is not one is left as it is, and said to be.
 	file *f = find("journey.json");
@@ -424,7 +483,7 @@ static void anyhow(void) {
 	enum { CHIPS = sizeof chips / sizeof *chips };
 	static uint32_t met[CHIPS];
 	static const uint32_t keys[] = { UP, UP, UP, UP, UP, UP, LEFT, RIGHT, RIGHT, DOWN, A, A, A, A, A, B };
-	int opened_again = 0, turned_back = 0;
+	int opened_again = 0, turned_back = 0, on_stage = 0;
 	menus = 0;
 	playing = boot();
 	settle(playing);
@@ -434,12 +493,13 @@ static void anyhow(void) {
 	for (int i = 0; i < 24000; i++) {
 		tick(playing, keys[roll(16)], roll(9) == 0 ? (float)roll(120) - 60 : 0);
 		for (int k = 0; k < CHIPS; k++) met[k] += says(chips[k]);
+		if (shown.paper == WINDOW) { HOLDS(in_the_world()); on_stage += !shown.country; }
 		// A talk of more than one page is turned on, and back.
-		if (shown.paper == 152 && says("\n1/")) {
+		if (shown.paper == WINDOW && says("\n1/")) {
 			press(playing, RIGHT);
-			HOLDS(shown.paper == 152 && says("\n2/"));
+			HOLDS(in_the_world() && says("\n2/"));
 			press(playing, LEFT);
-			HOLDS(shown.paper == 152 && says("\n1/"));
+			HOLDS(in_the_world() && says("\n1/"));
 			turned_back++;
 		}
 		if (i % 6000 != 5999) continue;
@@ -457,10 +517,10 @@ static void anyhow(void) {
 		HOLDS(same(&was));
 		opened_again++;
 	}
-	HOLDS(turned_back > 0);
+	HOLDS(turned_back > 0 && on_stage > 0);
 	int all = 0;
 	for (int k = 0; k < CHIPS; k++) all += met[k] > 0;
-	printf("{\"pressed\":24000,\"opened_again\":%d,\"turned_back\":%d,\"met\":%d,\"of\":%d", opened_again, turned_back, all, CHIPS);
+	printf("{\"pressed\":24000,\"opened_again\":%d,\"turned_back\":%d,\"spoke_in_battle\":%d,\"met\":%d,\"of\":%d", opened_again, turned_back, on_stage, all, CHIPS);
 	for (int k = 0; k < CHIPS; k++) if (!met[k]) printf(",\"not\":\"%s\"", chips[k]);
 	printf("}\n");
 	fflush(stdout);
@@ -470,6 +530,8 @@ int main(int argc, char **argv) {
 	assets = argv[1];
 	data = mmap(NULL, sizeof *data, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
 	assert(data != MAP_FAILED);
+	looked = mmap(NULL, sizeof frame, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+	assert(looked != MAP_FAILED);
 	read_font();
 	screens();
 	// From the browser's own saves, one after another.

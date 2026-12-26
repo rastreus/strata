@@ -84,6 +84,9 @@ if (what === "saves") {
   assert.equal(+end.told, journey.length);
   assert.equal(+end.wrong, 0);
   assert.equal(+end.leaked, 0, "the heap grew from one round to the next");
+  // The country is drawn for somebody new to it, and is let be from line to line
+  assert.ok(+end.for_talk > 0 && end.for_talk * 4 < lines.filter(l => l.name === "times" && l.group === "1").flatMap(l => l.ms.split(",").filter(Boolean)).reduce((n, b) => n + +b.split(":")[1], 0),
+    `the country was drawn ${end.for_talk} times for talk`);
   assert.ok(maps.size >= 10, `only ${maps.size} maps have a save`);
   const rounds = lines.filter(l => l.name === "round");
   assert.equal(rounds.length, 15);
@@ -99,7 +102,7 @@ if (what === "saves") {
   }
   const report = {
     told: +end.told, presses: +end.presses, updates: +end.updates, mode: end.mode, turn: +end.turn, beats: +end.beats,
-    saves_read_back: saves, sums, maps: maps.size, rounds: rounds.length, leaked: +end.leaked, screens: +end.screens,
+    saves_read_back: saves, sums, maps: maps.size, rounds: rounds.length, leaked: +end.leaked, screens: +end.screens, drawn: +end.drawn, drawn_for_talk: +end.for_talk,
     live: [...new Set(rounds.map(l => +l.live))], times,
   };
   if (rest[0]) writeFileSync(rest[0], JSON.stringify(report, null, 1) + "\n");

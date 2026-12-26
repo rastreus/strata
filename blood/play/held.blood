@@ -81,9 +81,11 @@ pub struct Held {
     /// Parts of the view that are older than the game. Only a page of the book needs them.
     pub due: strata.seam.Changed = strata.seam.Changed {}
 
-    /// Which way the head is turned, in degrees from north. The game is never told.
+    /// Which way the head is turned, in degrees from north, and where it is going to rest. The game is
+    /// never told of either.
     pub angle: f32 = 0.0
-    /// Updates until a head let go of settles to the nearest of the four ways.
+    pub aim: f32 = 0.0
+    /// Asked to be still, updates until a head let go of is shown.
     pub settle: u32 = 0
     /// Turns of the crank not yet worth a page.
     pub crank: f32 = 0.0
@@ -132,6 +134,9 @@ pub struct Held {
     pub told: u32 = 0
     pub saves: u32 = 0
     pub save_sum: u32 = 0
+    /// How often the country was drawn, and how often that was for a talk.
+    pub drawn: u32 = 0
+    pub drawn_for_talk: u32 = 0
 }
 
 pub fn Held.screen(h: Held) -> Screen {
@@ -163,9 +168,15 @@ pub fn Held.catch_up(mut h: Held) {
     h.due = strata.seam.Changed {}
 }
 
+/// The country is on the screen, or under the window of a conversation held in it.
+priv fn outdoors(h: Held) -> bool { h.view.battle.is_empty() && (h.screen() == .Country || h.screen() == .Talk) }
+
 /// Looks again at the game, after a command or a save opened.
 @inline(never)
 pub fn Held.look(mut h: Held) {
+    let out = outdoors(h)
+    let talked = h.screen() == .Talk
+    let (x, y) = (h.view.player_x, h.view.player_y)
     let new = h.game.changed(mut h.kept)
     h.game.glance(mut h.view)
     if new.entities { h.actors = h.game.entities() }
@@ -176,5 +187,7 @@ pub fn Held.look(mut h: Held) {
     h.due.bestiary = h.due.bestiary || new.bestiary
     h.due.decisions = h.due.decisions || new.decisions
     h.due.threads = h.due.threads || new.threads
-    h.stale = true
+    // Nothing goes on behind the window, so the picture she stopped at is good until it is shut.
+    let held = out && outdoors(h) && h.screen() == .Talk && (talked || !new.entities) && h.map == h.view.map.id && h.view.player_x == x && h.view.player_y == y
+    if !held { h.stale = true }
 }

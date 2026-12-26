@@ -12,8 +12,11 @@ const A: u32 = 32
 
 /// As far as the crank goes for a page.
 const PAGE_TURN: f32 = 45.0
-/// Updates from the crank's last move until the head settles.
+/// Asked to be still, updates from the crank's last move until she is shown.
 const SETTLE: u32 = 4
+/// How far short of the way it was turned to the head comes to rest, in degrees. It floats there
+/// between the two ways, and nearer the new one, which is the way she would step or reach.
+const SHORT: f32 = 30.0
 
 /// A button held down speaks again after the first of these, and then after each of the second.
 const FIRST_MS: u32 = 380
@@ -24,13 +27,26 @@ priv fn cycle(i: u32, n: u32, back: bool) -> u32 {
 }
 
 /// Which of the four ways the head is turned to, or nearest to: north, east, south, west.
-pub fn Held.heading(h: Held) -> u32 { ((h.angle + 45.0) / 90.0).to_u32() % 4 }
+pub fn Held.heading(h: Held) -> u32 { ((h.aim + 45.0) / 90.0).to_u32() % 4 }
 
-priv fn face(mut h: Held, way: u32) {
-    let to = (way % 4).to_f32() * 90.0
-    if h.angle != to { h.stale = true }
-    h.angle = to
+priv fn round(degrees: f32) -> f32 { if degrees < 0.0 { degrees + 360.0 } else if degrees >= 360.0 { degrees - 360.0 } else { degrees } }
+
+/// Looks where the head was going, at once.
+priv fn arrive(mut h: Held) {
+    if h.angle != h.aim { h.stale = true }
+    h.angle = h.aim
     h.settle = 0
+}
+
+/// Goes half of what is left to where the head is going, and the last of it whole: a turn is three
+/// pictures. Asked to be still, it is one.
+priv fn ease(mut h: Held) -> bool {
+    if h.angle == h.aim { return false }
+    let left = round(h.aim - h.angle)
+    if left > 180.0 { left -= 360.0 }
+    h.angle = if h.still || left <= 15.0 && left >= -15.0 { h.aim } else { round(h.angle + left / 2.0) }
+    h.stale = true
+    true
 }
 
 priv fn way(i: u32) -> strata.state.Dir {
@@ -99,17 +115,16 @@ priv fn look_about(mut h: Held, turn: f32) -> bool {
         while to >= 360.0 { to -= 360.0 }
         while to < 0.0 { to += 360.0 }
         h.angle = to
-        h.settle = SETTLE
+        h.aim = to
         h.stale = true
         // Asked to be still, she is shown only where the head comes to rest.
+        h.settle = if h.still { SETTLE } else { 0 }
         return !h.still
     }
-    if h.settle == 0 { return false }
+    // Let go of, the head floats where it is. Only a step brings it round to one of the four ways.
+    if h.settle == 0 { return ease(mut h) }
     h.settle -= 1
-    if h.settle > 0 { return false }
-    face(mut h, h.heading())
-    h.stale = true
-    true
+    h.settle == 0
 }
 
 priv fn leaf_through(mut h: Held, turn: f32) -> bool needs { playdate.Api } {
@@ -195,7 +210,8 @@ priv fn title(mut h: Held, key: u32) -> bool needs { playdate.Api } {
 
 /// Begins a journey on a seed.
 pub fn Held.begin(mut h: Held, seed: u64) needs { playdate.Api } {
-    face(mut h, 0)
+    h.aim = 0.0
+    arrive(mut h)
     h.tell(.NewRun { seed: seed, echo: h.echo.clone() })
 }
 
@@ -203,17 +219,29 @@ pub fn Held.begin(mut h: Held, seed: u64) needs { playdate.Api } {
 priv fn country(mut h: Held, key: u32) -> bool needs { playdate.Api } {
     let at = h.heading()
     if key == LEFT || key == RIGHT {
-        face(mut h, cycle(at, 4, key == LEFT))
-        return true
+        h.aim = round(cycle(at, 4, key == LEFT).to_f32() * 90.0 + if key == LEFT { SHORT } else { 0.0 - SHORT })
+        return ease(mut h)
     }
-    face(mut h, at)
+    // She reaches, and opens the book, with her head where it floats.
+    arrive(mut h)
     match key {
         A => h.tell(.Interact(way(at))),
         B => open_book(mut h),
-        UP => h.tell(.Move(way(at))),
-        _ => h.tell(.Move(way(at + 2))),
+        UP => walk(mut h, at, at),
+        _ => walk(mut h, at, at + 2),
     }
     true
+}
+
+/// A step, ahead or back, and nothing else, brings the head round to the way it is nearest to.
+@inline(never)
+priv fn walk(mut h: Held, at: u32, to: u32) needs { playdate.Api } {
+    let (x, y) = (h.view.player_x, h.view.player_y)
+    let map = h.view.map.id.clone()
+    h.aim = at.to_f32() * 90.0
+    h.tell(.Move(way(to)))
+    // In the picture of the step. Where there was nowhere to go, it comes round where she stands.
+    if h.screen() == .Country && h.view.map.id == map && h.view.player_x == x && h.view.player_y == y { let _ = ease(mut h) } else { arrive(mut h) }
 }
 
 @inline(never)

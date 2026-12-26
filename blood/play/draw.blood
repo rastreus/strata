@@ -1,13 +1,20 @@
 // What the screen shows. There is one frame: the country, or the stage of a battle, stays in sight,
-// and words are seated under it. Only the book, which is opened and shut, has the whole screen.
+// and words are seated under it, or in a window over the lower part of it when somebody speaks. Only
+// the book, which is opened and shut, has the whole screen.
 namespace play
 
 const FACES: str = "faces.bin"
 const FACE_WIDE: i32 = 128
 const LEAD_WIDE: i32 = 64
 
-/// Where the seated box begins, in talk and under an ending.
+/// Where the seated box of an ending begins.
 const SEAT_Y: i32 = 152
+/// The window of a conversation: its frame, two rows thick, with paper round it so that the weave of
+/// the country never touches the line. The plates of the name and the page stand on its upper edge.
+const WINDOW_Y: i32 = 157
+const WINDOW_IN: i32 = 3
+const PLATE_Y: i32 = 147
+const PLATE_HIGH: i32 = 18
 /// Rows of the country that go off the top while the box is up, so that who is spoken to is seen
 /// over it and not behind it.
 const RAISED: i32 = 46
@@ -120,6 +127,8 @@ priv fn show_country(mut stage: Stage, mut h: Held, raised: bool) needs { playda
         let at = see(mut stage, h)
         picture.draw_all(mut stage.canvas, stage.map_buf, at)
         h.stale = false
+        h.drawn += 1
+        if h.screen() == .Talk { h.drawn_for_talk += 1 }
     }
     let above: u64 = if raised { RAISED.to_u64() * 52 } else { 0 }
     let _ = playdate.Graphics.write_frame(0, stage.canvas.frame[above..12480])
@@ -176,21 +185,38 @@ priv fn show_notice(h: Held) needs { playdate.Graphics } {
 
 // ---------- Talk ----------
 
+/// Words cut out of ink, on the upper edge of the window. `x` is where the plate ends if it is `right`.
 @inline(never)
-priv fn seat_talk(h: Held) needs { playdate.Graphics } {
-    seat(SEAT_Y)
-    say(h.view.dialogue[0].speaker, 12, SEAT_Y + 5)
-    page_mark(h, SEAT_Y + 5)
-    ink(12, SEAT_Y + 20, 60, 1)
+priv fn plate_on(h: Held, words: str, x: i32, right: bool) needs { playdate.Graphics } {
+    let w = h.width(words) + 14
+    let left = if right { x - w } else { x }
+    paper(left - 2, PLATE_Y - 2, w + 4, PLATE_HIGH)
+    ink(left, PLATE_Y, w, PLATE_HIGH)
+    let _ = playdate.Graphics.set_draw_mode(.FillWhite)
+    say(words, left + 7, PLATE_Y + 2)
+    let _ = playdate.Graphics.set_draw_mode(.Copy)
+}
+
+/// A window over the lower part of whatever is there. What is said is paged in it, and answered in it.
+@inline(never)
+priv fn show_talk(h: Held) needs { playdate.Graphics } {
+    paper(0, WINDOW_Y - 2, 400, 242 - WINDOW_Y)
+    ink(WINDOW_IN, WINDOW_Y, 400 - 2 * WINDOW_IN, 238 - WINDOW_Y)
+    paper(WINDOW_IN + 2, WINDOW_Y + 2, 396 - 2 * WINDOW_IN, 234 - WINDOW_Y)
+    if !h.view.dialogue[0].speaker.is_empty() { plate_on(h, h.view.dialogue[0].speaker, 12, false) }
+    // Something is still to be read or said, or this is all, or an answer is wanted.
+    let n = h.leaves()
+    let mark = if h.leaf + 1 < n || !h.asking() && h.view.dialogue[0].has_more { "▸" } else if h.asking() { "" } else { "◦" }
+    if n > 1 {
+        plate_on(h, if mark.is_empty() { "${h.leaf + 1}/$n" } else { "${h.leaf + 1}/$n $mark" }, 388, true)
+    } else if !mark.is_empty() {
+        plate_on(h, mark, 388, true)
+    }
     let first = h.first_asking()
-    let y = SEAT_Y + 23
+    let y = WINDOW_Y + 11
     let from = h.leaf * TALK_ROWS
     set_lines(h, from, TALK_ROWS, 12, y)
-    if !h.asking() {
-        // Something is still to be said, or this is all.
-        if h.leaf + 1 == h.leaves() { say_to(h, if h.view.dialogue[0].has_more { "▸" } else { "◦" }, 392, SEAT_Y + 5) }
-        return
-    }
+    if !h.asking() { return }
     let said = h.lines.len().to_u32()
     let row = if from < said { said - from } else { 0 }
     let at = if row > 0 { 0 } else { (h.leaf - first) * TALK_ROWS }
@@ -427,7 +453,7 @@ pub fn paint(mut stage: Stage, mut h: Held) needs { playdate.Graphics, playdate.
             bar(h)
             show_foot(h)
         }
-        .Talk => seat_talk(h),
+        .Talk => show_talk(h),
         .Battle => seat_battle(h),
         .Book => show_book(mut stage, mut h),
         .Ending => seat_ending(h),

@@ -14,7 +14,7 @@
 //   SETTLE             6 idle updates
 //   SAVE               invoke system menu Save callback + 6 settle updates
 //   LEAVE              send TERMINATE lifecycle event
-//   ADVANCE_TALK       press A until dialogue box closes (paper != 152)
+//   ADVANCE_TALK       press A until dialogue box closes (paper != 155)
 //   ADVANCE_ENDING     press A until post-victory overworld (country && "HP ")
 #include <stdbool.h>
 #include <stddef.h>
@@ -436,7 +436,7 @@ static void run_script(void *game, const char *script, size_t slen) {
         else if (len == 5 && memcmp(tok, "LEAVE", 5) == 0) pd_game_event(game, TERMINATE, 0);
         else if (len == 12 && memcmp(tok, "ADVANCE_TALK", 12) == 0) {
             int guard = 0;
-            while (shown.paper == 152 && guard++ < 40) press(game, A);
+            while (shown.paper == 155 && guard++ < 40) press(game, A);
         } else if (len == 14 && memcmp(tok, "ADVANCE_ENDING", 14) == 0) {
             int guard = 0;
             while (!(shown.country && says("HP ")) && guard++ < 20) press(game, A);

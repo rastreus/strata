@@ -207,12 +207,13 @@ priv fn look(mut game: Game, h: play.Held) needs { playdate.Api } {
     }
     game.rolled = sum
     if game.shots.is_none() || game.at > 0 && game.round > 0 { return }
-    let kind = shown(h) | (play.place_of(h.section) << 4) | (h.offer_place() << 8) | (std.num.min(h.leaf, 3) << 12)
+    let square = h.heading().to_f32() * 90.0 == h.angle
+    let kind = shown(h) | (play.place_of(h.section) << 4) | (h.offer_place() << 8) | (std.num.min(h.leaf, 3) << 12) | (if square { 0 } else { 1 } << 16)
     if kind == game.kind_shown && h.told % 61 != 0 { return }
     game.kind_shown = kind
     if game.shot_count >= 1500 { return }
     let _ = playdate.Files.write(game.shots, game.screen)
-    note(game, "shot n=${game.shot_count} told=${h.told} screen=${shown(h)} section=${play.place_of(h.section)} leaf=${h.leaf} map=${h.view.map.id}")
+    note(game, "shot n=${game.shot_count} told=${h.told} screen=${shown(h)} section=${play.place_of(h.section)} leaf=${h.leaf} map=${h.view.map.id} angle=${h.angle.to_i32()}")
     game.shot_count += 1
 }
 
@@ -248,7 +249,7 @@ priv fn summary(game: Game, h: play.Held) needs { playdate.Api } {
         }
         note(game, line)
     }
-    note(game, "end told=${h.told} of=${game.count} updates=${game.updates} presses=${game.presses} screens=${game.rolled} wrong=${game.wrong} leaked=${game.leaked} mode=${h.view.mode} turn=${h.view.turn} beats=${h.view.beats_visited}")
+    note(game, "end told=${h.told} of=${game.count} updates=${game.updates} presses=${game.presses} screens=${game.rolled} drawn=${h.drawn} for_talk=${h.drawn_for_talk} wrong=${game.wrong} leaked=${game.leaked} mode=${h.view.mode} turn=${h.view.turn} beats=${h.view.beats_visited}")
 }
 
 /// One update of the rehearsal, with the shell's state in hand.
