@@ -54,7 +54,19 @@
   }
 
   function breathTime() {
-    return isReduced ? 0 : (Date.now() - bootTime) / 1000;
+    return isReduced ? 0 : ((behind ? behind.since : Date.now()) - bootTime) / 1000;
+  }
+
+  // What a conversation is held in: the country as it was when the window came up, and the moment.
+  // Nothing goes on behind the window. Time takes up where it stopped once it is shut.
+  var behind = null;
+  function hold(was) {
+    var talk = view.mode === 'dialogue';
+    var same = talk && behind && was && was.mode === 'dialogue' && Boolean(was.battle) === Boolean(view.battle) &&
+      was.map.id === view.map.id && was.player_x === view.player_x && was.player_y === view.player_y;
+    if (same) return;
+    if (behind) bootTime += Date.now() - behind.since;
+    behind = talk ? { map: view.map, since: Date.now() } : null;
   }
 
   function stopDissolve() {
@@ -841,6 +853,7 @@
     var loaded = raw && engine.load(raw);
     if (!loaded) return null;
     view = loaded;
+    hold();
     resetReading();
     lookAfter();
     stopGlide();
@@ -887,6 +900,7 @@
     var evs = res.events.events;
     if (beforeMode === 'title' || evs.includes('new_game')) say('');
     view = res.view;
+    hold(was);
     resetReading();
     var arrivedGate = lookAfter(cmd, was, evs.includes('new_game') || beforeMode === 'title');
     if (evs.includes('new_game')) trail = { seed: view.seed, seen: {} };
@@ -1505,7 +1519,7 @@
   }
 
   function renderOverworld(progress, atTime) {
-    var map = view.map;
+    var map = behind ? behind.map : view.map;
     var from = follow(atTime);
     var t = breathTime();
     var now = performance.now(), dt = Math.min(60, now - gazedAt);
@@ -1695,7 +1709,9 @@
     else renderOverworld();
     var d = view.dialogue;
     if (!d) return;
-    var y = 184, size = type(12), line = 22;
+    // A window over the lower part of whatever is there: paper round its frame, so that the weave
+    // never touches the line, and the plates of the name and the page on its upper edge
+    var y = 202, size = type(12), line = 22;
     var tx = d.speaker_svg ? 98 : 26;
     var font = size + 'px "Manrope", sans-serif';
     ctx.font = '400 ' + font;
@@ -1704,22 +1720,44 @@
     paginate(lines, 4, d.choices, 440 - tx);
 
     ledge(12, 310, 456, 10);
-    panel(12, y, 456, 126, colors.bg, 2);
+    ctx.fillStyle = colors.bg;
+    ctx.fillRect(10, y - 2, 460, 112);
+    ctx.fillStyle = colors.ink;
+    ctx.fillRect(12, y, 456, 108);
+    ctx.fillStyle = colors.bg;
+    ctx.fillRect(14, y + 2, 452, 104);
     if (d.speaker_svg) {
       var portrait = getSprite(d.speaker_svg, true);
       ctx.imageSmoothingEnabled = false;
-      if (portrait) ctx.drawImage(portrait, 22, 214, 64, 64);
+      if (portrait) ctx.drawImage(portrait, 22, y + 28, 64, 64);
+    }
+    if (d.speaker) {
+      var piece = d.speaker_slug && pieceBySlug(d.speaker_slug);
+      ctx.font = 'italic 600 20px "Cormorant Garamond", Georgia, serif';
+      var wide = even(ctx.measureText(d.speaker).width + (piece ? 36 : 20));
+      plate(22, y - 16, wide);
+      var sigil = piece && drawSigil(piece.distinctive, 31, y - 9, 1.5, colors.bg);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = colors.bg;
+      drawText(d.speaker, sigil ? 47 : 32, y + 1);
+    }
+    var asked = pages[leaf].some(row => row.index !== undefined);
+    var mark = leaf + 1 < pages.length || (!asked && d.has_more) ? '›' : asked ? '' : '○';
+    if (pages.length > 1 || mark) {
+      ctx.font = stripFont();
+      var told = pages.length > 1 ? '‹  ' + (leaf + 1) + '/' + pages.length + '  ' + (mark || '›') : mark;
+      var room = even(ctx.measureText(told).width + 20);
+      plate(458 - room, y - 16, room);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = colors.bg;
+      drawText(told, 458 - room / 2, y);
+      if (pages.length > 1) [-1, 1].forEach((step, i) => targets.push({
+        x: 378 + i * 40, y: y - 18, w: 40, h: 26, press: () => turnLeaf(leaf + step)
+      }));
     }
     ctx.textAlign = 'left';
-    ctx.font = 'italic 600 22px "Cormorant Garamond", Georgia, serif';
-    ctx.fillStyle = colors.accent;
-    var piece = d.speaker_slug && pieceBySlug(d.speaker_slug);
-    var sigil = piece && drawSigil(piece.distinctive, tx, y + 12, 1.5, colors.accent);
-    drawText(d.speaker, tx + (sigil ? 16 : 0), y + 23);
-    pageMark(452, y + 23);
-    ctx.textAlign = 'left';
     pages[leaf].forEach(function (row, i) {
-      var top = y + 30 + line * i;
+      var top = y + 14 + line * i;
       var choice = row.index !== undefined, on = choice && row.index === answer;
       ctx.font = (on ? '600 ' : '400 ') + font;
       ctx.fillStyle = on ? colors.accent : colors.ink;
@@ -1729,9 +1767,15 @@
         press: () => dispatch({ Select: row.index }) });
     });
     if (!pages[leaf].some(row => row.index !== undefined)) {
-      targets.push({ x: 12, y, w: 456, h: 126, press: () => readKey('Confirm') });
-      if (pages.length === 1) drawText(d.has_more ? '›' : '○', 440, y + 22);
+      targets.push({ x: 12, y, w: 456, h: 108, press: () => readKey('Confirm') });
     }
+  }
+  // Ink that stands on the upper edge of the window, for words cut out of it
+  function plate(x, y, w) {
+    ctx.fillStyle = colors.bg;
+    ctx.fillRect(x - 2, y - 2, w + 4, 26);
+    ctx.fillStyle = colors.ink;
+    ctx.fillRect(x, y, w, 24);
   }
 
   // A low plinth through either lens, the country's or the battle stage's, with its top left
@@ -3667,7 +3711,7 @@
     }
     if (!isReduced && inViewport && !document.hidden) {
       animTimer = window.setInterval(function () {
-        if (document.hidden || !inViewport) return;
+        if (document.hidden || !inViewport || behind) return;
         render();
       }, 320);
     }

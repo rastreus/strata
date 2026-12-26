@@ -55,7 +55,7 @@ test('turning long replies leaves the picture, type and save alone', { skip: mis
           if (!picture()) throw Error(mode + ' lost the picture');
           if (game.save() !== raw) throw Error(mode + ' spent a turn');
           if (mode !== 'end' && !boxes.some(([top, h]) => mode === 'talk' ?
-            top === 184 && h === 126 : top === 186 && h === 98)) throw Error(mode + JSON.stringify(boxes));
+            top === 202 && h === 108 : top === 186 && h === 98)) throw Error(mode + JSON.stringify(boxes));
           if (lines.length > (mode === 'talk' ? 4 : mode === 'log' ? 3 : 5)) throw Error(mode + JSON.stringify(lines));
           if (lines.some(w => w.y < (mode === 'end' ? 130 : 190) || w.y > (mode === 'end' ? 240 : mode === 'talk' ? 306 : 260))) throw Error('outside the seat');
           seen.push(...lines);
