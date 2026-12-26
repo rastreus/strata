@@ -4,7 +4,7 @@
 static int scripted(float *delta) {
     static const char keys[] = ".AAAAAAAAAAA" "U U U" "RUUUU" "LUAAAA"
         "UUUUUAA" "DDDDA" "DDDDDA" "DDDDA" "DDDDDDA" "A"
-        "B++-B" ">>....<...." "S.";
+        "B++-B" ">>....<....R....L...." "S.";
     static unsigned i;
     *delta = 0;
     if (i >= sizeof(keys)) return 0;
@@ -21,7 +21,7 @@ static int scripted(float *delta) {
         case 'R': return kButtonRight;
         case '+': *delta=45; break;
         case '-': *delta=-45; break;
-        case '>': *delta=35; break;
+        case '>': *delta=30; break;
         case '<': *delta=-90; break;
         case 'S': return 64;
         case 0: {

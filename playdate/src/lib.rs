@@ -22,6 +22,12 @@ unsafe fn draw(data: *const u8, scene: u32) {
     present(core::ptr::addr_of!(FRAME).cast());
 }
 
+/// The last country drawn, once more and as it was.
+#[cfg(not(feature = "bench"))]
+unsafe fn again() {
+    present(core::ptr::addr_of!(picture::FRAME).cast());
+}
+
 #[cfg(feature = "measure")]
 extern "C" {
     fn timer_us() -> u32;

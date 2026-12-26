@@ -24,6 +24,43 @@ void paper(void) {
 void words(const char *s, size_t len, int x, int y, int w, int h) {
     pd->graphics->drawTextInRect(s,len,kUTF8Encoding,x,y,w,h,kWrapWord,kAlignTextLeft);
 }
+// How many lines words come to in the window of a conversation, and one page of them.
+enum { TALK_ROWS = 4, TALK_LINE = 16, TALK_WIDE = 376, WINDOW = 157, PLATE = 147 };
+int talk_lines(const char *s, size_t len) {
+    int line = pd->graphics->getFontHeight(font);
+    return (pd->graphics->getTextHeightForMaxWidth(font,s,len,TALK_WIDE,kUTF8Encoding,kWrapWord,0,TALK_LINE-line) + TALK_LINE-1) / TALK_LINE;
+}
+void talk_page(const char *s, size_t len, int page) {
+    int y = WINDOW + 11, line = pd->graphics->getFontHeight(font);
+    pd->graphics->setTextLeading(TALK_LINE - line);
+    pd->graphics->setClipRect(5, y, 390, TALK_ROWS * TALK_LINE);
+    pd->graphics->drawTextInRect(s,len,kUTF8Encoding,12,y - page*TALK_ROWS*TALK_LINE,TALK_WIDE,(page+1)*TALK_ROWS*TALK_LINE,kWrapWord,kAlignTextLeft);
+    pd->graphics->clearClipRect();
+    pd->graphics->setTextLeading(0);
+}
+// Rows of the country go off the top, so that who speaks stands over the window and not behind it.
+void raise_country(void) {
+    uint8_t *frame = pd->graphics->getFrame();
+    memmove(frame, frame + 46*LCD_ROWSIZE, (LCD_ROWS-46)*LCD_ROWSIZE);
+    pd->graphics->setFont(font);
+}
+static void plate(const char *s, size_t len, int x, int right) {
+    int w = pd->graphics->getTextWidth(font,s,len,kUTF8Encoding,0) + 14;
+    if (right) x -= w;
+    pd->graphics->fillRect(x-2,PLATE-2,w+4,18,kColorWhite);
+    pd->graphics->fillRect(x,PLATE,w,18,kColorBlack);
+    pd->graphics->setDrawMode(kDrawModeFillWhite);
+    pd->graphics->drawText(s,len,kUTF8Encoding,x+7,PLATE+2);
+    pd->graphics->setDrawMode(kDrawModeCopy);
+}
+// The same window as blood/play/draw.blood has, over the lower part of whatever is there.
+void talk_window(const char *name, size_t n, const char *mark, size_t m) {
+    pd->graphics->fillRect(0,WINDOW-2,400,242-WINDOW,kColorWhite);
+    pd->graphics->fillRect(3,WINDOW,394,238-WINDOW,kColorBlack);
+    pd->graphics->fillRect(5,WINDOW+2,390,234-WINDOW,kColorWhite);
+    if (n) plate(name,n,12,0);
+    if (m) plate(mark,m,388,1);
+}
 void portrait(const uint32_t *bits, int n, int x, int y) {
     for (int i=0; i<n*n; ++i)
         if (bits[i/32] & (1u << (31-i%32)))

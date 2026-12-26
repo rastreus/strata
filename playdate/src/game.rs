@@ -1,5 +1,5 @@
 use crate::land;
-use alloc::{boxed::Box, format, vec, vec::Vec};
+use alloc::{boxed::Box, format, string::String, vec, vec::Vec};
 use strata_core::seam::{
     ActKind, BattleAction, Command, Dir, Glance, Kept, MapEntityView, Session,
 };
@@ -8,6 +8,10 @@ extern "C" {
     fn poll_input(delta: *mut f32, reduced: *mut i32) -> u32;
     fn paper();
     fn words(s: *const u8, len: usize, x: i32, y: i32, w: i32, h: i32);
+    fn talk_lines(s: *const u8, len: usize) -> i32;
+    fn talk_page(s: *const u8, len: usize, page: i32);
+    fn raise_country();
+    fn talk_window(name: *const u8, n: usize, mark: *const u8, m: usize);
     fn store(s: *const u8, len: u32) -> i32;
     fn restore(s: *mut u8, len: u32) -> i32;
 }
@@ -21,12 +25,22 @@ const A: u32 = 32;
 const SAVE: u32 = 64;
 const DIR: [Dir; 4] = [Dir::Up, Dir::Right, Dir::Down, Dir::Left];
 
-fn text(x: i32, y: i32, w: i32, h: i32, s: &str) {
-    let s = s
-        .replace(['—', '–'], "-")
+/// How far short of the way it was turned to the head comes to rest, in degrees, and floats.
+const SHORT: f32 = 30.;
+/// Lines to a page of the window, and answers.
+const ROWS: usize = 4;
+
+fn lettered(s: &str) -> String {
+    s.replace(['—', '–'], "-")
         .replace('×', "x")
         .replace('·', ".")
-        .replace('→', ">");
+        .replace('→', ">")
+}
+fn round(degrees: f32) -> f32 {
+    (degrees % 360. + 360.) % 360.
+}
+fn text(x: i32, y: i32, w: i32, h: i32, s: &str) {
+    let s = lettered(s);
     unsafe { words(s.as_ptr(), s.len(), x, y, w, h) }
 }
 fn line(y: i32, s: &str) {
@@ -60,8 +74,13 @@ struct Game {
     view: Box<Glance>,
     kept: Kept,
     actors: Vec<MapEntityView>,
+    /// Which way the head is turned, and where it is going to rest.
     angle: f32,
+    aim: f32,
+    /// Asked to be still, updates until a head let go of is shown.
     settle: u8,
+    /// Where the country was last drawn from. It is good for as long as a conversation goes on there.
+    seen: Option<(i32, i32, f32)>,
     journal: bool,
     page: usize,
     cursor: usize,
@@ -80,7 +99,9 @@ impl Game {
             actors: Vec::new(),
             kept: Kept::default(),
             angle: 0.,
+            aim: 0.,
             settle: 0,
+            seen: None,
             journal: false,
             page: 0,
             cursor: 0,
@@ -108,6 +129,13 @@ impl Game {
             || (self.view.battle.is_some() && next.battle.is_none());
         if self.session.changed(&mut self.kept).entities {
             self.actors = self.session.entities();
+            // Nothing goes on behind the window.
+            if self.view.dialogue.is_none() || next.dialogue.is_none() {
+                self.seen = None
+            }
+        }
+        if self.view.map.id != next.map.id {
+            self.seen = None
         }
         self.view = next;
         self.cursor = 0;
@@ -122,11 +150,74 @@ impl Game {
         self.refresh(true)
     }
     fn heading(&self) -> usize {
-        ((self.angle + 45.) / 90.) as usize % 4
+        ((self.aim + 45.) / 90.) as usize % 4
     }
-    fn snap(&mut self) {
-        self.angle = self.heading() as f32 * 90.;
+    fn arrive(&mut self) {
+        self.angle = self.aim;
         self.settle = 0
+    }
+    /// Half of what is left, and the last of it whole: a turn is three pictures. Still, it is one.
+    fn ease(&mut self, reduced: bool) -> bool {
+        if self.angle == self.aim {
+            return false;
+        }
+        let left = round(self.aim - self.angle + 180.) - 180.;
+        self.angle = if reduced || left.abs() <= 15. {
+            self.aim
+        } else {
+            round(self.angle + left / 2.)
+        };
+        true
+    }
+    /// A step, and nothing else, brings the head round to the way it is nearest to.
+    fn walk(&mut self, back: bool, reduced: bool) {
+        let h = self.heading();
+        let at = (self.view.map.id.clone(), self.view.player_x, self.view.player_y);
+        self.aim = h as f32 * 90.;
+        self.tell(Command::Move(DIR[(h + if back { 2 } else { 0 }) % 4]));
+        let v = &self.view;
+        if v.mode == "overworld" && at == (v.map.id.clone(), v.player_x, v.player_y) {
+            self.ease(reduced);
+        } else {
+            self.arrive()
+        }
+    }
+    /// Lines of what is said, the first page with answers on it, and how many pages there are.
+    fn leaves(&self) -> (usize, usize, usize) {
+        let Some(d) = &self.view.dialogue else {
+            return (0, 0, 1);
+        };
+        let s = lettered(&d.text);
+        let n = unsafe { talk_lines(s.as_ptr(), s.len()) }.max(1) as usize;
+        let (said, c) = (n.div_ceil(ROWS), d.choices.len());
+        if c == 0 {
+            (n, said, said)
+        } else if (n - 1) % ROWS + 1 + c <= ROWS {
+            (n, said - 1, said)
+        } else {
+            (n, said, said + c.div_ceil(ROWS))
+        }
+    }
+    fn talk(&mut self, key: u32) {
+        let (_, first, all) = self.leaves();
+        let c = self.view.dialogue.as_ref().map_or(0, |d| d.choices.len());
+        let asking = c > 0 && self.page >= first;
+        let back = matches!(key, UP | LEFT);
+        match key {
+            B => self.tell(Command::Cancel),
+            A if asking => self.tell(Command::Select(self.cursor)),
+            A if self.page + 1 == all => self.tell(Command::Confirm),
+            A => self.page += 1,
+            _ if back && self.page > 0 && (!asking || self.cursor == 0) => self.page -= 1,
+            _ if asking => {
+                self.cursor = cycle(self.cursor, c, back);
+                if all > first + 1 {
+                    self.page = first + self.cursor / ROWS
+                }
+            }
+            _ if !back && self.page + 1 < all => self.page += 1,
+            _ => {}
+        }
     }
     fn actions(&self) -> Vec<(&'static str, BattleAction)> {
         use ActKind::*;
@@ -156,18 +247,18 @@ impl Game {
         let book = self.journal || self.view.mode == "menu";
         if key == 0 && field {
             if delta.abs() > 0.01 {
-                self.angle = ((self.angle + delta) % 360. + 360.) % 360.;
-                self.settle = 4;
+                self.angle = round(self.angle + delta);
+                self.aim = self.angle;
+                // Asked to be still, she is shown only where the head comes to rest.
+                self.settle = if reduced { 4 } else { 0 };
                 return !reduced;
             }
-            if self.settle > 0 {
-                self.settle -= 1;
-                if self.settle == 0 {
-                    self.snap();
-                    return true;
-                }
+            // Let go of, the head floats where it is.
+            if self.settle == 0 {
+                return self.ease(reduced);
             }
-            return false;
+            self.settle -= 1;
+            return self.settle == 0;
         }
         let mut key = key;
         if key == 0 && book {
@@ -181,7 +272,9 @@ impl Game {
             return false;
         }
         self.notice = None;
-        self.snap();
+        if !(field && matches!(key, LEFT | RIGHT)) {
+            self.arrive()
+        }
         let previous = matches!(key, UP | LEFT);
         let nav = matches!(key, UP | DOWN | LEFT | RIGHT);
         if key == SAVE {
@@ -224,14 +317,8 @@ impl Game {
                     self.tell(Command::NewGame)
                 }
             }
-        } else if let Some(d) = &self.view.dialogue {
-            match key {
-                A if d.choices.is_empty() => self.tell(Command::Confirm),
-                A => self.tell(Command::Select(self.cursor)),
-                B => self.tell(Command::Cancel),
-                _ if nav => self.cursor = cycle(self.cursor, d.choices.len(), previous),
-                _ => {}
-            }
+        } else if self.view.dialogue.is_some() {
+            self.talk(key)
         } else if let Some(b) = &self.view.battle {
             if b.outcome != "ongoing" {
                 if matches!(key, A | B) {
@@ -254,10 +341,12 @@ impl Game {
                     self.cursor = 0;
                     self.crank = 0.
                 }
-                LEFT | RIGHT => self.angle = cycle(h, 4, previous) as f32 * 90.,
-                UP | DOWN => self.tell(Command::Move(
-                    DIR[(h + if key == DOWN { 2 } else { 0 }) % 4],
-                )),
+                LEFT | RIGHT => {
+                    let short = if previous { SHORT } else { -SHORT };
+                    self.aim = round(cycle(h, 4, previous) as f32 * 90. + short);
+                    self.ease(reduced);
+                }
+                UP | DOWN => self.walk(key == DOWN, reduced),
                 A => self.tell(Command::Interact(DIR[h])),
                 _ => {}
             }
@@ -312,7 +401,50 @@ impl Game {
             ),
         )
     }
-    fn paint(&self) {
+    /// The country from where she stands, drawn or, while somebody speaks in it, as it was.
+    fn country(&mut self) {
+        let v = &self.view;
+        let at = Some((v.player_x, v.player_y, self.angle));
+        if v.dialogue.is_some() && self.seen == at {
+            unsafe { crate::again() }
+        } else {
+            unsafe { land::show(v, &self.actors, self.angle) }
+        }
+        self.seen = at
+    }
+    /// The window of a conversation, over the lower part of whatever is there.
+    fn window(&self) {
+        let Some(d) = &self.view.dialogue else { return };
+        let (lines, first, all) = self.leaves();
+        let asking = !d.choices.is_empty() && self.page >= first;
+        let mark = match (self.page + 1 < all || !asking && d.has_more, asking) {
+            (true, _) => " >",
+            (_, true) => "",
+            _ => " .",
+        };
+        let mark = if all > 1 { format!("{}/{}{}", self.page + 1, all, mark) } else { String::from(mark.trim()) };
+        let (name, said) = (lettered(&d.speaker), lettered(&d.text));
+        unsafe { talk_window(name.as_ptr(), name.len(), mark.as_ptr(), mark.len()) }
+        let under = self.page * ROWS < lines;
+        if under {
+            unsafe { talk_page(said.as_ptr(), said.len(), self.page as i32) }
+        }
+        if asking {
+            let (row, from) = if under { (lines - self.page * ROWS, 0) } else { (0, (self.page - first) * ROWS) };
+            for (i, s) in d.choices.iter().enumerate().skip(from).take(ROWS - row) {
+                choice(168 + 16 * (row + i - from) as i32, s, i == self.cursor)
+            }
+        }
+    }
+    fn paint(&mut self) {
+        let abroad = self.view.battle.is_none() && self.view.map.id == "doorstep";
+        let open = self.journal || matches!(self.view.mode, "menu" | "title");
+        if abroad && !open {
+            self.country();
+            if self.view.dialogue.is_some() {
+                unsafe { raise_country() }
+            }
+        }
         let v = &self.view;
         if self.journal || v.mode == "menu" {
             self.book()
@@ -323,21 +455,6 @@ impl Game {
                 choice(170, "Continue", self.cursor == 0)
             }
             choice(193, "Begin", !self.resume || self.cursor == 1)
-        } else if let Some(d) = &v.dialogue {
-            page(&d.speaker);
-            text(12, 46, 376, 95, &d.text);
-            if d.choices.is_empty() {
-                line(211, "A   Continue")
-            }
-            for (i, s) in d
-                .choices
-                .iter()
-                .enumerate()
-                .skip(self.cursor / 4 * 4)
-                .take(4)
-            {
-                choice(145 + 20 * (i % 4) as i32, s, i == self.cursor)
-            }
         } else if let Some(b) = &v.battle {
             page(&format!(
                 "{}     HP {} / {}     Trust {} / {}",
@@ -348,7 +465,9 @@ impl Game {
                 38,
                 &format!("HP {} / {}    SP {} / {}", v.hp, v.max_hp, v.sp, v.max_sp),
             );
-            if b.outcome == "ongoing" {
+            if v.dialogue.is_some() {
+                // Who is met stays on the stage. What may be done comes back when it has spoken.
+            } else if b.outcome == "ongoing" {
                 for (i, (s, _)) in self.actions().iter().enumerate() {
                     let x = 12 + 110 * (i / 5) as i32;
                     text(
@@ -362,12 +481,15 @@ impl Game {
             } else {
                 line(80, "A   Continue")
             }
-            text(12, 168, 376, 69, &b.log.join(" "))
-        } else if v.map.id == "doorstep" {
-            unsafe { land::show(v, &self.actors, self.angle) }
-        } else {
+            if v.dialogue.is_none() {
+                text(12, 168, 376, 69, &b.log.join(" "))
+            }
+        } else if !abroad {
             page(&v.map.name);
             line(70, "End of the Playdate preview")
+        }
+        if !open {
+            self.window()
         }
         if let Some(s) = self.notice {
             unsafe { banner() };
