@@ -28,6 +28,11 @@
     return { facing: facing, step: dir === 'Up' ? facing : turned(facing, 2) };
   }
 
+  // Turned and not yet walked, she looks between the two ways: a third of the quarter short of the
+  // new one, `side` being the way she was turned. She floats there until a step brings her round.
+  var SHORT = Math.PI / 6;
+  function floating(way, side) { return yawOf(way) + (side === 'Left' ? SHORT : side === 'Right' ? -SHORT : 0); }
+
   // Out of a gate you face the way the road goes on, and never the gate you came by.
   // `ground(dx, dy)` is 2 on a road, 1 on open ground, and 0 on what cannot be walked.
   function arriving(gate, ground) {
@@ -156,7 +161,7 @@
   var PACE = {
     step: [1, 150, 0.15],
     back: [1, 165, 0.15],
-    turn: [Math.PI / 2, 165, 0.45],
+    turn: [Math.PI / 2, 260, 0.45],
     level: [38, 160, 0.35]
   };
 
@@ -295,10 +300,11 @@
           return snap(mapId, want[0], want[1], want[2], want[3]);
         }
         var posChanged = Math.abs(want[0] - tracks[0].to) > 1e-6 || Math.abs(want[1] - tracks[1].to) > 1e-6;
+        var stepping = 0;
         if (posChanged) {
           var dist = Math.hypot(want[0] - at[0], want[1] - at[1]);
           var pace = opts && opts.backing ? PACE.back : PACE.step;
-          var dur = pace[1] * Math.min(1.6, 1 + 0.3 * Math.max(0, dist - 1));
+          var dur = stepping = pace[1] * Math.min(1.6, 1 + 0.3 * Math.max(0, dist - 1));
           retarget(0, want[0], now, dur, pace[2]);
           retarget(1, want[1], now, dur, pace[2]);
           bob.active = true; bob.start = now; bob.dur = dur; bob.amp = 1.2;
@@ -308,7 +314,8 @@
         if (Math.abs(targetYaw - tracks[2].to) > 1e-6) {
           var shortYaw = nearest(at[2], want[2]);
           var ang = Math.abs(shortYaw - at[2]);
-          var tDur = PACE.turn[1] * Math.min(1.55, 1 + 0.35 * Math.max(0, ang / (Math.PI / 2) - 1));
+          // Out of a float the head comes round within the step
+          var tDur = stepping || PACE.turn[1] * Math.min(1.55, 1 + 0.35 * Math.max(0, ang / (Math.PI / 2) - 1));
           retarget(2, shortYaw, now, tDur, PACE.turn[2]);
         }
         if (Math.abs(want[3] - tracks[3].to) > 1e-6) {
@@ -347,7 +354,7 @@
 
   var api = {
     COMPASS: COMPASS, NAMES: NAMES, STEPS: STEPS, turned: turned, yawOf: yawOf, wayTo: wayTo, nearest: nearest,
-    press: press, arriving: arriving, stance: stance,
+    SHORT: SHORT, floating: floating, press: press, arriving: arriving, stance: stance,
     WIDE: WIDE, HIGH: HIGH, REACH: REACH, EYE: EYE, BACK: BACK, LEVEL: LEVEL, NEAR: NEAR, FAR: FAR,
     eyeAt: eyeAt, ahead: ahead, aside: aside, column: column, row: row, groundAt: groundAt, project: project, cast: cast,
     BANDS: BANDS, bandOf: bandOf, thinned: thinned, lit: lit, shadeOf: shadeOf, viewOf: viewOf,

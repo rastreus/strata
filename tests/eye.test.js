@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { launch, missing } = require('./chrome.js');
+const Lens = require('../web/strata-lens.js');
 
 const FILE = path.join(__dirname, 'eye.json');
 const PHONE = { width: 390, height: 844, scale: 2, touch: true };
@@ -385,6 +386,14 @@ test('a real walk with turns crosses an interior and a second region and matches
   const go = async (key, times = 1) => {
     for (let i = 0; i < times; i++) await page.press(key);
   };
+  // Turned and not walked, she floats a third of a quarter short. The references are of a head brought round.
+  const square = async (key, name) => {
+    await settle();
+    const way = await page.run('StrataGame.heading()'), off = await page.run('StrataGame.eye().yaw');
+    const short = key === 'ArrowRight' ? -Lens.SHORT : Lens.SHORT;
+    assert.ok(Math.abs(Math.sin((off - Lens.yawOf(way) - short) / 2)) < 1e-9, name + ' floats between two ways');
+    await page.run('StrataGame.face(StrataGame.heading())');
+  };
 
   // Start in Shallows at (7, 11) facing Right — check reference view at rest
   assert.deepEqual(await checkRestView('the beginning, looking east along the road'), ['shallows', 7, 11, 'Right']);
@@ -392,6 +401,7 @@ test('a real walk with turns crosses an interior and a second region and matches
   // Turn Left -> Up: zero game steps dispatched, glide moves, rest matches reference view
   await page.press('ArrowLeft');
   assert.equal(await page.run('window.sent.length'), 0, 'turning never dispatches a game step');
+  await square('ArrowLeft', 'the beginning, looking north');
   assert.deepEqual(await checkRestView('the beginning, looking north'), ['shallows', 7, 11, 'Up']);
 
   // Walk east along the road, north up the village lane, and east to stand before the cottage
@@ -402,6 +412,7 @@ test('a real walk with turns crosses an interior and a second region and matches
   await go('ArrowRight', 1); // face Right
   await go('ArrowUp', 2);    // (13, 6)
   await go('ArrowLeft', 1);  // face Up
+  await square('ArrowLeft', 'before the cottage');
   assert.deepEqual(await checkRestView('before the cottage'), ['shallows', 13, 6, 'Up']);
 
   // Step through the doorway into the cottage (interior)
@@ -413,6 +424,7 @@ test('a real walk with turns crosses an interior and a second region and matches
   // Step inside (clearing the arrival toast), check 'the cottage door from within', then back onto the sill
   await go('ArrowUp', 1);    // (5, 6)
   await go('ArrowRight', 2); // face Down
+  await square('ArrowRight', 'the cottage door from within');
   assert.deepEqual(await checkRestView('the cottage door from within'), ['cottage', 5, 6, 'Down']);
   await go('ArrowRight', 2); // face Up
   await go('ArrowDown', 1);  // back onto (5, 7) still facing Up
@@ -461,6 +473,7 @@ test('a real walk with turns crosses an interior and a second region and matches
   await go('ArrowLeft', 1);  // face Left
   await go('ArrowUp', 8);    // (15, 13)
   await go('ArrowRight', 2); // face Right
+  await square('ArrowRight', 'the cloud road');
   assert.deepEqual(await checkRestView('the cloud road'), ['sky', 15, 13, 'Right']);
   assert.deepEqual(page.errors, []);
 });

@@ -1268,6 +1268,7 @@
      Which way she faces belongs to the picture. The game has a facing of its own, the way of its
      last step, and is never told of a turn. */
   var heading = 'Right';
+  var leaning = ''; // the side she was last turned to, while she floats short of `heading`
   var isBacking = false; // the step being taken is a step back, which leaves the eyes where they are
   var TALK = 40; // the horizon in a conversation, lifted so that whoever speaks stands clear of the words
 
@@ -1284,13 +1285,14 @@
   function walk(dir) {
     if (!view || view.mode !== 'overworld') return;
     var to = Lens.press(heading, dir);
-    if (!to.step) return turn(to.facing);
+    if (!to.step) return turn(to.facing, dir);
     isBacking = to.step !== heading;
     dispatch({ Move: to.step });
     isBacking = false;
   }
-  function turn(way) {
+  function turn(way, side) {
     heading = way;
+    leaning = side || '';
     liveEl.textContent = ('Facing ' + Lens.NAMES[way] + '. ' + standingAt(way)).trim();
     render();
   }
@@ -1302,6 +1304,12 @@
 
   // After the game has moved: which way that leaves her looking (and the gate beside her on a crossing)
   function lookAfter(cmd, was, begun) {
+    var faced = heading, gate = lookOn(cmd, was, begun);
+    // A step brings her round, taken or not, and so does whatever faces her another way. Reaching does not.
+    if (begun || !was || view.map.id !== was.map.id || heading !== faced || (cmd.Move && was.mode === 'overworld')) leaning = '';
+    return gate;
+  }
+  function lookOn(cmd, was, begun) {
     if (begun || !was) {
       heading = titled(view.facing);
     } else if (view.map.id !== was.map.id) {
@@ -1350,7 +1358,7 @@
     var now = atTime !== undefined ? atTime : performance.now();
     glideWant[0] = view.player_x;
     glideWant[1] = view.player_y;
-    glideWant[2] = Lens.yawOf(heading);
+    glideWant[2] = Lens.floating(heading, leaning);
     glideWant[3] = view.mode === 'dialogue' ? talking() : Lens.LEVEL;
     glideOpts.reduced = isReduced;
     glideOpts.backing = isBacking;

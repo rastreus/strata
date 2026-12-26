@@ -213,6 +213,26 @@ test('steps and quarter-turns accelerate from rest, peak in the middle, and sett
   near(snap.eye.yaw, 0);
 });
 
+test('turned and not walked, the eye rests between two ways, and a step brings it round within the step', () => {
+  for (const [from, side, to] of [['Up', 'Right', 'Right'], ['Up', 'Left', 'Left'], ['Left', 'Right', 'Up'], ['Down', 'Left', 'Right']]) {
+    assert.equal(Lens.press(from, side).facing, to);
+    const rest = Lens.floating(to, side), short = Math.abs(rest - Lens.yawOf(to)), gone = Math.abs(Lens.nearest(rest, Lens.yawOf(from)) - rest);
+    near(short + gone, Math.PI / 2);
+    assert.ok(short > 0.3 && gone > short, 'nearer the new way, and not there');
+    const g = Lens.createGlide();
+    g.moveTo('grown', [5, 5, Lens.yawOf(from), Lens.LEVEL], 0, {});
+    g.moveTo('grown', [5, 5, rest, Lens.LEVEL], 100, {});
+    const way = [100, 160, 220, 300].map(t => Math.abs(Lens.nearest(Lens.yawOf(from), g.sample(t).eye.yaw) - Lens.yawOf(from)));
+    assert.ok(way[0] < 1e-9 && way.every((n, i) => !i || n > way[i - 1]) && way[3] < gone, 'eased');
+    for (const t of [400, 5000, 500000]) assert.ok(!g.sample(t).moving && Math.abs(Math.sin((g.sample(t).eye.yaw - rest) / 2)) < 1e-9, 'it floats for as long as it is left');
+    g.moveTo('grown', [5 + Lens.STEPS[to][0], 5 + Lens.STEPS[to][1], Lens.yawOf(to), Lens.LEVEL], 600000, {});
+    const done = g.sample(600000 + Lens.PACE.step[1]);
+    assert.equal(done.moving, false);
+    assert.ok(Math.abs(Math.sin((done.eye.yaw - Lens.yawOf(to)) / 2)) < 1e-9);
+  }
+  assert.equal(Lens.floating('Down', ''), Lens.yawOf('Down'));
+});
+
 test('each crossing kind enters through the glide and settles on the landing tile', () => {
   const map = (id, interior = false) => ({ id, interior });
   assert.equal(Lens.crossingKind(map('shallows'), map('cottage', true)), 'doorway');
