@@ -1,0 +1,68 @@
+{
+ "base": "8ab5a00",
+ "unit": "instructions in the Cortex-M7 emulator, and ms at 168 MHz and two cycles to each. What the SDK draws itself is not counted. Not the console's time.",
+ "parent": {
+  "the window opens": {
+   "instructions": 5008790,
+   "emulator_ms": 59.628,
+   "shows": "Lophius Geode"
+  },
+  "the next line": {
+   "instructions": 4998084,
+   "emulator_ms": 59.501,
+   "shows": "Lophius Geode"
+  },
+  "the line after": {
+   "instructions": 4994405,
+   "emulator_ms": 59.457,
+   "shows": "Lophius Geode"
+  },
+  "a turn, to where it rests": {
+   "instructions": 3010059,
+   "emulator_ms": 35.834,
+   "shows": "E"
+  },
+  "a step ahead": {
+   "instructions": 3306330,
+   "emulator_ms": 39.361,
+   "shows": "E"
+  },
+  "a still update": {
+   "instructions": 3958,
+   "emulator_ms": 0.047,
+   "shows": "N"
+  }
+ },
+ "now": {
+  "the window opens": {
+   "instructions": 62171,
+   "emulator_ms": 0.74,
+   "shows": "Lophius Geode"
+  },
+  "the next line": {
+   "instructions": 51370,
+   "emulator_ms": 0.612,
+   "shows": "Lophius Geode"
+  },
+  "the line after": {
+   "instructions": 47691,
+   "emulator_ms": 0.568,
+   "shows": "Lophius Geode"
+  },
+  "a turn, to where it rests": {
+   "instructions": 15384865,
+   "emulator_ms": 183.153,
+   "shows": "E"
+  },
+  "a step ahead": {
+   "instructions": 3307582,
+   "emulator_ms": 39.376,
+   "shows": "E"
+  },
+  "a still update": {
+   "instructions": 3969,
+   "emulator_ms": 0.047,
+   "shows": "N"
+  }
+ }
+}

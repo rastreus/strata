@@ -761,3 +761,37 @@ budget (65,536 B) stands missed at 168,304 B, its floor set by Blood
 0.0.22 handle table at 65,608 B. Twenty of twenty-two budgets met. No
 budget number changed. Either miss may be reopened deliberately; neither
 is quietly retried.
+
+## Phase 28 · The window and the float
+
+25 December 2026, against `8ab5a00`. `perf/talk.py` counts one press of a button in the cartridge's own
+code, in the Cortex-M7 emulator, as the difference between two runs alike but for that press and
+the six updates after it. The place is before Lophius Geode on the Doorstep, 18 commands into the
+journey. Raw counts: [p28-talk.json](p28-talk.json).
+
+Instructions / ms at two cycles to each and 168 MHz.
+
+| | `8ab5a00` | Now |
+| --- | ---: | ---: |
+| The window opens on who is met | 5,008,790 / 59.63 | 62,171 / 0.74 |
+| The next line | 4,998,084 / 59.50 | 51,370 / 0.61 |
+| The line after | 4,994,405 / 59.46 | 47,691 / 0.57 |
+| A quarter turn, to where it rests | 3,010,059 / 35.83 | 15,384,865 / 183.15 |
+| The step after it | 3,306,330 / 39.36 | 3,307,582 / 39.38 |
+| An update in which nothing happens | 3,958 / 0.05 | 3,969 / 0.05 |
+
+**The window costs 0.57 to 0.74 ms in the emulator and draws no second country.** `8ab5a00` drew
+the whole country again for each line, which is all of its 59 ms. Now the picture there was is
+kept. The type, the frame and the plates are drawn by the SDK, which the emulator has not got, so
+they are in neither column. Over the whole journey the country is drawn 5,059 times, 44
+of them for a talk, which has more than 600 updates. Those 44 bring in somebody who was not in the picture.
+
+**A turn costs more, on purpose.** It is three pictures now and was one: 183 ms of work in the emulator
+over three updates, for 36. All three look between two ways, and from here that is dearer
+than the square view. Where she comes to rest nothing is drawn.
+
+**No time was taken on the console.** The accepted median of about 56 ms a picture (Decision 18) is of the
+renderer, which has not changed. How three pictures of a turn feel there is not known.
+
+`pdex.bin` of `StrataPlay.pdx` is 636,421 B, from 635,929. The deepest stack by the call graph
+is 6,384 B in the cartridge and 6,608 in the rehearsal, of 10,000.
