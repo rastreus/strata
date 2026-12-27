@@ -1,6 +1,14 @@
 # Strata on iPhone · assessment and proposed plan
 
-26 December 2026 · audit of main at `83a5a91` · all phases and choices await Russell
+26 December 2026 · audit of main at `83a5a91` · original proposal, amended below
+
+## Amendment · 26 December 2026
+
+Russell approved this plan with the following directions, which supersede the proposal below.
+
+- **Portrait only.** Lock the phone upright. Center the integer-scaled landscape frame above the touch deck within the safe area. Omit landscape layouts and rotation lanes.
+- **Native and idiomatic.** Use iPhone UI around the unchanged 1-bit world. Keep dialogue in the rendered world per the phase 28 decision.
+- Phase 1 covers display and touch input, including horizontal drag for looking and page swipes alongside discrete controls. Saves follow in Phase 2, native Bestiary in Phase 3 and parity and budgets in Phase 4. Hardware waits for Russell’s explicit call. Decision 18 stands.
 
 **Can an iPhone show the same Blood game?** Yes on the arm64 simulator. A Swift app started the existing
 cartridge and showed the opening country. No change to the core was required. The next test is whether a
