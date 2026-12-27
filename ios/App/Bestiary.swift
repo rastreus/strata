@@ -42,7 +42,7 @@ struct Bestiary: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
     @State private var search = ""
-    @State private var path: [UInt32] = []
+    @State var path: [UInt32]
 
     private var matches: [Sighting] {
         entries.filter { item in

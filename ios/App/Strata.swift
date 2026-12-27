@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreSpotlight
 
 @main
 struct Strata: App {
@@ -18,6 +19,8 @@ struct Console: View {
     @AppStorage("haptics") private var haptics = true
     @State private var settings = false
     @State private var browsing = false
+    @ObservedObject private var links = Links.shared
+    @State private var selection: UInt32?
     @State private var entries: [Sighting] = []
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 66.0
     @State private var offset: CGFloat = 0
@@ -34,7 +37,8 @@ struct Console: View {
         .sensoryFeedback(.selection, trigger: browsing) { _, open in haptics && open }
         .sensoryFeedback(.selection, trigger: settings) { _, open in haptics && open }
         .sheet(isPresented: $browsing) {
-            Bestiary(entries: entries, haptics: haptics, accompany: session.accompany)
+            Bestiary(entries: entries, haptics: haptics, accompany: session.accompany,
+                     path: selection.map { [$0] } ?? []).id(selection)
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $settings) {
@@ -65,7 +69,17 @@ struct Console: View {
         #if STRATA_PROBE
         .onAppear { playing = session.replay() }
         #else
-        .onAppear { session.open(still: still || reduced, sound: sound) }
+        .onAppear {
+            session.open(still: still || reduced, sound: sound)
+            followLink()
+        }
+        .onOpenURL { links.pending = $0 }
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            if let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String {
+                links.pending = URL(string: id)
+            }
+        }
+        .onChange(of: links.pending) { followLink() }
         #endif
         .onChange(of: active) {
             if active {
@@ -85,9 +99,29 @@ struct Console: View {
         .onChange(of: reduced) { session.still = still || reduced }
     }
 
+    private func followLink() {
+        guard let url = links.pending else { return }
+        links.pending = nil
+        let card = World.read()?.discovered.first { $0.link == url }
+        guard url == Links.resume || card != nil else { return }
+        settings = false
+        if session.image == nil {
+            guard session.resume, session.goOn() else { return }
+        }
+        playing = true
+        guard let card else { browsing = false; return }
+        let live = session.sightings()
+        guard live.contains(where: { $0.id == card.id }) else { return }
+        session.pause()
+        entries = live
+        selection = card.id
+        browsing = true
+    }
+
     private var bestiary: some View {
         Button("Bestiary", systemImage: "book.closed") {
             session.pause()
+            selection = nil
             entries = session.sightings()
             browsing = true
         }

@@ -12,6 +12,7 @@
 		22884CCDB28A6659CB06C8A5 /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4683652418620BF2099AC8DD /* World.swift */; };
 		24C82BC9C671F963173D0CBA /* Storage.c in Sources */ = {isa = PBXBuildFile; fileRef = 096DF668DCA1BD2BFDF6A581 /* Storage.c */; };
 		2763D03880448FED23DFEF15 /* Touch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D5859BC034BDC21D75A1BD /* Touch.swift */; };
+		6025A1841C23A6A97297A267 /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD19BF90C7A9717432351AD8 /* Intents.swift */; };
 		65430873CD2C951DB49D9DA1 /* Bestiary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA1CAB4042BF689029175DA /* Bestiary.swift */; };
 		7793045A45E3BB0BFFAF7184 /* Faces.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBDD7637EE13E9D59DB87E97 /* Faces.swift */; };
 		9575ADB9F78B755F4E8AFC78 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F41EB381824804330FCEDA /* Session.swift */; };
@@ -52,6 +53,7 @@
 		B1E7F2BA51E0FFCAADA54935 /* SaveTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SaveTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B1F41EB381824804330FCEDA /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
 		CBDD7637EE13E9D59DB87E97 /* Faces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Faces.swift; sourceTree = "<group>"; };
+		CD19BF90C7A9717432351AD8 /* Intents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Intents.swift; sourceTree = "<group>"; };
 		CF4BBD3ACE6AFED99F693F62 /* Storage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Storage.h; sourceTree = "<group>"; };
 		E1BEA7567A43BEBBB463DC95 /* Bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Bridge.h; sourceTree = "<group>"; };
 		E98D526F6279168A37833A8B /* Saves.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Saves.swift; sourceTree = "<group>"; };
@@ -92,6 +94,7 @@
 				0FA1CAB4042BF689029175DA /* Bestiary.swift */,
 				E1BEA7567A43BEBBB463DC95 /* Bridge.h */,
 				F4FBBE46AB97D8628B4C9262 /* Bridge.m */,
+				CD19BF90C7A9717432351AD8 /* Intents.swift */,
 				20A533F4D008DF4AB471652A /* Publication.swift */,
 				B1F41EB381824804330FCEDA /* Session.swift */,
 				096DF668DCA1BD2BFDF6A581 /* Storage.c */,
@@ -258,6 +261,7 @@
 				024E0A0A7A1702398E094DB6 /* Bridge.m in Sources */,
 				7793045A45E3BB0BFFAF7184 /* Faces.swift in Sources */,
 				B1F702C0FE4D7C2228A4443E /* Ink.swift in Sources */,
+				6025A1841C23A6A97297A267 /* Intents.swift in Sources */,
 				E652E4EDC8034502652CF1B5 /* Publication.swift in Sources */,
 				9575ADB9F78B755F4E8AFC78 /* Session.swift in Sources */,
 				24C82BC9C671F963173D0CBA /* Storage.c in Sources */,
@@ -344,6 +348,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Strata.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "Strata-Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -366,6 +371,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Strata.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = "Strata-Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;

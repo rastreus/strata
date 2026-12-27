@@ -15,6 +15,11 @@ targets:
     type: application
     platform: iOS
     sources: [App, Shared]
+    info:
+      path: Strata-Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [strata]
     entitlements:
       path: Strata.entitlements
       properties:
