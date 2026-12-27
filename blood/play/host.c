@@ -39,6 +39,12 @@ extern uint32_t pd_game_size(void);
 extern void pd_game_start(void *game);
 extern bool pd_game_update(void *game);
 
+#ifdef CARTRIDGE
+#include "../../playdate/recovery.h"
+#else
+#define boundary(op) ((void)0)
+#endif
+
 // ---------- The disk ----------
 
 enum { FILES = 12, ROOM = 1 << 20 };
@@ -92,6 +98,7 @@ uint64_t pdb_files_open(const uint8_t *name, size_t n, uint32_t mode) {
 	if (mode == 1) {
 		if ((opened[k].bytes = cart(z, &opened[k].size)) == NULL) return 0;
 	} else {
+		boundary(mode == 4 ? 'W' : 'O');
 		step();
 		file *f = find(z);
 		if (mode == 4) {
@@ -107,12 +114,13 @@ uint64_t pdb_files_open(const uint8_t *name, size_t n, uint32_t mode) {
 	return (uint64_t)k + 1;
 }
 int32_t pdb_files_close(uint64_t f) {
-	if (opened[f - 1].own) step();
+	if (opened[f - 1].own) { boundary('C'); step(); }
 	opened[f - 1].open = false;
 	return 0;
 }
 int32_t pdb_files_flush(uint64_t f) { return 0; }
 int32_t pdb_files_read(uint64_t f, uint8_t *out, size_t n) {
+	if (opened[f - 1].own) boundary('L');
 	uint32_t has = opened[f - 1].size - opened[f - 1].at;
 	if (n > has) n = has;
 	memcpy(out, opened[f - 1].bytes + opened[f - 1].at, n);
@@ -120,10 +128,12 @@ int32_t pdb_files_read(uint64_t f, uint8_t *out, size_t n) {
 	return (int32_t)n;
 }
 int32_t pdb_files_write(uint64_t f, const uint8_t *in, size_t n) {
+	boundary('D');
 	file *o = opened[f - 1].own;
 	assert(o->size + n <= ROOM);
 	memcpy(o->bytes + o->size, in, n / 2);
 	o->size += n / 2;
+	boundary('H');
 	step(); // half of it has been written
 	memcpy(o->bytes + o->size, in + n / 2, n - n / 2);
 	o->size += n - n / 2;
@@ -133,10 +143,12 @@ int32_t pdb_files_seek(uint64_t f, int32_t at, uint32_t whence) { opened[f - 1].
 int32_t pdb_files_stat(const uint8_t *name, size_t n, pdb_FileStat *out) {
 	NAME(z, name, n);
 	file *f = find(z);
+	if (!strcmp(z, "journey.json")) boundary('S');
 	if (f) { out->size = f->size; return 0; }
 	return cart(z, &out->size) ? 0 : -1;
 }
 int32_t pdb_files_unlink(const uint8_t *name, size_t n, bool all) {
+	boundary('U');
 	step();
 	NAME(z, name, n);
 	file *f = find(z);
@@ -148,6 +160,7 @@ int32_t pdb_files_rename(const uint8_t *from, size_t fn, const uint8_t *to, size
 	step();
 	NAME(a, from, fn);
 	NAME(b, to, tn);
+	if (!strcmp(b, "journey.json") || !strcmp(b, "old.tmp")) boundary(move_op(a));
 	file *f = find(a), *t = find(b);
 	if (f == NULL || (t != NULL && !data->over)) return -1;
 	if (t != NULL) t->name[0] = 0;
@@ -526,6 +539,81 @@ static void anyhow(void) {
 	fflush(stdout);
 }
 
+// A child loses handles and game memory on each cut. Only the disk survives.
+// Generate independent byte references by saving two different game positions.
+static copy versions[4];
+static void power_off(int status) { _exit(status); }
+
+static void start_disk(bool replace, enum version initial) {
+	for (int i = 0; i < FILES; i++) data->files[i].name[0] = 0;
+	data->over = replace;
+	if (initial) {
+		file *f = &data->files[0];
+		strcpy(f->name, "journey.json");
+		f->size = versions[initial].size;
+		memcpy(f->bytes, versions[initial].bytes, f->size);
+	}
+}
+
+static void save_retry(void) { press(playing, UP); put_away(); }
+
+static bool run_attempt(attempt a) {
+	pid_t child = fork();
+	if (child < 0) { perror("fork"); exit(2); }
+	if (child == 0) {
+		active = a;
+		position = 0;
+		if (a.write) {
+			if (a.write == RETRY) save_retry();
+			else put_away();
+			if (!same(&versions[a.write])) _exit(2);
+		} else {
+			menus = 0;
+			playing = boot();
+			settle(playing);
+			if (says("Continue") != (a.want != EMPTY)) _exit(2);
+			if (a.want) {
+				press(playing, A);
+				if (says("does not open") || !same(&versions[a.want])) _exit(2);
+			} else if (find("journey.json")) _exit(2);
+		}
+		boundary('E');
+		if (!a.write && a.want) {
+			// Verify the loaded game too, without changing the next cut's disk.
+			active.ops = NULL;
+			data = calloc(1, sizeof *data);
+			assert(data);
+			menu[0].call(); // Terminate skips an unchanged game.
+			settle(playing);
+			if (!same(&versions[a.want])) _exit(2);
+		}
+		_exit(0);
+	}
+	int status;
+	if (waitpid(child, &status, 0) != child) { perror("waitpid"); exit(2); }
+	return WIFEXITED(status) && WEXITSTATUS(status) == (a.cut < 0 ? 0 : CUT);
+}
+
+static int check_recovery(void) {
+	observed = mmap(NULL, TRACE_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+	assert(observed != MAP_FAILED);
+	playing = boot();
+	settle(playing);
+	press(playing, A);
+	for (int i = 0; i < 40; i++) press(playing, A);
+	press(playing, UP);
+	alone(put_away, -1);
+	copy_save(&versions[PRIOR]);
+	press(playing, UP);
+	alone(put_away, -1);
+	assert(!same(&versions[PRIOR]));
+	copy_save(&versions[NEW_SAVE]);
+	alone(save_retry, -1);
+	assert(!same(&versions[PRIOR]) && !same(&versions[NEW_SAVE]));
+	copy_save(&versions[RETRY]);
+	return recovery_cases("Blood", false) || recovery_cases("Blood", true);
+}
+
 int main(int argc, char **argv) {
 	assets = argv[1];
 	data = mmap(NULL, sizeof *data, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
@@ -533,6 +621,7 @@ int main(int argc, char **argv) {
 	looked = mmap(NULL, sizeof frame, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
 	assert(looked != MAP_FAILED);
 	read_font();
+	if (argc == 3 && !strcmp(argv[2], "--recovery")) return check_recovery();
 	screens();
 	// From the browser's own saves, one after another.
 	for (uint32_t i = 2; i < (uint32_t)argc; i++) {

@@ -4,11 +4,15 @@ set -eu
 cd "$(dirname "$0")/../.."
 unset STRATA_ROOT INTERCHANGE_HOST
 sh playdate/build.sh save
+target/playdate/save_test --recovery
 cargo build --locked --release -p strata-cli
 sh blood/browser/build.sh target/blood/save-browser
 cmp target/blood/save-browser/strata.wasm web/strata.wasm
 echo "Browser Wasm matches this build"
 sh blood/play/build.sh cartridge sim
+out=target/blood/play
+clang -O1 -Wall -DCARTRIDGE blood/play/host.c blood/cartridge/build/sim/libgame.a -o "$out/host-recovery"
+"$out/host-recovery" "$out/cartridge-assets" --recovery
 sh blood/play/interchange.sh --build-only
 
 # The general Node suite permits missing tools. Here every interchange case must run.
