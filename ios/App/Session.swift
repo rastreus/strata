@@ -20,12 +20,20 @@ final class Session: NSObject, ObservableObject {
     private var ticks: UInt64 = 0
     private let publication = Publication()
 
+    private var reading: Reading {
+        var result = Reading()
+        #if !STRATA_PROBE
+        if let game { phone_reading(game, &result) }
+        #endif
+        return result
+    }
+
     func accompany(_ id: UInt32) {
-        publication.observe(state, choice: id, entries: sightings)
+        publication.observe(state, reading: reading, choice: id, entries: sightings)
     }
 
     @objc private func visit() {
-        publication.observe(state, visit: true, entries: sightings)
+        publication.observe(state, reading: reading, visit: true, entries: sightings)
     }
 
     var still = false
@@ -268,7 +276,7 @@ final class Session: NSObject, ObservableObject {
         precondition(frame.stride == 52 && frame.count == 240 * 52)
         let previous = state
         state = frame.display
-        publication.observe(state, visit: visit, fresh: fresh, entries: sightings)
+        publication.observe(state, reading: reading, visit: visit, fresh: fresh, entries: sightings)
         if haptics && link != nil {
             if state.sightings > previous.sightings {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)

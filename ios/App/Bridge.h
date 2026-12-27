@@ -7,9 +7,11 @@ typedef struct {
     uint32_t country, talk, told;
     int32_t x, y;
     float angle;
-    uint32_t leaf, crossing, title, resume, sightings, bookPage, selection, turning;
-    char hour[48];
+    uint32_t leaf, crossing, title, resume, sightings, bookPage, selection;
 } DisplayState;
+
+typedef struct { uint32_t turning; char hour[48]; } Reading;
+void phone_reading(Journey *, Reading *);
 
 // Single scene, main thread only. Pixels and UTF-8 are borrowed until next call.
 typedef struct {

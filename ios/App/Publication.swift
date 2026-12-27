@@ -12,17 +12,17 @@ final class Publication {
     private var sound: UInt32 = 0
     private var count: UInt32 = 0
 
-    func observe(_ frame: DisplayState, visit: Bool = false, fresh: Bool = false,
+    func observe(_ frame: DisplayState, reading: Reading, visit: Bool = false, fresh: Bool = false,
                  choice: UInt32? = nil, entries: () -> [Sighting]) {
         #if STRATA_PROBE
         return
         #else
         guard frame.title == 0, frame.sightings > 0 else { return }
-        let hour = withUnsafeBytes(of: frame.hour) {
+        let hour = withUnsafeBytes(of: reading.hour) {
             String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
         }
         guard visit || choice != nil || count != frame.sightings || current != hour ||
-                (frame.turning != 0 && frame.turning != sound) else { return }
+                (reading.turning != 0 && reading.turning != sound) else { return }
         if visit {
             if visits == 0 {
                 preferred = fresh ? nil : last?.companion.id
@@ -32,7 +32,7 @@ final class Publication {
             visits &+= 1
         }
         if hour != current && count != 0 { sound = 0 }
-        if frame.turning != 0 { sound = frame.turning }
+        if reading.turning != 0 { sound = reading.turning }
         let cards = entries()
         guard let file = World.file,
               let card = cards.first(where: { $0.id == (choice ?? preferred) }) ?? cards.first,

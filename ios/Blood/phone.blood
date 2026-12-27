@@ -79,6 +79,10 @@ pub struct Display {
     pub sightings: u32 = 0
     pub book_page: u32 = 0
     pub selection: u32 = 0
+}
+
+@repr(C)
+pub struct Reading {
     pub turning: u32 = 0
     pub hour: [u8; 48] = [0; 48]
 }
@@ -99,11 +103,19 @@ pub fn display(stage: Stage, mut out: Display) {
     out.book_page = if h[0].screen() == .Book { place_of(h[0].section) + 1 } else { 0 }
     out.selection = h[0].cursor
     out.sightings = if out.title == 0 { h[0].game.discovery_count() } else { 0 }
+    out.resume = if h[0].resume { 1 } else { 0 }
+    std.hot.box_put(stage.held, move b)
+}
+
+@export("phone_reading")
+pub fn reading(stage: Stage, mut out: Reading) {
+    let b: std.Box<Held> = std.hot.box_take(stage.held)
+    let h = b.view_of()
     // Only the six public hour sounds (strata.folk.TURNINGS). Never export
     // arbitrary toast text, which can include a decision or a destination.
     out.hour[0] = 0
     out.turning = 0
-    if out.title == 0 {
+    if h[0].screen() != .Title {
         if h[0].view.when is .Some(label) { copy_text(mut out.hour, label) }
         if h[0].view.toast is .Some(line) {
             out.turning = match line {
@@ -117,7 +129,6 @@ pub fn display(stage: Stage, mut out: Display) {
             }
         }
     }
-    out.resume = if h[0].resume { 1 } else { 0 }
     std.hot.box_put(stage.held, move b)
 }
 
@@ -200,6 +211,8 @@ pub fn main() -> u8 {
         let _ = phone_tick(mut stage, 0, 0, 0.0, 0, false, false)
         let seen = Display {}
         display(stage, mut seen)
+        let now = Reading {}
+        reading(stage, mut now)
         let empty: Vec<Card> = []
         let _ = cards(stage, mut empty)
         let _ = phone_save(mut stage, 0)
