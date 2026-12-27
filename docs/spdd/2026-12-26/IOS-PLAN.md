@@ -10,6 +10,9 @@ Russell approved this plan with the following directions, which supersede the pr
 - **Native and idiomatic.** Use iPhone UI around the unchanged 1-bit world. Keep dialogue in the rendered world per the phase 28 decision.
 - Phase 1 covers display and touch input, including horizontal drag for looking and page swipes alongside discrete controls. Saves follow in Phase 2, native Bestiary in Phase 3 and parity and budgets in Phase 4. Hardware waits for Russell’s explicit call. Decision 18 stands.
 
+**Phases 1 and 2 are built** for the simulator. [ios/README.md](../../../ios/README.md) has the lanes and
+the save layer. Nothing has run on a phone.
+
 **Can an iPhone show the same Blood game?** Yes on the arm64 simulator. A Swift app started the existing
 cartridge and showed the opening country. No change to the core was required. The next test is whether a
 player can start, look, walk, read and return to play on either phone without scrolling the screen or

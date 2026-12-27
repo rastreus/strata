@@ -84,3 +84,16 @@ bytes in all three slots at interruption and return, including a torn first save
 both publication paths, refusal, cuts on either side of repair, and an interrupted
 retry followed by a fresh save. A mirror failure invalidates the connection even
 when Dafny succeeds.
+
+## The third implementation
+
+The iPhone shell runs `store.blood` over [its own disk](../../../ios/App/Storage.c). `check-saves.sh`
+puts it through the same schedules and mirrors with real files, 384 histories in the iOS simulator and
+the same 384 in a Mac build, each attempt a process of its own. The laws, histories and mirrors are as
+they were. [ios/README.md](../../../ios/README.md#saves) has what the disk makes up for.
+
+One fault outside this model matters more there. Both writers take any failed stat for absence. Where
+renames replace, one that fails for another reason lets the repair put a stale `old.tmp` over a newer
+`journey.json`. (On iOS an `old.tmp` is only there at all after an earlier rename has failed.) A lane
+injects the fault. The phone's disk refuses every change until the journey has
+been read.
