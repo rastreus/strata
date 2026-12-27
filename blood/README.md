@@ -6,7 +6,7 @@ Everything is held to the live Rust core and CLI, which stay the reference.
 
 From blood with ~/.blood/bin on PATH run `blood test`, then at the finish gate
 `blood check && blood lint && sh gate.sh && sh diff.sh && sh diff.sh paths`. Requires Blood
-0.0.22, Clang, Rust with wasm-ld (the scripts find Rust’s bundled linker) and Node. `gate.sh`
+0.0.25, Clang, Rust with wasm-ld (the scripts find Rust’s bundled linker) and Node. `gate.sh`
 also needs arm-none-eabi GCC and Python, and clones playdate-blood into target if it is not there.
 The scripts build in target/blood and target/oracle.
 

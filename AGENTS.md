@@ -50,7 +50,7 @@ shell in plain HTML, CSS and JavaScript.
 - Preserve original artwork. The eighty SVGs stay at the root under the names the engine
   returns. The source models for `web/views` are in `views`.
   Use `node views.mjs ID` to rebuild a strip. Never edit generated files by hand.
-- Use Blood 0.0.22 for `blood/`. Follow its README. Compare the same inputs with
+- Use Blood 0.0.25 for `blood/`. Follow its README. Compare the same inputs with
   Rust before adopting a port. Profile first and record controls and candidates
   using `python3 perf/run.py LABEL` and the performance ledger.
   `perf/playdate.py` judges the Playdate budgets. Changing `web/strata-lens.js` or

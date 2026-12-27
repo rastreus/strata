@@ -750,7 +750,7 @@ uncommitted slice-3 files were kept and finished here.
    `skills/blood/SKILL.md` and `skills/blood-anything/SKILL.md` gain the
    `kubukoz/playdate-blood` record (559/568 C API functions as Blood services,
    Bloodstream, flat `@repr(C)` contract, stack discipline, `retarget.awk`
-   pipeline, Blood 0.0.22 + SDK 3.1.2, Bad Blood, Kit Langton) and Strata's
+   pipeline, now Blood 0.0.25 + SDK 3.1.2, Bad Blood, Kit Langton) and Strata's
    settled route answer, linking to `PLAYDATE.md` as canonical.
 
 **What stayed.** Zero changes vs `e48a4e2` across `crates/`, `web/`,
@@ -758,7 +758,7 @@ uncommitted slice-3 files were kept and finished here.
 `tests/`, `README.md`, `llms.txt`, and `llms-full.txt`. Cargo (153 passed),
 Node/Chrome (234 passed after serial retry of timing tests; all 67 rest views
 pixel-exact), seed 42 (1,126 turns, 12 beats, victory), both matrices (all five
-endings), and Blood 0.0.22 (544 tile and 258,404 path cases) all pass.
+endings), and Blood build #609f4152 (544 tile and 258,404 path cases) all pass.
 
 **Still open.** No Playdate console run, so the real hardware picture cost,
 `MOVW`/`MOVT` loading, and dither crawl remain unmeasured. Play stops at the
@@ -872,7 +872,7 @@ Russell's. Zero changes to the game.
 2. **The `playdate-blood` spike (`a4e25b1`).** Pinned `kubukoz/playdate-blood`
    at `f46b99d8e744077fa4fadec8e605097d991db24d` (Apache License 2.0) via
    `blood/playdate-spike/fetch.sh` and `blood pkg lock` / `package.lock`.
-   With Blood `0.0.22`, SDK `3.1.2`, Apple Clang `21.0.0`, and
+   With Blood build #609f4152, SDK `3.1.2`, Apple Clang `21.0.0`, and
    `blood/playdate-spike/arm-gcc.sh` (newlib 9-2019-q4-major):
    - **`examples/bloodstream`** built for Simulator and device (`pdex.bin`
      15,784 B, `pdex.elf` 26,992 B, 0 `MOVW`/`MOVT`, 0 `.f64`/`d16..d31`, max
@@ -1766,7 +1766,7 @@ page. Still lives in `strata-still`, beside the other preferences.
   registered WebMCP tools both reached The Chord Held at **4,314** turns.
   The latter used a test host for `document.modelContext`.
 - **153** Cargo tests. Seed 42 won in **1,126** turns at **12** beats.
-  **18** runs each way, all five endings in each matrix. Blood 0.0.22,
+  **18** runs each way, all five endings in each matrix. Blood build #609f4152,
   **51** tests, core, picture and play gates open. Both sets of **213**
   poses exact. **142** saves read back in each of the Mac and Arm rehearsals.
 
@@ -2093,7 +2093,7 @@ at on desktop and phone in both themes, and the game at 320 as well, with no ove
 ### Phase 28 on the console · 26 December 2026
 
 On PDU1-Y011515, Playdate OS 3.1.2, the game at `/Games/Strata.pdx` is now
-**Strata Blood**. Built from `de716b7` with Blood 0.0.22 and
+**Strata Blood**. Built from `de716b7` with Blood build #609f4152 and
 `sh blood/play/build.sh cartridge device`, it keeps the identity of
 `StrataPlay.pdx`, `com.rastreus.strata.blood`, version 0.23, build 23.
 The 636,421 B `pdex.bin` has SHA-256

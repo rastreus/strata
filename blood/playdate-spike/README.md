@@ -4,7 +4,7 @@ Shape proof for Phase 16 (Slice 2), pinning Jakub Kozłowski's
 [`kubukoz/playdate-blood`](https://github.com/kubukoz/playdate-blood) at commit
 `f46b99d8e744077fa4fadec8e605097d991db24d` (**Apache License 2.0**).
 
-This is **not** the Strata port. It proves two things with Blood `0.0.22` and
+This is **not** the Strata port. It proves two things with Blood `0.0.25` and
 Playdate SDK `3.1.2`:
 
 1. `playdate-blood`'s build pipeline (`wasm32` IR → `retarget.awk` → Apple Clang

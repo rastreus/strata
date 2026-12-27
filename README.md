@@ -60,7 +60,7 @@ The Rust CLI and core supply the reference runs and the source tables.
 
 ## Verify
 
-Use Node 24 and Chrome (set `CHROME` if needed), Rust, Blood 0.0.22, Clang
+Use Node 24 and Chrome (set `CHROME` if needed), Rust, Blood 0.0.25, Clang
 with the Wasm target and `wasm-ld` (the build finds Rust’s bundled linker).
 
 ```sh

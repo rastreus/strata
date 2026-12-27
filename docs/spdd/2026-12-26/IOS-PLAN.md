@@ -217,7 +217,7 @@ Writes can tear.
 ## 2 · Native spike
 
 [Boot capture · unedited 1320 × 2868 PNG](ios-boot.png) · iPhone 18 Pro Max simulator, iOS 27.3, UDID
-`8EC08E6C-8033-4D8B-B1AE-02B220088DED`. Apple silicon, Xcode 27.3 (27C47), Blood 0.0.22 (#609f4152).
+`8EC08E6C-8033-4D8B-B1AE-02B220088DED`. Apple silicon, Xcode 27.3 (27C47), Blood build #609f4152. Rebuild with Blood 0.0.25.
 **Booted.** Only the screenshot and this account are retained in Git. Throwaway Swift, C, objects, assets
 and app lived outside the tree under `/tmp/strata-ios.NFlhMn`. No dependency on them in builds or gates.
 
