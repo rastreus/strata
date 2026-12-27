@@ -1,0 +1,45 @@
+# Interrupted saves · recommendation for Russell to amend
+
+**Invariant.** After any finite sequence of cuts, uninterrupted recovery returns exactly the bytes of the last published save, or clean absence only if none was published. A prefix, a mixture, or an older version after publication fails.
+
+## Disk and contract
+
+One writer, one journey, three persistent names. A slot is absent, partial (including truncated to zero), prior or new. Complete values carry their exact length and bytes. Prior means the last published version at the start of an attempt. New means that attempt's candidate. Keep version identity across attempts so a stale backup cannot pass as the latest prior.
+
+| Name | Purpose | Reachable contents |
+| --- | --- | --- |
+| `journey.json` (J) | Continue reads here | absent, prior, new |
+| `new.tmp` (N) | scratch, never a recovery source | absent, partial, complete candidate even if abandoned |
+| `old.tmp` (O) | fallback when J is absent | absent, complete prior (possibly stale) |
+
+Start empty or with one complete J. Explore reachable states, carrying all three names through restart. A cut forgets memory and handles. Completed file operations persist in order. Rename and unlink are atomic. Writes can tear. Use a half write to represent a nonempty prefix because recovery never interprets N. Assume valid, distinct saves within the size cap and successful I/O except for missing names and collisions. This checks the protocol, not flash durability, concurrent access, arbitrary corruption or independent I/O faults.
+
+[Shim store and restore](../../../playdate/shim.c#L75-L104) and [Blood put, size_of, take, go_on and recall](../../../blood/play/store.blood) try replacement first. [Host file operations](../../../blood/play/host.c#L81-L156) and [shim test disk](../../../playdate/save_test.c) implement both policies. **Replace** removes an occupied destination and moves the source in one step. **Refuse** fails without changing either name when the destination exists. Both fail for a missing source and move to an empty destination.
+
+## Cuts and retry
+
+Each boundary below is a cut before the indicated call, including calls that fail. The next boundary covers the preceding call's completion. Include a final cut just before returning to the player.
+
+1. Save opens N for writing (truncating it), writes (also cut halfway), closes, then tries N → J. **Only a successful N → J publishes**, even if the player never gets confirmation.
+2. On collision, unlink O, move J → O, retry N → J, then unlink O. A cut in the gap leaves O authoritative. Once published, J wins even alongside O. Both writers try O → J on failed second installation with a backup. That rollback requires an additional fault since J is now free, so it is unreachable under either policy here.
+3. Restart probes J with stat. On absence try O → J, then stat J again on success. Continue probes again, opens J, reads and closes it. Cut at each of these operations and at return, including before and after the repair rename. A cut within a read has the same disk effect as one before it. With neither J nor O, report no Continue and leave N alone.
+4. For every first Save cut, cut again either during restart/Continue or during another Save after uninterrupted recovery. Always restart from the surviving disk before writing again. Use a distinct retry candidate to detect stale reads. After the second cut recover, finish a fresh Save and recover again. Require exact bytes at every completed recovery and successful publication on uninterrupted retry. Include shorter histories as controls. Minimize failures over reachable histories by fewest cuts then shortest operation prefix, retaining policy, starting state and cut locations.
+
+## What the player sees
+
+```mermaid
+flowchart TD
+    S[Save] --> I[Interruption]
+    I --> R[Restart]
+    R -->|Interrupted again| R
+    R -->|Last published save| C[Continue]
+    R -->|No save published yet| B[Begin]
+    C --> N[Next Save]
+    B --> N
+    N -->|Interrupted| R
+    N -->|Completed| D[Restart and Continue from next Save]
+```
+
+## Evidence
+
+Run `sh blood/play/check-saves.sh`. The byte oracle must follow publication independently of what the reader finds. A failure needs a reproducible operation trace before any reader or writer edit. A small TLA+ check can additionally explore repeated crashes to a fixed point by collapsing disk-neutral steps and checking the authoritative slot against a separate publication record.
