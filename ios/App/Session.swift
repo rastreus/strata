@@ -60,9 +60,9 @@ final class Session: NSObject, ObservableObject {
     /// The first choice of the game's own title, by the game's own button.
     func goOn() -> Bool {
         notice = ""
-        _ = journey_tick(game, 32, 0, 0, millis, still, sound)
+        let went = journey_continue(game, millis)
         look()
-        if state.title == 0 {
+        if went {
             present()
             return true
         }

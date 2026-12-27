@@ -21,6 +21,8 @@ typedef struct {
 // At the title. Asks the disk whether there is a journey to go on with.
 Journey *journey_create(bool still, bool sound);
 void journey_begin(Journey *, uint32_t seed);
+// Says whether the journey on the disk is the one on the screen now.
+bool journey_continue(Journey *, uint32_t millis);
 // Says whether the journey is on the disk.
 bool journey_save(Journey *, uint32_t millis);
 void journey_leave(Journey *);

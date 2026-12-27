@@ -5,6 +5,7 @@
 extern uint32_t phone_size(void);
 extern void phone_start(Journey *, bool, bool);
 extern void phone_begin(Journey *, uint32_t);
+extern bool phone_continue(Journey *, uint32_t);
 extern bool phone_save(Journey *, uint32_t);
 extern void phone_leave(Journey *);
 extern void phone_display(Journey *, DisplayState *);
@@ -143,6 +144,10 @@ Journey *journey_create(bool still,bool sound) {
 void journey_begin(Journey *game,uint32_t seed) {
     [words setString:@""];
     phone_begin(game,seed);
+}
+bool journey_continue(Journey *game,uint32_t ms) {
+    [words setString:@""];
+    return phone_continue(game,ms);
 }
 bool journey_save(Journey *game,uint32_t ms) { return phone_save(game,ms); }
 void journey_leave(Journey *game) { phone_leave(game); }

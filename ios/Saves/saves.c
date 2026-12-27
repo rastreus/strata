@@ -49,6 +49,7 @@ typedef struct { uint32_t country, talk, told; int32_t x, y; float angle; uint32
 extern uint32_t phone_size(void);
 extern void phone_start(void *, bool, bool);
 extern bool phone_tick(void *, uint32_t, uint32_t, float, uint32_t, bool, bool);
+extern bool phone_continue(void *, uint32_t);
 extern bool phone_save(void *, uint32_t);
 extern void phone_leave(void *);
 extern void phone_display(void *, Display *);
@@ -197,6 +198,21 @@ static void unread(const char *platform) {
         }
         assert_ok(status_of(child) == 0);
         assert_ok(slot_is("journey.json", NEW_SAVE) && slot_is("old.tmp", PRIOR) && slot_is("new.tmp", EMPTY));
+
+        // The title's Continue asks again. It never begins another journey instead.
+        child = fork();
+        if (child == 0) {
+            failing = 2;
+            boot();
+            assert_ok(storage_locked() && !offers_continue());
+            assert_ok(!phone_continue(playing, clock_ms) && storage_locked());
+            Display d;
+            phone_display(playing, &d);
+            assert_ok(d.title && d.told == 0);
+            assert_ok(phone_continue(playing, clock_ms) && !storage_locked());
+            _exit(phone_save(playing, clock_ms) ? 0 : 1);
+        }
+        assert_ok(status_of(child) == 0 && slot_is("journey.json", NEW_SAVE));
 
         // It can be seen but not opened, as before the phone is first unlocked. Then it can.
         start_disk(replace, NEW_SAVE);

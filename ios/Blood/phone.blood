@@ -25,6 +25,23 @@ pub fn phone_begin(mut stage: Stage, seed: u32) needs { playdate.Api } {
     first(mut stage)
 }
 
+/// The title's Continue. Asks the disk again if it could not say before, and never begins.
+/// Says whether there is a journey on the screen now.
+@export("phone_continue")
+pub fn phone_continue(mut stage: Stage, now: u32) -> bool needs { playdate.Api } {
+    let b: std.Box<Held> = std.hot.box_take(stage.held)
+    let h = b.view_of_mut()
+    if !h[0].resume { h[0].resume = journey_size() > 0 }
+    let (there, still, sound) = (h[0].resume && h[0].screen() == .Title, h[0].still, h[0].sound)
+    std.hot.box_put(stage.held, move b)
+    if !there { return false }
+    let _ = update(mut stage, Hand { keys: A, down: 0, turn: 0.0, now: now, still: still, sound: sound, save: false })
+    let after: std.Box<Held> = std.hot.box_take(stage.held)
+    let went = after.view_of()[0].screen() != .Title
+    std.hot.box_put(stage.held, move after)
+    went
+}
+
 /// The menu's Save, or `leave` before the phone may stop the app. Says whether it was kept.
 @export("phone_save")
 pub fn phone_save(mut stage: Stage, now: u32) -> bool needs { playdate.Api } {
@@ -110,6 +127,7 @@ pub fn main() -> u8 {
                 map_buf: [0; 6553600], face_buf: [0; 5120], held: 0
             }
         phone_start(mut stage, false, false)
+        let _ = phone_continue(mut stage, 0)
         phone_begin(mut stage, 42)
         let _ = phone_tick(mut stage, 0, 0, 0.0, 0, false, false)
         let seen = Display {}

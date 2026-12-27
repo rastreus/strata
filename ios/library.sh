@@ -41,7 +41,7 @@ export SDKROOT=$(xcrun --sdk iphonesimulator --show-sdk-path)
 find "$D/ir" -name '*.ll' -print0 | xargs -0 -P 6 -I% xcrun clang -target arm64-apple-ios27.3-simulator -O1 -ffp-contract=off -Wno-override-module -c % -o %.o
 xcrun libtool -static -o "$1/libStrata.a" "$D"/ir/*.o
 xcrun nm -gU "$1/libStrata.a" >"$D/exports"
-for fn in size start begin tick save leave display stop; do grep " T _phone_$fn$" "$D/exports"; done
+for fn in size start begin continue tick save leave display stop; do grep " T _phone_$fn$" "$D/exports"; done
 mkdir -p "$1/Art"
 node blood/playdate/art.mjs "$D/art"
 cp -R "$D/art/maps" "$1/Art/"
