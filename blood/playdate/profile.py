@@ -5,6 +5,7 @@
     python3 blood/playdate/profile.py run --pdx PDX --out TSV   # another checkout's build, to set beside it
     python3 blood/playdate/profile.py fetch                 # only the last part, after a run that broke off
     python3 blood/playdate/profile.py summarize TSV [MANIFEST]
+    python3 blood/playdate/profile.py compare BASE.tsv OTHER.tsv [MORE.tsv ...]
 
 The console has to be unlocked, and so has the Mac, or it does not mount the console's disk. A run
 puts Games/StrataBlood.pdx and Data/com.rastreus.strata.bloodland there and takes both away again,
@@ -318,6 +319,30 @@ def summarize_tsv(tsv_path: Path, manifest_path: Path):
         sys.exit(f"FAIL: only {len(checked)} frames were held to a hash")
 
 
+def compare_profiles(paths):
+    reference = None
+    runs = []
+    for path in paths:
+        poses, sweep, _, _ = read_tsv(path)
+        frames = poses + sweep
+        for rows, size in ((poses, POSES), (sweep, SWEEP)):
+            if sorted(r["id"] for r in rows) != list(range(size)):
+                sys.exit(f"{path}: incomplete or duplicate frame IDs")
+        if any(r["hash"] != "1" for r in frames):
+            sys.exit(f"{path}: unchecked or differing frame")
+        keys = [(r["tag"], r["map"], r["id"]) for r in frames]
+        if reference is None:
+            reference = keys
+        elif keys != reference:
+            sys.exit(f"{path}: frame sequence differs from {paths[0]}")
+        runs.append({
+            "source": str(path),
+            "journey": stats_ms([r["render"] for r in poses]),
+            "all": stats_ms([r["render"] for r in frames]),
+        })
+    print(json.dumps({"evidence": "console profile TSV, render time", "runs": runs}, indent=2))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -330,6 +355,10 @@ def main():
     ps.add_argument("tsv", type=Path)
     ps.add_argument("manifest", type=Path, nargs="?", default=MANIFEST)
     ps.set_defaults(func=lambda a: summarize_tsv(a.tsv, a.manifest))
+    pc = sub.add_parser("compare", help="compare matching console captures offline")
+    pc.add_argument("base", type=Path)
+    pc.add_argument("others", type=Path, nargs="+")
+    pc.set_defaults(func=lambda a: compare_profiles([a.base, *a.others]))
     args = p.parse_args()
     args.func(args)
 
