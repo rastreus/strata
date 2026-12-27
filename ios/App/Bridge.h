@@ -1,6 +1,10 @@
 #include "../Blood/Phone.h"
 #include "Storage.h"
 
+// The shared one-bit frame has two bytes of padding at the end of each row.
+enum { PictureWidth = 400, PictureHeight = 240, PictureStride = 52,
+       PictureBytes = PictureHeight * PictureStride };
+
 // Single scene, main thread only. Pixels and UTF-8 are borrowed until next call.
 typedef struct {
     const uint8_t *bits;
@@ -27,7 +31,7 @@ uint32_t journey_cards(Journey *, Discovery *, uint32_t capacity);
 
 // The game's surface: ios/Surface over BloodKit, a Blood library of its own. Main thread only.
 // It takes a CAMetalLayer and retains it. 0 if there is no Metal.
-uint64_t surface_open(void *layer);
+uint64_t surface_open(void *layer, uint32_t width, uint32_t height, uint32_t stride);
 // Copies a whole frame, and shows it once `surface_show` has given the layer a size.
 bool surface_draw(uint64_t, const uint8_t *bits, size_t count);
 // Shows the newest frame at so many pixels of the screen to one of the game's.

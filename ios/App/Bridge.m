@@ -26,14 +26,14 @@ uint32_t pdb_system_seconds_since_epoch(uint32_t *ms) {
     return (uint32_t)t;
 }
 
-static uint8_t bits[240 * 52];
+static uint8_t bits[PictureBytes];
 static NSMutableString *words;
 static uint32_t mode;
 static void dot(int x, int y, uint64_t color) {
-    if ((unsigned)x >= 400 || (unsigned)y >= 240) return;
+    if ((unsigned)x >= PictureWidth || (unsigned)y >= PictureHeight) return;
     static const int threshold[] = {0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5};
     bool white = color == 1 || color > 256 + threshold[4*(y%4) + x%4];
-    uint8_t *byte = bits + y*52 + x/8, mask = 128 >> (x%8);
+    uint8_t *byte = bits + y*PictureStride + x/8, mask = 128 >> (x%8);
     if (white) *byte |= mask;
     else *byte &= ~mask;
 }
@@ -121,14 +121,14 @@ static int line(const char *p,size_t n,int x,int y,bool draw) {
     int width = (int)ceil(CTLineGetTypographicBounds(line,NULL,NULL,NULL));
     if (draw) {
         [words appendFormat:@"%@\n", s];
-        uint8_t pixels[14][400] = {0};
+        uint8_t pixels[14][PictureWidth] = {0};
         CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray();
-        CGContextRef ctx = CGBitmapContextCreate(pixels,400,14,8,400,gray,(CGBitmapInfo)kCGImageAlphaNone);
+        CGContextRef ctx = CGBitmapContextCreate(pixels,PictureWidth,14,8,PictureWidth,gray,(CGBitmapInfo)kCGImageAlphaNone);
         CGContextSetTextPosition(ctx,0,3);
         CTLineDraw(line,ctx);
         CGContextRelease(ctx);
         CGColorSpaceRelease(gray);
-        for (int j=0; j<14; j++) for (int i=0; i<MIN(width+1,400); i++)
+        for (int j=0; j<14; j++) for (int i=0; i<MIN(width+1,PictureWidth); i++)
             if (pixels[j][i] >= 108) dot(x+i,y+j,mode == 3);
     }
     CFRelease(line);
@@ -166,7 +166,7 @@ bool journey_tick(Journey *game,uint32_t keys,uint32_t held,float turn,uint32_t 
     return changed;
 }
 Picture journey_frame(Journey *game) {
-    Picture p = {bits,sizeof bits,52,words.UTF8String};
+    Picture p = {bits,sizeof bits,PictureStride,words.UTF8String};
     phone_display(game,&p.display);
     return p;
 }

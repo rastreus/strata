@@ -180,8 +180,8 @@ struct Console: View {
 
     private var game: some View {
         GeometryReader { proxy in
-            let factor = floor(min(proxy.size.width * scale / 400,
-                                   (proxy.size.height - 300) * scale / 240))
+            let factor = floor(min(proxy.size.width * scale / Surface.width,
+                                   (proxy.size.height - 300) * scale / Surface.height))
             VStack(spacing: 0) {
                 HStack {
                     Button("Menu", systemImage: "pause.fill") { playing = false }
@@ -196,7 +196,7 @@ struct Console: View {
                 Spacer().frame(height: round(proxy.size.height * 0.065))
                 if session.frames > 0 {
                     Glass(surface: session.surface)
-                        .frame(width: 400 * factor / scale, height: 240 * factor / scale)
+                        .frame(width: Surface.width * factor / scale, height: Surface.height * factor / scale)
                         .background { Color.black.shadow(color: .black.opacity(0.5), radius: 14, y: 6) }
                         .contentShape(Rectangle())
                         .gesture(drag)

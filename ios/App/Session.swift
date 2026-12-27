@@ -70,7 +70,7 @@ final class Session: NSObject, ObservableObject {
         rehearse()
         #endif
         game = journey_create(still, sound)
-        look()
+        refreshStatus()
         // The app may be ended without a word at any time after this one.
         NotificationCenter.default.addObserver(self, selector: #selector(visit),
             name: UIApplication.willEnterForegroundNotification, object: nil)
@@ -93,7 +93,7 @@ final class Session: NSObject, ObservableObject {
     func goOn() -> Bool {
         notice = ""
         let went = journey_continue(game, millis)
-        look()
+        refreshStatus()
         if went {
             present(visit: true)
             return true
@@ -105,13 +105,13 @@ final class Session: NSObject, ObservableObject {
 
     func save() {
         notice = journey_save(game, millis) ? "Saved." : "The save failed."
-        look()
+        refreshStatus()
     }
 
     @objc private func leave() { if state.title == 0 { journey_leave(game) } }
 
-    private func look() {
-        state = journey_frame(game).display
+    private func refreshStatus() {
+        phone_display(game, &state)
         resume = state.resume != 0
         locked = storage_locked()
     }
@@ -228,7 +228,7 @@ final class Session: NSObject, ObservableObject {
         }
         if script.last == "U" || script.last == "D" {
             precondition(state.country == 1 && state.told == 1)
-            try! Data(bytes: probe_country()!, count: 12480).write(to: home.appending(path: "country.bin"))
+            try! Data(bytes: probe_country()!, count: Int(PictureBytes)).write(to: home.appending(path: "country.bin"))
             try! surface.read().write(to: home.appending(path: "composed.bin"))
         }
         precondition(journey_save(game, millis))
@@ -277,7 +277,9 @@ final class Session: NSObject, ObservableObject {
 
     private func present(visit: Bool = false, fresh: Bool = false) {
         let frame = journey_frame(game)
-        precondition(frame.stride == 52 && frame.count == 240 * 52)
+        // Consume both borrowed pointers before publication can ask Blood for more.
+        let transcript = String(cString: frame.words)
+        surface.draw(frame)
         let previous = state
         state = frame.display
         publication.observe(state, reading: reading, visit: visit, fresh: fresh, entries: sightings)
@@ -291,8 +293,7 @@ final class Session: NSObject, ObservableObject {
             }
         }
         resume = state.resume != 0
-        words = String(cString: frame.words)
-        surface.draw(frame)
+        words = transcript
         frames += 1
     }
 }
