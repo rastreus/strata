@@ -152,8 +152,7 @@ static void mirrors(const char *shell, bool replace) {
            replace ? "replacement" : "collision, stale backup, both repair cuts");
 }
 
-static int recovery_cases(const char *shell, bool replace) {
-    mirrors(shell, replace);
+static int schedules(const char *shell, bool replace) {
     int controls = 0, restarts = 0, retries = 0;
     for (enum version initial = EMPTY; initial <= PRIOR; initial++) {
         history root = {.replace = replace, .initial = initial};
@@ -201,4 +200,11 @@ static int recovery_cases(const char *shell, bool replace) {
     }
     fprintf(stderr, " (failed attempt observed [%s])\n", failed);
     return 1;
+}
+
+static int recovery_cases(const char *shell, bool replace) {
+    /* Keep the minimal failing prefix even when a named mirror also fails. */
+    int failed_schedule = schedules(shell, replace);
+    mirrors(shell, replace);
+    return failed_schedule;
 }
