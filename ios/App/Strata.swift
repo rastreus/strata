@@ -35,7 +35,6 @@ struct Console: View {
         }
         // The Bestiary's search has a keyboard. What is under the sheet stays as it is.
         .ignoresSafeArea(.keyboard)
-        .tint(brass)
         .sensoryFeedback(.selection, trigger: browsing) { _, open in haptics && open }
         .sensoryFeedback(.selection, trigger: settings) { _, open in haptics && open }
         .sheet(isPresented: $browsing) {
@@ -68,6 +67,8 @@ struct Console: View {
             }
             .presentationDragIndicator(.visible)
         }
+        // After the sheets, so that they have it too.
+        .tint(brass)
         #if STRATA_PROBE
         .onAppear { playing = session.replay() }
         #else
