@@ -184,9 +184,13 @@ replays separately. [Method and limits](ios/README.md#release-parity-and-frame-b
 
 | Destination | Proposed changed-frame p95 | Evidence |
 | --- | ---: | --- |
-| iPhone 18 Pro Max simulator, iOS 27.3 | 16.67 ms | Model number only |
-| iPhone 17 simulator, iOS 27.3 | 16.67 ms | Independent small-phone model |
+| iPhone 18 Pro Max simulator, iOS 27.3 | 16.67 ms | Simulator model, worst p95 2.002 ms |
+| iPhone 17 simulator, iOS 27.3 | 16.67 ms | Simulator model, worst p95 2.302 ms |
 | Physical iPhone 18 Pro Max | 16.67 ms | Unverified, [hardware phase pending](ios/HARDWARE.md) |
+
+The [five replays per simulator](perf/LEDGER.md#ios-phase-4--27-december-2026)
+all passed p95. Both had a single measured frame over 43 ms and a warm-up
+frame over 150 ms. These results make no claim about device pacing.
 
 ## The risks
 

@@ -795,3 +795,51 @@ renderer, which has not changed. How three pictures of a turn feel there is not 
 
 `pdex.bin` of `StrataPlay.pdx` is 636,421 B, from 635,929. The deepest stack by the call graph
 is 6,384 B in the cartridge and 6,608 in the rehearsal, of 10,000.
+
+## iOS Phase 4 · 27 December 2026
+
+Clean serial sweep at `b683319`, Xcode 27.3, arm64 iOS 27.3 simulators.
+[Method](../ios/README.md#release-parity-and-frame-budget). **Simulator model numbers only.**
+Keep the physical proposal unverified until [Russell’s run](../ios/HARDWARE.md).
+Decision 18 stays closed. Neither the device picture nor the browser journey heap
+was profiled for this work.
+
+Both phones matched all four 12,480-byte country writes including padding
+and all 36 save prefixes, including legacy normalization. All four composed
+images on each matched the 3× portrait screenshots. Max placed the frame at
+(60,570), small at (3,555). A local control flipped a padding bit and a visible
+bit in copies. The report put the shorter pose 33 prefix first at (415,239),
+then pose 39 at (112,102). Each had one differing bit.
+
+Initial Release runs with sound on missed the proposed 16.67 ms p95 in all
+five traces on each simulator. Worst p95 was 22.469 ms on Max and 22.225 ms
+on small. Those development runs overlapped other work. Slow frames clustered
+on movement and book actions. The app now interrupts the old buffer on a
+voice without stopping and restarting its player for every sound. The same
+replays passed on both simulators. The final sweep also required successful
+audio scheduling on every trace.
+
+Each row covers 36 changed frames in 56 ticks, after one warm trace.
+Times are milliseconds. Gaps count estimated missed refresh intervals
+over the whole trace, including idle ticks. A passing p95 can hide stalls.
+
+| Simulator | Run | p50 | p95 | Max | Gaps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 18 Pro Max | 1 | 1.168 | 1.844 | 2.138 | 0 |
+| 18 Pro Max | 2 | 1.107 | 1.723 | 1.786 | 0 |
+| 18 Pro Max | 3 | 0.945 | 2.002 | 43.819 | 3 |
+| 18 Pro Max | 4 | 1.002 | 1.838 | 1.839 | 0 |
+| 18 Pro Max | 5 | 1.122 | 1.805 | 2.229 | 0 |
+| 17 | 1 | 1.306 | 2.182 | 2.412 | 0 |
+| 17 | 2 | 1.739 | 2.240 | 2.295 | 0 |
+| 17 | 3 | 1.477 | 2.302 | 43.274 | 3 |
+| 17 | 4 | 1.472 | 1.939 | 2.495 | 0 |
+| 17 | 5 | 1.250 | 2.063 | 2.234 | 0 |
+
+Cold launch through first loaded picture includes host launch and polling.
+Warm-up and process memory are separate from the five p95 checks.
+
+| Simulator | Cold ms | Warm-up max ms | Peak RSS bytes |
+| --- | ---: | ---: | ---: |
+| 18 Pro Max | 482.53 | 151.499 | 246,022,144 |
+| 17 | 477.76 | 150.291 | 245,891,072 |
