@@ -1649,6 +1649,8 @@ fixed, and the gate holds the words of every screen to the screen.
 *Still owed.*
 - **The rehearsal on the console:** eject PLAYDATE in Finder, unlock the console, and run
   `python3 blood/play/console.py play`, and then `fetch`, which puts the disk away as it was.
+  Since 27 December 2026 the cartridge is
+  [no longer there](docs/spdd/2026-12-27/PLAYDATE-CLEANUP.md), so run `rehearse` in place of both.
 - One run of the rehearsal in the Simulator alone.
 - **Russell's hands on it:** the feel of the crank, and the crawl of the dither.
 - Decision 18. A step still draws one picture, and nothing glides.
