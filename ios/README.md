@@ -34,6 +34,26 @@ look under `frames/` for 18 (empty), 19 (first sighting), 20 (detail), 21 (unsee
 The lane compares the world’s command count, position, heading and page on return from
 browsing during dialogue and battle. Keep captures local under `target/ios`.
 
+## Display and touch
+
+`check.sh` with no phone runs both side by side, about three minutes. It plays three tests, and
+leaves `presentation` in the attempt with the scale, the margins, every control’s frame and the
+steps each hold was heard as.
+
+- `testHolds` measures the one upright screen: the largest whole scale, the picture centered, every
+  control 44 points or more, apart from the others, and clear of the island and the home indicator.
+  The phone is then laid on its side and nothing may move. A button is held, dragged off with the
+  finger still down, and taken away by another app coming to the front. The last needs `check.sh`,
+  which sees `INTERRUPT` in the log and opens the simulator’s Settings.
+- `testJourney` is the play from the title to a battle and back, and the native sheets over it. The
+  picture may not move under any of them, or under a keyboard.
+- `testTrace` takes steps with looks, pages, taps, the native book and the menu between them, then
+  saves. `trace.mjs` gives the steps alone to the web, the cartridge and the Rust Playdate shell.
+  All four saves are the same to the byte, or something free was told to the game.
+
+Captures 25 to 28 are the shore, the phone on its side, the return from the interruption and the
+end of the trace.
+
 ## Saves
 
 The protocol is `blood/play/store.blood`, unchanged and shared with the Playdate: the same three names

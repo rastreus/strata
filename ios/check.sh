@@ -3,6 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . ios/lane.sh
+# The two other shells the last test is held to. Built from source, so that neither is stale.
+export PATH="$HOME/.blood/bin:$PATH:$HOME/.cargo/bin"
+sh blood/play/build.sh cartridge sim >/dev/null
+sh blood/play/interchange.sh --build-only
+sh playdate/fixtures/post-move/build.sh >/dev/null
 function run_phone() (
     start_lane phase1 "$1" Strata
     cp ios/Tests/Touch.swift "$d/"
@@ -23,10 +28,36 @@ function run_phone() (
         fi
     }
     record touch
-    xcodebuild "${args[@]}" test-without-building -resultBundlePath "$d/test.xcresult" | tee "$d/test.log"
-    grep -q 'Executed 1 test, with 0 failures' "$d/test.log"
+    # One hold is taken away by the system: another app comes to the front under the finger.
+    touch "$d/test.log"
+    (
+        set +ex
+        for _ in $(seq 600); do
+            grep -q '^INTERRUPT' "$d/test.log" && break
+            sleep 0.5
+        done
+        sleep 2
+        xcrun simctl launch "$id" com.apple.Preferences
+    ) &
+    interruption=$!
+    xcodebuild "${args[@]}" test-without-building -resultBundlePath "$d/test.xcresult" | tee "$d/test.log" || { kill $interruption 2>/dev/null; exit 1; }
+    wait $interruption
+    grep -q 'Executed 3 tests, with 0 failures' "$d/test.log"
+    grep -E '^(LAYOUT|HEARD)' "$d/test.log" | tee "$d/presentation"
+    # The last test ends with a save. The same steps without the looking and reading must leave the same.
+    record trace
+    cp "$(xcrun simctl get_app_container "$id" com.rastreus.strata.sim data)/Library/Application Support/Journey/journey.json" "$d/app.json"
+    read -r _ steps buttons <<<"$(grep '^STEPS' "$d/test.log")"
+    node ios/trace.mjs "$d" "$steps" "$buttons"
     record attachments
     export_frames
-    xcrun swift ios/frames.swift "$d/frames"
+    xcrun swift ios/frames.swift "$d/frames" | tee -a "$d/presentation"
 )
-phones "$@"
+if (( $# )); then phones "$@"; exit; fi
+# Side by side. Each has its own simulator, build and attempt.
+run_phone max & max=$!
+run_phone small & small=$!
+rc=0
+wait $max || rc=$?
+wait $small || rc=$?
+exit $rc

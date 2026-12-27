@@ -22,7 +22,7 @@ for item in groups.flatMap(\.attachments) {
                                      to: folder.appendingPathComponent(name + ".png"))
     names.insert(name)
 }
-precondition(names.count == 24 && Set(names.map { Int($0.prefix(2))! }) == Set(1...24))
+precondition(names.count == 28 && Set(names.map { Int($0.prefix(2))! }) == Set(1...28))
 let input = folder.appendingPathComponent("05-land.png")
 let source = CGImageSourceCreateWithURL(input as CFURL, nil)!
 let image = CGImageSourceCreateImageAtIndex(source, 0, nil)!
