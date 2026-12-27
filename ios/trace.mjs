@@ -4,26 +4,12 @@
 import assert from "node:assert/strict";
 import { execFileSync as run } from "node:child_process";
 import { mkdirSync, readFileSync as read, writeFileSync as write } from "node:fs";
+import wasmHost from "../tests/wasm-host.js";
 
 const [dir, steps, buttons] = process.argv.slice(2);
 assert.match(steps, /^(Up|Right|Down|Left)(,(Up|Right|Down|Left)){3,}$/);
 assert.match(buttons, /^[RUD]+$/);
-const { exports: w } = new WebAssembly.Instance(new WebAssembly.Module(read("web/strata.wasm")));
-const step = cmd => {
-  const bytes = Buffer.from(JSON.stringify(cmd));
-  const p = w.wasm_alloc(bytes.length);
-  new Uint8Array(w.memory.buffer, p, bytes.length).set(bytes);
-  const rc = w.game_step(p, bytes.length);
-  w.wasm_dealloc(p, bytes.length);
-  assert.equal(rc, 0);
-  return JSON.parse(Buffer.from(w.memory.buffer, w.game_view_ptr(), w.game_view_len()));
-};
-const save = () => {
-  const n = w.game_save_prepare();
-  return Buffer.from(Buffer.from(w.memory.buffer, w.game_save_ptr(), n));
-};
-
-w.game_init(42, 0);
+const { step, save } = wasmHost();
 let view = step({ NewRun: { seed: 42, echo: null } });
 for (let i = 0; i < 40 && view.mode === "dialogue"; i++) view = step("Confirm");
 assert.equal(view.mode, "overworld");

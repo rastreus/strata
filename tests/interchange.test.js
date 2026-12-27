@@ -9,6 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { launch, missing } = require('./chrome.js');
 const journey = require('./journey.json');
+const wasmHost = require('./wasm-host.js');
 
 const ROOT = path.join(__dirname, '..');
 const SITE_ROOT = process.env.STRATA_ROOT || ROOT;
@@ -31,30 +32,8 @@ const hasHost = () => {
 const skipReason = missing || (!hasHost() ? 'needs Blood Playdate host-interchange binary' : false);
 
 function makeWasm() {
-  const { exports: w } = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(ROOT, 'web/strata.wasm'))));
-  const read = k => {
-    const n = k === 'save' ? w.game_save_prepare() : w[`game_${k}_len`]();
-    return Buffer.from(w.memory.buffer, w[`game_${k}_ptr`](), n).toString();
-  };
-  const step = cmd => {
-    const raw = Buffer.from(JSON.stringify(cmd));
-    const p = w.wasm_alloc(raw.length);
-    new Uint8Array(w.memory.buffer, p, raw.length).set(raw);
-    const rc = w.game_step(p, raw.length);
-    w.wasm_dealloc(p, raw.length);
-    assert.equal(rc, 0, JSON.stringify(cmd));
-    return JSON.parse(read('view'));
-  };
-  const load = raw => {
-    const b = Buffer.from(raw);
-    const p = w.wasm_alloc(b.length);
-    new Uint8Array(w.memory.buffer, p, b.length).set(b);
-    const rc = w.game_load(p, b.length);
-    w.wasm_dealloc(p, b.length);
-    return rc;
-  };
-  w.game_init(42, 0);
-  return { w, read, step, load, save: () => read('save'), view: () => JSON.parse(read('view')) };
+  const { init, step, load, save, view } = wasmHost();
+  return { init, step, load, view, save: () => save().toString() };
 }
 
 function makeDataDir(t) {
@@ -462,7 +441,7 @@ test('saves pass every way between web, Playdate and phone, and on around all th
   assert.equal(at.length, 6);
   // A seed past what a JavaScript number holds, which no shell may round.
   const large = makeWasm();
-  large.w.game_init(0xfffffffb, 0xffffffff);
+  large.init(0xfffffffb, 0xffffffff);
   assert.match(large.save(), /"seed":18446744073709551611\b/);
   large.step('NewGame');
   for (let i = 0; i < 40 && large.view().mode === 'dialogue'; i++) large.step('Confirm');

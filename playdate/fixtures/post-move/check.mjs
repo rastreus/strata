@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync as run } from "node:child_process";
 import { readFileSync as read, writeFileSync as write, mkdtempSync } from "node:fs";
+import wasmHost from "../../../tests/wasm-host.js";
 
 const phone = process.argv.length > 2 ? await import("../../../ios/replay.mjs") : null;
 const evidence = process.argv[4];
@@ -10,16 +11,7 @@ const dir = mkdtempSync(out + "run-") + "/";
 const host = "target/blood/play/";
 const disk = dir + "journey.json";
 const bytes = 52 * 240;
-const { exports: w } = new WebAssembly.Instance(new WebAssembly.Module(read("web/strata.wasm")));
-w.game_init(42, 0);
-
-function send(fn, data) {
-  const p = w.wasm_alloc(data.length);
-  Buffer.from(w.memory.buffer, p, data.length).set(data);
-  const rc = fn(p, data.length);
-  w.wasm_dealloc(p, data.length);
-  assert.equal(rc, 0);
-}
+const web = wasmHost();
 
 function region(frame, reference) {
   let bits = 0, left = 416, right = -1, top = 240, bottom = -1;
@@ -61,10 +53,9 @@ function replay(checkpoint, look, legs, pose) {
       for (let n = 1; n <= script.length; n++) {
         const part = script.slice(0, n);
         prefix.push(part.at(-1));
-        if (n === 1) send(w.game_load, input);
-        if (n === script.length) send(w.game_step, Buffer.from(JSON.stringify({ Move: ways[direction] })));
-        const len = w.game_save_prepare();
-        saved = Buffer.from(new Uint8Array(w.memory.buffer, w.game_save_ptr(), len));
+        if (n === 1) assert.equal(web.load(input), 0);
+        if (n === script.length) web.command({ Move: ways[direction] });
+        saved = web.save();
         const result = run(out + "capture", [part], { input });
         frame = result.subarray(0, bytes);
         write(disk, input);

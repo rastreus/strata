@@ -1,4 +1,4 @@
-// The journey the rehearsal plays, and the Rust's word on what came of it.
+// The journey the rehearsal plays, and the web's word on what came of it.
 //
 //   node blood/play/oracle.mjs journey OUT.bin       tests/journey.json, two bytes to a command
 //   node blood/play/oracle.mjs check rehearsal.log   each save in the log against web/strata.wasm
@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import wasmHost from "../../tests/wasm-host.js";
 
 const root = new URL("../../", import.meta.url).pathname;
 const [what, file, ...rest] = process.argv.slice(2);
@@ -27,19 +28,11 @@ function pair(cmd) {
   return [6, 0];
 }
 
-const { exports: w } = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(join(root, "web/strata.wasm"))));
-const save = () => { const n = w.game_save_prepare(); return Buffer.from(w.memory.buffer, w.game_save_ptr(), n); };
-function step(cmd) {
-  const b = Buffer.from(JSON.stringify(cmd)), ptr = w.wasm_alloc(b.length);
-  new Uint8Array(w.memory.buffer, ptr, b.length).set(b);
-  assert.equal(w.game_step(ptr, b.length), 0);
-  w.wasm_dealloc(ptr, b.length);
-}
+const { command, save } = wasmHost();
 
 if (what === "saves") {
-  w.game_init(42, 0);
   journey.forEach((cmd, i) => {
-    step(cmd);
+    command(cmd);
     if (rest.includes(String(i + 1))) writeFileSync(join(file, `after-${i + 1}.json`), save());
   });
 } else if (what === "journey") {
@@ -63,18 +56,17 @@ if (what === "saves") {
   for (const l of lines) if (l.name === "save" || l.name === "sum") at.set(+l.told, [...at.get(+l.told) || [], l]);
   let told = 0, saves = 0, sums = 0;
   const maps = new Set();
-  w.game_init(42, 0);
   for (const cmd of journey) {
-    step(cmd);
+    command(cmd);
     told++;
     const here = at.get(told);
     if (!here) continue;
-    const rust = save(), sum = fnv(rust);
+    const web = save(), sum = fnv(web);
     for (const l of here) {
-      assert.equal(+l.sum, sum, `after ${told} commands the journey is not the Rust's`);
+      assert.equal(+l.sum, sum, `after ${told} commands the journey is not the web's`);
       if (l.name === "sum") { sums++; continue; }
       assert.equal(+l.again, sum, `the save after ${told} commands did not come back from the disk`);
-      assert.equal(+l.bytes, rust.length);
+      assert.equal(+l.bytes, web.length);
       maps.add(l.map);
       saves++;
     }
