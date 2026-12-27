@@ -14,7 +14,7 @@ One writer, one journey, three persistent names. A slot is absent, partial (incl
 
 Start empty or with one complete J. Explore reachable states, carrying all three names through restart. A cut forgets memory and handles. Completed file operations persist in order. Rename and unlink are atomic. Writes can tear. Use a half write to represent a nonempty prefix because recovery never interprets N. Assume valid, distinct saves within the size cap and successful I/O except for missing names and collisions. This checks the protocol, not flash durability, concurrent access, arbitrary corruption or independent I/O faults.
 
-[Shim store and restore](../../../playdate/shim.c#L75-L104) and [Blood put, size_of, take, go_on and recall](../../../blood/play/store.blood) try replacement first. [Host file operations](../../../blood/play/host.c#L81-L156) and [shim test disk](../../../playdate/save_test.c) implement both policies. **Replace** removes an occupied destination and moves the source in one step. **Refuse** fails without changing either name when the destination exists. Both fail for a missing source and move to an empty destination.
+[Shim store and restore](../../../playdate/shim.c#L75-L104) and [Blood put, size_of, take, go_on and recall](../../../blood/play/store.blood) try replacement first. [Host file operations](../../../blood/play/host.c#L85-L170) and [shim test disk](../../../playdate/save_test.c) implement both policies. **Replace** removes an occupied destination and moves the source in one step. **Refuse** fails without changing either name when the destination exists. Both fail for a missing source and move to an empty destination.
 
 ## Cuts and retry
 
@@ -42,4 +42,24 @@ flowchart TD
 
 ## Evidence
 
-Run `sh blood/play/check-saves.sh`. The byte oracle must follow publication independently of what the reader finds. A failure needs a reproducible operation trace before any reader or writer edit. A small TLA+ check can additionally explore repeated crashes to a fixed point by collapsing disk-neutral steps and checking the authoritative slot against a separate publication record.
+Run `sh blood/play/check-saves.sh`. The [shared schedules](../../../playdate/recovery.h) predict publication from the policy, starting state and completed operations. They check the actual call sequence. The shim returns bytes directly. The host checks the title choice and J, then uses the Save menu to serialize the loaded game onto a separate empty disk for comparison. Terminate alone can skip an unchanged game. Each interrupted retry uses the same surviving disk with a fresh handle set. The fixtures supply deterministic game positions for later writes independently of the recovered position.
+
+| Per implementation | First Save cuts (empty + prior) | Second in recovery | Second in retry | Zero or one cut | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Refuse | 6 + 10 | 83 | 140 | 18 | 241 |
+| Replace | 6 + 6 | 57 | 72 | 14 | 143 |
+
+The second count depends on the first cut. Recovery has 3 boundaries for absence, 6 for J and 8 for repair. Saving has 6 for direct publication and 10 for the swap. All 384 histories passed on each implementation, including 352 with two cuts. Each ends with an uninterrupted write and a byte check.
+
+A trace uses W for open scratch, D for write, H for halfway, C for close, I for install, U for unlink, B for backup, S for stat, R for repair, O for open journey, L for read and E for return. The bar precedes the interrupted operation. Expected values 0 through 3 mean absent, prior, candidate and retry. The harness keeps the failing prefix with the fewest completed cuts, then the fewest observed operations. As a negative control, flipping one byte during O → J in a temporary shim fixture reduced to `refuse, prior, save[WDHCIUB|IUE] restart[SRSSOLCE]`. The unmodified implementations showed no divergence.
+
+## Repeated interruptions
+
+[SaveRecovery.tla](SaveRecovery.tla) and [its configuration](SaveRecovery.cfg) collapse disk-neutral calls and let power fail at every state, including immediately before and after repair. Three complete byte identities can be reused across attempts. The safety check compares the authoritative slot against a separate last-publication record, and requires J itself to match on return to ready. This makes no progress claim while cuts continue.
+
+TLC 2.19 explored both policies to completion with 407 states generated, 190 distinct, depth 12, none pending and no invariant violation. To reproduce from the repository root with `TLA2TOOLS` set to the absolute path of the jar, run
+
+```sh
+mkdir -p target/recovery
+(cd target/recovery && java -cp "$TLA2TOOLS" tlc2.TLC -workers 1 ../../docs/spdd/2026-12-26/SaveRecovery.tla)
+```
