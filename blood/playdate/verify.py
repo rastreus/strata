@@ -224,6 +224,7 @@ def check_live(r: Runner, rust: Runner, frame_off: int, art_dir: Path, rust_fram
     magic, sweeps, save_len, _ = struct.unpack_from("<4I", sweep)
     assert magic == 0x31505753 and len(sweep) == 16 + 20 * sweeps + save_len
     loaded, span, art = None, 0, b""
+    returns = {27: 0, 33: 90, 39: 180, 45: 270}
     journey = same = swept = 0
     furthest = 0.0
     took = []
@@ -270,6 +271,12 @@ def check_live(r: Runner, rust: Runner, frame_off: int, art_dir: Path, rust_fram
             sys.exit(f"FAIL [{label}] {which} ({name}): staged byte {at} is {staged[at]:#04x}, and {viewed[at]:#04x} from the view")
         check_diff(label + ", against the view", which, name, got, bytes(r.uc.mem_read(CANVAS_BASE + frame_off, FRAME_BYTES)))
         if kind:
+            if which in returns:
+                assert struct.unpack_from("<3f", asking) == (9, 10, returns.pop(which))
+                reference = ROOT / "playdate/fixtures/post-move" / f"{which}.bin"
+                frame = reference.read_bytes()
+                assert len(frame) == FRAME_BYTES
+                check_diff("Rust shell return", which, name, frame, got)
             struct.pack_into("<I", sweep, 16 + 20 * which + 16, told)
             swept += 1
         else:
@@ -277,6 +284,7 @@ def check_live(r: Runner, rust: Runner, frame_off: int, art_dir: Path, rust_fram
             journey += 1
     for one in (r, rust):
         one.uc.mem_unmap(DATA_BASE, span)
+    assert not returns, f"missing return poses {returns}"
     assert swept == sweeps
     struct.pack_into("<I", sweep, 12, 1)
     (art_dir / "sweep.bin").write_bytes(sweep)

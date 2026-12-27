@@ -40,3 +40,20 @@ and playdate/shim.c present copies all 52 bytes per row. The fixture
 ends before SDK display processing. It makes no claim about LCD output.
 profile.py compare pairs timing TSVs and has no pixel data. Test C and
 its check_diff operate on these actual frame bytes.
+
+Run `sh blood/play/check-steps.sh` from the root. The save gate also
+runs it. Each numbered file here is a Rust capture checked against the
+corresponding live Test C frame before inclusion. The picture gate
+rechecks those files against the live sweep. Neither gate records over
+them. New captures and failures.json (shortest failing prefix first,
+inclusive pixel bounds, x=400..415 for padding) go in a fresh run
+directory under target/playdate/post-move/. Only the final step of a
+return has a pixel oracle. Prefixes are relative to the stated checkpoint.
+
+For each leg replay every nonempty button prefix from the same disk.
+Probe Save after capture and compare Rust and host bytes with Wasm.
+Only movement reaches Wasm as a command. Use the first leg's verified
+save for the second Continue. Also take command 11 without map_revision
+and heard, compare the normalized saves, then step north and back with
+the same reload and exact byte checks. The checkpoints come from
+blood/play/oracle.mjs replaying the Rust trace. No save is checked in.
