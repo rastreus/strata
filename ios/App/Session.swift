@@ -3,7 +3,10 @@ import UIKit
 
 @MainActor
 final class Session: NSObject, ObservableObject {
-    @Published var image: CGImage?
+    /// The game's picture. BloodKit draws it, and SwiftUI has only the view's place.
+    private(set) lazy var surface = Surface()
+    /// How many frames have been drawn. There is a journey to look at once there is one.
+    @Published private(set) var frames = 0
     /// A journey is on the disk, or one may be there that cannot be read just now.
     @Published private(set) var resume = false
     @Published private(set) var locked = false
@@ -33,6 +36,7 @@ final class Session: NSObject, ObservableObject {
     }
 
     @objc private func visit() {
+        if frames > 0 { surface.show() }
         publication.observe(state, reading: reading, visit: true, entries: sightings)
     }
 
@@ -225,8 +229,7 @@ final class Session: NSObject, ObservableObject {
         if script.last == "U" || script.last == "D" {
             precondition(state.country == 1 && state.told == 1)
             try! Data(bytes: probe_country()!, count: 12480).write(to: home.appending(path: "country.bin"))
-            let composed = image!.dataProvider!.data! as Data
-            try! composed.write(to: home.appending(path: "composed.bin"))
+            try! surface.read().write(to: home.appending(path: "composed.bin"))
         }
         precondition(journey_save(game, millis))
         try! Data(script.utf8).write(to: home.appending(path: "done"), options: .atomic)
@@ -263,6 +266,7 @@ final class Session: NSObject, ObservableObject {
         }
         guard i + 1 == 6 * length else { return true }
         pause()
+        _ = surface.read()
         var usage = rusage()
         precondition(getrusage(RUSAGE_SELF, &usage) == 0)
         try! Data(String(usage.ru_maxrss).utf8).write(to: home.appending(path: "peak-bytes"))
@@ -288,10 +292,7 @@ final class Session: NSObject, ObservableObject {
         }
         resume = state.resume != 0
         words = String(cString: frame.words)
-        let copy = Data(bytes: frame.bits, count: Int(frame.count))
-        image = CGImage(width: 400, height: 240, bitsPerComponent: 1, bitsPerPixel: 1,
-                        bytesPerRow: 52, space: CGColorSpaceCreateDeviceGray(),
-                        bitmapInfo: [], provider: CGDataProvider(data: copy as CFData)!,
-                        decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        surface.draw(frame)
+        frames += 1
     }
 }

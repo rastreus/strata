@@ -1,0 +1,20 @@
+/// The iPhone's game surface: Strata's finished picture on the screen, by BloodKit and Metal.
+Package {
+    name: "surface"
+    version: "0.1.0"
+    toolchain: "0.0.25"
+    deps: [
+        Dep {
+            name: "bloodkit"
+            source: .Git {
+                url: "https://github.com/rastreus/bloodkit.git"
+                rev: "b6719d0b5feb3ae87909b9db667c0a9eb55ff11f"
+            }
+            allow_ffi: true
+            // BloodKit’s own demo has these. Nothing here takes either.
+            caps: [.Env, .Stdio]
+        }
+        Dep { name: "objc", source: .Blood, allow_ffi: true }
+    ]
+    ffi: Ffi { symbols: ["surface_*"] }
+}

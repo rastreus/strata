@@ -11,6 +11,7 @@
 		10F4C9856688D3562C1EAFCD /* Strata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5216E86E22208F080E3B5A20 /* Strata.swift */; };
 		112CB801C8382057E563D559 /* Ink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FAEFA3AD751CF6BCE4AF240 /* Ink.swift */; };
 		128E6B0558C8F579A65C7847 /* Faces.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBDD7637EE13E9D59DB87E97 /* Faces.swift */; };
+		144AAA47D5FC196F126837CE /* Surface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D244E3953413A856B8DCEF5 /* Surface.swift */; };
 		22884CCDB28A6659CB06C8A5 /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4683652418620BF2099AC8DD /* World.swift */; };
 		24C82BC9C671F963173D0CBA /* Storage.c in Sources */ = {isa = PBXBuildFile; fileRef = 096DF668DCA1BD2BFDF6A581 /* Storage.c */; };
 		2763D03880448FED23DFEF15 /* Touch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D5859BC034BDC21D75A1BD /* Touch.swift */; };
@@ -21,6 +22,7 @@
 		6025A1841C23A6A97297A267 /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD19BF90C7A9717432351AD8 /* Intents.swift */; };
 		61CF8CFA73062853351D1715 /* Clip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88BA33007048535BC664DDFA /* Clip.swift */; };
 		65430873CD2C951DB49D9DA1 /* Bestiary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA1CAB4042BF689029175DA /* Bestiary.swift */; };
+		6B41726170B54AB290AD0E94 /* Surface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D244E3953413A856B8DCEF5 /* Surface.swift */; };
 		6E1B2DCE7C95D0864FDA2CDE /* Strata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5216E86E22208F080E3B5A20 /* Strata.swift */; };
 		75066CD954289AF9ABEB29F9 /* Companion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 202AB9F7A382486551DD9D67 /* Companion.swift */; };
 		76E415E47B8D42722A945B09 /* Bridge.m in Sources */ = {isa = PBXBuildFile; fileRef = F4FBBE46AB97D8628B4C9262 /* Bridge.m */; };
@@ -129,6 +131,7 @@
 		8421F442EE75D44AED16B35A /* Companion.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = Companion.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		88BA33007048535BC664DDFA /* Clip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Clip.swift; sourceTree = "<group>"; };
 		8F8579E41560F2D5A2461ABD /* Platform.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Platform.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9D244E3953413A856B8DCEF5 /* Surface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Surface.swift; sourceTree = "<group>"; };
 		A0ED119E375AAC5E8DEBCDF7 /* Almanac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Almanac.swift; sourceTree = "<group>"; };
 		AEB0E1F5748D2D68F956551A /* SurfaceTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SurfaceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B1E7F2BA51E0FFCAADA54935 /* SaveTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SaveTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -211,6 +214,7 @@
 				096DF668DCA1BD2BFDF6A581 /* Storage.c */,
 				CF4BBD3ACE6AFED99F693F62 /* Storage.h */,
 				5216E86E22208F080E3B5A20 /* Strata.swift */,
+				9D244E3953413A856B8DCEF5 /* Surface.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -461,6 +465,7 @@
 			);
 			outputPaths = (
 				"$(DERIVED_FILE_DIR)/libStrata.a",
+				"$(DERIVED_FILE_DIR)/libSurface.a",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -481,6 +486,7 @@
 			);
 			outputPaths = (
 				"$(DERIVED_FILE_DIR)/libStrata.a",
+				"$(DERIVED_FILE_DIR)/libSurface.a",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -506,6 +512,7 @@
 				959A088994A2CD5F28211B16 /* Session.swift in Sources */,
 				81690F66D991C57B656F0EC5 /* Storage.c in Sources */,
 				6E1B2DCE7C95D0864FDA2CDE /* Strata.swift in Sources */,
+				6B41726170B54AB290AD0E94 /* Surface.swift in Sources */,
 				E13CDBB61EEFAF9263DCA1FB /* World.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -544,6 +551,7 @@
 				9575ADB9F78B755F4E8AFC78 /* Session.swift in Sources */,
 				24C82BC9C671F963173D0CBA /* Storage.c in Sources */,
 				10F4C9856688D3562C1EAFCD /* Strata.swift in Sources */,
+				144AAA47D5FC196F126837CE /* Surface.swift in Sources */,
 				22884CCDB28A6659CB06C8A5 /* World.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -669,7 +677,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libStrata.a\"";
+				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libStrata.a\" \"$(DERIVED_FILE_DIR)/libSurface.a\" -framework Metal -framework QuartzCore";
 				PRODUCT_BUNDLE_IDENTIFIER = com.rastreus.strata.sim;
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = App/Bridge.h;
@@ -692,7 +700,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libStrata.a\"";
+				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libStrata.a\" \"$(DERIVED_FILE_DIR)/libSurface.a\" -framework Metal -framework QuartzCore";
 				PRODUCT_BUNDLE_IDENTIFIER = com.rastreus.strata.sim;
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = App/Bridge.h;
@@ -803,7 +811,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libStrata.a\"";
+				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libStrata.a\" \"$(DERIVED_FILE_DIR)/libSurface.a\" -framework Metal -framework QuartzCore";
 				PRODUCT_BUNDLE_IDENTIFIER = com.rastreus.strata.sim;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) PLATFORM";
@@ -907,7 +915,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libStrata.a\"";
+				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libStrata.a\" \"$(DERIVED_FILE_DIR)/libSurface.a\" -framework Metal -framework QuartzCore";
 				PRODUCT_BUNDLE_IDENTIFIER = com.rastreus.strata.sim;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) PLATFORM";

@@ -1,0 +1,77 @@
+/// What the app calls to put a frame on the screen. The game is not here and is never named: the
+/// app hands over finished bytes, and BloodKit has them from there to the display. One surface, on
+/// the main thread. It is a library of its own beside the game's, with its own copy of Blood's
+/// runtime, so neither can change what the other compiles to.
+namespace surface
+
+/// The 1-bit frame every shell of the game draws: 400 by 240, in rows of 52 bytes.
+const WIDTH: u32 = 400
+const HEIGHT: u32 = 240
+const ROW: u32 = 52
+
+/// A `Picture` in a layer that the app goes on owning, as a number for the other calls. 0 if Metal
+/// cannot be had.
+@export("surface_open")
+pub fn open(layer: bloodkit.Obj) -> u64 {
+    provide { bloodkit.Mac, bloodkit.Metal, objc.Runtime, objc.DarwinAutoreleasePool } {
+        objc.with_autorelease_pool() {
+            let made = bloodkit.Picture.open(bloodkit.Mac.retain(layer), WIDTH, HEIGHT, ROW) catch { bloodkit.Broken { .. } => return 0 }
+            std.hot.box_new(std.Box.new(made))
+        }
+    }
+}
+
+/// Keeps `bits` as the newest frame, and shows it if the layer has been given a size.
+@export("surface_draw")
+pub fn draw(at: u64, bits: [u8]) -> bool {
+    provide { bloodkit.Mac, bloodkit.Metal, objc.Runtime, objc.DarwinAutoreleasePool } {
+        let b: std.Box<bloodkit.Picture> = std.hot.box_take(at)
+        let shown = objc.with_autorelease_pool() {
+            let p = b.view_of_mut()
+            p[0].write(bits)
+            p[0].show()
+        }
+        std.hot.box_put(at, move b)
+        shown
+    }
+}
+
+/// Shows the newest frame again, at `scale` pixels of the screen to one of the game's.
+@export("surface_show")
+pub fn show(at: u64, scale: u32) -> bool {
+    provide { bloodkit.Mac, bloodkit.Metal, objc.Runtime, objc.DarwinAutoreleasePool } {
+        let b: std.Box<bloodkit.Picture> = std.hot.box_take(at)
+        let shown = objc.with_autorelease_pool() {
+            let p = b.view_of_mut()
+            p[0].resize(scale)
+            p[0].show()
+        }
+        std.hot.box_put(at, move b)
+        shown
+    }
+}
+
+/// Waits for the display's work, copies the newest frame back from the buffer that the GPU read,
+/// and says how many frames the GPU could not finish. For the parity lane.
+@export("surface_read")
+pub fn read(at: u64, mut out: [u8]) -> u64 {
+    provide { bloodkit.Mac, bloodkit.Metal } {
+        let b: std.Box<bloodkit.Picture> = std.hot.box_take(at)
+        let p = b.view_of_mut()
+        p[0].finish_all()
+        p[0].read(mut out)
+        let errors = p[0].errors
+        std.hot.box_put(at, move b)
+        errors
+    }
+}
+
+@export("surface_close")
+pub fn close(at: u64) {
+    provide { bloodkit.Mac, bloodkit.Metal } {
+        let b: std.Box<bloodkit.Picture> = std.hot.box_take(at)
+        let p = b.view_of_mut()
+        p[0].finish_all()
+        bloodkit.Picture.close(p[0])
+    }
+}

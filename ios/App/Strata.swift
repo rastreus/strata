@@ -114,7 +114,7 @@ struct Console: View {
         let card = World.read()?.discovered.first { $0.link == url }
         guard url == Links.resume || card != nil else { return }
         settings = false
-        if session.image == nil {
+        if session.frames == 0 {
             guard session.resume, session.goOn() else { return }
         }
         playing = true
@@ -154,7 +154,7 @@ struct Console: View {
             Text(session.notice).font(.subheadline).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).frame(minHeight: 44).padding(.horizontal, 32)
                 .accessibilityIdentifier("Notice")
-            if session.image != nil {
+            if session.frames > 0 {
                 choice("Resume", first: true) { session.notice = ""; playing = true }
                 choice("Save", first: false) { session.save() }
             } else {
@@ -194,11 +194,10 @@ struct Console: View {
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(.horizontal, 20).frame(height: 72)
                 Spacer().frame(height: round(proxy.size.height * 0.065))
-                if let image = session.image {
-                    Image(decorative: image, scale: 1)
-                        .resizable().interpolation(.none)
+                if session.frames > 0 {
+                    Glass(surface: session.surface)
                         .frame(width: 400 * factor / scale, height: 240 * factor / scale)
-                        .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
+                        .background { Color.black.shadow(color: .black.opacity(0.5), radius: 14, y: 6) }
                         .contentShape(Rectangle())
                         .gesture(drag)
                         .accessibilityElement()

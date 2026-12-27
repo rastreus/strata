@@ -34,7 +34,7 @@ targetTemplates:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
-        OTHER_LDFLAGS: '$(inherited) "$(DERIVED_FILE_DIR)/libStrata.a"'
+        OTHER_LDFLAGS: '$(inherited) "$(DERIVED_FILE_DIR)/libStrata.a" "$(DERIVED_FILE_DIR)/libSurface.a" -framework Metal -framework QuartzCore'
     preBuildScripts:
       - name: Blood and artwork
         script: |
@@ -49,6 +49,7 @@ targetTemplates:
           ditto "$DERIVED_FILE_DIR/Art" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Art"
         outputFiles:
           - $(DERIVED_FILE_DIR)/libStrata.a
+          - $(DERIVED_FILE_DIR)/libSurface.a
         basedOnDependencyAnalysis: false
 targets:
   # The Release replay overrides PRODUCT_BUNDLE_IDENTIFIER across every target.

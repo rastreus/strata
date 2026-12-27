@@ -46,3 +46,20 @@ mkdir -p "$1/Art"
 node blood/playdate/art.mjs "$D/art"
 cp -R "$D/art/maps" "$1/Art/"
 node blood/play/art.mjs "$1/Art" --faces-only
+# The surface the frame is shown on: BloodKit, by ios/Surface. A library of its own, so the game's is
+# the same with it or without. BLOODKIT names a clone to take the pinned commit from, for a commit
+# that is not on GitHub yet. The hash in the committed lock holds either to the same content.
+cp -R ios/Surface "$D/Surface"
+if test -n "${BLOODKIT:-}"; then
+    sed -i '' "s#https://github.com/rastreus/bloodkit.git#file://$BLOODKIT#" "$D/Surface/package.blood" "$D/Surface/package.lock"
+fi
+(
+    cd "$D/Surface"
+    blood pkg fetch || { echo "BloodKit is not to be had. If its commit is not on GitHub, set BLOODKIT to a clone." >&2; exit 1; }
+    blood --frozen check surface.blood
+    blood --frozen build surface --release --target ios-sim-arm64 --emit staticlib --rt-prefix surface -o "$D/libSurface.a"
+)
+mv "$D/libSurface.a" "$1/libSurface.a"
+xcrun nm -gU "$1/libSurface.a" >"$D/surface-exports"
+for fn in open draw show read close; do grep " T _surface_$fn$" "$D/surface-exports"; done
+if grep ' T ' "$D/surface-exports" | grep -v ' T _surface_'; then exit 1; fi
