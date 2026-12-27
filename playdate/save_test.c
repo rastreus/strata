@@ -80,6 +80,14 @@ static const char *versions[] = { NULL, "prior bytes", "candidate bytes", "diffe
 
 static void power_off(int status) { longjmp(dark, status); }
 
+static bool slot_is(const char *name, int expected) {
+    int i = find(name);
+    if (expected == EMPTY) return i < 0;
+    const char *bytes = versions[expected == HALF ? NEW_SAVE : expected];
+    int size = (int)strlen(bytes) / (expected == HALF ? 2 : 1);
+    return i >= 0 && files[i].size == size && !memcmp(files[i].bytes, bytes, size);
+}
+
 static void start_disk(bool replace, enum version initial) {
     memset(files, 0, sizeof files);
     over = replace;

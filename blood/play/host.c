@@ -544,6 +544,14 @@ static void anyhow(void) {
 static copy versions[4];
 static void power_off(int status) { _exit(status); }
 
+static bool slot_is(const char *name, int expected) {
+	file *f = find(name);
+	if (expected == EMPTY) return !f;
+	const copy *v = &versions[expected == HALF ? NEW_SAVE : expected];
+	uint32_t size = v->size / (expected == HALF ? 2 : 1);
+	return f && f->size == size && !memcmp(f->bytes, v->bytes, size);
+}
+
 static void start_disk(bool replace, enum version initial) {
 	for (int i = 0; i < FILES; i++) data->files[i].name[0] = 0;
 	data->over = replace;

@@ -90,7 +90,70 @@ static void check_history(history h) {
     }
 }
 
+/* SaveRecovery.dfy L1-L5. Independent expectations at the cut itself and
+   at return. Use the same real operations as the exhaustive schedules.
+   HALF is the first half of NEW_SAVE, never a recovery source. */
+enum { HALF = RETRY + 1 };
+static bool slot_is(const char *name, int expected);
+
+static void mirror(const char *law, enum version write, const char *ops, int cut,
+                   enum version j, int n, enum version o) {
+    memset(observed, 0, TRACE_SIZE);
+    if (!run_attempt((attempt){write, j, ops, cut}) ||
+        !slot_is("journey.json", j) || !slot_is("new.tmp", n) || !slot_is("old.tmp", o)) {
+        fprintf(stderr, "mirror failed %s [%s] cut=%d observed [%s] expected J/N/O=%d/%d/%d\n",
+                law, ops, cut, observed, j, n, o);
+        exit(1);
+    }
+}
+
+static void mirrors(const char *shell, bool replace) {
+    const char *law = "L1 torn first save";
+    start_disk(replace, EMPTY);
+    mirror(law, NEW_SAVE, direct, 2, EMPTY, HALF, EMPTY); // WD|H
+    mirror(law, EMPTY, absent, -1, EMPTY, HALF, EMPTY);
+
+    start_disk(replace, PRIOR);
+    if (replace) {
+        law = "L2 replacement before return";
+        mirror(law, NEW_SAVE, direct, 5, NEW_SAVE, EMPTY, EMPTY); // WDHCI|E
+        mirror(law, EMPTY, available_ops, -1, NEW_SAVE, EMPTY, EMPTY);
+    } else {
+        law = "L2 collision";
+        mirror(law, NEW_SAVE, swap, 5, PRIOR, NEW_SAVE, EMPTY); // WDHCI|U
+        mirror(law, EMPTY, available_ops, -1, PRIOR, NEW_SAVE, EMPTY);
+
+        law = "L2 publication before cleanup";
+        start_disk(false, PRIOR);
+        mirror(law, NEW_SAVE, swap, 8, NEW_SAVE, EMPTY, PRIOR); // WDHCIUBI|U
+        mirror(law, EMPTY, available_ops, -1, NEW_SAVE, EMPTY, PRIOR);
+
+        for (int repaired = 0; repaired <= 1; repaired++) {
+            law = repaired ? "L3 cut after repair" : "L3 cut before repair";
+            start_disk(false, PRIOR);
+            mirror(law, NEW_SAVE, swap, 7, EMPTY, NEW_SAVE, PRIOR); // WDHCIUB|I
+            mirror(law, EMPTY, repair, 1 + repaired, repaired ? PRIOR : EMPTY,
+                   NEW_SAVE, repaired ? EMPTY : PRIOR); // S|R or SR|S
+            mirror(law, EMPTY, repaired ? available_ops : repair, -1, PRIOR, NEW_SAVE, EMPTY);
+        }
+    }
+
+    law = "L4/L5 interrupted retry then fresh save";
+    start_disk(replace, PRIOR);
+    const char *ops = save_ops(replace, PRIOR);
+    mirror(law, NEW_SAVE, ops, 4, PRIOR, NEW_SAVE, EMPTY); // WDHC|I
+    mirror(law, EMPTY, available_ops, -1, PRIOR, NEW_SAVE, EMPTY);
+    mirror(law, RETRY, ops, replace ? 5 : 8, RETRY, EMPTY, replace ? EMPTY : PRIOR);
+    mirror(law, EMPTY, available_ops, -1, RETRY, EMPTY, replace ? EMPTY : PRIOR);
+    mirror(law, NEW_SAVE, ops, -1, NEW_SAVE, EMPTY, EMPTY);
+    mirror(law, EMPTY, available_ops, -1, NEW_SAVE, EMPTY, EMPTY);
+    printf("%s %s mirrors passed: torn, %s, interrupted retry and fresh save\n",
+           shell, replace ? "replace" : "refuse",
+           replace ? "replacement" : "collision, stale backup, both repair cuts");
+}
+
 static int recovery_cases(const char *shell, bool replace) {
+    mirrors(shell, replace);
     int controls = 0, restarts = 0, retries = 0;
     for (enum version initial = EMPTY; initial <= PRIOR; initial++) {
         history root = {.replace = replace, .initial = initial};
