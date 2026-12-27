@@ -6,12 +6,31 @@ A Swift app around the Blood game, for the simulator. `project.yml` makes the Xc
 
 | Lane | What it does |
 | --- | --- |
-| `bash ios/check.sh [max\|small]` | Display and touch, on the 18 Pro Max and the 17 |
+| `bash ios/check.sh [max\|small]` | Display, touch and native surfaces on the 18 Pro Max and the 17 |
 | `bash ios/saves.sh` | Every interruption history on the phone's own save code, no screen |
 | `bash ios/saves-app.sh [max\|small]` | Saves in the app by touch, held to the other shells byte for byte |
 
 `blood/play/check-saves.sh` runs the second and then the interchange tests, which need its host.
 All of it is simulator evidence. Attempts stay under `target/ios`.
+
+## Native surfaces
+
+The book button and the paused menu open the same SwiftUI Bestiary. The title has no active
+journey until Begin or Continue. Begin already has one sighting. The list and search use only
+the current journey’s seen entries, including their befriended status. The shared in-world book
+and dialogue still belong to Blood.
+
+Opening the sheet stops the display clock and clears pending input. `phone_cards` copies a
+snapshot from `Session.discoveries` into caller storage. The portraits use the same bundled
+ink planes as the game. `Session.discovery_count` supplies the change signal for feedback.
+Selection and page feedback follow the displayed cursor, section and leaf. Haptics, Still and
+Sound are local preferences. Only hardware can establish how the feedback feels.
+
+The touch lane keeps the original 17 captures and checks the pixel grid. In the same run,
+look under `frames/` for 18 (empty), 19 (first sighting), 20 (detail), 21 (unseen number),
+22 (matching number), 23 (later collection) and 24 (paused menu). Capture 02 shows Settings.
+The lane compares the world’s command count, position, heading and page on return from
+browsing during dialogue and battle. Keep captures local under `target/ios`.
 
 ## Saves
 

@@ -10,8 +10,9 @@ Russell approved this plan with the following directions, which supersede the pr
 - **Native and idiomatic.** Use iPhone UI around the unchanged 1-bit world. Keep dialogue in the rendered world per the phase 28 decision.
 - Phase 1 covers display and touch input, including horizontal drag for looking and page swipes alongside discrete controls. Saves follow in Phase 2, native Bestiary in Phase 3 and parity and budgets in Phase 4. Hardware waits for Russell’s explicit call. Decision 18 stands.
 
-**Phases 1 and 2 are built** for the simulator. [ios/README.md](../../../ios/README.md) has the lanes and
-the save layer. Nothing has run on a phone.
+**Phases 1–3 are built** for the simulator. [ios/README.md](../../../ios/README.md) covers the lanes,
+save layer and native surfaces. Nothing has run on a phone. The original phase numbering below
+predates the amendment.
 
 **Can an iPhone show the same Blood game?** Yes on the arm64 simulator. A Swift app started the existing
 cartridge and showed the opening country. No change to the core was required. The next test is whether a
@@ -61,6 +62,11 @@ missing from the view. See `JSON.parse(engine.save()).run.walked` and `.run.fami
 `web/strata-app.js`. This defeats opacity and tempts another host to round 64-bit values or expose
 undiscovered information. If iOS needs those readings, first propose narrow read-only Blood queries with
 disclosure tests and stable legacy bytes. Never copy those reads into Swift.
+
+**Phase 3 implementation.** The browser now asks `Session.walked` and `Session.familiarity` about
+one place at a time. The latter returns only a depth from zero through three. The native list uses
+`Session.discoveries` and `Session.discovery_count`. None of these queries needs a mutable session.
+The original full catalogue remains available to the existing shells under their existing rules.
 
 Other couplings found against [the seam laws and debt](../../../PLAYDATE.md#known-debt) in the current
 Blood path:
