@@ -89,6 +89,12 @@ struct Bestiary: View {
                             Text(entry.status).foregroundStyle(brass)
                         }
                         .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                        Section("Field note") { Text(entry.note) }
+                        Section {
+                            LabeledContent("Layer", value: entry.layer)
+                            LabeledContent("Temperament", value: entry.temperament)
+                            LabeledContent("Distinctive", value: entry.distinctive)
+                        }
                         Section {
                             Button {
                                 accompany(entry.id)
@@ -101,12 +107,6 @@ struct Bestiary: View {
                             ShareLink(item: Invitation.url(entry.id)) {
                                 Label("Share creature card", systemImage: "square.and.arrow.up")
                             }
-                        }
-                        Section("Field note") { Text(entry.note) }
-                        Section {
-                            LabeledContent("Layer", value: entry.layer)
-                            LabeledContent("Temperament", value: entry.temperament)
-                            LabeledContent("Distinctive", value: entry.distinctive)
                         }
                     }
                     .navigationTitle(String(format: "№ %03u", entry.id))
