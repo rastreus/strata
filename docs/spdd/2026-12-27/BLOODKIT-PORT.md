@@ -1,6 +1,6 @@
 # Strata iOS on BloodKit · 27 December 2026
 
-**Status: the gate is clear and phase 1 is done.** The first attempt stopped at the
+**Status: done.** The iPhone's game surface is BloodKit's. The first attempt stopped at the
 [entry gate](#the-first-gate), with Strata at `b24523d` and BloodKit at `3a3e0cd`.
 Russell chose to have the defect fixed first.
 
@@ -22,7 +22,7 @@ The fix is on BloodKit's local branch `strata-foldback`. GitHub has `main` at `3
 | Step | Where | After the port |
 | --- | --- | --- |
 | The game draws the country | `blood/play`, `blood/picture` | Same |
-| HUD, text, portraits and boxes go over it, in one 400 by 240 frame of one bit to the pixel, 52 bytes to the row | `pdb_graphics_*` in `ios/App/Bridge.m` | Same. This is still the game's picture being made, and the parity lane holds it to the other shells. |
+| HUD, text, portraits and boxes go over it, in one 400 by 240 frame of one bit to the pixel, 52 bytes to the row | `pdb_graphics_*` in `ios/App/Bridge.m` | Same. This is still the game's picture being made. The parity lane holds the country in it to the other shells. |
 | The 12,480 bytes are copied into a `CGImage` | `present` in `ios/App/Session.swift` | **BloodKit.** Copied once, into a buffer the GPU reads |
 | SwiftUI publishes the image, scales it with `interpolation(.none)` and composites it | `Image` in `ios/App/Strata.swift` | **BloodKit.** One Metal pass into a `CAMetalLayer`, each pixel of the game a whole number of the screen's |
 
@@ -66,6 +66,101 @@ committed hash still has to match, so what is tested here is what GitHub will se
 
 Small still pictures of creatures in the Bestiary, the widget and the Clip stay `CGImage`s. An
 extension has no Metal layer to draw in, and a list of buttons is SwiftUI's own work.
+
+## Phase 2: the port
+
+`384565d`, over BloodKit's `b6719d0`.
+
+- `ios/Surface/surface.blood` is the whole of the Blood side: open, draw, show, read and close.
+- `ios/App/Surface.swift` is a `UIView` over a `CAMetalLayer`. It is made with the first frame, so
+  a title with no journey begun needs no Metal. It is kept while the menu is up, and shows the last
+  frame again when it comes back to a window or the app comes back to the front.
+- `Session.image` is gone. `Session.frames` counts frames, and each one still tells SwiftUI
+  to read the words again.
+- The shadow is cast by a black rectangle behind the picture, since the picture is no longer an `Image`.
+- `ios/library.sh` builds both libraries. It fails if the surface exports any name that is not its own.
+
+No source under `ios/Blood`, `ios/Shared`, `ios/Widget`, `ios/Clip`, `ios/Platform` or `blood/` changed,
+nor did `Bestiary.swift`, `Intents.swift`, `Publication.swift`, `Storage.c` or any test or lane but
+`library.sh`. In the Release build all 55 object files of the game's library are the same bytes as before.
+
+## Phase 3: proof
+
+No test, lane, reference or limit was changed. Every lane ran with `BLOODKIT` naming the local clone.
+
+| Gate | iPhone 18 Pro Max | iPhone 17 |
+| --- | --- | --- |
+| `parity.sh`: four countries of 12,480 bytes, 36 save prefixes, every visible pixel of four screens, five replays | Pass | Pass |
+| `check.sh`: 3 tests, 28 captures, the trace held to the web, the cartridge and the Rust | Pass | Pass |
+| `saves-app.sh`: 13 comparisons by touch, across cuts and repairs | Pass | Pass |
+| `platform.sh`: publication, companion, intents, Clip, nine widget pictures | Pass | Pass |
+| `surfaces.sh`: the widget on Home and Lock Screens, Spotlight | Pass | Pass |
+
+`check-saves.sh` passed: 768 interruption histories of the phone's saves, the browser's Wasm rebuilt
+to the same file, and all 7 interchange cases, every way between web, Playdate and phone.
+
+The Cargo suite passed. Seed 42 ends in victory after 12 beats and 1,126 turns, and both matrices reach all
+five endings. The Node suite passed, 260 of 260 with none skipped, with its files run one at a time (`--test-concurrency=1`). Run
+all at once, it failed twice on suites that reached their time limits, both times with the simulators
+or their leavings on the same Mac. Nothing it tests was changed by the port.
+
+BloodKit passed its own: check, lint, 29 tests, clean builds, five examples offscreen, the main app in
+a visible window, and its two scenes on a new iPhone and a new iPad simulator, with zero GPU errors.
+
+### The same picture
+
+The parity lane used to compare the screen with the bytes given to SwiftUI. It now compares it with the
+bytes in the buffer the GPU read, and stops if the GPU could not finish a frame. All four composed
+frames on both phones are the same bytes as before the port.
+
+The 28 captures of each phone were also compared with the same captures before the port, all but the
+status bar:
+
+- The game's picture is the same to the pixel in every one.
+- The title, Settings, the menu and the Bestiary are the same to the pixel. The exception is a system
+  button in the search field, caught at another moment of its fade.
+- The shadow around the picture differs by one level in 255. On the 17, capture 27 has differences of
+  up to four levels below the picture too.
+
+A video of `testTrace` shows the picture area go from the title straight to the whole picture, at
+Begin and at Resume. No black frame comes between, in the old build or the new one.
+
+### Frame times
+
+Release builds of `63a9a9f` (before) and the source of `384565d` (after), by turns on the same
+simulator, two rounds each, nothing else of ours running. Each row is 360 changed frames in ten
+replays, with sound and motion on. **Simulator numbers only.**
+
+| Simulator | Build | Mean | p50 | p95 | p99 | Worst |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 18 Pro Max | Before | 0.894 ms | 0.729 ms | 0.941 ms | 1.603 ms | 40.772 ms |
+| 18 Pro Max | After | 1.005 ms | 0.836 ms | 1.066 ms | 2.082 ms | 43.186 ms |
+| 17 | Before | 0.925 ms | 0.729 ms | 1.197 ms | 2.041 ms | 39.707 ms |
+| 17 | After | 0.993 ms | 0.829 ms | 1.062 ms | 1.781 ms | 42.825 ms |
+
+| Simulator | Build | Cold launch | Peak memory | Missed refreshes |
+| --- | --- | ---: | ---: | ---: |
+| 18 Pro Max | Before | 493, 495 ms | 246.8 MB | 6 |
+| 18 Pro Max | After | 510, 494 ms | 252.1 MB | 6 |
+| 17 | Before | 445, 433 ms | 246.9 MB | 6 |
+| 17 | After | 456, 509 ms | 251.9 MB | 6 |
+
+- **The cost is about 0.1 ms a frame, 5 MB and 250 KB of program.** The budget is 16.67 ms at p95.
+- The two do not end in the same place. Before, the clock stopped when SwiftUI had the image, and
+  its scaling and upload came later, uncounted. After, it stops when Metal has the finished pass.
+- Each profile has one frame near 40 ms, in the third replay, and three missed refreshes with it.
+  The build before the port has the same one.
+- Cold launches on the 17 varied by more than the two builds differ.
+
+## What is left
+
+- **Push BloodKit first.** `b6719d0` is on its local branch `strata-foldback`. Until that commit is on
+  GitHub, a build of the phone needs `BLOODKIT`. If the branch is squashed or rebased, the pin
+  and the lock here have to follow the new commit.
+- Nothing has run on a phone. The [physical checklist](../../../ios/HARDWARE.md) still waits for Russell.
+  A device build needs an `ios-arm64` library of both halves, and neither is made today.
+- The surface draws on the main thread, and `nextDrawable` can wait there. At 30 frames a second no
+  such wait showed in the simulator. A phone should be measured for it.
 
 ## The first gate
 

@@ -179,8 +179,10 @@ cycles an instruction**, and the time at one is given beside it.
 
 These iOS-only rows are separate from the eleven shared limits and Decision 18.
 At 30 game ticks per second, allow half a tick for changed-frame work from
-dequeue through SwiftUI image submission. Judge each of five warmed Release
-replays separately. [Method and limits](ios/README.md#release-parity-and-frame-budget).
+dequeue through the commit to Metal. Judge each of five warmed Release replays
+separately. [Method and limits](ios/README.md#release-parity-and-frame-budget).
+The simulator rows are from before [the port to BloodKit](docs/spdd/2026-12-27/BLOODKIT-PORT.md#frame-times),
+which has the later times, and ended at SwiftUI’s image instead.
 
 | Destination | Proposed changed-frame p95 | Evidence |
 | --- | ---: | --- |
