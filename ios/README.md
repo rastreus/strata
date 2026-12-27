@@ -23,7 +23,7 @@ The picture of the game is BloodKit's from the bytes of a finished frame to the 
 | Part | Work |
 | --- | --- |
 | `Blood/phone.blood`, `App/Bridge.m` | Make the frame, 400 by 240 with one bit to the pixel. BloodKit has no part in it. |
-| `Surface/surface.blood` | The only file that names BloodKit. Five calls over its `Picture`. |
+| `Surface/surface.blood` | The only source over BloodKit. Five calls on its `Picture`. |
 | `App/Surface.swift` | The view that owns the Metal layer. Says how large it is and shows the last frame again when the view is new or back on the screen. |
 | `App/Strata.swift`, `App/Session.swift` | Its place, shadow, gestures and words, and the clock that asks for a frame |
 
@@ -31,12 +31,16 @@ Everything else on the screen is SwiftUI, and so are the widget, the intents and
 
 `Surface/package.blood` pins a BloodKit commit and `package.lock` its content. To move to another,
 change `rev`, run `blood pkg lock` in `ios/Surface`, commit both and run the sweep. Blood takes
-the commit from GitHub. For one that is not there yet, name a clone. The hash has to match either way.
+the commit from GitHub. For one that is not there yet, name a clone when you build. The hash has to
+match either way.
 
 ```sh
 export BLOODKIT="$HOME/Developer/GitHub/bloodkit"
 bash ios/check.sh
 ```
+
+`blood pkg lock` needs the clone too. Lock with its `file://` URL in the manifest, then put the
+GitHub URL back in both files. The content and its hash do not change with the URL.
 
 A build of `Surface` is a library beside the game's, with its own copy of Blood's runtime under
 other names. The [port's record](../docs/spdd/2026-12-27/BLOODKIT-PORT.md) has the reasons and the timings.

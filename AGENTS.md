@@ -31,7 +31,7 @@ shell in plain HTML, CSS and JavaScript.
   It installs as `StrataPlay.pdx` beside the Rust `Strata.pdx`, which stays the oracle.
 - The iPhone shell is in `ios/`, for the simulator only. Its lanes and its save layer are in
   `ios/README.md`. Its game surface is BloodKit's: `ios/Surface` takes the finished one-bit frame to
-  Metal through a pinned Git dependency, and is the only place that names BloodKit. Everything around
+  Metal through a pinned Git dependency, and no other source uses BloodKit. Everything around
   the picture is SwiftUI. Set `BLOODKIT` to a clone when the pinned commit is not on GitHub.
   The save protocol stays in `blood/play/store.blood`. What iOS does differently belongs in
   `ios/App/Storage.c`.
