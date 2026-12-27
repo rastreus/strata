@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.blood/bin:$PATH"
-blood --version | grep '^blood 0.0.22 '
+blood --version | grep '^blood 0\.0\.25 '
 D=$(mktemp -d "$1/build.XXXXXX")
 mkdir -p "$D/play"
 echo 'Workspace { members: ["core", "picture", "play"] }' >"$D/workspace.blood"
@@ -23,10 +23,10 @@ import sys
 main = ctor = 0
 for path in Path(sys.argv[1]).glob('*.ll'):
     s = path.read_text()
-    if path.name.endswith('-rt.ll'):
-        assert 'target triple' not in s
-    else:
-        assert 'target triple = "aarch64-apple-darwin"' in s
+    # Blood 0.0.25 emits the host triple on the runtime shard too.
+    assert [line for line in s.splitlines() if line.startswith('target triple')] == [
+        'target triple = "aarch64-apple-darwin"'
+    ], path
     main += s.count('define i32 @main(')
     s = s.replace('define i32 @main(', 'define internal i32 @unused_main(')
     for line in s.splitlines():
