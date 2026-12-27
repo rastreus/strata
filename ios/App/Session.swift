@@ -214,6 +214,7 @@ final class Session: NSObject, ObservableObject {
     }
 
     private let trace: [UInt32] = [2,0,0,0,0, 1,0,0,0,0, 8,4,16,16]
+    private var scheduled: UInt32 = 0
     private var samples = 0
     private var lastRefresh: Double?
     private var missed = 0
@@ -235,6 +236,10 @@ final class Session: NSObject, ObservableObject {
         if i % trace.count == 13 {
             precondition(state.country == 1 && state.x == 9 && state.y == 10)
             precondition(Int(state.told) == 2 * (1 + i / trace.count))
+        }
+        if samples.isMultiple(of: length) {
+            precondition(probe_scheduled() > scheduled)
+            scheduled = probe_scheduled()
         }
         guard i + 1 == 6 * length else { return true }
         pause()

@@ -9,6 +9,11 @@ static NSMutableArray<AVAudioPlayerNode *> *players;
 static struct Voice { float attack, decay, curve; int wave; } voices[24];
 static int count;
 
+#ifdef STRATA_PROBE
+static unsigned scheduled;
+unsigned probe_scheduled(void) { return scheduled; }
+#endif
+
 uint32_t pdb_sound_time(void) { return (uint32_t)(uint64_t)(CACurrentMediaTime()*44100); }
 uint64_t pdb_synths_new(void) {
     if (count >= 24) abort();
@@ -46,7 +51,13 @@ void pdb_synths_play_note(uint64_t s,float hz,float gain,float seconds,uint32_t 
             [engine connect:node to:engine.mainMixerNode format:format error:nil];
         }
     }
-    if (!engine.running && ![engine startAndReturnError:nil]) return;
+    if (!engine.running && ![engine startAndReturnError:nil]) {
+#ifdef STRATA_PROBE
+        abort();
+#else
+        return;
+#endif
+    }
     struct Voice v = voices[s-1];
     int delay = when ? MAX(0,(int32_t)(when-pdb_sound_time())) : 0;
     int length = seconds*44100;
@@ -66,4 +77,8 @@ void pdb_synths_play_note(uint64_t s,float hz,float gain,float seconds,uint32_t 
     // Replace this voice immediately without stopping the node on the game thread.
     [player scheduleBuffer:pcm atTime:nil options:AVAudioPlayerNodeBufferInterrupts completionHandler:nil];
     if (!player.playing) [player playAndReturnError:nil];
+#ifdef STRATA_PROBE
+    if (!player.playing) abort();
+    scheduled++;
+#endif
 }

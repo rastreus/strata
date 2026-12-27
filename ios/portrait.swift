@@ -10,14 +10,14 @@ for pose in [27, 33, 39, 45] {
     let image = CGImageSourceCreateImageAtIndex(source, 0, nil)!
     let w = image.width, h = image.height
     let y: Int
-    switch (w,h) {
-    case (1320,2868): y = 570
-    case (1206,2622): y = 555
+    switch (root.deletingLastPathComponent().lastPathComponent, w, h) {
+    case ("max", 1320, 2868): y = 570
+    case ("small", 1206, 2622): y = 555
     default: fatalError("Unexpected portrait \(w)×\(h)")
     }
     let scale = w / 400, x = (w - 400 * scale) / 2
-    let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
-                            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)!
+    let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w*4,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
     context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
     let pixels = context.data!.assumingMemoryBound(to: UInt8.self)
     let composed = try Data(contentsOf: root.appendingPathComponent("\(pose).composed"))
@@ -28,10 +28,12 @@ for pose in [27, 33, 39, 45] {
     precondition(composed[18*52 ..< 160*52] == country[18*52 ..< 160*52])
     for j in -1...240*scale {
         for i in -x..<(w-x) {
-            let actual = pixels[(y+j)*w+x+i]
+            let at = ((y+j)*w+x+i)*4
+            let actual = pixels[at]
             if i < 0 || i >= 400*scale || j < 0 || j >= 240*scale {
-                precondition(actual > 0 && actual < 64, "Letterbox at \(i),\(j)")
+                precondition((1..<64).contains(actual) && (1..<64).contains(pixels[at+1]) && (1..<64).contains(pixels[at+2]), "Letterbox at \(i),\(j)")
             } else {
+                precondition(actual == pixels[at+1] && actual == pixels[at+2], "Tint at \(i),\(j)")
                 let byte = composed[(j/scale)*52 + (i/scale)/8]
                 let paper = byte & (128 >> ((i/scale)%8)) != 0
                 precondition(actual == (paper ? 255 : 0), "Pose \(pose) at \(i),\(j)")

@@ -39,6 +39,7 @@ typedef struct {
 uint32_t journey_cards(Journey *, Discovery *, uint32_t capacity);
 
 #ifdef STRATA_PROBE
+unsigned probe_scheduled(void);
 void probe_arm(void);
 const uint8_t *probe_country(void);
 #endif
