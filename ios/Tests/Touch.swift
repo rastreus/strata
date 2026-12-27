@@ -30,8 +30,17 @@ final class Touch: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Begin"].waitForExistence(timeout: 10))
         capture("01-title")
+        tap("Bestiary")
+        XCTAssertTrue(app.staticTexts["No discoveries yet"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.searchFields.firstMatch.exists)
+        capture("18-empty")
+        tap("Done")
         tap("Settings")
         capture("02-settings")
+        let haptics = app.switches["Haptics"].switches.firstMatch
+        if haptics.value as? String == "1" { haptics.tap() }
+        XCTAssertEqual(haptics.value as? String, "0")
+        haptics.tap()
         let still = app.switches["Still"].switches.firstMatch
         if still.value as? String != "1" { still.tap() }
         tap("Done")
@@ -39,6 +48,31 @@ final class Touch: XCTestCase {
         XCTAssertTrue(world.waitForExistence(timeout: 10))
         XCTAssertEqual(state[1], 1)
         capture("03-opening")
+        let opening = state
+        tap("Bestiary")
+        let firstCard = app.buttons["Sighting-1"]
+        XCTAssertTrue(firstCard.waitForExistence(timeout: 5))
+        let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'Sighting-'"))
+        XCTAssertEqual(cards.count, 1)
+        capture("19-discovered")
+        firstCard.tap()
+        XCTAssertTrue(app.staticTexts["Temperament"].waitForExistence(timeout: 5))
+        capture("20-detail")
+        app.navigationBars.buttons.firstMatch.tap()
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("002")
+        XCTAssertEqual(cards.count, 0)
+        capture("21-no-results")
+        search.buttons.firstMatch.tap()
+        search.typeText("001")
+        XCTAssertTrue(firstCard.waitForExistence(timeout: 5))
+        capture("22-search")
+        let bar = app.navigationBars.firstMatch
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        XCTAssertTrue(world.waitForExistence(timeout: 5))
+        XCTAssertEqual(state, opening)
         tap("A")
         capture("04-advance")
         for _ in 0..<24 {
@@ -107,6 +141,13 @@ final class Touch: XCTestCase {
         }
         XCTAssertTrue(world.label.contains("Fight"))
         capture("16-battle")
+        let battle = state
+        tap("Bestiary")
+        XCTAssertTrue(firstCard.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(cards.count, 1)
+        capture("23-collection")
+        tap("Done")
+        XCTAssertEqual(state, battle)
         for _ in 0..<48 {
             if state[0] == 1 { break }
             tap("A")
@@ -114,6 +155,7 @@ final class Touch: XCTestCase {
         XCTAssertEqual(state[0], 1)
         capture("17-return")
         tap("Menu")
+        capture("24-menu")
         tap("Resume")
         XCTAssertTrue(world.waitForExistence(timeout: 5))
         XCTAssertEqual(state[0], 1)
