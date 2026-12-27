@@ -12,24 +12,16 @@ root=$PWD
 app_id=com.rastreus.strata.sim
 playdate="$root/target/blood/play/host-interchange"
 assets="$root/target/blood/play/cartridge-assets"
-test -x "$playdate" || sh blood/play/interchange.sh --build-only
-mkdir -p target/ios/saves-app
-run=$(mktemp -d "$root/target/ios/saves-app/$(git rev-parse --short HEAD).$(date +%H%M%S).XXXXXX")
-echo "$run"
-phones=(max small)
-[[ $# == 0 ]] || phones=("$1")
-first=$(sh ios/device.sh "${phones[0]}" 2>/dev/null)
-xcodebuild -project ios/Strata.xcodeproj -scheme Saves -derivedDataPath "$run/DD" \
-    -destination "platform=iOS Simulator,id=$first,arch=arm64" build-for-testing >"$run/build.log" 2>&1 || { tail -40 "$run/build.log"; exit 1; }
-tests=$(ls "$run"/DD/Build/Products/*.xctestrun)
-node ios/Saves/web.mjs make "$run/web"
-
-function phone() (
-    set -euo pipefail
-    d="$run/$1"
-    mkdir "$d"
-    id=$(sh ios/device.sh "$1" 2>/dev/null)
+. ios/lane.sh
+function run_phone() (
+    start_lane saves-app "$1" Saves
+    test -x "$playdate" || sh blood/play/interchange.sh --build-only
+    record build
+    xcodebuild "${args[@]}" build-for-testing -resultBundlePath "$d/build.xcresult" >"$d/build.log" 2>&1 || { tail -40 "$d/build.log"; exit 1; }
+    tests=$(ls "$d"/DD/Build/Products/*.xctestrun)
+    node ios/Saves/web.mjs make "$d/web"
     function part() { # test, directory for the files it leaves
+        record "$1 $2"
         xcodebuild test-without-building -xctestrun "$tests" -destination "platform=iOS Simulator,id=$id,arch=arm64" \
             -parallel-testing-enabled NO -only-testing:"SaveTests/Saves/$1" -resultBundlePath "$d/$2.xcresult" >"$d/$2.log" 2>&1 \
             || { grep -E 'error:|FRAME|CUT' "$d/$2.log" | tail; exit 1; }
@@ -59,13 +51,13 @@ function phone() (
     console A,D,SAVE prior
     console A,U,SAVE lost
 
-    xcrun simctl install "$id" "$run/DD/Build/Products/Debug-iphonesimulator/Strata.app"
+    xcrun simctl install "$id" "$d/DD/Build/Products/Debug-iphonesimulator/Strata.app"
     part test1Save saved
     same "$d/saved/journey.json" "$d/playdate-saved.json" "saved in the app = Playdate"
-    same "$d/saved/journey.json" "$run/web/saved.json" "saved in the app = web"
+    same "$d/saved/journey.json" "$d/web/saved.json" "saved in the app = web"
     part test2Leave left
     same "$d/left/journey.json" "$d/playdate-left.json" "left the app = Playdate"
-    same "$d/left/journey.json" "$run/web/left.json" "left the app = web"
+    same "$d/left/journey.json" "$d/web/left.json" "left the app = web"
     part test3Cut cut
     grep '^CUT' "$d/cut.log"
     gone "$d/cut/journey.json"
@@ -83,7 +75,7 @@ function phone() (
     # A long journey from each of the others, opened in the app and saved again.
     for from in web playdate; do
         mkdir "$d/from-$from"
-        cp "$run/web/late.json" "$d/from-$from/journey.json"
+        cp "$d/web/late.json" "$d/from-$from/journey.json"
         [[ $from == web ]] || "$playdate" "$assets" "$d/from-$from" 0 A,U,D,SAVE >/dev/null
         xcrun simctl terminate "$id" "$app_id" 2>/dev/null || true
         cp "$d/from-$from/journey.json" "$(disk)/journey.json"
@@ -94,10 +86,5 @@ function phone() (
     node ios/Saves/web.mjs open "$d"/{saved,left,repaired,back-web,back-playdate}/journey.json
     echo "$phone: every save opens on the web and is written back the same"
 )
-pids=()
-for one in "${phones[@]}"; do phone "$one" >"$run/$one.log" 2>&1 & pids+=($!); done
-failed=0
-for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
-for one in "${phones[@]}"; do cat "$run/$one.log"; done
-if [[ $failed != 0 ]]; then echo "phone saves in the app FAILED" >&2; exit 1; fi
-echo "phone saves in the app passed: ${phones[*]}"
+phones "$@"
+echo "phone saves in the app passed"
