@@ -11,19 +11,20 @@ cd "$ROOT"
 export PATH="$HOME/.blood/bin:$PATH:$HOME/.cargo/bin"
 
 out="$ROOT/target/blood/play"
-mkdir -p "$out/arm"
+mkdir -p "$out"
 
 if [ ! -f "$ROOT/blood/cartridge/build/sim/libgame.a" ] || [ ! -f "$out/cartridge-assets/Strata-10.fnt" ]; then
     sh "$ROOT/blood/play/build.sh" cartridge sim
 fi
-if [ ! -f "$ROOT/blood/cartridge/build/arm/$(ls "$ROOT/blood/cartridge/build/arm" 2>/dev/null | grep '\.ll\.o$' | head -n 1 || echo missing)" ]; then
-    sh "$ROOT/blood/play/build.sh" cartridge device
-fi
-
 clang -O1 -Wall "$ROOT/blood/play/interchange.c" "$ROOT/blood/cartridge/build/sim/libgame.a" -o "$out/host-interchange"
 
 if [ "${1:-}" = "--build-only" ]; then
     exit 0
+fi
+
+mkdir -p "$out/arm"
+if [ ! -f "$ROOT/blood/cartridge/build/arm/$(ls "$ROOT/blood/cartridge/build/arm" 2>/dev/null | grep '\.ll\.o$' | head -n 1 || echo missing)" ]; then
+    sh "$ROOT/blood/play/build.sh" cartridge device
 fi
 
 cpu="-mcpu=cortex-m7 -mthumb -mfloat-abi=hard -mfpu=fpv5-sp-d16"
