@@ -35,21 +35,25 @@ struct Almanac: TimelineProvider {
 struct AlmanacView: View {
     let entry: Moment
     let family: WidgetFamily
+    @Environment(\.widgetRenderingMode) private var rendering
 
     private var accessory: Bool { family == .accessoryRectangular }
 
     private func plate(_ world: World, size: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
             if let face = world.ink.portrait {
+                // Tinted and clear Home Screens keep only opacity, and the plate is opaque.
                 Image(decorative: face, scale: 1).resizable().interpolation(.none)
+                    .widgetAccentedRenderingMode(.fullColor)
                     .frame(width: size, height: size)
                     .clipShape(Circle())
                     .offset(y: entry.resting ? size * 0.08 : 0)
             }
             if !accessory {
                 Image(systemName: entry.resting ? "moon.zzz.fill" : "sparkles")
-                    .font(.caption2).padding(4).background(.background, in: Circle())
-                    .offset(x: size * 0.37)
+                    .font(.caption2).padding(4)
+                    .background(rendering == .fullColor ? AnyShapeStyle(.background) : AnyShapeStyle(.clear), in: Circle())
+                    .offset(x: size * (rendering == .fullColor ? 0.37 : 0.58))
             }
         }
         .accessibilityLabel(entry.resting ? "Resting" : "Watching")
