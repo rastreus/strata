@@ -370,3 +370,176 @@ test('legacy save migration and Playdate old.tmp recovery produce byte-identical
   assert.equal(webMigrated, pdMigrated, 'Browser and Playdate migrated legacy save differently');
   assert.deepEqual(page.errors, []);
 });
+
+// ---------- The phone ----------
+//
+// Its own Blood, store and disk, built for the iOS simulator and run there by
+// `bash ios/saves.sh --build-only`, over real files, with the scripts of the
+// Playdate's host. ios/saves-app.sh has the same trips through the app by touch.
+const IOS_HOST = process.env.INTERCHANGE_IOS || path.join(ROOT, 'target/ios/saves/ios-host');
+const phoneSkip = skipReason || (!fs.existsSync(IOS_HOST) ? 'needs the phone host: bash ios/saves.sh --build-only' : false);
+
+function runPhone(dataDir, overwrite, script) {
+  const out = execFileSync(IOS_HOST, [ASSETS, dataDir, overwrite ? '1' : '0', script], { encoding: 'utf8' });
+  const parsed = JSON.parse(out.trim().split('\n').pop());
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(fs.readdirSync(dataDir), ['journey.json'], 'the phone left more than the journey');
+  return parsed;
+}
+
+// Three shells that each take a save, do something, and give one back. The web is live
+// Chrome over localStorage. A console's walk is by its buttons, the web's by the command.
+function shells(t, chrome) {
+  const onDisk = run => async (raw, walk, rename) => {
+    const dir = makeDataDir(t);
+    const file = path.join(dir, 'journey.json');
+    fs.writeFileSync(file, raw);
+    run(dir, rename, `A${walk ? `,${walk.keys}` : ''},SAVE`);
+    return fs.readFileSync(file);
+  };
+  return {
+    web: async (raw, walk) => {
+      const page = await openWithSave(chrome, raw.toString('utf8'));
+      const stored = await page.run(cmds => {
+        for (const cmd of cmds) StrataGame.step(cmd);
+        StrataGame.persist();
+        return localStorage.getItem('strata-save-v1');
+      }, walk ? walk.cmds : []);
+      assert.deepEqual(page.errors, []);
+      return Buffer.from(stored);
+    },
+    playdate: onDisk(runPlaydate),
+    phone: onDisk(runPhone),
+  };
+}
+const same = (got, want, label) => {
+  assert.equal(got.length, want.length, `${label}: length`);
+  assert.ok(got.equals(want), `${label}: bytes`);
+};
+const PAIRS = [['web', 'phone'], ['phone', 'web'], ['playdate', 'phone'], ['phone', 'playdate'], ['web', 'playdate'], ['playdate', 'web']];
+
+test('one play from the beginning is one save on web, Playdate and phone', { skip: phoneSkip }, async t => {
+  const play = 'A,ADVANCE_TALK,U,R,U,SAVE';
+  const saves = {};
+  for (const [name, run] of [['playdate', runPlaydate], ['phone', runPhone]]) {
+    for (const rename of [0, 1]) {
+      const dir = makeDataDir(t);
+      run(dir, rename, play);
+      saves[`${name}-${rename}`] = fs.readFileSync(path.join(dir, 'journey.json'));
+    }
+  }
+  const seed = JSON.parse(saves['playdate-0']).seed;
+  const chrome = await launch({ root: SITE_ROOT });
+  t.after(() => chrome.close());
+  const page = await chrome.open('./', { width: 1280, height: 800, still: true });
+  await page.until('window.StrataGame');
+  const web = Buffer.from(await page.run(seed => {
+    StrataGame.step({ NewRun: { seed, echo: null } });
+    for (let i = 0; i < 40 && StrataGame.view().mode === 'dialogue'; i++) StrataGame.step('Confirm');
+    StrataGame.step({ Move: 'Up' });
+    StrataGame.step({ Move: 'Right' });
+    StrataGame.persist();
+    return localStorage.getItem('strata-save-v1');
+  }, seed));
+  assert.deepEqual(page.errors, []);
+  for (const [name, save] of Object.entries(saves)) same(save, web, name);
+  // And each opens on the other two.
+  const by = shells(t, chrome);
+  for (const [from, to] of PAIRS) same(await by[to](from === 'web' ? web : saves[`${from}-0`], null, 0), web, `${from} to ${to}`);
+});
+
+test('saves pass every way between web, Playdate and phone, and on around all three', { skip: phoneSkip }, async t => {
+  // Early, middle and late, then a conversation and a battle, which no one steps in.
+  const wasm = makeWasm();
+  const at = [];
+  let talk, battle;
+  for (let i = 0; i < journey.length; i++) {
+    const view = wasm.step(journey[i]);
+    if ([11, 711, 1799, 4062].includes(i + 1)) at.push({ label: `cmd-${i + 1}`, save: wasm.save() });
+    if (!talk && view.mode === 'dialogue' && view.map.id === 'shallows') at.push(talk = { label: 'talk', save: wasm.save(), still: true });
+    if (!battle && view.mode === 'battle' && view.battle.outcome === 'ongoing' && view.map.id === 'grown') at.push(battle = { label: 'battle', save: wasm.save(), still: true });
+  }
+  assert.equal(at.length, 6);
+  // A seed past what a JavaScript number holds, which no shell may round.
+  const large = makeWasm();
+  large.w.game_init(0xfffffffb, 0xffffffff);
+  assert.match(large.save(), /"seed":18446744073709551611\b/);
+  large.step('NewGame');
+  for (let i = 0; i < 40 && large.view().mode === 'dialogue'; i++) large.step('Confirm');
+  if (/"seed":18446744073709551611\b/.test(large.save())) at.push({ label: 'large seed', save: large.save() });
+
+  const chrome = await launch({ root: SITE_ROOT });
+  t.after(() => chrome.close());
+  const by = shells(t, chrome);
+  const ways = { U: 'Up', D: 'Down' };
+  let trips = 0;
+  for (const [n, { label, save, still }] of at.entries()) {
+    const raw = Buffer.from(save);
+    for (const [from, to] of PAIRS) {
+      const sent = await by[from](raw, null, n % 2);
+      same(sent, raw, `${label}, written by ${from}`);
+      same(await by[to](sent, null, n % 2), raw, `${label}, ${from} to ${to}`);
+      trips++;
+    }
+    if (still) continue;
+    // Around, with a step on each, against one game that takes the same steps.
+    for (const round of [['web', 'playdate', 'phone', 'web'], ['web', 'phone', 'playdate', 'web']]) {
+      const alone = makeWasm();
+      assert.equal(alone.load(save), 0);
+      let now = raw;
+      for (const [i, on] of round.entries()) {
+        const keys = 'DU'[i % 2];
+        // A step may be into talk. The rest of the round is then without one.
+        const walk = alone.view().mode === 'overworld' ? { keys, cmds: [{ Move: ways[keys] }] } : null;
+        if (walk) alone.step(walk.cmds[0]);
+        now = await by[on](now, walk, i % 2);
+        same(now, Buffer.from(alone.save()), `${label}, ${round.join(' to ')}, at ${i}`);
+        trips++;
+      }
+    }
+  }
+  t.diagnostic(`${at.length} saves, ${trips} trips`);
+});
+
+test('endings and older saves are the same on the phone as on the web and Playdate', { skip: phoneSkip }, async t => {
+  ensureCli();
+  const chrome = await launch({ root: SITE_ROOT });
+  t.after(() => chrome.close());
+  const by = shells(t, chrome);
+  for (const profile of ['befriend', 'fight', 'opportunist', 'quiet', 'idler']) {
+    const traceFile = path.join(makeDataDir(t), 'trace.json');
+    execFileSync(CLI_BIN, ['--run', profile, '--seed', '42', '--trace', traceFile], { stdio: 'pipe' });
+    const wasm = makeWasm();
+    for (const cmd of JSON.parse(fs.readFileSync(traceFile, 'utf8'))) wasm.step(cmd);
+    assert.equal(wasm.view().mode, 'victory', profile);
+    const won = Buffer.from(wasm.save());
+    wasm.step('ContinueAfterVictory');
+    const after = Buffer.from(wasm.save());
+    const went = await by.phone(won, { keys: 'ADVANCE_ENDING' }, 1);
+    same(await by.phone(won, null, 1), won, `${profile}: an ending on the phone`);
+    same(went, after, `${profile}: past it on the phone`);
+    for (const on of ['web', 'playdate']) same(await by[on](went, null, 0), after, `${profile}: phone to ${on}`);
+  }
+
+  // A save from before the map was changed, found only under the other name.
+  const wasm = makeWasm();
+  for (let i = 0; i < 82; i++) wasm.step(journey[i]);
+  const old = JSON.parse(wasm.save());
+  delete old.run.map_revision;
+  delete old.run.heard;
+  Object.assign(old.player, { x: 14, y: 2 });
+  const raw = Buffer.from(JSON.stringify(old));
+  const dir = makeDataDir(t);
+  fs.writeFileSync(path.join(dir, 'old.tmp'), raw);
+  runPhone(dir, 1, 'A,SAVE');
+  const moved = fs.readFileSync(path.join(dir, 'journey.json'));
+  assert.equal(JSON.parse(moved).run.map_revision, 1);
+  for (const on of ['web', 'playdate']) same(await by[on](raw, null, 0), moved, `older save on ${on}`);
+
+  // One that does not open is left as it is.
+  const broken = Buffer.from(raw);
+  broken[broken.length >> 1] = 1;
+  fs.writeFileSync(path.join(dir, 'journey.json'), broken);
+  assert.ok(runPhone(dir, 1, 'A').words.includes('That journey does not open.'));
+  same(fs.readFileSync(path.join(dir, 'journey.json')), broken, 'a save that does not open');
+});
