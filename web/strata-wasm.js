@@ -38,15 +38,15 @@
       var ex = instance.exports;
       var mem = ex.memory;
 
-      function query(fn, place) {
-        var buf = writeString(ex, mem, place);
+      function withInput(fn, text) {
+        var buf = writeString(ex, mem, text);
         try { return fn(buf.ptr, buf.len); }
         finally { ex.wasm_dealloc(buf.ptr, buf.len); }
       }
 
       return {
-        walked: function (place) { return !!query(ex.game_walked, place); },
-        familiarity: function (place) { return query(ex.game_familiarity, place); },
+        walked: function (place) { return !!withInput(ex.game_walked, place); },
+        familiarity: function (place) { return withInput(ex.game_familiarity, place); },
         init: function (seed) {
           var s = BigInt(seed == null ? 42 : seed);
           var lo = Number(s & 0xffffffffn);
@@ -56,9 +56,7 @@
         },
         step: function (cmd) {
           var payload = JSON.stringify(cmd);
-          var buf = writeString(ex, mem, payload);
-          var rc = ex.game_step(buf.ptr, buf.len);
-          ex.wasm_dealloc(buf.ptr, buf.len);
+          var rc = withInput(ex.game_step, payload);
           if (rc !== 0) {
             throw new Error('strata game_step failed (' + rc + ') for ' + payload);
           }
@@ -78,9 +76,7 @@
           return readString(mem, ex.game_save_ptr(), len);
         },
         load: function (saveJson) {
-          var buf = writeString(ex, mem, saveJson);
-          var rc = ex.game_load(buf.ptr, buf.len);
-          ex.wasm_dealloc(buf.ptr, buf.len);
+          var rc = withInput(ex.game_load, saveJson);
           if (rc !== 0) return null;
           return this.view();
         }

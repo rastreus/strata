@@ -123,3 +123,23 @@ test('Journal queries reveal a walked bit and bounded depth without changing the
   assert.equal(send('game_familiarity', 'c'), 0);
   assert.equal(read('save'), before);
 });
+
+test('the page can keep playing after a refused command and a refused save', async () => {
+  const page = {};
+  const loader = readFileSync(path.join(__dirname, '../web/strata-wasm.js'), 'utf8');
+  const bytes = readFileSync(candidate);
+  const fetch = async () => new Response(bytes, { headers: { 'Content-Type': 'application/wasm' } });
+  new Function('window', 'fetch', loader)(page, fetch);
+  const game = await page.StrataWasm.load('web/strata.wasm');
+  const title = game.init(0xfedcba9887654321n);
+  const before = game.save();
+  assert.ok(before.includes('"seed":' + 0xfedcba9887654321n));
+  assert.throws(() => game.step({ Move: 'North' }), /game_step failed \(-2\)/);
+  assert.equal(game.load('{}'), null);
+  assert.deepEqual(game.view(), title);
+  assert.equal(game.save(), before);
+  const next = game.step('NewGame').view;
+  assert.notDeepEqual(next, title);
+  assert.deepEqual(game.load(before), title);
+  assert.deepEqual(game.step('NewGame').view, next);
+});
