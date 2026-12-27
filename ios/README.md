@@ -56,3 +56,55 @@ read, the title offers Continue and not Begin.
 
 Debug builds take `-fresh`, `-seed N` (with `-replay`), `-refuse` and `-cut W7`, which ends the app
 before the seventh call after a save opens its scratch file. Release builds have none of them.
+
+## Release parity and frame budget
+
+Run `bash ios/parity.sh [max|small]` with the same simulator and tool prerequisites
+as the touch and save lanes. Keep the phones and shared build outputs exclusive
+during the run. The dedicated `com.rastreus.strata.probe` container is scratch.
+Only this simulator Release build defines STRATA_PROBE.
+
+The [return-step oracle](../playdate/fixtures/post-move/README.md) drives the app
+in a fresh process for every prefix. After Continue it finishes the map load before
+dequeueing buttons. Still makes each look one update. Each leg must charge one
+command. The same 36 save checks include the legacy input, all four neighbors and
+returns, and exact equality to Wasm, Rust and the cartridge. The first leg’s
+verified bytes feed the restart.
+
+- On the final U, the armed graphics write must supply a fresh full country
+  including figures, before any HUD drawing. All 12,480 bytes, including padding,
+  are compared with the four pinned files. Inspect the numbered .bin and .xor.json
+  files and, on failure, failures.json sorted by shortest checkpoint prefix.
+- Before Save, the app also copies the CGImage provider bytes (.composed). The
+  portrait stays frozen for a simulator PNG. Check the HUD rule, unobscured
+  country, every visible 3× pixel against that composition, and dark margins at
+  the two independently measured touch-lane rectangles. The native sheets and
+  paused menu have separate touch captures. No screenshot serves as a core oracle.
+- A separate launch runs with motion, sound and feedback enabled. The display
+  link drives normal 30 Hz ticks. Each trace repeats four times a right turn,
+  four idle updates, a left turn, four idle updates, back, forward, book and
+  return. One warm trace precedes five measured traces. Verify the button stream,
+  changing frames, positions, book state and command counts. Measure from input
+  dequeue through Blood update, rendering, copy and publication of the CGImage
+  to SwiftUI. This excludes subsequent compositing, scanout and touch latency.
+- Keep trace.tsv and summary.json. The report uses the existing Playdate
+  profiler’s statistics function on phone samples only. Test nearest-rank p95
+  independently for each replay. The proposed 16.67 ms allows half a game tick
+  for other work. Missed refreshes estimate display-link gaps in nominal refresh
+  intervals. Cold launch includes simctl startup through the first loaded country
+  and file polling. Peak resident bytes cover the whole profile process.
+
+## Sweep evidence
+
+Run `bash ios/sweep.sh` to run touch, app saves and parity serially on Max and
+then small. Use a clean checkout. Under `target/ios/<revision>/sweeps/` the plan,
+revision, tree status, timestamped progress and individual logs survive a stop.
+Each command also creates its own attempt at
+`target/ios/<revision>/<phase>/<lane>/<run>/` with command trace, destination,
+build products, logs, status and applicable result bundles and captures.
+The first path printed by a lane identifies the attempt. A failed exit tries
+to salvage attachments and the current screen. A hard kill can leave an incomplete
+bundle or just a start record. Keep these attempts and rerun into a new directory.
+Never publish this evidence or copy it over references.
+
+Run the [physical checklist](HARDWARE.md) only on Russell’s call.
