@@ -125,3 +125,37 @@ pub fn Session.flags(one: Session) -> [str] { one.game.view_of()[0].flags }
 pub fn Session.decisions(one: Session) -> Vec<DecisionView> { decision_views(one.game.view_of()[0]) }
 
 pub fn Session.threads(one: Session) -> Vec<ThreadView> { thread_views(one.game.view_of()[0]) }
+
+/// Only entries with a sighting in this journey, in catalogue order.
+pub fn Session.discoveries(one: Session) -> Vec<BestiaryItemView> {
+    let found: Vec<BestiaryItemView> = []
+    for item in one.bestiary() {
+        if item.seen { found.push(item) }
+    }
+    found
+}
+
+pub fn Session.discovery_count(one: Session) -> u32 { one.game.view_of()[0].seen_count() }
+
+/// The Journal asks about one destination at a time. No road or mark names leave here.
+pub fn Session.walked(one: Session, destination: str) -> bool {
+    strata.sorted.holds(one.game.view_of()[0].run.walked, destination)
+}
+
+/// Meetings count together, other memories separately. Three fills the darkest weave.
+pub fn Session.familiarity(one: Session, place: str) -> u32 {
+    let s = one.game.view_of()
+    let depth: u32 = 0
+    let met = false
+    if s[0].run.familiar.find(place) is .Some(i) {
+        for mark in s[0].run.familiar.values[i] {
+            if mark.starts_with("met:") {
+                if met { continue }
+                met = true
+            }
+            depth += 1
+            if depth == 3 { break }
+        }
+    }
+    depth
+}

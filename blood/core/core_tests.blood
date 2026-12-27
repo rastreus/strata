@@ -445,3 +445,26 @@ test "tile and walkable match tiles and stop past the edge" {
     assert g.tile(gl.player_x, gl.player_y) == rows[gl.player_y.to_u64()].byte(gl.player_x.to_u64())
     assert g.walkable(gl.player_x, gl.player_y)
 }
+
+test "discovery and journal queries disclose only earned records and preserve every byte" {
+    let kept = new_run(42)
+    let s = kept.view_of_mut()
+    s[0].mark_befriended(3)
+    s[0].run.remember("a", "met", "one")
+    s[0].run.remember("a", "met", "two")
+    s[0].run.remember("a", "read", "one")
+    let _ = strata.sorted.add(mut s[0].run.walked, "a")
+    let g = strata.seam.Session.new(7)
+    assert g.discoveries().len() == 1
+    g.open(written(s[0])) catch { strata.seam.Refused { .. } => assert false }
+    let before = std.bytes.Bytes.new()
+    g.save(mut before)
+    let items = g.discoveries()
+    assert items.len() == 2 && g.discovery_count() == 2
+    assert items[0].id == 0 && items[1].id == 3 && items[1].befriended
+    assert g.walked("a") && !g.walked("b")
+    assert g.familiarity("a") == 2 && g.familiarity("b") == 0
+    let after = std.bytes.Bytes.new()
+    g.save(mut after)
+    assert before.view_of() == after.view_of()
+}
