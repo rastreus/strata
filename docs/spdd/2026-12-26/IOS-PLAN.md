@@ -15,6 +15,55 @@ save layer, native surfaces, Release replay and the platform layer. See the [bud
 and [physical checklist](../../../ios/HARDWARE.md). Nothing has run on a phone. The original phase numbering below
 predates the amendment.
 
+### Phase 1 · Completion record
+
+27 December 2026 · shell at `31c817c` · **every number here is a simulator model number**
+
+The run that built Phase 1 stopped before it was verified. Its work was committed in `8bd0c87` and
+this is the proof it lacked. The lane passed on `3dc374c` as it stood, and then on `31c817c` with the
+cases it had not covered. Run it with `bash ios/check.sh`, or with `max` or `small` for one phone.
+
+| Presentation as built | iPhone 18 Pro Max | iPhone 17 |
+| --- | --- | --- |
+| Screen, pixels | 1320 × 2868 | 1206 × 2622 |
+| Scale | 3×, nearest, every block of nine pixels alike | the same |
+| Picture, pixels | 1200 × 720 at (60, 570) | 1200 × 720 at (3, 555) |
+| Dark margin each side | 60 px | 3 px |
+| Controls | Four ways at 54 pt, A and B at 68 pt, all under the picture in the lower half | the same |
+
+| Asked for | Verdict | Evidence, by capture number or test |
+| --- | --- | --- |
+| Xcode project in `ios/`, Swift host, Blood as a static library | Pass | The lane checks arm64, the simulator platform and the imports of a clean build. `library.sh` checks the laws and the exports |
+| Portrait only | Pass | One orientation in the built app. 26: laid on its side, no frame changes |
+| Whole scale, nearest, safe areas, deck below | Pass | The table above, `testHolds` and `frames.swift`. 25 |
+| The picture stays put under native sheets | **Failed, fixed** | The Bestiary’s keyboard moved it up on both phones and cut it to 2× on the 17. Fixed in `925bd86`. Every capture now compares its frame |
+| Move, turn, open and advance dialogue in the real game | Pass | 10, 11, 13, 14. A blocked step 06, a battle 16, the return 17 |
+| Drag to look, swipe for pages, buttons enough alone | Pass | 07, 09. An up or down drag and a tap on the picture do nothing |
+| No look or page is a command | Pass | `testTrace`. Steps with looks, pages, the native book and the menu between them leave the same 3,267 bytes as the steps alone on the web, the cartridge and the Rust |
+| A step squares the view | Pass | Every step of `testTrace`, from a heading let go between two ways |
+| No duplicate input. Holds and cancelled touches | Pass | 1.2 s held is 5 steps and a held turn is one. Dragged on to another button, one step and nothing from the other. Taken away by another app, a hold of 6 s, which would be 27 steps, stops at 11. 27 |
+| Everything reached without scrolling, clipping or an accessory | Pass | Each control is hittable, 44 pt or more and apart from the others |
+| Still changed in play, leaving and coming back | Pass | Both settings rest at the same headings and cost no turn. 15 |
+| Transcript | Pass | The words drawn are the picture’s accessibility label, and change with each page |
+| Native title, menu and settings, dialogue in the world | Pass after a fix | 01, 02, 24. The sheets had the system’s blue and not the game’s brass. Fixed in `0683e83`. 13 and 14 are the core’s own drawing |
+| Repeatable lane on both phones, evidence kept | Pass | `target/ios/31c817c/phase1/{max,small}`, ignored by Git |
+| Same cases on the web and the cartridge | Pass | Cancelled touches in `tests/touch.test.js`. Looks and pages untold in `blood/play/host.c` |
+
+**Not shown by this lane.** Sound is scheduled in every parity profile, but nobody has listened to it.
+VoiceOver has not been run, though each control answers its activation. Reduce Motion turns the same
+switch as Still, and the lane turns only Still. Touch latency, the feel of the deck and
+reading in daylight need [the phone](../../../ios/HARDWARE.md).
+
+**Findings for Russell, left as they are.**
+
+- **Phones a little narrower than the 17 get 2×.** Three times 400 is 1200 pixels. By the same rule a phone
+  1179 or 1170 pixels wide shows a picture of 800, about two thirds of its width. Worked out, not run.
+  The two phones of the lanes both clear 1200. A crop, a fractional scale or a smaller picture is a decision.
+- **No game controller.** Section 4 recommends touch and a pad. The approved Phase 1 names touch alone, so
+  there is no pad to lose and no test of it.
+- **Begin asks nothing when a journey is kept.** It is beside Continue, and the next save replaces that journey.
+  The other shells do the same. It is a question about saves and the title for all of them.
+
 ### Phase 5 · Around the game
 
 Russell’s direction of 26 December adds a quiet presence on the phone. Play, decisions and the
