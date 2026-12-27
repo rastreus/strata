@@ -4,6 +4,8 @@ options:
     iOS: "27.3"
 settings:
   base:
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: "1.0"
     TARGETED_DEVICE_FAMILY: "1"
     SUPPORTED_PLATFORMS: iphonesimulator
     ARCHS: arm64
@@ -55,8 +57,10 @@ targets:
     templates: [Phone]
   Platform:
     templates: [Phone]
+    sources: [Platform, Widget/Almanac.swift]
     settings:
       base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) PLATFORM
         INFOPLIST_KEY_CFBundleDisplayName: Strata
     dependencies:
       - target: Companion

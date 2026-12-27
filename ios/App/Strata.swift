@@ -71,6 +71,12 @@ struct Console: View {
         #else
         .onAppear {
             session.open(still: still || reduced, sound: sound)
+            #if DEBUG && PLATFORM && targetEnvironment(simulator)
+            if CommandLine.arguments.contains("-platform-proof") {
+                Task { try! await Proof.run(session, scale: scale) }
+                return
+            }
+            #endif
             followLink()
         }
         .onOpenURL { links.pending = $0 }
