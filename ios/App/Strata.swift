@@ -33,6 +33,8 @@ struct Console: View {
                            startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             if playing { game } else { title }
         }
+        // The Bestiary's search has a keyboard. What is under the sheet stays as it is.
+        .ignoresSafeArea(.keyboard)
         .tint(brass)
         .sensoryFeedback(.selection, trigger: browsing) { _, open in haptics && open }
         .sensoryFeedback(.selection, trigger: settings) { _, open in haptics && open }
