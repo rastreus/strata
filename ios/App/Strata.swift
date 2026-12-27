@@ -62,12 +62,20 @@ struct Console: View {
             }
             .presentationDragIndicator(.visible)
         }
+        #if STRATA_PROBE
+        .onAppear { playing = session.replay() }
+        #else
         .onAppear { session.open(still: still || reduced, sound: sound) }
+        #endif
         .onChange(of: active) {
             if active {
+                #if STRATA_PROBE
+                guard session.profiling else { return }
+                #else
                 session.still = still || reduced
                 session.sound = sound
                 session.haptics = haptics
+                #endif
                 session.resumeClock()
             } else {
                 session.pause()

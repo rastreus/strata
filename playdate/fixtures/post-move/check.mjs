@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { execFileSync as run } from "node:child_process";
 import { readFileSync as read, writeFileSync as write, mkdtempSync } from "node:fs";
 
+const phone = process.argv.length > 2 ? await import("../../../ios/replay.mjs") : null;
+const evidence = process.argv[4];
 const out = "target/playdate/post-move/";
 const dir = mkdtempSync(out + "run-") + "/";
 const host = "target/blood/play/";
@@ -49,7 +51,7 @@ function replay(checkpoint, look, legs, pose) {
     input = Buffer.from(raw);
   }
   const prefix = [];
-  let frame;
+  let frame, iosFrame;
   try {
     for (const [index, [key, direction, x, y, turn]] of legs.entries()) {
       const script = "A" + look + key;
@@ -67,7 +69,14 @@ function replay(checkpoint, look, legs, pose) {
         frame = result.subarray(0, bytes);
         write(disk, input);
         run(host + "host-interchange", [host + "cartridge-assets", dir, "0", [...part, "SAVE"].join(",")]);
-        for (const [name, actual] of [["Rust", result.subarray(bytes)], ["host", read(disk)]]) {
+        const probes = [["Rust", result.subarray(bytes)], ["host", read(disk)]];
+        if (phone) {
+          const actual = phone.launch(input, part, [checkpoint, pose ?? "legacy", index, part].join("-"),
+            index === 1 && n === script.length ? pose : undefined);
+          probes.push(["iOS", actual.save]);
+          iosFrame = actual.frame;
+        }
+        for (const [name, actual] of probes) {
           if (!saved.equals(actual)) {
             const at = saved.subarray(0, Math.min(saved.length, actual.length)).findIndex((v, i) => v !== actual[i]);
             throw Error(name + " save differs from Wasm at byte " + (at < 0 ? Math.min(saved.length, actual.length) : at));
@@ -87,11 +96,18 @@ function replay(checkpoint, look, legs, pose) {
       const reference = read(new URL(file, import.meta.url));
       assert.equal(reference.length, bytes);
       assert.equal(frame.length, bytes);
+      if (phone) {
+        assert.equal(iosFrame.length, bytes);
+        const diff = region(iosFrame, reference);
+        write(evidence + "/" + pose + ".xor.json", JSON.stringify(diff));
+        if (diff.bits) failures.push({ checkpoint, pose, prefix, source: "iOS", region: diff });
+      }
       if (!frame.equals(reference)) {
         failures.push({ checkpoint, pose, prefix, region: region(frame, reference) });
         return;
       }
     }
+    if (failures.some(f => f.prefix === prefix)) return;
     console.log(checkpoint, prefix.join(" "), legs.map(([, , x, y, t]) => `(${x},${y})@${t}`).join(" -> "),
       pose === undefined ? "legacy" : `pose ${pose} exact`);
   } catch (error) {
@@ -108,6 +124,11 @@ console.log(dir, checks, "save prefixes checked");
 if (failures.length) {
   failures.sort((a, b) => a.prefix.length - b.prefix.length);
   write(dir + "failures.json", JSON.stringify(failures, null, 2));
+  if (phone) write(evidence + "/failures.json", JSON.stringify(failures, null, 2));
   console.error(JSON.stringify(failures));
   process.exitCode = 1;
+}
+if (phone && !failures.length) {
+  assert.equal(checks, 36);
+  phone.launch(read(out + "after-35.json"), "profile", "profile");
 }

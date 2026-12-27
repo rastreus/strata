@@ -47,8 +47,23 @@ static void dot(int x, int y, uint64_t color) {
     else *byte &= ~mask;
 }
 
+#ifdef STRATA_PROBE
+// Only the requested update, before the HUD. No extra frame copy in profiles.
+static uint8_t country[sizeof bits];
+static bool armed, captured;
+void probe_arm(void) { armed = true; captured = false; }
+const uint8_t *probe_country(void) { return captured ? country : NULL; }
+#endif
+
 uint32_t pdb_graphics_write_frame(uint32_t at, const void *src, size_t n) {
     if (at > sizeof bits || n > sizeof bits - at) abort();
+#ifdef STRATA_PROBE
+    if (armed) {
+        if (captured || at || n != sizeof bits) abort();
+        memcpy(country, src, n);
+        captured = true;
+    }
+#endif
     memcpy(bits + at, src, n);
     return (uint32_t)n;
 }
@@ -153,7 +168,11 @@ bool journey_save(Journey *game,uint32_t ms) { return phone_save(game,ms); }
 void journey_leave(Journey *game) { phone_leave(game); }
 bool journey_tick(Journey *game,uint32_t keys,uint32_t held,float turn,uint32_t ms,bool still,bool sound) {
     [words setString:@""];
-    return phone_tick(game,keys,held,turn,ms,still,sound);
+    bool changed = phone_tick(game,keys,held,turn,ms,still,sound);
+#ifdef STRATA_PROBE
+    armed = false;
+#endif
+    return changed;
 }
 Picture journey_frame(Journey *game) {
     Picture p = {bits,sizeof bits,52,words.UTF8String};

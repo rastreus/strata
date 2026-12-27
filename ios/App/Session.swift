@@ -149,19 +149,102 @@ final class Session: NSObject, ObservableObject {
         // Keep the Blood easing and repeat clock at 30 Hz even on ProMotion.
         // Discard a long stall instead of replaying a backlog of held steps.
         let now = display.timestamp
+        #if STRATA_PROBE
+        if let lastRefresh {
+            missed += max(0, Int(((now - lastRefresh) / display.duration).rounded()) - 1)
+        }
+        lastRefresh = now
+        #endif
         if now - nextTick > 0.1 { nextTick = now }
         while now >= nextTick {
             nextTick += 1.0 / 30
-            ticks += 1
-            let ready = state.crossing == 0
-            let key = ready && !edges.isEmpty ? edges.removeFirst() : 0
-            let delta = ready && key == 0 ? turn : 0
-            turn -= delta
-            if journey_tick(game, key, held, delta, millis, still, sound) {
-                present()
-            }
+            #if STRATA_PROBE
+            if !sample() { return }
+            #else
+            _ = tick()
+            #endif
         }
     }
+
+    private func tick() -> Bool {
+        ticks += 1
+        let ready = state.crossing == 0
+        let key = ready && !edges.isEmpty ? edges.removeFirst() : 0
+        let delta = ready && key == 0 ? turn : 0
+        turn -= delta
+        guard journey_tick(game, key, held, delta, millis, still, sound) else { return false }
+        present()
+        return true
+    }
+
+    #if STRATA_PROBE
+    private let home = URL.documentsDirectory
+    private(set) var profiling = false
+
+    // One process per prefix. No display-link updates between the last
+    // button, copying the layers, Save and the host's portrait capture.
+    func replay() -> Bool {
+        let script = CommandLine.arguments.last!
+        profiling = script == "profile"
+        open(still: !profiling, sound: profiling)
+        precondition(goOn())
+        // Continue can show the crossing plate for one update. Finish it before input.
+        if state.crossing != 0 { precondition(tick()) }
+        precondition(state.crossing == 0 && state.country == 1 && state.told == 0)
+        if profiling {
+            try! Data().write(to: home.appending(path: "ready"))
+            return true
+        }
+        let keys: [Character: UInt32] = ["L": 1, "R": 2, "U": 4, "D": 8]
+        precondition(script.first == "A")
+        for button in script.dropFirst() {
+            if button == "U" || button == "D" { probe_arm() }
+            edges.append(keys[button]!)
+            precondition(tick())
+        }
+        if script.last == "U" || script.last == "D" {
+            precondition(state.country == 1 && state.told == 1)
+            try! Data(bytes: probe_country()!, count: 12480).write(to: home.appending(path: "country.bin"))
+            let composed = image!.dataProvider!.data! as Data
+            try! composed.write(to: home.appending(path: "composed.bin"))
+        }
+        precondition(journey_save(game, millis))
+        try! Data(script.utf8).write(to: home.appending(path: "done"), options: .atomic)
+        return true
+    }
+
+    private let trace: [UInt32] = [2,0,0,0,0, 1,0,0,0,0, 8,4,16,16]
+    private var samples = 0
+    private var lastRefresh: Double?
+    private var missed = 0
+    private var rows = "run\ttick\tkey\tchanged\tus\tmissed\n"
+
+    private func sample() -> Bool {
+        let i = samples, length = trace.count * 4
+        samples += 1
+        let button = trace[i % trace.count]
+        if button != 0 { edges.append(button) }
+        let start = CACurrentMediaTime()
+        let changed = tick()
+        let us = Int(((CACurrentMediaTime() - start) * 1e6).rounded())
+        rows += "\(i / length)\t\(i % length)\t\(button)\t\(changed ? 1 : 0)\t\(us)\t\(missed)\n"
+        missed = 0
+        if button != 0 { precondition(changed) }
+        if i % trace.count == 10 { precondition(state.x == 9 && state.y == 11) }
+        if i % trace.count == 12 { precondition(state.bookPage > 0) }
+        if i % trace.count == 13 {
+            precondition(state.country == 1 && state.x == 9 && state.y == 10)
+            precondition(Int(state.told) == 2 * (1 + i / trace.count))
+        }
+        guard i + 1 == 6 * length else { return true }
+        pause()
+        var usage = rusage()
+        precondition(getrusage(RUSAGE_SELF, &usage) == 0)
+        try! Data(String(usage.ru_maxrss).utf8).write(to: home.appending(path: "peak-bytes"))
+        try! Data(rows.utf8).write(to: home.appending(path: "trace.tsv"), options: .atomic)
+        return false
+    }
+    #endif
 
     private func present() {
         let frame = journey_frame(game)

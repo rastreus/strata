@@ -37,3 +37,8 @@ typedef struct {
     char layer[64], name[64], temperament[64], distinctive[64], note[512];
 } Discovery;
 uint32_t journey_cards(Journey *, Discovery *, uint32_t capacity);
+
+#ifdef STRATA_PROBE
+void probe_arm(void);
+const uint8_t *probe_country(void);
+#endif
