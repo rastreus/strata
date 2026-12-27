@@ -7,7 +7,7 @@ typedef struct {
     uint32_t country, talk, told;
     int32_t x, y;
     float angle;
-    uint32_t leaf, crossing, title, resume;
+    uint32_t leaf, crossing, title, resume, sightings, bookPage, selection;
 } DisplayState;
 
 // Single scene, main thread only. Pixels and UTF-8 are borrowed until next call.
@@ -31,3 +31,9 @@ bool journey_tick(Journey *, uint32_t keys, uint32_t held, float turn,
                   uint32_t millis, bool still, bool sound);
 void journey_quiet(void);
 void journey_destroy(Journey *);
+
+typedef struct {
+    uint32_t number, portrait, friendFlag, layer;
+    char name[64], temperament[64], distinctive[64], note[512];
+} Discovery;
+uint32_t journey_cards(Journey *, Discovery *, uint32_t capacity);

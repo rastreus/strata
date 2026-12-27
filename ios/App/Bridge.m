@@ -166,3 +166,8 @@ void journey_destroy(Journey *game) {
     words = nil;
     audio_reset();
 }
+
+extern uint32_t phone_cards(const Journey *, Discovery *, size_t);
+uint32_t journey_cards(Journey *game, Discovery *cards, uint32_t capacity) {
+    return phone_cards(game, cards, capacity);
+}

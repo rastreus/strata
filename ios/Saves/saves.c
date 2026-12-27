@@ -45,7 +45,7 @@ static bool refusing;
 #include "../App/Storage.c"
 #undef fstatat
 
-typedef struct { uint32_t country, talk, told; int32_t x, y; float angle; uint32_t leaf, crossing, title, resume; } Display;
+typedef struct { uint32_t country, talk, told; int32_t x, y; float angle; uint32_t leaf, crossing, title, resume, sightings, bookPage, selection; } Display;
 extern uint32_t phone_size(void);
 extern void phone_start(void *, bool, bool);
 extern bool phone_tick(void *, uint32_t, uint32_t, float, uint32_t, bool, bool);

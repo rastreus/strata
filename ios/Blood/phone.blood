@@ -76,6 +76,9 @@ pub struct Display {
     pub crossing: u32 = 0
     pub title: u32 = 0
     pub resume: u32 = 0
+    pub sightings: u32 = 0
+    pub book_page: u32 = 0
+    pub selection: u32 = 0
 }
 
 @export("phone_display")
@@ -91,8 +94,53 @@ pub fn display(stage: Stage, mut out: Display) {
     out.leaf = h[0].leaf
     out.crossing = if h[0].crossing { 1 } else { 0 }
     out.title = if h[0].screen() == .Title { 1 } else { 0 }
+    out.book_page = if h[0].screen() == .Book { place_of(h[0].section) + 1 } else { 0 }
+    out.selection = h[0].cursor
+    out.sightings = if out.title == 0 { h[0].game.discovery_count() } else { 0 }
     out.resume = if h[0].resume { 1 } else { 0 }
     std.hot.box_put(stage.held, move b)
+}
+
+// A synchronous copy into caller storage. No Blood strings or game pointers escape.
+@repr(C)
+pub struct Card {
+    pub number: u32
+    pub portrait: u32
+    pub friend: u32
+    pub layer: u32
+    pub name: [u8; 64]
+    pub temperament: [u8; 64]
+    pub distinctive: [u8; 64]
+    pub note: [u8; 512]
+}
+
+priv fn copy_text(mut out: [u8], text: str) {
+    assert text.len() < out.len()
+    for i in 0..text.len() { out[i] = text.byte(i) }
+    out[text.len()] = 0
+}
+
+@export("phone_cards")
+pub fn cards(stage: Stage, mut out: [Card]) -> u32 {
+    let b: std.Box<Held> = std.hot.box_take(stage.held)
+    let h = b.view_of()
+    let count: u64 = 0
+    if h[0].screen() != .Title {
+        for item in h[0].game.discoveries() {
+            if count == out.len() { break }
+            out[count].number = item.id.to_u32() + 1
+            out[count].portrait = picture.fnv1a_32(item.slug())
+            out[count].friend = if item.befriended { 1 } else { 0 }
+            out[count].layer = item.stratum().to_u32()
+            copy_text(mut out[count].name, item.name())
+            copy_text(mut out[count].temperament, item.temperament())
+            copy_text(mut out[count].distinctive, item.distinctive())
+            copy_text(mut out[count].note, item.field_note())
+            count += 1
+        }
+    }
+    std.hot.box_put(stage.held, move b)
+    count.to_u32()
 }
 
 @export("phone_stop")
@@ -132,6 +180,8 @@ pub fn main() -> u8 {
         let _ = phone_tick(mut stage, 0, 0, 0.0, 0, false, false)
         let seen = Display {}
         display(stage, mut seen)
+        let empty: Vec<Card> = []
+        let _ = cards(stage, mut empty)
         let _ = phone_save(mut stage, 0)
         phone_leave(mut stage)
         phone_stop(mut stage)
