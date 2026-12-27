@@ -73,9 +73,12 @@ priv fn heard(mut h: Held, hand: Hand) -> u32 {
     if h.screen() == .Country && held & (LEFT | RIGHT) != 0 { 0 } else { held }
 }
 
-/// Takes what the hand did. Says whether there is anything new to see.
+/// A menu save always needs a redraw, even when the disk refused it.
+/// The phone also needs to know whether it succeeded.
+@derive(Copy, Eq)
+pub enum HandResult { Unchanged, Redraw, Saved }
 @inline(never)
-pub fn Held.take(mut h: Held, hand: Hand) -> bool needs { playdate.Api } {
+pub fn Held.take(mut h: Held, hand: Hand) -> HandResult needs { playdate.Api } {
     if hand.still != h.still || hand.sound != h.sound {
         h.still = hand.still
         h.sound = hand.sound
@@ -88,11 +91,25 @@ pub fn Held.take(mut h: Held, hand: Hand) -> bool needs { playdate.Api } {
     let key = heard(mut h, hand)
     let screen = h.screen()
     if hand.save {
-        h.notice = if screen == .Title { "There is no journey yet." } else if h.put_away() { "Saved." } else { "The save failed." }
-        if h.notice == "Saved." { h.voices.saved(h.sound) }
-        return true
+        if screen == .Title {
+            h.notice = "There is no journey yet."
+            return .Redraw
+        }
+        if !h.put_away() {
+            h.notice = "The save failed."
+            return .Redraw
+        }
+        h.notice = "Saved."
+        h.voices.saved(h.sound)
+        return .Saved
     }
-    if key == 0 { return if screen == .Country { look_about(mut h, hand.turn) } else { leaf_through(mut h, hand.turn) } }
+    let changed = if key != 0 { press(mut h, screen, key) }
+        else if screen == .Country { look_about(mut h, hand.turn) }
+        else { leaf_through(mut h, hand.turn) }
+    if changed { .Redraw } else { .Unchanged }
+}
+
+priv fn press(mut h: Held, screen: Screen, key: u32) -> bool needs { playdate.Api } {
     let noticed = !h.notice.is_empty()
     h.notice = ""
     h.crank = 0.0

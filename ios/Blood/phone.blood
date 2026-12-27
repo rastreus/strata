@@ -48,8 +48,8 @@ pub fn phone_save(mut stage: Stage, now: u32) -> bool needs { playdate.Api } {
     let b: std.Box<Held> = std.hot.box_take(stage.held)
     let h = b.view_of_mut()
     // Beside a crossing, which goes on from where it was.
-    let _ = h[0].take(Hand { keys: 0, down: 0, turn: 0.0, now: now, still: h[0].still, sound: h[0].sound, save: true })
-    let kept = h[0].notice == "Saved."
+    let result = h[0].take(Hand { keys: 0, down: 0, turn: 0.0, now: now, still: h[0].still, sound: h[0].sound, save: true })
+    let kept = result == .Saved
     if kept { h[0].notice = "" }
     std.hot.box_put(stage.held, move b)
     kept

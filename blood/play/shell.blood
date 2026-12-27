@@ -42,7 +42,7 @@ pub fn update(mut stage: Stage, hand: Hand) -> bool needs { playdate.Api } {
 
 pub fn step(mut stage: Stage, mut h: Held, hand: Hand) -> bool needs { playdate.Api } {
     // The rest of a crossing comes before anything more is asked.
-    let new = h.crossing || h.take(hand)
+    let new = h.crossing || h.take(hand) != .Unchanged
     if new { h.attend(hand.now) }
     h.accompany(hand.now)
     if !new { return false }
