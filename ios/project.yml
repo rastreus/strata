@@ -142,6 +142,16 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rastreus.strata.saves
         TEST_TARGET_NAME: Strata
+  SurfaceTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Surfaces]
+    dependencies:
+      - target: Platform
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rastreus.strata.surfaces
+        TEST_TARGET_NAME: Platform
 schemes:
   StrataClip:
     build:
@@ -154,6 +164,8 @@ schemes:
     build:
       targets:
         Platform: all
+    test:
+      targets: [SurfaceTests]
   Saves:
     build:
       targets:
