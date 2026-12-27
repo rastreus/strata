@@ -10,8 +10,9 @@ Russell approved this plan with the following directions, which supersede the pr
 - **Native and idiomatic.** Use iPhone UI around the unchanged 1-bit world. Keep dialogue in the rendered world per the phase 28 decision.
 - Phase 1 covers display and touch input, including horizontal drag for looking and page swipes alongside discrete controls. Saves follow in Phase 2, native Bestiary in Phase 3 and parity and budgets in Phase 4. Hardware waits for Russell’s explicit call. Decision 18 stands.
 
-**Phases 1–3 are built** for the simulator. [ios/README.md](../../../ios/README.md) covers the lanes,
-save layer and native surfaces. Nothing has run on a phone. The original phase numbering below
+**Phases 1–4 are built** for the simulator. [ios/README.md](../../../ios/README.md) covers the lanes,
+save layer, native surfaces and Release replay. See the [budget record](../../../PLAYDATE.md#iphone-frame-proposals)
+and [physical checklist](../../../ios/HARDWARE.md). Nothing has run on a phone. The original phase numbering below
 predates the amendment.
 
 **Can an iPhone show the same Blood game?** Yes on the arm64 simulator. A Swift app started the existing

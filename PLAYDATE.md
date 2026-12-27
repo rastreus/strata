@@ -175,6 +175,19 @@ Instructions are counted and not cycles, so a time needs a rate. This machine ca
 best finish two at once, and waits on its memory. **Every budget is judged at two
 cycles an instruction**, and the time at one is given beside it.
 
+### iPhone frame proposals
+
+These iOS-only rows are separate from the eleven shared limits and Decision 18.
+At 30 game ticks per second, allow half a tick for changed-frame work from
+dequeue through SwiftUI image submission. Judge each of five warmed Release
+replays separately. [Method and limits](ios/README.md#release-parity-and-frame-budget).
+
+| Destination | Proposed changed-frame p95 | Evidence |
+| --- | ---: | --- |
+| iPhone 18 Pro Max simulator, iOS 27.3 | 16.67 ms | Model number only |
+| iPhone 17 simulator, iOS 27.3 | 16.67 ms | Independent small-phone model |
+| Physical iPhone 18 Pro Max | 16.67 ms | Unverified, [hardware phase pending](ios/HARDWARE.md) |
+
 ## The risks
 
 In the order they are likely to hurt.
