@@ -2089,3 +2089,30 @@ at on desktop and phone in both themes, and the game at 320 as well, with no ove
   bringing it back, how three pictures of a turn read, and the window on the real LCD are for Russell's hands.
 - The Rust shell's check does not count how often it draws the country, only that the picture is the same.
 - The web was looked at in Chrome alone.
+
+### Phase 28 on the console · 26 December 2026
+
+On PDU1-Y011515, Playdate OS 3.1.2, the game at `/Games/Strata.pdx` is now
+**Strata Blood**. Built from `de716b7` with Blood 0.0.22 and
+`sh blood/play/build.sh cartridge device`, it keeps the identity of
+`StrataPlay.pdx`, `com.rastreus.strata.blood`, version 0.23, build 23.
+The 636,421 B `pdex.bin` has SHA-256
+`e14fdc0ca3d7814c9feffb10f5a6f76409d6ef21290555669608662af7656469`.
+
+The Mac took and checked copies of both games and the phase 15 data before
+the first write. Over USB data disk, the older Blood cartridge took the new
+executable and metadata. Its other 17 files matched the build. A copy of
+the Rust journey went into Blood’s own directory. The original stayed in place.
+
+With serial buttons and screen captures on the console, Continue opened the
+saved line. The speaker and the country stood above the framed window as the
+words changed. When talk ended the whole country came back. Right from north
+gave three distinct pictures, then held the third short of east through seven
+more captures. A step squared the view. A step back showed it square from
+the original spot.
+
+The original journey was copied back over the test walk and checked byte for
+byte. The tested cartridge replaced the Rust game. After ejecting the disk,
+`pdutil` ran `/Games/Strata.pdx`. Continue gave the same saved line and the
+same picture, pixel for pixel. The crank and the feel of the turn on the LCD
+remain for hands on the console. No timing run was made.
