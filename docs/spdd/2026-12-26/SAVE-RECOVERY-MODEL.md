@@ -63,3 +63,24 @@ TLC 2.19 explored both policies to completion with 407 states generated, 190 dis
 mkdir -p target/recovery
 (cd target/recovery && java -cp "$TLA2TOOLS" tlc2.TLC -workers 1 ../../docs/spdd/2026-12-26/SaveRecovery.tla)
 ```
+
+## Unbounded proof and implementation checks
+
+Run `sh docs/spdd/2026-12-26/verify-recovery.sh` from the root with .NET and
+the usual save harness prerequisites. The first run checks the release archive
+against its pinned SHA-256 and caches Dafny 4.11.0 under the user cache.
+A pass requires both verification and the complete `blood/play/check-saves.sh` run.
+
+[SaveRecovery.dfy](SaveRecovery.dfy) states L1–L5 at its head. `PowerLoss` and
+`Advance` preserve `Safe` for one cut or call. `EveryHistory` inducts over
+arbitrary finite sequences of those steps. `Recover` and `Finish` decrease a
+phase rank until ready, with `Retry` starting the writer from any safe ready
+state. The rank bounds a single uninterrupted operation. Histories and byte
+identities have no such bound.
+
+The proof covers the disk contract above. The [named mirrors](../../../playdate/recovery.h)
+check the connection to each implementation separately. They compare lengths and
+bytes in all three slots at interruption and return, including a torn first save,
+both publication paths, refusal, cuts on either side of repair, and an interrupted
+retry followed by a fresh save. A mirror failure invalidates the connection even
+when Dafny succeeds.
