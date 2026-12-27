@@ -10,8 +10,8 @@ settings:
     SWIFT_VERSION: "5.0"
     GENERATE_INFOPLIST_FILE: YES
     ENABLE_USER_SCRIPT_SANDBOXING: NO
-targets:
-  Strata:
+targetTemplates:
+  Phone:
     type: application
     platform: iOS
     sources: [App, Shared]
@@ -48,6 +48,34 @@ targets:
         outputFiles:
           - $(DERIVED_FILE_DIR)/libStrata.a
         basedOnDependencyAnalysis: false
+targets:
+  # The Release replay overrides PRODUCT_BUNDLE_IDENTIFIER across every target.
+  # Keep that scheme a single executable and embed extensions in Platform.
+  Strata:
+    templates: [Phone]
+  Platform:
+    templates: [Phone]
+    settings:
+      base:
+        INFOPLIST_KEY_CFBundleDisplayName: Strata
+    dependencies:
+      - target: Companion
+        embed: true
+  Companion:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared/World.swift, Shared/Ink.swift]
+    info:
+      path: Companion-Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rastreus.strata.sim.companion
+        CODE_SIGN_ENTITLEMENTS: Strata.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
   TouchTests:
     type: bundle.ui-testing
     platform: iOS
@@ -69,6 +97,10 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.rastreus.strata.saves
         TEST_TARGET_NAME: Strata
 schemes:
+  Platform:
+    build:
+      targets:
+        Platform: all
   Saves:
     build:
       targets:
