@@ -107,7 +107,7 @@ pub struct Card {
     pub number: u32
     pub portrait: u32
     pub friend: u32
-    pub layer: u32
+    pub layer: [u8; 64]
     pub name: [u8; 64]
     pub temperament: [u8; 64]
     pub distinctive: [u8; 64]
@@ -131,7 +131,7 @@ pub fn cards(stage: Stage, mut out: [Card]) -> u32 {
             out[count].number = item.id.to_u32() + 1
             out[count].portrait = picture.fnv1a_32(item.slug())
             out[count].friend = if item.befriended { 1 } else { 0 }
-            out[count].layer = item.stratum().to_u32()
+            copy_text(mut out[count].layer, item.layer())
             copy_text(mut out[count].name, item.name())
             copy_text(mut out[count].temperament, item.temperament())
             copy_text(mut out[count].distinctive, item.distinctive())

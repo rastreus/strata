@@ -166,6 +166,8 @@ pub fn BestiaryItemView.svg_file(b: BestiaryItemView) -> str { strata.species.AL
 
 pub fn BestiaryItemView.stratum(b: BestiaryItemView) -> u8 { strata.species.ALL_SPECIES[b.id.to_u64()].stratum }
 
+pub fn BestiaryItemView.layer(b: BestiaryItemView) -> str { strata.species.STRATA[b.stratum().to_u64()].clone() }
+
 pub fn BestiaryItemView.temperament(b: BestiaryItemView) -> str { strata.species.ALL_SPECIES[b.id.to_u64()].temperament.name() }
 
 pub fn BestiaryItemView.distinctive(b: BestiaryItemView) -> str { strata.species.ALL_SPECIES[b.id.to_u64()].distinctive.name() }

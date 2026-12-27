@@ -33,7 +33,7 @@ void journey_quiet(void);
 void journey_destroy(Journey *);
 
 typedef struct {
-    uint32_t number, portrait, friendFlag, layer;
-    char name[64], temperament[64], distinctive[64], note[512];
+    uint32_t number, portrait, friendFlag;
+    char layer[64], name[64], temperament[64], distinctive[64], note[512];
 } Discovery;
 uint32_t journey_cards(Journey *, Discovery *, uint32_t capacity);
