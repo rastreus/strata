@@ -39,6 +39,12 @@ for that phase.
   heat and battery change. Judge the proposed 16.67 ms p95 separately per run.
   Record touch latency separately. Obtain Russell’s readability and feel verdicts.
 
+## Around the game
+
+- [ ] Place the widget on the Home and Lock Screens and leave the phone in StandBy, by day and in
+  its red night view. Check the companion is legible and that a locked phone set to hide widget
+  content does. Ask Siri each of the three phrases and find them in the Shortcuts app.
+
 ## Interchange using copies
 
 - [ ] Recover the copied Playdate slots through the normal reader. Keep the

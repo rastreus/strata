@@ -9,6 +9,8 @@ A Swift app around the Blood game, for the simulator. `project.yml` makes the Xc
 | `bash ios/check.sh [max\|small]` | Display, touch and native surfaces on the 18 Pro Max and the 17 |
 | `bash ios/saves.sh` | Every interruption history on the phone's own save code, no screen |
 | `bash ios/saves-app.sh [max\|small]` | Saves in the app by touch, held to the other shells byte for byte |
+| `bash ios/platform.sh [max\|small]` | Snapshot, companion, intents and the Clip, after a sweep |
+| `bash ios/surfaces.sh [max\|small]` | The widget on the Home and Lock Screens, and Spotlight |
 
 `blood/play/check-saves.sh` runs the second and then the interchange tests, which need its host.
 All of it is simulator evidence. Attempts stay under `target/ios`.
@@ -106,5 +108,46 @@ The first path printed by a lane identifies the attempt. A failed exit tries
 to salvage attachments and the current screen. A hard kill can leave an incomplete
 bundle or just a start record. Keep these attempts and rerun into a new directory.
 Never publish this evidence or copy it over references.
+
+## Around the game
+
+Use the **Platform** scheme for the complete simulator app, including Companion and StrataClip.
+It shares the Phone template and simulator bundle ID with Strata. The original Strata scheme
+stays a single executable because the parity build overrides the bundle identifier of every
+target. The Clip scheme supplies a local example URL. See
+[Phase 5](../docs/spdd/2026-12-26/IOS-PLAN.md#phase-5--around-the-game) for disclosure and the
+remaining store and domain work.
+
+Run `bash ios/platform.sh [max|small]` after the sweep. It uses the sweep’s late journey by
+Continue to change and restore a companion without advancing play. For a simulator without that
+journey use `VISIT=0 bash ios/platform.sh` to omit only that check. The opening check begins
+a simulator journey. Keep these lanes on the test phones. The Debug proof flag is confined to
+the Platform scheme. The lane writes under the same revision and attempt hierarchy as the sweep.
+
+- Install and launch the built Clip separately with the local scheme URL in `_XCAppClipURL`.
+  The simulator Debug path parses this input directly because simctl launch supplies no web
+  activity. A web activity uses the same parser. Compare all 16,384 source pixels at their centers
+  on the plate in `card-1.png`. Check for no plate on `card-65.png`.
+- Check the opening publication against the actual first sighting, three truncated copies,
+  discovered and hidden intent lookups, both navigation requests and the news answer. Inspect
+  `bestiary.png` after the card intent. The lane exercises intent implementations directly.
+- The nine widget captures use SwiftUI ImageRenderer in the simulator with the extension’s view
+  and provider logic. Widths 158, 338 and 160 correspond to Home small, Home medium and Lock
+  Screen rectangular. `opening` uses the group. `noon` and `later` use an isolated distant-glass
+  fixture three hours apart. Four entries alternate the pose over nine hours with the world
+  unchanged. WidgetKit decides when to refresh after the last entry.
+
+Run `bash ios/surfaces.sh [max|small]` for the surfaces themselves. It makes a simulator of its own,
+since widgets outlive the app that brought them, gives it the web’s late journey, and deletes it
+after. The two phones can run side by side.
+
+- `home`, `home-clear` and `home-tinted` are the built extension on the Home Screen, small and
+  medium. Clear and Tinted keep only the opacity of a view, so the lane measures the ink left in the
+  middle of the medium plate. A plate that lost its drawing measures zero. A tap opens the card.
+- `lock` is the rectangular widget placed in the Lock Screen editor.
+- `spotlight` finds a creature the journey has met. `spotlight-unmet` finds nothing for one it has
+  not. A new simulator’s index can take most of a minute.
+
+Siri by voice, the Shortcuts app’s own listing, StandBy and a real Clip link are not exercised.
 
 Run the [physical checklist](HARDWARE.md) only on Russell’s call.

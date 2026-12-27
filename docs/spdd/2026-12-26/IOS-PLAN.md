@@ -10,10 +10,68 @@ Russell approved this plan with the following directions, which supersede the pr
 - **Native and idiomatic.** Use iPhone UI around the unchanged 1-bit world. Keep dialogue in the rendered world per the phase 28 decision.
 - Phase 1 covers display and touch input, including horizontal drag for looking and page swipes alongside discrete controls. Saves follow in Phase 2, native Bestiary in Phase 3 and parity and budgets in Phase 4. Hardware waits for Russell’s explicit call. Decision 18 stands.
 
-**Phases 1–4 are built** for the simulator. [ios/README.md](../../../ios/README.md) covers the lanes,
-save layer, native surfaces and Release replay. See the [budget record](../../../PLAYDATE.md#iphone-frame-proposals)
+**Phases 1–5 are built** for the simulator. [ios/README.md](../../../ios/README.md) covers the lanes,
+save layer, native surfaces, Release replay and the platform layer. See the [budget record](../../../PLAYDATE.md#iphone-frame-proposals)
 and [physical checklist](../../../ios/HARDWARE.md). Nothing has run on a phone. The original phase numbering below
 predates the amendment.
+
+### Phase 5 · Around the game
+
+Russell’s direction of 26 December adds a quiet presence on the phone. Play, decisions and the
+world stay in Strata. The player can choose a creature already met from the native Bestiary and
+change that choice there. A new journey’s first sighting is the first companion. There is nothing to
+feed, collect or keep up with. No notifications, penalties or counters on display.
+
+**One writer.** The phone publishes on Begin, Continue, return to the foreground, a new discovery,
+a change of hour, a sound of the hour or a companion choice. The separate phone reading uses the
+shell’s existing Glance. Only a match to one of the six public hour messages becomes a sound code.
+The other text never crosses. The group holds a single versioned JSON file with discovered numbers
+and names, the chosen number, name and ink, the arrival and current hour labels, sound code and a
+visit count. The main thread encodes the entire value before an atomic replacement in the same
+container. A reader can see the old or new file. A missing or undecodable file gives a neutral
+view. The portrait cannot arrive separately. Widget reload and Spotlight replacement follow
+publication. Those system caches can lag. This file has no role in recovery or gameplay, and
+nothing outside the game opens a save.
+
+**What “away” means here.** The player can be elsewhere when the glass rings. The world reports
+only what can be heard from where they stand. The wedding can pass without attendance. Its distant
+sound gives away neither the place nor the people. The hour is absent before landing. After landing
+there are three hours per day and no season. The clock counts walking. The phone cannot honestly
+report an event during suspension. It reports the last heard sound of the current hour, a turn
+since arrival or a still hour. Time on the phone changes the pose alone. A visit or an evening
+can change it too.
+
+**Disclosure audit, surface by surface.** All pass.
+
+| Surface | What it can show | What holds it there |
+| --- | --- | --- |
+| Widget | One creature already met, the hour the game shows, one of six sounds of the hour in short form | Written only from the live discoveries and an exact match to the game’s own six lines, each heard only where the player stands. No other toast, place, person or outcome is exported. `privacySensitive` lets a locked phone hide it |
+| Shortcuts and Siri | Continue, the same short report, a card from the met list | A lookup for an unmet number returns nothing and opens nothing. The app checks the live list again after its ordinary Continue |
+| Spotlight | Names already met, “Strata · Bestiary” | The whole set is replaced on each visit, so an older journey’s names go. Searched in the simulator for one met and one unmet |
+| Clip | Number, name, drawing and caption of one of the 64 | The same text and picture as the public Bestiary, compared entry by entry. No group access, game library, map, status, field note or route. Any other number gets a plain invitation |
+| Shared card | A link with a public number in it | No name, status or progress in the link. Only a met creature has a Share button |
+
+The Clip carries the pictures of all eighty public pieces and the captions of the sixty-four, so
+someone who unpacks it finds what the public Bestiary already shows.
+
+**Russell’s later gate.** The simulator uses the reserved host `strata.example`. Before external
+invocation Russell must choose a controlled HTTPS host and final identifiers, provision parent,
+Clip, widget and App Group, configure associated domains including the Clip’s `appclips:` service,
+serve the matching apple-app-site-association file, and configure the Clip experience, invocation
+URL and full-game destination in App Store Connect. Test real invocation and the installed-app
+path then. No domain, account, store record, signing service or distribution work is part of this
+phase. Hardware still waits for Russell. See the [simulator lane](../../../ios/README.md#around-the-game).
+
+**Evidence, all from simulators.** Phase 5 is complete against the brief for the simulator.
+`ios/platform.sh` proves the publication, three torn copies, the companion choice, intent answers
+and the Clip by a local URL. `ios/surfaces.sh` puts the built extension on the Home Screen, small
+and medium, and in the Lock Screen editor, taps through to the card and searches Spotlight. That lane found one fault. In the Clear
+and Tinted looks the system keeps only opacity, and the companion was a blank disc. Its plate now
+stays in full color there. Not exercised: Siri by voice, the listing inside the Shortcuts app,
+the StandBy view (the small widget allows its background to be removed for it), and the Clip from
+a real link. These wait with the store gate and the [physical checklist](../../../ios/HARDWARE.md).
+
+## The original assessment
 
 **Can an iPhone show the same Blood game?** Yes on the arm64 simulator. A Swift app started the existing
 cartridge and showed the opening country. No change to the core was required. The next test is whether a
