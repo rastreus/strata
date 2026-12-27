@@ -1,0 +1,58 @@
+name: Strata
+options:
+  deploymentTarget:
+    iOS: "27.3"
+settings:
+  base:
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTED_PLATFORMS: iphonesimulator
+    ARCHS: arm64
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  Strata:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rastreus.strata.sim
+        SWIFT_OBJC_BRIDGING_HEADER: App/Bridge.h
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        OTHER_LDFLAGS: '$(inherited) "$(DERIVED_FILE_DIR)/libStrata.a"'
+    preBuildScripts:
+      - name: Blood and artwork
+        script: |
+          set -eu
+          test "$PLATFORM_NAME" = iphonesimulator
+          test "$ARCHS" = arm64
+          export PATH="$HOME/.blood/bin:/opt/homebrew/bin:$PATH"
+          if ! command -v node >/dev/null; then
+            . "$HOME/.nvm/nvm.sh"
+          fi
+          sh "$SRCROOT/library.sh" "$DERIVED_FILE_DIR"
+          ditto "$DERIVED_FILE_DIR/Art" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Art"
+        outputFiles:
+          - $(DERIVED_FILE_DIR)/libStrata.a
+        basedOnDependencyAnalysis: false
+  TouchTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Strata
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rastreus.strata.tests
+        TEST_TARGET_NAME: Strata
+schemes:
+  Strata:
+    build:
+      targets:
+        Strata: all
+    test:
+      targets: [TouchTests]

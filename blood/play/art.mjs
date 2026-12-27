@@ -1,6 +1,6 @@
 // What the play shell draws with, and the country's tables have not: its font and the portraits.
 //
-//   node blood/play/art.mjs OUT_DIR SDK_DIR
+//   node blood/play/art.mjs OUT_DIR SDK_DIR|--faces-only
 //
 // The font is the SDK's Roobert 10 Bold, with the glyphs the game's text needs and it does not
 // have drawn into the free cells at the end of its table. The SDK's own files stay out of the
@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { deflateSync, inflateSync } from "node:zlib";
 
 const [out, sdk] = process.argv.slice(2);
-assert.ok(out && sdk, "usage: node blood/play/art.mjs OUT_DIR SDK_DIR");
+assert.ok(out && sdk, "usage: node blood/play/art.mjs OUT_DIR SDK_DIR|--faces-only");
 const root = new URL("../../", import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 
@@ -72,7 +72,7 @@ const DRAWN = {
   "▲": [9, "", "", "", "", "....#....", "...###...", "..#####..", ".#######.", "#########"],
   "▼": [9, "", "", "", "", "#########", ".#######.", "..#####..", "...###...", "....#...."],
 };
-{
+if (sdk !== "--faces-only") {
   const [CW, CH] = [12, 14], from = join(sdk, "Resources/Fonts/Roobert");
   const lines = readFileSync(join(from, "Roobert-10-Bold.fnt"), "utf8").split("\n");
   const table = decode(join(from, "Roobert-10-Bold-table-12-14.png"));

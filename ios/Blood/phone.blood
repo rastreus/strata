@@ -1,0 +1,98 @@
+// Compiled in the same package as the shared renderer and hand. The phone owns
+// one stage. Nothing reaches the game except through the shared seam client.
+namespace play
+
+@export("phone_size")
+pub fn phone_size() -> u32 { std.mem.size_of<Stage>().to_u32() }
+
+@export("phone_start")
+pub fn phone_start(mut stage: Stage, seed: u32, still: bool, sound: bool) needs { playdate.Api } {
+    make(mut stage)
+    let b: std.Box<Held> = std.hot.box_take(stage.held)
+    let h = b.view_of_mut()
+    h[0].still = still
+    h[0].sound = sound
+    h[0].begin(seed.to_u64())
+    std.hot.box_put(stage.held, move b)
+    first(mut stage)
+}
+
+@export("phone_tick")
+pub fn phone_tick(mut stage: Stage, keys: u32, down: u32, turn: f32, now: u32, still: bool, sound: bool) -> bool needs { playdate.Api } {
+    update(mut stage, Hand { keys: keys, down: down, turn: turn, now: now, still: still, sound: sound, save: false })
+}
+
+// Presentation metadata, including a command counter for the UI test lane.
+@repr(C)
+pub struct Display {
+    pub country: u32 = 0
+    pub talk: u32 = 0
+    pub told: u32 = 0
+    pub x: i32 = 0
+    pub y: i32 = 0
+    pub angle: f32 = 0.0
+    pub leaf: u32 = 0
+    pub crossing: u32 = 0
+}
+
+@export("phone_display")
+pub fn display(stage: Stage, mut out: Display) {
+    let b: std.Box<Held> = std.hot.box_take(stage.held)
+    let h = b.view_of()
+    out.country = if h[0].screen() == .Country { 1 } else { 0 }
+    out.talk = if h[0].screen() == .Talk { 1 } else { 0 }
+    out.told = h[0].told
+    out.x = h[0].view.player_x
+    out.y = h[0].view.player_y
+    out.angle = h[0].angle
+    out.leaf = h[0].leaf
+    out.crossing = if h[0].crossing { 1 } else { 0 }
+    std.hot.box_put(stage.held, move b)
+}
+
+@export("phone_stop")
+pub fn phone_stop(mut stage: Stage) {
+    let owned: std.Box<Held> = std.hot.box_take(stage.held)
+    stage.held = 0
+}
+
+// No storage service in phase one. The phone never issues a Save or Continue.
+pub fn Held.recall(mut h: Held, reduced: bool) { h.still = reduced }
+pub fn Held.go_on(mut h: Held) -> bool { false }
+pub fn Held.put_away(mut h: Held) -> bool { false }
+pub fn Held.note_ending(mut h: Held, id: str) {}
+pub fn Held.note_settings(h: Held) {}
+
+// Blood retains exports reachable from main. This root is discarded before linking.
+pub fn main() -> u8 {
+    provide { playdate.Api } {
+        let stage = Stage {
+            canvas: picture.Canvas {
+                    tone: [0; 24000]
+                    deep: [0.0; 24000]
+                    kind: [0; 24000]
+                    thin: [0; 128]
+                    faces: [0; 512]
+                    frame: [0; 12480]
+                    fig_source: [0; 400]
+                    fig_edges: [0; 129]
+                    barks: [0; 32]
+                    _pad0: [0; 1]
+                    world_off: 0, ex: 0.0, ey: 0.0, yaw: 0.0, fx: 0.0, fy: 0.0, rx: 0.0, ry: 0.0, level: 0.0, time: 0.0
+                    extras_off: 0, extra_count: 0, figures_off: 0, figure_count: 0, busy_off: 0
+                    barred_off: 0, barred_count: 0, barred_skin: 0
+                    cols: 0, rows: 0, inside: 0, room: 0, ceiling: 0.0, top: 0.0, air: 0.0, sky: 0
+                    tide0: 0.0, tide1: 0.0, tide2: 0.0, wood: 0
+                    block_off: 0, skin_off: 0, floor_off: 0, bed_off: 0, first_off: 0, stands_off: 0
+                    skins_off: 0, plots_off: 0, cuts_off: 0, paints_off: 0
+                }
+                map_buf: [0; 6553600], face_buf: [0; 5120], held: 0
+            }
+        phone_start(mut stage, 42, false, false)
+        let _ = phone_tick(mut stage, 0, 0, 0.0, 0, false, false)
+        let seen = Display {}
+        display(stage, mut seen)
+        phone_stop(mut stage)
+        if phone_size() > 0 { 0 } else { 1 }
+    }
+}
