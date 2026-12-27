@@ -79,6 +79,8 @@ pub struct Display {
     pub sightings: u32 = 0
     pub book_page: u32 = 0
     pub selection: u32 = 0
+    pub turning: u32 = 0
+    pub hour: [u8; 48] = [0; 48]
 }
 
 @export("phone_display")
@@ -97,6 +99,24 @@ pub fn display(stage: Stage, mut out: Display) {
     out.book_page = if h[0].screen() == .Book { place_of(h[0].section) + 1 } else { 0 }
     out.selection = h[0].cursor
     out.sightings = if out.title == 0 { h[0].game.discovery_count() } else { 0 }
+    // Only the six public hour sounds (strata.folk.TURNINGS). Never export
+    // arbitrary toast text, which can include a decision or a destination.
+    out.hour[0] = 0
+    out.turning = 0
+    if out.title == 0 {
+        if h[0].view.when is .Some(label) { copy_text(mut out.hour, label) }
+        if h[0].view.toast is .Some(line) {
+            out.turning = match line {
+                "Somebody rings a glass with a spoon, or a stone. It is starting, by the Roundel." => 1,
+                "A long way off, somebody rings a glass." => 2,
+                "Clapping, and then plates." => 3,
+                "A long way off, a great many people clap." => 4,
+                "Shutters go up. It is market day." => 5,
+                "Everybody in the long grass stops moving." => 6,
+                _ => 0,
+            }
+        }
+    }
     out.resume = if h[0].resume { 1 } else { 0 }
     std.hot.box_put(stage.held, move b)
 }
