@@ -36,8 +36,10 @@ final class Touch: XCTestCase {
         capture("18-empty")
         tap("Done")
         tap("Settings")
-        capture("02-settings")
         let haptics = app.switches["Haptics"].switches.firstMatch
+        XCTAssertTrue(haptics.waitForExistence(timeout: 5))
+        XCTAssertTrue(haptics.isHittable)
+        capture("02-settings")
         if haptics.value as? String == "1" { haptics.tap() }
         XCTAssertEqual(haptics.value as? String, "0")
         haptics.tap()
@@ -68,6 +70,10 @@ final class Touch: XCTestCase {
         search.typeText("001")
         XCTAssertTrue(firstCard.waitForExistence(timeout: 5))
         capture("22-search")
+        search.buttons.firstMatch.tap()
+        search.typeText("mola")
+        XCTAssertTrue(firstCard.waitForExistence(timeout: 5))
+        XCTAssertEqual(cards.count, 1)
         let bar = app.navigationBars.firstMatch
         bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
