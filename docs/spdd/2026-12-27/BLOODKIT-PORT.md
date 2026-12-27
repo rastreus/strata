@@ -127,30 +127,37 @@ Begin and at Resume. No black frame comes between, in the old build or the new o
 
 ### Frame times
 
-Release builds of `63a9a9f` (before) and the source of `384565d` (after), by turns on the same
-simulator, two rounds each, nothing else of ours running. Each row is 360 changed frames in ten
-replays, with sound and motion on. **Simulator numbers only.**
+Release builds of `63a9a9f` (before) and of the port (after), by turns on the same simulator, with
+sound and motion on. Each row is 360 changed frames in ten replays. The frame depends on the Mac as
+well as the build, so the rounds are kept apart: the first came straight after heavy work, with
+its cores still at speed, and the second on a quiet machine. **Simulator numbers only.**
 
-| Simulator | Build | Mean | p50 | p95 | p99 | Worst |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 18 Pro Max | Before | 0.894 ms | 0.729 ms | 0.941 ms | 1.603 ms | 40.772 ms |
-| 18 Pro Max | After | 1.005 ms | 0.836 ms | 1.066 ms | 2.082 ms | 43.186 ms |
-| 17 | Before | 0.925 ms | 0.729 ms | 1.197 ms | 2.041 ms | 39.707 ms |
-| 17 | After | 0.993 ms | 0.829 ms | 1.062 ms | 1.781 ms | 42.825 ms |
+| Simulator | Round | Build | Mean | p50 | p95 | p99 | Worst |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 18 Pro Max | Busy | Before | 0.894 ms | 0.729 ms | 0.941 ms | 1.603 ms | 40.772 ms |
+| 18 Pro Max | Busy | After | 1.005 ms | 0.836 ms | 1.066 ms | 2.082 ms | 43.186 ms |
+| 18 Pro Max | Quiet | Before | 1.348 ms | 1.091 ms | 2.021 ms | 2.434 ms | 44.112 ms |
+| 18 Pro Max | Quiet | After | 1.532 ms | 1.339 ms | 2.205 ms | 2.889 ms | 45.128 ms |
+| 17 | Busy | Before | 0.925 ms | 0.729 ms | 1.197 ms | 2.041 ms | 39.707 ms |
+| 17 | Busy | After | 0.993 ms | 0.829 ms | 1.062 ms | 1.781 ms | 42.825 ms |
+| 17 | Quiet | Before | 1.348 ms | 1.143 ms | 1.949 ms | 2.319 ms | 43.881 ms |
+| 17 | Quiet | After | 1.611 ms | 1.492 ms | 2.418 ms | 2.686 ms | 41.440 ms |
 
-| Simulator | Build | Cold launch | Peak memory | Missed refreshes |
+| Simulator | Build | Cold launch, four each | Peak memory | Missed refreshes, all rounds |
 | --- | --- | ---: | ---: | ---: |
-| 18 Pro Max | Before | 493, 495 ms | 246.8 MB | 6 |
-| 18 Pro Max | After | 510, 494 ms | 252.1 MB | 6 |
-| 17 | Before | 445, 433 ms | 246.9 MB | 6 |
-| 17 | After | 456, 509 ms | 251.9 MB | 6 |
+| 18 Pro Max | Before | 437 to 495 ms | 247 MB | 12 |
+| 18 Pro Max | After | 469 to 510 ms | 252 MB | 12 |
+| 17 | Before | 433 to 494 ms | 247 MB | 12 |
+| 17 | After | 456 to 514 ms | 252 MB | 12 |
 
-- **The cost is about 0.1 ms a frame, 5 MB and 250 KB of program.** The budget is 16.67 ms at p95.
+- **A frame costs 0.1 to 0.35 ms more at the median**, and at p95 between 0.14 ms less and 0.47 ms more.
+  The budget is 16.67 ms at p95. The worst p95 of any single replay after the port was 3.95 ms, and
+  2.69 ms before it.
+- A cold launch is about 20 to 30 ms slower, peak memory is 5 MB more and the program is 250 KB larger.
 - The two do not end in the same place. Before, the clock stopped when SwiftUI had the image, and
   its scaling and upload came later, uncounted. After, it stops when Metal has the finished pass.
 - Each profile has one frame near 40 ms, in the third replay, and three missed refreshes with it.
   The build before the port has the same one.
-- Cold launches on the 17 varied by more than the two builds differ.
 
 ## What is left
 
