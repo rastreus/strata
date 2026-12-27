@@ -61,6 +61,48 @@ targets:
     dependencies:
       - target: Companion
         embed: true
+      - target: StrataClip
+        embed: true
+  StrataClip:
+    type: application.on-demand-install-capable
+    entitlements:
+      path: Clip.entitlements
+      properties:
+        com.apple.developer.parent-application-identifiers:
+          - $(AppIdentifierPrefix)com.rastreus.strata.sim
+    platform: iOS
+    sources:
+      - path: Clip
+        excludes: [cards.mjs]
+      - Shared/Invitation.swift
+      - Shared/Faces.swift
+      - Shared/Ink.swift
+    info:
+      path: Clip-Info.plist
+      properties:
+        NSAppClip:
+          NSAppClipRequestEphemeralUserNotification: false
+          NSAppClipRequestLocationConfirmation: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rastreus.strata.sim.Clip
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        SKIP_INSTALL: YES
+    preBuildScripts:
+      - name: Public plates
+        script: |
+          set -eu
+          export PATH="/opt/homebrew/bin:$PATH"
+          if ! command -v node >/dev/null; then
+            . "$HOME/.nvm/nvm.sh"
+          fi
+          art="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Art"
+          mkdir -p "$art"
+          node ../blood/play/art.mjs "$art" --faces-only
+          node Clip/cards.mjs "$art"
+        basedOnDependencyAnalysis: false
   Companion:
     type: app-extension
     platform: iOS
@@ -97,6 +139,13 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.rastreus.strata.saves
         TEST_TARGET_NAME: Strata
 schemes:
+  StrataClip:
+    build:
+      targets:
+        StrataClip: all
+    run:
+      environmentVariables:
+        _XCAppClipURL: https://strata.example/creature/1
   Platform:
     build:
       targets:

@@ -98,6 +98,9 @@ struct Bestiary: View {
                                       systemImage: companion == entry.id ? "checkmark.circle" : "circle")
                             }
                             .disabled(companion == entry.id)
+                            ShareLink(item: Invitation.url(entry.id)) {
+                                Label("Share creature card", systemImage: "square.and.arrow.up")
+                            }
                         }
                         Section("Field note") { Text(entry.note) }
                         Section {

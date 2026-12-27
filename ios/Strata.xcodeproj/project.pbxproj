@@ -14,14 +14,20 @@
 		22884CCDB28A6659CB06C8A5 /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4683652418620BF2099AC8DD /* World.swift */; };
 		24C82BC9C671F963173D0CBA /* Storage.c in Sources */ = {isa = PBXBuildFile; fileRef = 096DF668DCA1BD2BFDF6A581 /* Storage.c */; };
 		2763D03880448FED23DFEF15 /* Touch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D5859BC034BDC21D75A1BD /* Touch.swift */; };
+		3A4A666DD7EA0D12C42EBB3F /* StrataClip.app in Embed App Clips */ = {isa = PBXBuildFile; fileRef = 15369E74E1569AEDD05C6AC4 /* StrataClip.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4308CAA7C26B3EDCEC7581CA /* Invitation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2F1FAFA58D1AAA6FA057DD4 /* Invitation.swift */; };
+		5DF46FEEF86BC170D68DAAA5 /* Ink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FAEFA3AD751CF6BCE4AF240 /* Ink.swift */; };
 		6025A1841C23A6A97297A267 /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD19BF90C7A9717432351AD8 /* Intents.swift */; };
+		61CF8CFA73062853351D1715 /* Clip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88BA33007048535BC664DDFA /* Clip.swift */; };
 		65430873CD2C951DB49D9DA1 /* Bestiary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA1CAB4042BF689029175DA /* Bestiary.swift */; };
 		6E1B2DCE7C95D0864FDA2CDE /* Strata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5216E86E22208F080E3B5A20 /* Strata.swift */; };
 		75066CD954289AF9ABEB29F9 /* Companion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 202AB9F7A382486551DD9D67 /* Companion.swift */; };
 		76E415E47B8D42722A945B09 /* Bridge.m in Sources */ = {isa = PBXBuildFile; fileRef = F4FBBE46AB97D8628B4C9262 /* Bridge.m */; };
 		7793045A45E3BB0BFFAF7184 /* Faces.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBDD7637EE13E9D59DB87E97 /* Faces.swift */; };
+		77E26C4370F48FF6B1E6A573 /* Faces.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBDD7637EE13E9D59DB87E97 /* Faces.swift */; };
 		7A549DB0778E798B26834D94 /* Publication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20A533F4D008DF4AB471652A /* Publication.swift */; };
 		81690F66D991C57B656F0EC5 /* Storage.c in Sources */ = {isa = PBXBuildFile; fileRef = 096DF668DCA1BD2BFDF6A581 /* Storage.c */; };
+		83ABCCACAF80B0BBEA3143D6 /* Invitation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2F1FAFA58D1AAA6FA057DD4 /* Invitation.swift */; };
 		8D1CF4F4787A7476F41BC8B4 /* Companion.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8421F442EE75D44AED16B35A /* Companion.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		9575ADB9F78B755F4E8AFC78 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F41EB381824804330FCEDA /* Session.swift */; };
 		959A088994A2CD5F28211B16 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F41EB381824804330FCEDA /* Session.swift */; };
@@ -29,6 +35,7 @@
 		B073A7E961F08F7A186FC981 /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4683652418620BF2099AC8DD /* World.swift */; };
 		B1F702C0FE4D7C2228A4443E /* Ink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FAEFA3AD751CF6BCE4AF240 /* Ink.swift */; };
 		BB08A0AA161FD1194AC55A10 /* Almanac.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0ED119E375AAC5E8DEBCDF7 /* Almanac.swift */; };
+		C3360289A62D0003F2053B1E /* Invitation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2F1FAFA58D1AAA6FA057DD4 /* Invitation.swift */; };
 		E13CDBB61EEFAF9263DCA1FB /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4683652418620BF2099AC8DD /* World.swift */; };
 		E652E4EDC8034502652CF1B5 /* Publication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20A533F4D008DF4AB471652A /* Publication.swift */; };
 		E7F55E27213ADB363D70797F /* Bestiary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA1CAB4042BF689029175DA /* Bestiary.swift */; };
@@ -53,6 +60,13 @@
 			remoteGlobalIDString = 9F511AD53D6D8D3FD7431645;
 			remoteInfo = Strata;
 		};
+		681D61D733AD8E6186DFA654 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0308DE0E415F96CDEDC80DD4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 895221B0FF69DB334F4F7993;
+			remoteInfo = StrataClip;
+		};
 		A7F782AB77C676166927C38A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0308DE0E415F96CDEDC80DD4 /* Project object */;
@@ -63,6 +77,17 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		47A21FB9101ED8DFC6EB1170 /* Embed App Clips */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/AppClips";
+			dstSubfolderSpec = 16;
+			files = (
+				3A4A666DD7EA0D12C42EBB3F /* StrataClip.app in Embed App Clips */,
+			);
+			name = "Embed App Clips";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		AF919FEC1545BFED28D73C2D /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -79,6 +104,7 @@
 /* Begin PBXFileReference section */
 		096DF668DCA1BD2BFDF6A581 /* Storage.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Storage.c; sourceTree = "<group>"; };
 		0FA1CAB4042BF689029175DA /* Bestiary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bestiary.swift; sourceTree = "<group>"; };
+		15369E74E1569AEDD05C6AC4 /* StrataClip.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = StrataClip.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		202AB9F7A382486551DD9D67 /* Companion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Companion.swift; sourceTree = "<group>"; };
 		20A533F4D008DF4AB471652A /* Publication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Publication.swift; sourceTree = "<group>"; };
 		33991149EF619B39172D9007 /* TouchTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TouchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -89,6 +115,7 @@
 		6FAEFA3AD751CF6BCE4AF240 /* Ink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ink.swift; sourceTree = "<group>"; };
 		81709F6490BA7E350860A9CA /* Strata.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Strata.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8421F442EE75D44AED16B35A /* Companion.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = Companion.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		88BA33007048535BC664DDFA /* Clip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Clip.swift; sourceTree = "<group>"; };
 		8F8579E41560F2D5A2461ABD /* Platform.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Platform.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A0ED119E375AAC5E8DEBCDF7 /* Almanac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Almanac.swift; sourceTree = "<group>"; };
 		B1E7F2BA51E0FFCAADA54935 /* SaveTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SaveTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -97,6 +124,7 @@
 		CD19BF90C7A9717432351AD8 /* Intents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Intents.swift; sourceTree = "<group>"; };
 		CF4BBD3ACE6AFED99F693F62 /* Storage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Storage.h; sourceTree = "<group>"; };
 		E1BEA7567A43BEBBB463DC95 /* Bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Bridge.h; sourceTree = "<group>"; };
+		E2F1FAFA58D1AAA6FA057DD4 /* Invitation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Invitation.swift; sourceTree = "<group>"; };
 		E98D526F6279168A37833A8B /* Saves.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Saves.swift; sourceTree = "<group>"; };
 		F4FBBE46AB97D8628B4C9262 /* Bridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Bridge.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -134,9 +162,18 @@
 				8F8579E41560F2D5A2461ABD /* Platform.app */,
 				B1E7F2BA51E0FFCAADA54935 /* SaveTests.xctest */,
 				81709F6490BA7E350860A9CA /* Strata.app */,
+				15369E74E1569AEDD05C6AC4 /* StrataClip.app */,
 				33991149EF619B39172D9007 /* TouchTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		B49DBE85E9DE1BB036D301CD /* Clip */ = {
+			isa = PBXGroup;
+			children = (
+				88BA33007048535BC664DDFA /* Clip.swift */,
+			);
+			path = Clip;
 			sourceTree = "<group>";
 		};
 		C870B5B677B3F4FE4DDE10EC /* App */ = {
@@ -160,6 +197,7 @@
 			isa = PBXGroup;
 			children = (
 				C870B5B677B3F4FE4DDE10EC /* App */,
+				B49DBE85E9DE1BB036D301CD /* Clip */,
 				21D11ACAE9F0D117D409632C /* SaveTests */,
 				E27DB6D3DD28FDCBC30CFF90 /* Shared */,
 				02B9998924DD693FDEC01A0F /* Tests */,
@@ -173,6 +211,7 @@
 			children = (
 				CBDD7637EE13E9D59DB87E97 /* Faces.swift */,
 				6FAEFA3AD751CF6BCE4AF240 /* Ink.swift */,
+				E2F1FAFA58D1AAA6FA057DD4 /* Invitation.swift */,
 				4683652418620BF2099AC8DD /* World.swift */,
 			);
 			path = Shared;
@@ -188,11 +227,13 @@
 				D8D107A692C3B1EF5AEF9FC0 /* Blood and artwork */,
 				5A89B9BB68D3CD09F5170B75 /* Sources */,
 				AF919FEC1545BFED28D73C2D /* Embed Foundation Extensions */,
+				47A21FB9101ED8DFC6EB1170 /* Embed App Clips */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				7F55DFFB4CFBE01E5DCEB65C /* PBXTargetDependency */,
+				ECFEEE6F13256A6238AD8561 /* PBXTargetDependency */,
 			);
 			name = Platform;
 			packageProductDependencies = (
@@ -236,6 +277,24 @@
 			productName = SaveTests;
 			productReference = B1E7F2BA51E0FFCAADA54935 /* SaveTests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		895221B0FF69DB334F4F7993 /* StrataClip */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9730D449309326352F62BA91 /* Build configuration list for PBXNativeTarget "StrataClip" */;
+			buildPhases = (
+				2B8D945BB1E8BB29ACBCCE18 /* Public plates */,
+				B8E16D12A70D29A42C887197 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = StrataClip;
+			packageProductDependencies = (
+			);
+			productName = StrataClip;
+			productReference = 15369E74E1569AEDD05C6AC4 /* StrataClip.app */;
+			productType = "com.apple.product-type.application.on-demand-install-capable";
 		};
 		9F511AD53D6D8D3FD7431645 /* Strata */ = {
 			isa = PBXNativeTarget;
@@ -305,6 +364,7 @@
 			targets = (
 				9F511AD53D6D8D3FD7431645 /* Strata */,
 				1C325280652853423DFB7DB4 /* Platform */,
+				895221B0FF69DB334F4F7993 /* StrataClip */,
 				A7684B02A39A176A8F611FCC /* Companion */,
 				5402B72F4D8B9ED0360F1E4B /* TouchTests */,
 				545ABEC353EA881566BA5A88 /* SaveTests */,
@@ -313,6 +373,25 @@
 /* End PBXProject section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		2B8D945BB1E8BB29ACBCCE18 /* Public plates */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Public plates";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nexport PATH=\"/opt/homebrew/bin:$PATH\"\nif ! command -v node >/dev/null; then\n  . \"$HOME/.nvm/nvm.sh\"\nfi\nart=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Art\"\nmkdir -p \"$art\"\nnode ../blood/play/art.mjs \"$art\" --faces-only\nnode Clip/cards.mjs \"$art\"\n";
+		};
 		571988F67C7E26FC62C52F4C /* Blood and artwork */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -366,6 +445,7 @@
 				128E6B0558C8F579A65C7847 /* Faces.swift in Sources */,
 				112CB801C8382057E563D559 /* Ink.swift in Sources */,
 				F12AF557DCE6CC77E1ADFE9F /* Intents.swift in Sources */,
+				4308CAA7C26B3EDCEC7581CA /* Invitation.swift in Sources */,
 				7A549DB0778E798B26834D94 /* Publication.swift in Sources */,
 				959A088994A2CD5F28211B16 /* Session.swift in Sources */,
 				81690F66D991C57B656F0EC5 /* Storage.c in Sources */,
@@ -403,11 +483,23 @@
 				7793045A45E3BB0BFFAF7184 /* Faces.swift in Sources */,
 				B1F702C0FE4D7C2228A4443E /* Ink.swift in Sources */,
 				6025A1841C23A6A97297A267 /* Intents.swift in Sources */,
+				83ABCCACAF80B0BBEA3143D6 /* Invitation.swift in Sources */,
 				E652E4EDC8034502652CF1B5 /* Publication.swift in Sources */,
 				9575ADB9F78B755F4E8AFC78 /* Session.swift in Sources */,
 				24C82BC9C671F963173D0CBA /* Storage.c in Sources */,
 				10F4C9856688D3562C1EAFCD /* Strata.swift in Sources */,
 				22884CCDB28A6659CB06C8A5 /* World.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B8E16D12A70D29A42C887197 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				61CF8CFA73062853351D1715 /* Clip.swift in Sources */,
+				77E26C4370F48FF6B1E6A573 /* Faces.swift in Sources */,
+				5DF46FEEF86BC170D68DAAA5 /* Ink.swift in Sources */,
+				C3360289A62D0003F2053B1E /* Invitation.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -436,6 +528,11 @@
 			isa = PBXTargetDependency;
 			target = 9F511AD53D6D8D3FD7431645 /* Strata */;
 			targetProxy = 5FBC290492A4BF123F026B7A /* PBXContainerItemProxy */;
+		};
+		ECFEEE6F13256A6238AD8561 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 895221B0FF69DB334F4F7993 /* StrataClip */;
+			targetProxy = 681D61D733AD8E6186DFA654 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -551,6 +648,25 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
+		};
+		7F0824C05E28030CEA45D7AB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Clip.entitlements;
+				INFOPLIST_FILE = "Clip-Info.plist";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.rastreus.strata.sim.Clip;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
 		};
 		876CFFA38821F76F7E6C66FF /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -763,6 +879,25 @@
 			};
 			name = Debug;
 		};
+		EF7AC4FD9167D50794ADFCEE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Clip.entitlements;
+				INFOPLIST_FILE = "Clip-Info.plist";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.rastreus.strata.sim.Clip;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -789,6 +924,15 @@
 			buildConfigurations = (
 				358A825C1270DE012039F424 /* Debug */,
 				03128A4D7878F7C9F66E8EFB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9730D449309326352F62BA91 /* Build configuration list for PBXNativeTarget "StrataClip" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7F0824C05E28030CEA45D7AB /* Debug */,
+				EF7AC4FD9167D50794ADFCEE /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
