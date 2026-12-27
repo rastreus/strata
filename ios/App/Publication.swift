@@ -8,6 +8,7 @@ final class Publication {
     private var preferred: UInt32?
     private var indexing: Task<Void, Never>?
     private var visits: UInt = 0
+    private var arrivalHour: String?
     private var current = ""
     private var sound: UInt32 = 0
     private var count: UInt32 = 0
@@ -27,8 +28,8 @@ final class Publication {
             if visits == 0 {
                 preferred = fresh ? nil : last?.companion.id
                 visits = fresh ? 0 : last?.visits ?? 0
-                if !fresh, last?.hour == hour { sound = last?.sound ?? 0 }
             }
+            arrivalHour = hour
             visits &+= 1
         }
         if hour != current && count != 0 { sound = 0 }
@@ -39,7 +40,7 @@ final class Publication {
               let ink = card.ink else { return }
         let world = World(discovered: cards.map { Creature(id: $0.id, name: $0.name) },
                           companion: Creature(id: card.id, name: card.name), ink: ink,
-                          hour: hour, sound: sound, visits: visits)
+                          hour: hour, sound: sound, visits: visits, arrivalHour: arrivalHour)
         do {
             try JSONEncoder().encode(world).write(to: file, options: .atomic)
         } catch {

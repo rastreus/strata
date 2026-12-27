@@ -14,6 +14,7 @@ struct World: Codable, Equatable, Sendable {
     let hour: String
     let sound: UInt32
     let visits: UInt
+    let arrivalHour: String?
 
     static let kind = "StrataCompanion"
     static var file: URL? {
@@ -37,7 +38,10 @@ struct World: Codable, Equatable, Sendable {
         case 4: "Far away, a crowd clapped."
         case 5: "Market shutters went up."
         case 6: "Everyone in the grass stood still."
-        default: hour.isEmpty ? "No hour has struck." : "The hour turned to \(hour)."
+        default:
+            if hour.isEmpty { "No hour has struck." }
+            else if arrivalHour == hour { "Still \(hour)." }
+            else { "The hour turned to \(hour)." }
         }
     }
 

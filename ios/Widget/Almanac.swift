@@ -15,8 +15,10 @@ struct Almanac: TimelineProvider {
     // The phone can change the pose. Only another publication can change the hour.
     func moments(at date: Date, world: World?) -> [Moment] {
         let hour = Calendar.current.component(.hour, from: date)
+        let evening = world?.hour.hasSuffix("Evening") == true
+        let returned = world?.visits.isMultiple(of: 2) == true
         return (0..<4).map { step in
-            let rest = ((hour / 3 + step) % 2 == 0) == (world?.visits.isMultiple(of: 2) == true)
+            let rest = (hour / 3 + step).isMultiple(of: 2) == (returned != evening)
             return Moment(date: date.addingTimeInterval(Double(step * 10800)), world: world, resting: rest)
         }
     }
