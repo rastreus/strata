@@ -34,7 +34,7 @@ struct Console: View {
         .sensoryFeedback(.selection, trigger: browsing) { _, open in haptics && open }
         .sensoryFeedback(.selection, trigger: settings) { _, open in haptics && open }
         .sheet(isPresented: $browsing) {
-            Bestiary(entries: entries, haptics: haptics)
+            Bestiary(entries: entries, haptics: haptics, accompany: session.accompany)
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $settings) {

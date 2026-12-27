@@ -14,7 +14,11 @@ targets:
   Strata:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [App, Shared]
+    entitlements:
+      path: Strata.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.rastreus.strata.sim]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rastreus.strata.sim

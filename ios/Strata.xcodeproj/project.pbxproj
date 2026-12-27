@@ -9,10 +9,14 @@
 /* Begin PBXBuildFile section */
 		024E0A0A7A1702398E094DB6 /* Bridge.m in Sources */ = {isa = PBXBuildFile; fileRef = F4FBBE46AB97D8628B4C9262 /* Bridge.m */; };
 		10F4C9856688D3562C1EAFCD /* Strata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5216E86E22208F080E3B5A20 /* Strata.swift */; };
+		22884CCDB28A6659CB06C8A5 /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4683652418620BF2099AC8DD /* World.swift */; };
 		24C82BC9C671F963173D0CBA /* Storage.c in Sources */ = {isa = PBXBuildFile; fileRef = 096DF668DCA1BD2BFDF6A581 /* Storage.c */; };
 		2763D03880448FED23DFEF15 /* Touch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D5859BC034BDC21D75A1BD /* Touch.swift */; };
 		65430873CD2C951DB49D9DA1 /* Bestiary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA1CAB4042BF689029175DA /* Bestiary.swift */; };
+		7793045A45E3BB0BFFAF7184 /* Faces.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBDD7637EE13E9D59DB87E97 /* Faces.swift */; };
 		9575ADB9F78B755F4E8AFC78 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F41EB381824804330FCEDA /* Session.swift */; };
+		B1F702C0FE4D7C2228A4443E /* Ink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FAEFA3AD751CF6BCE4AF240 /* Ink.swift */; };
+		E652E4EDC8034502652CF1B5 /* Publication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20A533F4D008DF4AB471652A /* Publication.swift */; };
 		F53F59EA65199D57B84878A4 /* Audio.m in Sources */ = {isa = PBXBuildFile; fileRef = 5E15235B678424AF88A0929D /* Audio.m */; };
 		F7D5B77F8EDDE4FDFBBDCF03 /* Saves.swift in Sources */ = {isa = PBXBuildFile; fileRef = E98D526F6279168A37833A8B /* Saves.swift */; };
 /* End PBXBuildFile section */
@@ -37,13 +41,17 @@
 /* Begin PBXFileReference section */
 		096DF668DCA1BD2BFDF6A581 /* Storage.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Storage.c; sourceTree = "<group>"; };
 		0FA1CAB4042BF689029175DA /* Bestiary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bestiary.swift; sourceTree = "<group>"; };
+		20A533F4D008DF4AB471652A /* Publication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Publication.swift; sourceTree = "<group>"; };
 		33991149EF619B39172D9007 /* TouchTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TouchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4683652418620BF2099AC8DD /* World.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = World.swift; sourceTree = "<group>"; };
 		5216E86E22208F080E3B5A20 /* Strata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Strata.swift; sourceTree = "<group>"; };
 		5E15235B678424AF88A0929D /* Audio.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Audio.m; sourceTree = "<group>"; };
 		68D5859BC034BDC21D75A1BD /* Touch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Touch.swift; sourceTree = "<group>"; };
+		6FAEFA3AD751CF6BCE4AF240 /* Ink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ink.swift; sourceTree = "<group>"; };
 		81709F6490BA7E350860A9CA /* Strata.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Strata.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B1E7F2BA51E0FFCAADA54935 /* SaveTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SaveTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B1F41EB381824804330FCEDA /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
+		CBDD7637EE13E9D59DB87E97 /* Faces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Faces.swift; sourceTree = "<group>"; };
 		CF4BBD3ACE6AFED99F693F62 /* Storage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Storage.h; sourceTree = "<group>"; };
 		E1BEA7567A43BEBBB463DC95 /* Bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Bridge.h; sourceTree = "<group>"; };
 		E98D526F6279168A37833A8B /* Saves.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Saves.swift; sourceTree = "<group>"; };
@@ -84,6 +92,7 @@
 				0FA1CAB4042BF689029175DA /* Bestiary.swift */,
 				E1BEA7567A43BEBBB463DC95 /* Bridge.h */,
 				F4FBBE46AB97D8628B4C9262 /* Bridge.m */,
+				20A533F4D008DF4AB471652A /* Publication.swift */,
 				B1F41EB381824804330FCEDA /* Session.swift */,
 				096DF668DCA1BD2BFDF6A581 /* Storage.c */,
 				CF4BBD3ACE6AFED99F693F62 /* Storage.h */,
@@ -97,9 +106,20 @@
 			children = (
 				C870B5B677B3F4FE4DDE10EC /* App */,
 				21D11ACAE9F0D117D409632C /* SaveTests */,
+				E27DB6D3DD28FDCBC30CFF90 /* Shared */,
 				02B9998924DD693FDEC01A0F /* Tests */,
 				A679CC17D3C438D006093149 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		E27DB6D3DD28FDCBC30CFF90 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				CBDD7637EE13E9D59DB87E97 /* Faces.swift */,
+				6FAEFA3AD751CF6BCE4AF240 /* Ink.swift */,
+				4683652418620BF2099AC8DD /* World.swift */,
+			);
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -236,9 +256,13 @@
 				F53F59EA65199D57B84878A4 /* Audio.m in Sources */,
 				65430873CD2C951DB49D9DA1 /* Bestiary.swift in Sources */,
 				024E0A0A7A1702398E094DB6 /* Bridge.m in Sources */,
+				7793045A45E3BB0BFFAF7184 /* Faces.swift in Sources */,
+				B1F702C0FE4D7C2228A4443E /* Ink.swift in Sources */,
+				E652E4EDC8034502652CF1B5 /* Publication.swift in Sources */,
 				9575ADB9F78B755F4E8AFC78 /* Session.swift in Sources */,
 				24C82BC9C671F963173D0CBA /* Storage.c in Sources */,
 				10F4C9856688D3562C1EAFCD /* Strata.swift in Sources */,
+				22884CCDB28A6659CB06C8A5 /* World.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -318,6 +342,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Strata.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -339,6 +364,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Strata.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

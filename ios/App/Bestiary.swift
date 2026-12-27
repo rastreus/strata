@@ -4,7 +4,8 @@ struct Sighting: Identifiable {
     let id: UInt32
     let name, temperament, distinctive, note, status: String
     let layer: String
-    let portrait: CGImage?
+    let ink: Data?
+    var portrait: CGImage? { ink?.portrait }
 
     init(_ card: Discovery) {
         func text<T>(_ field: T) -> String {
@@ -17,27 +18,7 @@ struct Sighting: Identifiable {
         note = text(card.note)
         status = card.friendFlag == 0 ? "Seen" : "Befriended"
         layer = text(card.layer)
-        portrait = Self.face(card.portrait)
-    }
-
-    // Same packed 128-square ink plane as the world. Only resolve a supplied slug hash.
-    private static let faces = Bundle.main.url(forResource: "faces", withExtension: "bin", subdirectory: "Art")
-        .flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) }
-
-    private static func face(_ hash: UInt32) -> CGImage? {
-        guard let faces, faces.count >= 8, faces.starts(with: "FACE".utf8) else { return nil }
-        func word(_ offset: Int) -> UInt32 {
-            faces.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: offset, as: UInt32.self) }
-        }
-        let count = Int(word(4))
-        guard faces.count == 8 + count * (4 + 5120),
-              let index = (0..<count).first(where: { word(8 + 4 * $0) == hash }) else { return nil }
-        let offset = 8 + count * 4 + index * 5120
-        let ink = faces.subdata(in: offset..<(offset + 2048))
-        return CGImage(width: 128, height: 128, bitsPerComponent: 1, bitsPerPixel: 1,
-                       bytesPerRow: 16, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: [],
-                       provider: CGDataProvider(data: ink as CFData)!, decode: nil,
-                       shouldInterpolate: false, intent: .defaultIntent)
+        ink = Faces.ink(card.portrait)
     }
 }
 
@@ -56,6 +37,8 @@ private struct Plate: View {
 struct Bestiary: View {
     let entries: [Sighting]
     let haptics: Bool
+    let accompany: (UInt32) -> Void
+    @State private var companion = World.read()?.companion.id
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
     @State private var search = ""
@@ -106,6 +89,16 @@ struct Bestiary: View {
                             Text(entry.status).foregroundStyle(brass)
                         }
                         .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                        Section {
+                            Button {
+                                accompany(entry.id)
+                                companion = World.read()?.companion.id
+                            } label: {
+                                Label(companion == entry.id ? "Your companion" : "Travel together",
+                                      systemImage: companion == entry.id ? "checkmark.circle" : "circle")
+                            }
+                            .disabled(companion == entry.id)
+                        }
                         Section("Field note") { Text(entry.note) }
                         Section {
                             LabeledContent("Layer", value: entry.layer)

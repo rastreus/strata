@@ -18,6 +18,16 @@ final class Session: NSObject, ObservableObject {
     private var turn: Float = 0
     private var nextTick = 0.0
     private var ticks: UInt64 = 0
+    private let publication = Publication()
+
+    func accompany(_ id: UInt32) {
+        publication.observe(state, choice: id, entries: sightings)
+    }
+
+    @objc private func visit() {
+        publication.observe(state, visit: true, entries: sightings)
+    }
+
     var still = false
     var sound = true
     var haptics = true
@@ -50,6 +60,8 @@ final class Session: NSObject, ObservableObject {
         game = journey_create(still, sound)
         look()
         // The app may be ended without a word at any time after this one.
+        NotificationCenter.default.addObserver(self, selector: #selector(visit),
+            name: UIApplication.willEnterForegroundNotification, object: nil)
         for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(leave), name: name, object: nil)
         }
@@ -62,7 +74,7 @@ final class Session: NSObject, ObservableObject {
         if CommandLine.arguments.contains("-replay") { seed = UInt32(option("-seed") ?? "") ?? 42 }
         #endif
         journey_begin(game, seed)
-        present()
+        present(visit: true, fresh: true)
     }
 
     /// The first choice of the game's own title, by the game's own button.
@@ -71,7 +83,7 @@ final class Session: NSObject, ObservableObject {
         let went = journey_continue(game, millis)
         look()
         if went {
-            present()
+            present(visit: true)
             return true
         }
         notice = locked ? "Your journey cannot be read just now. It has been left as it is. Try again in a moment."
@@ -251,11 +263,12 @@ final class Session: NSObject, ObservableObject {
     }
     #endif
 
-    private func present() {
+    private func present(visit: Bool = false, fresh: Bool = false) {
         let frame = journey_frame(game)
         precondition(frame.stride == 52 && frame.count == 240 * 52)
         let previous = state
         state = frame.display
+        publication.observe(state, visit: visit, fresh: fresh, entries: sightings)
         if haptics && link != nil {
             if state.sightings > previous.sightings {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
