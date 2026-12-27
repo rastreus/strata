@@ -45,16 +45,9 @@ static bool refusing;
 #include "../App/Storage.c"
 #undef fstatat
 
-typedef struct { uint32_t country, talk, told; int32_t x, y; float angle; uint32_t leaf, crossing, title, resume, sightings, bookPage, selection; } Display;
-extern uint32_t phone_size(void);
-extern void phone_start(void *, bool, bool);
-extern bool phone_tick(void *, uint32_t, uint32_t, float, uint32_t, bool, bool);
-extern bool phone_continue(void *, uint32_t);
-extern bool phone_save(void *, uint32_t);
-extern void phone_leave(void *);
-extern void phone_display(void *, Display *);
+#include "../Blood/Phone.h"
 
-static void *playing;
+static Journey *playing;
 static void ask_save(void) { if (!phone_save(playing, clock_ms)) FAIL("the save failed\n"); }
 uint32_t pd_game_size(void) { return phone_size(); }
 void pd_game_start(void *game) {
@@ -81,7 +74,7 @@ static void boot(void) {
     settle(game);
 }
 static bool offers_continue(void) {
-    Display d;
+    DisplayState d;
     phone_display(playing, &d);
     return d.title && d.resume;
 }
@@ -206,7 +199,7 @@ static void unread(const char *platform) {
             boot();
             assert_ok(storage_locked() && !offers_continue());
             assert_ok(!phone_continue(playing, clock_ms) && storage_locked());
-            Display d;
+            DisplayState d;
             phone_display(playing, &d);
             assert_ok(d.title && d.told == 0);
             assert_ok(phone_continue(playing, clock_ms) && !storage_locked());

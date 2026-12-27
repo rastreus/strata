@@ -2,15 +2,6 @@
 #import <UIKit/UIKit.h>
 #import <CoreText/CoreText.h>
 
-extern uint32_t phone_size(void);
-extern void phone_start(Journey *, bool, bool);
-extern void phone_begin(Journey *, uint32_t);
-extern bool phone_continue(Journey *, uint32_t);
-extern bool phone_save(Journey *, uint32_t);
-extern void phone_leave(Journey *);
-extern void phone_display(Journey *, DisplayState *);
-extern bool phone_tick(Journey *, uint32_t, uint32_t, float, uint32_t, bool, bool);
-extern void phone_stop(Journey *);
 extern void audio_reset(void);
 
 // Journeys lie in Application Support, which no other app and no file browser sees,
@@ -186,7 +177,6 @@ void journey_destroy(Journey *game) {
     audio_reset();
 }
 
-extern uint32_t phone_cards(const Journey *, Discovery *, size_t);
 uint32_t journey_cards(Journey *game, Discovery *cards, uint32_t capacity) {
     return phone_cards(game, cards, capacity);
 }

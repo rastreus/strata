@@ -1,18 +1,5 @@
-#include <stdint.h>
-#include <stdbool.h>
-#include <stddef.h>
+#include "../Blood/Phone.h"
 #include "Storage.h"
-
-typedef struct Journey Journey;
-typedef struct {
-    uint32_t country, talk, told;
-    int32_t x, y;
-    float angle;
-    uint32_t leaf, crossing, title, resume, sightings, bookPage, selection;
-} DisplayState;
-
-typedef struct { uint32_t turning; char hour[48]; } Reading;
-void phone_reading(Journey *, Reading *);
 
 // Single scene, main thread only. Pixels and UTF-8 are borrowed until next call.
 typedef struct {
@@ -36,10 +23,6 @@ bool journey_tick(Journey *, uint32_t keys, uint32_t held, float turn,
 void journey_quiet(void);
 void journey_destroy(Journey *);
 
-typedef struct {
-    uint32_t number, portrait, friendFlag;
-    char layer[64], name[64], temperament[64], distinctive[64], note[512];
-} Discovery;
 uint32_t journey_cards(Journey *, Discovery *, uint32_t capacity);
 
 // The game's surface: ios/Surface over BloodKit, a Blood library of its own. Main thread only.
