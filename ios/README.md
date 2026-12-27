@@ -2,7 +2,8 @@
 
 A Swift app around the Blood game, for the simulator. `project.yml` makes the Xcode project
 (`xcodegen generate` here after a change to it). `library.sh` builds the shared Blood shell with
-`Blood/phone.blood` as its entry. Swift draws the frame it is given and passes touches on.
+`Blood/phone.blood` as its entry, and the game surface over [BloodKit](https://github.com/rastreus/bloodkit).
+Swift gives the surface each frame and passes touches on.
 
 | Lane | What it does |
 | --- | --- |
@@ -14,6 +15,31 @@ A Swift app around the Blood game, for the simulator. `project.yml` makes the Xc
 
 `blood/play/check-saves.sh` runs the second and then the interchange tests, which need its host.
 All of it is simulator evidence. Attempts stay under `target/ios`.
+
+## The game surface
+
+The picture of the game is BloodKit's from the bytes of a finished frame to the display.
+
+| Part | Work |
+| --- | --- |
+| `Blood/phone.blood`, `App/Bridge.m` | Make the frame, 400 by 240 with one bit to the pixel. BloodKit has no part in it. |
+| `Surface/surface.blood` | The only file that names BloodKit. Five calls over its `Picture`. |
+| `App/Surface.swift` | The view that owns the Metal layer. Says how large it is and shows the last frame again when the view is new or back on the screen. |
+| `App/Strata.swift`, `App/Session.swift` | Its place, shadow, gestures and words, and the clock that asks for a frame |
+
+Everything else on the screen is SwiftUI, and so are the widget, the intents and the Clip. Keep it so.
+
+`Surface/package.blood` pins a BloodKit commit and `package.lock` its content. To move to another,
+change `rev`, run `blood pkg lock` in `ios/Surface`, commit both and run the sweep. Blood takes
+the commit from GitHub. For one that is not there yet, name a clone. The hash has to match either way.
+
+```sh
+export BLOODKIT="$HOME/Developer/GitHub/bloodkit"
+bash ios/check.sh
+```
+
+A build of `Surface` is a library beside the game's, with its own copy of Blood's runtime under
+other names. The [port's record](../docs/spdd/2026-12-27/BLOODKIT-PORT.md) has the reasons and the timings.
 
 ## Native surfaces
 
@@ -97,7 +123,8 @@ verified bytes feed the restart.
   including figures, before any HUD drawing. All 12,480 bytes, including padding,
   are compared with the four pinned files. Inspect the numbered .bin and .xor.json
   files and, on failure, failures.json sorted by shortest checkpoint prefix.
-- Before Save, the app also copies the CGImage provider bytes (.composed). The
+- Before Save, the app also copies back the bytes in the buffer that the GPU reads
+  (.composed), and stops if the GPU could not finish a frame. The
   portrait stays frozen for a simulator PNG. Check the HUD rule, unobscured
   country, every visible 3× pixel against that composition, and dark margins at
   the two independently measured touch-lane rectangles. The native sheets and
@@ -107,8 +134,9 @@ verified bytes feed the restart.
   four idle updates, a left turn, four idle updates, back, forward, book and
   return. One warm trace precedes five measured traces. Verify the button stream,
   changing frames, positions, book state and command counts. Measure from input
-  dequeue through Blood update, rendering, copy and publication of the CGImage
-  to SwiftUI. This excludes subsequent compositing, scanout and touch latency.
+  dequeue through Blood update, rendering, copy, the wait for a drawable, encoding
+  and the commit to Metal. This excludes the GPU’s own work, compositing, scanout
+  and touch latency. Before BloodKit it ended when a CGImage was given to SwiftUI.
 - Keep trace.tsv and summary.json. The report uses the existing Playdate
   profiler’s statistics function on phone samples only. Test nearest-rank p95
   independently for each replay. The proposed 16.67 ms allows half a game tick

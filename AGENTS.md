@@ -30,8 +30,11 @@ shell in plain HTML, CSS and JavaScript.
   `blood/rehearsal`. Build and check it with `sh blood/play/build.sh` and `sh blood/play/gate.sh`.
   It installs as `StrataPlay.pdx` beside the Rust `Strata.pdx`, which stays the oracle.
 - The iPhone shell is in `ios/`, for the simulator only. Its lanes and its save layer are in
-  `ios/README.md`. The save protocol stays in `blood/play/store.blood`. What iOS does differently
-  belongs in `ios/App/Storage.c`.
+  `ios/README.md`. Its game surface is BloodKit's: `ios/Surface` takes the finished one-bit frame to
+  Metal through a pinned Git dependency, and is the only place that names BloodKit. Everything around
+  the picture is SwiftUI. Set `BLOODKIT` to a clone when the pinned commit is not on GitHub.
+  The save protocol stays in `blood/play/store.blood`. What iOS does differently belongs in
+  `ios/App/Storage.c`.
 - The camera belongs to `web/strata-lens.js` and the view to `web/strata-country.js`.
   Turning is free. Keep the player's heading out of engine state and saves.
 - Preserve the one-screen layout, keyboard, touch and gamepad controls, live
