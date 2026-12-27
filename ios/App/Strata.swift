@@ -5,7 +5,7 @@ struct Strata: App {
     var body: some Scene { WindowGroup { Console().preferredColorScheme(.dark) } }
 }
 
-private let brass = Color(red: 0.92, green: 0.77, blue: 0.51)
+let brass = Color(red: 0.92, green: 0.77, blue: 0.51)
 
 struct Console: View {
     @StateObject private var session = Session()
@@ -15,10 +15,14 @@ struct Console: View {
     @AppStorage("still") private var still = false
     @AppStorage("sound") private var sound = true
     @State private var playing = false
+    @AppStorage("haptics") private var haptics = true
     @State private var settings = false
+    @State private var browsing = false
+    @State private var entries: [Sighting] = []
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 66.0
     @State private var offset: CGFloat = 0
 
-    private var active: Bool { playing && !settings && phase == .active }
+    private var active: Bool { playing && !settings && !browsing && phase == .active }
 
     var body: some View {
         ZStack {
@@ -27,12 +31,20 @@ struct Console: View {
             if playing { game } else { title }
         }
         .tint(brass)
+        .sensoryFeedback(.selection, trigger: browsing) { _, open in haptics && open }
+        .sensoryFeedback(.selection, trigger: settings) { _, open in haptics && open }
+        .sheet(isPresented: $browsing) {
+            Bestiary(entries: entries, haptics: haptics)
+                .presentationDragIndicator(.visible)
+        }
         .sheet(isPresented: $settings) {
             NavigationStack {
                 Form {
                     Section {
-                        Toggle("Sound", isOn: $sound)
-                        Toggle("Still", isOn: $still)
+                        Toggle("Sound", systemImage: "speaker.wave.2", isOn: $sound)
+                        Toggle("Haptics", systemImage: "hand.tap", isOn: $haptics)
+                            .sensoryFeedback(.selection, trigger: haptics) { _, enabled in enabled }
+                        Toggle("Still", systemImage: "pause.circle", isOn: $still)
                     } footer: {
                         Text("Still skips camera animation. Reduce Motion also enables Still.")
                     }
@@ -48,13 +60,14 @@ struct Console: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("Done") { settings = false } }
             }
-            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .onAppear { session.open(still: still || reduced, sound: sound) }
         .onChange(of: active) {
             if active {
                 session.still = still || reduced
                 session.sound = sound
+                session.haptics = haptics
                 session.resumeClock()
             } else {
                 session.pause()
@@ -64,13 +77,29 @@ struct Console: View {
         .onChange(of: reduced) { session.still = still || reduced }
     }
 
+    private var bestiary: some View {
+        Button("Bestiary", systemImage: "book.closed") {
+            session.pause()
+            entries = session.sightings()
+            browsing = true
+        }
+        .frame(minHeight: 48)
+    }
+
     private var title: some View {
+        ScrollView {
+            menu.frame(maxWidth: .infinity).padding(.vertical, 20)
+        }
+        .defaultScrollAnchor(.center, for: .alignment)
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var menu: some View {
         VStack(spacing: 22) {
-            Spacer()
             Image(systemName: "square.3.layers.3d")
                 .font(.system(size: 56, weight: .thin)).foregroundStyle(brass)
-            Text("Strata").font(.system(size: 66, weight: .medium, design: .serif))
-            Spacer()
+            Text("Strata").font(.system(size: titleSize, weight: .medium, design: .serif))
+                .minimumScaleFactor(0.5).lineLimit(1)
             Text(session.notice).font(.subheadline).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).frame(minHeight: 44).padding(.horizontal, 32)
                 .accessibilityIdentifier("Notice")
@@ -84,15 +113,15 @@ struct Console: View {
                     choice("Begin", first: !session.resume) { session.begin(); playing = true }
                 }
             }
+            bestiary
             Button("Settings", systemImage: "gearshape") { settings = true }
                 .frame(minHeight: 48)
-            Spacer().frame(height: 46)
         }
     }
 
     private func choice(_ name: String, first: Bool, does: @escaping () -> Void) -> some View {
         Button(action: does) {
-            Text(name).font(.headline).foregroundStyle(first ? .black : brass).frame(width: 174)
+            Text(name).font(.headline).foregroundStyle(first ? .black : brass).frame(minWidth: 174)
         }
         .buttonStyle(.borderedProminent).controlSize(.extraLarge)
         .tint(first ? brass : Color(white: 0.17))
@@ -106,11 +135,12 @@ struct Console: View {
                 HStack {
                     Button("Menu", systemImage: "pause.fill") { playing = false }
                     Spacer()
-                    Text("Strata").font(.system(.title2, design: .serif))
+                    bestiary
                     Spacer()
                     Button("Settings", systemImage: "gearshape") { settings = true }
                 }
                 .labelStyle(.iconOnly).buttonStyle(.bordered).controlSize(.large)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(.horizontal, 20).frame(height: 72)
                 Spacer().frame(height: round(proxy.size.height * 0.065))
                 if let image = session.image {
@@ -128,6 +158,7 @@ struct Console: View {
                 Label(session.state.country != 0 ? "Drag to look around" : "Swipe to turn pages",
                       systemImage: "hand.draw")
                     .font(.subheadline).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.6)
                     .padding(.top, 18)
                 Spacer()
                 deck

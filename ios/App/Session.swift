@@ -20,6 +20,14 @@ final class Session: NSObject, ObservableObject {
     private var ticks: UInt64 = 0
     var still = false
     var sound = true
+    var haptics = true
+
+    func sightings() -> [Sighting] {
+        guard let game, state.sightings > 0 else { return [] }
+        var cards = Array(repeating: Discovery(), count: Int(state.sightings))
+        let count = journey_cards(game, &cards, state.sightings)
+        return cards.prefix(Int(count)).map(Sighting.init)
+    }
 
     var evidence: String {
         #if DEBUG
@@ -158,7 +166,17 @@ final class Session: NSObject, ObservableObject {
     private func present() {
         let frame = journey_frame(game)
         precondition(frame.stride == 52 && frame.count == 240 * 52)
+        let previous = state
         state = frame.display
+        if haptics && link != nil {
+            if state.sightings > previous.sightings {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            } else if state.bookPage != previous.bookPage || state.leaf != previous.leaf {
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.5)
+            } else if state.selection != previous.selection {
+                UISelectionFeedbackGenerator().selectionChanged()
+            }
+        }
         resume = state.resume != 0
         words = String(cString: frame.words)
         let copy = Data(bytes: frame.bits, count: Int(frame.count))

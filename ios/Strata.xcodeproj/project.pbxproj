@@ -11,6 +11,7 @@
 		10F4C9856688D3562C1EAFCD /* Strata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5216E86E22208F080E3B5A20 /* Strata.swift */; };
 		24C82BC9C671F963173D0CBA /* Storage.c in Sources */ = {isa = PBXBuildFile; fileRef = 096DF668DCA1BD2BFDF6A581 /* Storage.c */; };
 		2763D03880448FED23DFEF15 /* Touch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D5859BC034BDC21D75A1BD /* Touch.swift */; };
+		65430873CD2C951DB49D9DA1 /* Bestiary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FA1CAB4042BF689029175DA /* Bestiary.swift */; };
 		9575ADB9F78B755F4E8AFC78 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F41EB381824804330FCEDA /* Session.swift */; };
 		F53F59EA65199D57B84878A4 /* Audio.m in Sources */ = {isa = PBXBuildFile; fileRef = 5E15235B678424AF88A0929D /* Audio.m */; };
 		F7D5B77F8EDDE4FDFBBDCF03 /* Saves.swift in Sources */ = {isa = PBXBuildFile; fileRef = E98D526F6279168A37833A8B /* Saves.swift */; };
@@ -35,6 +36,7 @@
 
 /* Begin PBXFileReference section */
 		096DF668DCA1BD2BFDF6A581 /* Storage.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Storage.c; sourceTree = "<group>"; };
+		0FA1CAB4042BF689029175DA /* Bestiary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bestiary.swift; sourceTree = "<group>"; };
 		33991149EF619B39172D9007 /* TouchTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TouchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5216E86E22208F080E3B5A20 /* Strata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Strata.swift; sourceTree = "<group>"; };
 		5E15235B678424AF88A0929D /* Audio.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Audio.m; sourceTree = "<group>"; };
@@ -79,6 +81,7 @@
 			isa = PBXGroup;
 			children = (
 				5E15235B678424AF88A0929D /* Audio.m */,
+				0FA1CAB4042BF689029175DA /* Bestiary.swift */,
 				E1BEA7567A43BEBBB463DC95 /* Bridge.h */,
 				F4FBBE46AB97D8628B4C9262 /* Bridge.m */,
 				B1F41EB381824804330FCEDA /* Session.swift */,
@@ -231,6 +234,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F53F59EA65199D57B84878A4 /* Audio.m in Sources */,
+				65430873CD2C951DB49D9DA1 /* Bestiary.swift in Sources */,
 				024E0A0A7A1702398E094DB6 /* Bridge.m in Sources */,
 				9575ADB9F78B755F4E8AFC78 /* Session.swift in Sources */,
 				24C82BC9C671F963173D0CBA /* Storage.c in Sources */,
