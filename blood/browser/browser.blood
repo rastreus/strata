@@ -95,3 +95,29 @@ pub fn prepare() -> u32 {
         len
     }
 }
+
+@export("game_walked")
+pub fn walked(raw: [u8]) -> bool {
+    let place = std.text.from_utf8_slice(raw) catch { std.Malformed { .. } => return false }
+    provide { Web } {
+        let id = handle()
+        let b: Box<Host> = std.hot.box_take(id)
+        let h = b.view_of()
+        let found = h[0].ready && h[0].game.walked(place)
+        std.hot.box_put(id, move b)
+        found
+    }
+}
+
+@export("game_familiarity")
+pub fn familiarity(raw: [u8]) -> u32 {
+    let place = std.text.from_utf8_slice(raw) catch { std.Malformed { .. } => return 0 }
+    provide { Web } {
+        let id = handle()
+        let b: Box<Host> = std.hot.box_take(id)
+        let h = b.view_of()
+        let depth = if h[0].ready { h[0].game.familiarity(place) } else { 0 }
+        std.hot.box_put(id, move b)
+        depth
+    }
+}

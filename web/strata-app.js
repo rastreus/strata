@@ -839,10 +839,9 @@
       if (view.flags.includes('door_journal')) tread(way('doorstep_pier', 'shallows'));
     }
     // A save with nothing beside it still shows what could only have been done there.
-    var walked = JSON.parse(engine.save()).run.walked || [];
     GRAPH_EDGES.forEach(function (edge) {
       var into = edge[0];
-      if (!edge[2] || !(into === view.map.id || walked.includes(into) || view.flags.some(function (f) { return edge[2].includes(f); }))) return;
+      if (!edge[2] || !(into === view.map.id || engine.walked(into) || view.flags.some(function (f) { return edge[2].includes(f); }))) return;
       tread(into);
       tread(edge[1]);
       tread(way(into, edge[1]));
@@ -2765,7 +2764,6 @@
     var chimes = v.chimes || [];
     var been = GRAPH_NODES.filter(function (n) { return n.id in trail.seen; });
     // A memory can thicken an existing pier. It never draws one or a span.
-    var familiar = JSON.parse(engine.save()).run.familiar || {};
     // Even the fullest keeps a few holes, or the face runs into the side and is no weave.
     var weaves = [3, 7, 11, 14].map(function (density) {
       var path = '';
@@ -2778,9 +2776,7 @@
     // counts once. Each mark read and question answered counts for itself.
     var depths = {};
     been.forEach(function (n) {
-      var found = familiar[n.id] || [];
-      var sought = found.filter(function (k) { return k.indexOf('met:') !== 0; }).length;
-      depths[n.id] = Math.min(sought + (found.length > sought ? 1 : 0), weaves.length - 1);
+      depths[n.id] = engine.familiarity(n.id);
     });
     var supports = been.map(function (n) {
       var depth = depths[n.id];

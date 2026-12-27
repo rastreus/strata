@@ -107,3 +107,19 @@ test('the browser plays the whole journey across saves and reopens', () => {
   assert.equal(end.mode, 'Victory');
   assert.equal(end.visited_beats.length, 12);
 });
+
+test('Journal queries reveal a walked bit and bounded depth without changing the session', () => {
+  const { e, send, read } = host(candidate);
+  e.game_init(42, 0);
+  const saved = JSON.parse(read('save'));
+  saved.run.walked = ['a'];
+  saved.run.familiar = { a: ['met:1', 'met:2', 'read:1'], b: ['a', 'b', 'c', 'd'] };
+  assert.equal(send('game_load', JSON.stringify(saved)), 0);
+  const before = read('save');
+  assert.equal(send('game_walked', 'a'), 1);
+  assert.equal(send('game_walked', 'b'), 0);
+  assert.equal(send('game_familiarity', 'a'), 2);
+  assert.equal(send('game_familiarity', 'b'), 3);
+  assert.equal(send('game_familiarity', 'c'), 0);
+  assert.equal(read('save'), before);
+});

@@ -38,7 +38,15 @@
       var ex = instance.exports;
       var mem = ex.memory;
 
+      function query(fn, place) {
+        var buf = writeString(ex, mem, place);
+        try { return fn(buf.ptr, buf.len); }
+        finally { ex.wasm_dealloc(buf.ptr, buf.len); }
+      }
+
       return {
+        walked: function (place) { return !!query(ex.game_walked, place); },
+        familiarity: function (place) { return query(ex.game_familiarity, place); },
         init: function (seed) {
           var s = BigInt(seed == null ? 42 : seed);
           var lo = Number(s & 0xffffffffn);
