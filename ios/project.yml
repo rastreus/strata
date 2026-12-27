@@ -49,7 +49,23 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rastreus.strata.tests
         TEST_TARGET_NAME: Strata
+  SaveTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [SaveTests]
+    dependencies:
+      - target: Strata
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rastreus.strata.saves
+        TEST_TARGET_NAME: Strata
 schemes:
+  Saves:
+    build:
+      targets:
+        Strata: all
+    test:
+      targets: [SaveTests]
   Strata:
     build:
       targets:

@@ -1,12 +1,13 @@
 #include <stdint.h>
 #include <stdbool.h>
+#include "Storage.h"
 
 typedef struct Journey Journey;
 typedef struct {
     uint32_t country, talk, told;
     int32_t x, y;
     float angle;
-    uint32_t leaf, crossing;
+    uint32_t leaf, crossing, title, resume;
 } DisplayState;
 
 // Single scene, main thread only. Pixels and UTF-8 are borrowed until next call.
@@ -17,7 +18,12 @@ typedef struct {
     DisplayState display;
 } Picture;
 
-Journey *journey_create(uint32_t seed, bool still, bool sound);
+// At the title. Asks the disk whether there is a journey to go on with.
+Journey *journey_create(bool still, bool sound);
+void journey_begin(Journey *, uint32_t seed);
+// Says whether the journey is on the disk.
+bool journey_save(Journey *, uint32_t millis);
+void journey_leave(Journey *);
 Picture journey_frame(Journey *);
 bool journey_tick(Journey *, uint32_t keys, uint32_t held, float turn,
                   uint32_t millis, bool still, bool sound);

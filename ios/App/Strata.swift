@@ -50,11 +50,12 @@ struct Console: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .onChange(of: active, initial: true) {
+        .onAppear { session.open(still: still || reduced, sound: sound) }
+        .onChange(of: active) {
             if active {
                 session.still = still || reduced
                 session.sound = sound
-                session.resume()
+                session.resumeClock()
             } else {
                 session.pause()
                 offset = 0
@@ -70,15 +71,31 @@ struct Console: View {
                 .font(.system(size: 56, weight: .thin)).foregroundStyle(brass)
             Text("Strata").font(.system(size: 66, weight: .medium, design: .serif))
             Spacer()
-            Button { playing = true } label: {
-                Text(session.image == nil ? "Begin" : "Resume")
-                    .font(.headline).foregroundStyle(.black).frame(width: 174)
+            Text(session.notice).font(.subheadline).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center).frame(minHeight: 44).padding(.horizontal, 32)
+                .accessibilityIdentifier("Notice")
+            if session.image != nil {
+                choice("Resume", first: true) { session.notice = ""; playing = true }
+                choice("Save", first: false) { session.save() }
+            } else {
+                if session.resume || session.locked { choice("Continue", first: true) { playing = session.goOn() } }
+                // Never begin over a journey that may still be there to go on with.
+                if !session.locked {
+                    choice("Begin", first: !session.resume) { session.begin(); playing = true }
+                }
             }
-            .buttonStyle(.borderedProminent).controlSize(.extraLarge)
             Button("Settings", systemImage: "gearshape") { settings = true }
                 .frame(minHeight: 48)
             Spacer().frame(height: 46)
         }
+    }
+
+    private func choice(_ name: String, first: Bool, does: @escaping () -> Void) -> some View {
+        Button(action: does) {
+            Text(name).font(.headline).foregroundStyle(first ? .black : brass).frame(width: 174)
+        }
+        .buttonStyle(.borderedProminent).controlSize(.extraLarge)
+        .tint(first ? brass : Color(white: 0.17))
     }
 
     private var game: some View {

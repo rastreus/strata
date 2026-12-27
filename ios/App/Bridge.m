@@ -3,32 +3,30 @@
 #import <CoreText/CoreText.h>
 
 extern uint32_t phone_size(void);
-extern void phone_start(Journey *, uint32_t, bool, bool);
+extern void phone_start(Journey *, bool, bool);
+extern void phone_begin(Journey *, uint32_t);
+extern bool phone_save(Journey *, uint32_t);
+extern void phone_leave(Journey *);
 extern void phone_display(Journey *, DisplayState *);
 extern bool phone_tick(Journey *, uint32_t, uint32_t, float, uint32_t, bool, bool);
 extern void phone_stop(Journey *);
 extern void audio_reset(void);
 
-// The shared Blood renderer calls these services synchronously. Only resources
-// in the read-only Art directory are available. No journey files or SDK runtime.
-static NSString *resource(const char *p, size_t n) {
-    NSString *name = [[NSString alloc] initWithBytes:p length:n encoding:NSUTF8StringEncoding];
-    return [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:
-            [@"Art" stringByAppendingPathComponent:name]];
+// Journeys lie in Application Support, which no other app and no file browser sees,
+// and which goes into the owner's backups. Open to the app from the first unlock
+// after a restart, so that a save made as the screen locks still lands.
+static void open_storage(void) {
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSURL *home = [files URLForDirectory:NSApplicationSupportDirectory inDomain:NSUserDomainMask
+                       appropriateForURL:nil create:YES error:nil];
+    NSURL *journeys = [home URLByAppendingPathComponent:@"Journey" isDirectory:YES];
+    NSDictionary *protection = @{NSFileProtectionKey: NSFileProtectionCompleteUntilFirstUserAuthentication};
+    [files createDirectoryAtURL:journeys withIntermediateDirectories:YES attributes:protection error:nil];
+    NSString *art = [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"Art"];
+    storage_open(art.fileSystemRepresentation, journeys.fileSystemRepresentation);
 }
 
-typedef struct { int32_t directory; uint32_t size; int32_t date[6]; } FileInfo;
-int32_t pdb_files_stat(const char *p, size_t n, FileInfo *info) {
-    NSDictionary *attributes = [NSFileManager.defaultManager attributesOfItemAtPath:resource(p,n) error:nil];
-    info->size = (uint32_t)attributes.fileSize;
-    return attributes ? 0 : -1;
-}
-uint64_t pdb_files_open(const char *p, size_t n, uint64_t mode) {
-    return mode == 1 ? (uintptr_t)fopen(resource(p,n).fileSystemRepresentation, "rb") : 0;
-}
-int32_t pdb_files_read(uint64_t f, void *out, size_t n) { return (int32_t)fread(out, 1, n, (FILE *)f); }
-int32_t pdb_files_seek(uint64_t f, int32_t offset, uint32_t origin) { return fseek((FILE *)f, offset, SEEK_SET); }
-int32_t pdb_files_close(uint64_t f) { return fclose((FILE *)f); }
+// The shared Blood renderer calls the services below synchronously. Files are Storage.c's.
 bool pdb_system_reduce_flashing(void) { return UIAccessibilityIsReduceMotionEnabled(); }
 uint32_t pdb_system_seconds_since_epoch(uint32_t *ms) {
     double t = NSDate.date.timeIntervalSince1970;
@@ -94,6 +92,7 @@ uint32_t pdb_graphics_write_bitmap_mask(uint64_t b,uint32_t at,const void *p,siz
 }
 void pdb_graphics_draw_bitmap(uint64_t b,int x,int y,uint32_t flip) {
     Portrait *face = (Portrait *)b;
+    if (!face) return;
     for (int i=0; i<face->side*face->side; i++) {
         int mask = 128 >> (i%8);
         if (face->mask[i/8] & mask)
@@ -131,15 +130,22 @@ static int line(const char *p,size_t n,int x,int y,bool draw) {
 int pdb_graphics_text_width(uint64_t f,const char *p,size_t n,int enc,int track) { return line(p,n,0,0,false); }
 int pdb_graphics_draw_text(const char *p,size_t n,int enc,int x,int y) { return line(p,n,x,y,true); }
 
-Journey *journey_create(uint32_t seed,bool still,bool sound) {
+Journey *journey_create(bool still,bool sound) {
     Journey *game = calloc(1,phone_size());
     if (!game || words) abort();
     words = [NSMutableString new];
     used = mode = 0;
     pdb_graphics_clear(1);
-    phone_start(game,seed,still,sound);
+    open_storage();
+    phone_start(game,still,sound);
     return game;
 }
+void journey_begin(Journey *game,uint32_t seed) {
+    [words setString:@""];
+    phone_begin(game,seed);
+}
+bool journey_save(Journey *game,uint32_t ms) { return phone_save(game,ms); }
+void journey_leave(Journey *game) { phone_leave(game); }
 bool journey_tick(Journey *game,uint32_t keys,uint32_t held,float turn,uint32_t ms,bool still,bool sound) {
     [words setString:@""];
     return phone_tick(game,keys,held,turn,ms,still,sound);

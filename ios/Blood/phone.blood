@@ -5,17 +5,41 @@ namespace play
 @export("phone_size")
 pub fn phone_size() -> u32 { std.mem.size_of<Stage>().to_u32() }
 
+/// The title. Whether there is a journey to go on with has been asked of the disk.
 @export("phone_start")
-pub fn phone_start(mut stage: Stage, seed: u32, still: bool, sound: bool) needs { playdate.Api } {
+pub fn phone_start(mut stage: Stage, still: bool, sound: bool) needs { playdate.Api } {
     make(mut stage)
     let b: std.Box<Held> = std.hot.box_take(stage.held)
     let h = b.view_of_mut()
     h[0].still = still
     h[0].sound = sound
+    std.hot.box_put(stage.held, move b)
+}
+
+@export("phone_begin")
+pub fn phone_begin(mut stage: Stage, seed: u32) needs { playdate.Api } {
+    let b: std.Box<Held> = std.hot.box_take(stage.held)
+    let h = b.view_of_mut()
     h[0].begin(seed.to_u64())
     std.hot.box_put(stage.held, move b)
     first(mut stage)
 }
+
+/// The menu's Save, or `leave` before the phone may stop the app. Says whether it was kept.
+@export("phone_save")
+pub fn phone_save(mut stage: Stage, now: u32) -> bool needs { playdate.Api } {
+    let b: std.Box<Held> = std.hot.box_take(stage.held)
+    let h = b.view_of_mut()
+    // Beside a crossing, which goes on from where it was.
+    let _ = h[0].take(Hand { keys: 0, down: 0, turn: 0.0, now: now, still: h[0].still, sound: h[0].sound, save: true })
+    let kept = h[0].notice == "Saved."
+    if kept { h[0].notice = "" }
+    std.hot.box_put(stage.held, move b)
+    kept
+}
+
+@export("phone_leave")
+pub fn phone_leave(mut stage: Stage) needs { playdate.Api } { leave(mut stage) }
 
 @export("phone_tick")
 pub fn phone_tick(mut stage: Stage, keys: u32, down: u32, turn: f32, now: u32, still: bool, sound: bool) -> bool needs { playdate.Api } {
@@ -33,6 +57,8 @@ pub struct Display {
     pub angle: f32 = 0.0
     pub leaf: u32 = 0
     pub crossing: u32 = 0
+    pub title: u32 = 0
+    pub resume: u32 = 0
 }
 
 @export("phone_display")
@@ -47,6 +73,8 @@ pub fn display(stage: Stage, mut out: Display) {
     out.angle = h[0].angle
     out.leaf = h[0].leaf
     out.crossing = if h[0].crossing { 1 } else { 0 }
+    out.title = if h[0].screen() == .Title { 1 } else { 0 }
+    out.resume = if h[0].resume { 1 } else { 0 }
     std.hot.box_put(stage.held, move b)
 }
 
@@ -55,13 +83,6 @@ pub fn phone_stop(mut stage: Stage) {
     let owned: std.Box<Held> = std.hot.box_take(stage.held)
     stage.held = 0
 }
-
-// No storage service in phase one. The phone never issues a Save or Continue.
-pub fn Held.recall(mut h: Held, reduced: bool) { h.still = reduced }
-pub fn Held.go_on(mut h: Held) -> bool { false }
-pub fn Held.put_away(mut h: Held) -> bool { false }
-pub fn Held.note_ending(mut h: Held, id: str) {}
-pub fn Held.note_settings(h: Held) {}
 
 // Blood retains exports reachable from main. This root is discarded before linking.
 pub fn main() -> u8 {
@@ -88,10 +109,13 @@ pub fn main() -> u8 {
                 }
                 map_buf: [0; 6553600], face_buf: [0; 5120], held: 0
             }
-        phone_start(mut stage, 42, false, false)
+        phone_start(mut stage, false, false)
+        phone_begin(mut stage, 42)
         let _ = phone_tick(mut stage, 0, 0, 0.0, 0, false, false)
         let seen = Display {}
         display(stage, mut seen)
+        let _ = phone_save(mut stage, 0)
+        phone_leave(mut stage)
         phone_stop(mut stage)
         if phone_size() > 0 { 0 } else { 1 }
     }

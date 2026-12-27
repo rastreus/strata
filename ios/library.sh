@@ -7,11 +7,8 @@ D=$(mktemp -d "$1/build.XXXXXX")
 mkdir -p "$D/play"
 echo 'Workspace { members: ["core", "picture", "play"] }' >"$D/workspace.blood"
 cp -R blood/core blood/picture "$D/"
-for name in draw hand held score shell voices words; do cp "blood/play/$name.blood" "$D/play/"; done
+for name in draw hand held score shell store voices words; do cp "blood/play/$name.blood" "$D/play/"; done
 cp ios/Blood/phone.blood "$D/play/"
-# Leave the automatic publication trigger out until the phone has a writer.
-grep -q 'if (gate || ended) && !h.put_away()' "$D/play/hand.blood"
-sed -i '' '/if (gate || ended) && !h.put_away()/d' "$D/play/hand.blood"
 sed '/name: "play"$/a\
     entry: "play.main"\
     ffi: Ffi { symbols: ["phone_*"] }
@@ -44,7 +41,7 @@ export SDKROOT=$(xcrun --sdk iphonesimulator --show-sdk-path)
 find "$D/ir" -name '*.ll' -print0 | xargs -0 -P 6 -I% xcrun clang -target arm64-apple-ios27.3-simulator -O1 -ffp-contract=off -Wno-override-module -c % -o %.o
 xcrun libtool -static -o "$1/libStrata.a" "$D"/ir/*.o
 xcrun nm -gU "$1/libStrata.a" >"$D/exports"
-for fn in size start tick display stop; do grep " T _phone_$fn$" "$D/exports"; done
+for fn in size start begin tick save leave display stop; do grep " T _phone_$fn$" "$D/exports"; done
 mkdir -p "$1/Art"
 node blood/playdate/art.mjs "$D/art"
 cp -R "$D/art/maps" "$1/Art/"

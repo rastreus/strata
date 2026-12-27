@@ -1,8 +1,14 @@
 import SwiftUI
+import UIKit
 
 @MainActor
 final class Session: NSObject, ObservableObject {
     @Published var image: CGImage?
+    /// A journey is on the disk, or one may be there that cannot be read just now.
+    @Published private(set) var resume = false
+    @Published private(set) var locked = false
+    /// Said on the title until something else is done.
+    @Published var notice = ""
     private(set) var words = ""
     private(set) var state = DisplayState()
     private var game: OpaquePointer?
@@ -25,16 +31,83 @@ final class Session: NSObject, ObservableObject {
         return ""
     }
 
-    func resume() {
-        guard link == nil else { return }
-        if game == nil {
-            var seed = UInt32.random(in: 1...999999)
-            #if DEBUG
-            if CommandLine.arguments.contains("-replay") { seed = 42 }
-            #endif
-            game = journey_create(seed, still, sound)
-            present()
+    /// The title, with what the disk has to go on with.
+    func open(still: Bool, sound: Bool) {
+        guard game == nil else { return }
+        self.still = still
+        self.sound = sound
+        #if DEBUG
+        rehearse()
+        #endif
+        game = journey_create(still, sound)
+        look()
+        // The app may be ended without a word at any time after this one.
+        for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(leave), name: name, object: nil)
         }
+    }
+
+    func begin() {
+        notice = ""
+        var seed = UInt32.random(in: 1...999999)
+        #if DEBUG
+        if CommandLine.arguments.contains("-replay") { seed = UInt32(option("-seed") ?? "") ?? 42 }
+        #endif
+        journey_begin(game, seed)
+        present()
+    }
+
+    /// The first choice of the game's own title, by the game's own button.
+    func goOn() -> Bool {
+        notice = ""
+        _ = journey_tick(game, 32, 0, 0, millis, still, sound)
+        look()
+        if state.title == 0 {
+            present()
+            return true
+        }
+        notice = locked ? "Your journey cannot be read just now. It has been left as it is. Try again in a moment."
+                        : "That journey does not open."
+        return false
+    }
+
+    func save() {
+        notice = journey_save(game, millis) ? "Saved." : "The save failed."
+        look()
+    }
+
+    @objc private func leave() { if state.title == 0 { journey_leave(game) } }
+
+    private func look() {
+        state = journey_frame(game).display
+        resume = state.resume != 0
+        locked = storage_locked()
+    }
+
+    private var millis: UInt32 { UInt32(truncatingIfNeeded: ticks * 1000 / 30) }
+
+    #if DEBUG
+    private func option(_ name: String) -> String? {
+        let all = CommandLine.arguments
+        guard let at = all.firstIndex(of: name), at + 1 < all.count else { return nil }
+        return all[at + 1]
+    }
+
+    /// For the lanes: an empty disk, or one that refuses to rename over a file, and
+    /// the call at which the app is to die, as W7 for the seventh after a save opens.
+    private func rehearse() {
+        if CommandLine.arguments.contains("-fresh"),
+           let home = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            try? FileManager.default.removeItem(at: home.appendingPathComponent("Journey"))
+        }
+        let cut = option("-cut") ?? ""
+        storage_fault(CommandLine.arguments.contains("-refuse"),
+                      cut.first.flatMap { $0.asciiValue }.map { CChar($0) } ?? 0, Int32(cut.dropFirst()) ?? -1)
+    }
+    #endif
+
+    func resumeClock() {
+        guard link == nil, game != nil, state.title == 0 else { return }
         nextTick = 0
         let clock = CADisplayLink(target: self, selector: #selector(update))
         clock.add(to: .main, forMode: .common)
@@ -76,7 +149,7 @@ final class Session: NSObject, ObservableObject {
             let key = ready && !edges.isEmpty ? edges.removeFirst() : 0
             let delta = ready && key == 0 ? turn : 0
             turn -= delta
-            if journey_tick(game, key, held, delta, UInt32(truncatingIfNeeded: ticks * 1000 / 30), still, sound) {
+            if journey_tick(game, key, held, delta, millis, still, sound) {
                 present()
             }
         }
@@ -86,6 +159,7 @@ final class Session: NSObject, ObservableObject {
         let frame = journey_frame(game)
         precondition(frame.stride == 52 && frame.count == 240 * 52)
         state = frame.display
+        resume = state.resume != 0
         words = String(cString: frame.words)
         let copy = Data(bytes: frame.bits, count: Int(frame.count))
         image = CGImage(width: 400, height: 240, bitsPerComponent: 1, bitsPerPixel: 1,
