@@ -57,3 +57,20 @@ save for the second Continue. Also take command 11 without map_revision
 and heard, compare the normalized saves, then step north and back with
 the same reload and exact byte checks. The checkpoints come from
 blood/play/oracle.mjs replaying the Rust trace. No save is checked in.
+
+## Verification on 26 December 2026
+
+On a clean detached checkout of 7339181 with neither target/ nor
+blood/cartridge/build/, the command above produced all four files.
+From turn 34 each first step reached the listed neighbor at turn 35.
+Each return reached (9,10) at turn 36. All four frames matched in
+12,480 bytes apiece and all 36 save probes agreed. Test C also matched
+the four pinned captures in its 98-pose sweep.
+
+Negative control in that checkout only, with playdate/src/land.rs
+from the parent of a7c0b8a and the same capture build. The command
+failed on pose 39 alone. The first failing prefix from checkpoint 35
+was `A R R D SAVE restart A R R U`. The report counted 686 changed
+bits in x=112..225, y=102..149 inclusive. All 36 save probes still
+agreed. Restoring the current file and rebuilding cleared the failure.
+This reproduces the old coordinate bug without changing any reference.
