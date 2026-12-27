@@ -63,7 +63,7 @@ void pdb_synths_play_note(uint64_t s,float hz,float gain,float seconds,uint32_t 
         samples[i+delay] = signal*gain*level*0.22f;
     }
     AVAudioPlayerNode *player = players[s-1];
-    [player stop];
-    [player scheduleBuffer:pcm completionHandler:nil];
-    [player playAndReturnError:nil];
+    // Replace this voice immediately without stopping the node on the game thread.
+    [player scheduleBuffer:pcm atTime:nil options:AVAudioPlayerNodeBufferInterrupts completionHandler:nil];
+    if (!player.playing) [player playAndReturnError:nil];
 }
