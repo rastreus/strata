@@ -55,6 +55,21 @@ test('the country page keeps the game’s secrets', () => {
   for (const line of quoted) assert.ok(boat.includes(line), line);
 });
 
+// The strip under the game says no more than is so: the Playdate runs it, the iPhone does not yet
+test('what is under the game keeps the secrets, and claims nothing early', () => {
+  const [strip] = read('index.html').match(/<section class="wrap-wide elsewhere"[\s\S]*?<\/section>/);
+  const endings = [...read('crates/strata-core/assets/graph/endings.graph').matchAll(/^title (?:The )?(.+)$/gm)].map(m => m[1]);
+  for (const word of ['stair', 'ending', 'chime', 'roundel', 'rim', 'vault', 'mola', 'sleep', 'asleep', ...endings]) assert.doesNotMatch(strip, new RegExp(`\\b${word}`, 'i'), word);
+  assert.match(strip, /<h3>Playdate <span>running on the console<\/span>/);
+  assert.match(strip, /<h3>iPhone <span>coming soon<\/span>/);
+  assert.match(strip, /alt="Strata in the iPhone simulator:/);
+  assert.doesNotMatch(strip, /app store|testflight|download|available|catalog/i);
+  for (const name of ['playdate', 'iphone']) {
+    const png = fs.readFileSync(path.join(ROOT, `web/on-${name}.png`));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [400, 240], name);
+  }
+});
+
 // The files for readers and for agents keep them too: where the crossing leads, and how it can
 // end. What pieces.mjs writes between its marks is the Bestiary's own text, creatures and places
 // by name, so there only the Stair and the names of the endings are looked for.
@@ -154,6 +169,43 @@ test('the game is whole on the first screen, and the masthead never in its way',
     });
     assert.deepEqual(seen, { whole: true, apart: true, y: 0 }, width + 'x' + height);
   }));
+});
+
+test('the other machines’ screens land on whole pixels, between the game and the foot', async () => {
+  for (const [width, height, scale] of [[1440, 900, 1], [1000, 900, 2], [768, 1024, 2], [390, 844, 3], [390, 844, 2], [320, 568, 2], [844, 390, 3]]) {
+    const page = await chrome.open('./', { width, height, scale, touch: width < 900, still: true });
+    await page.until('window.StrataGame');
+    const seen = await page.run(async () => {
+      const images = [...document.querySelectorAll('.elsewhere img')];
+      images.forEach(img => { img.loading = 'eager'; });
+      await Promise.all(images.map(img => img.decode()));
+      const top = q => document.querySelector(q).getBoundingClientRect().top;
+      return {
+        whole: images.map(img => img.getBoundingClientRect().width * devicePixelRatio / img.naturalWidth).map(n => Math.round(n) >= 1 && Math.abs(n - Math.round(n)) < 0.01),
+        order: document.querySelector('.game-cabinet').getBoundingClientRect().bottom <= top('.elsewhere') && top('.masthead') < top('.elsewhere') && top('.elsewhere') < top('.foot')
+      };
+    });
+    assert.deepEqual(seen, { whole: [true, true], order: true }, `${width}x${height}@${scale}`);
+    assert.deepEqual(page.errors, []);
+  }
+});
+
+test('a thumb on the buttons while the page scrolls is no error', async () => {
+  const page = await chrome.open('./', { width: 390, height: 844, scale: 3, touch: true, still: true });
+  await page.until('window.StrataGame');
+  const [under, a] = await page.run(() => ['.elsewhere', '.deck-a'].map(q => {
+    const box = document.querySelector(q).getBoundingClientRect();
+    return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + 40) };
+  }));
+  const tell = (type, touchPoints) => page.tell('Input.dispatchTouchEvent', { type, touchPoints });
+  await tell('touchStart', [{ ...under, id: 1 }]);
+  for (const by of [30, 60, 90]) await tell('touchMove', [{ x: under.x, y: under.y - by, id: 1 }]);
+  await page.until('scrollY > 0');
+  const y = a.y - await page.run('Math.round(scrollY)');
+  await tell('touchStart', [{ x: under.x, y: under.y - 90, id: 1 }, { x: a.x, y, id: 2 }]);
+  await tell('touchEnd', []);
+  await page.pause(100);
+  assert.deepEqual(page.errors, []);
 });
 
 test('keys on the masthead are the page’s, and do not press the game', async () => {

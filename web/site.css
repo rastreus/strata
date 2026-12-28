@@ -1,4 +1,4 @@
-/* The site around the game: the masthead, the foot, and the country page.
+/* The site around the game: the masthead, the foot, what is under the game, and the country page.
    Three pages wear them, and tests/site.test.js holds the copies alike. The tokens are in
    web/strata.css. Nothing here reaches into the game's frame. */
 
@@ -91,6 +91,72 @@
   font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.012em;
+}
+
+/* ---------- Under the game: the other machines it runs on ----------
+   Their screens are 400 pixels across, so --screen-step is the smallest CSS size at which
+   those land on whole device pixels, as --art-step is for the pieces. */
+:root { --screen-step: 400px; }
+@media (min-resolution: 1.5dppx) { :root { --screen-step: 266.6667px; } }
+@media (min-resolution: 2dppx) { :root { --screen-step: 200px; } }
+@media (min-resolution: 3dppx) { :root { --screen-step: 133.3333px; } }
+.elsewhere { padding-block: 0.5rem clamp(2.5rem, 6dvh, 4rem); }
+.elsewhere h2 {
+  margin: 0 0 1rem;
+  font-family: var(--serif);
+  font-size: 1.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.elsewhere ul {
+  display: grid;
+  gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.elsewhere li { display: grid; gap: 0.75rem; }
+.elsewhere h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.elsewhere h3 span { font-family: var(--sans); font-size: 0.8125rem; font-style: normal; font-weight: 400; color: var(--ink-faint); }
+.elsewhere p { margin: 0.25rem 0 0; text-wrap: balance; color: var(--ink-soft); font-size: 0.9375rem; line-height: 1.55; }
+.screen-frame {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  background: var(--plate-bg);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.screen-frame img {
+  display: block;
+  width: 400px;
+  max-width: 100%;
+  height: auto;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  filter: var(--plate-filter);
+}
+@supports (width: round(down, 100px, 64px)) {
+  /* The page, less its margins and the frame's own line */
+  .screen-frame img { width: min(400px, max(200px, round(down, 100vw - 2 * clamp(1.25rem, 4vw, 3rem) - 2px, var(--screen-step)))); }
+}
+@media (forced-colors: active) {
+  .screen-frame { border-color: CanvasText; background: #fff; }
+  .screen-frame img { filter: none; }
+}
+@media (min-width: 600px) and (max-width: 919.98px) {
+  .elsewhere li { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1.5rem; }
+}
+@media (min-width: 920px) {
+  .elsewhere { width: fit-content; }
+  .elsewhere ul { grid-template-columns: 402px 402px; }
 }
 
 /* ---------- The country ---------- */
@@ -224,7 +290,8 @@
    and the masthead waits under it. */
 @media (orientation: landscape) and (max-height: 800px), (orientation: portrait) and (max-height: 640px) {
   body:has(.has-deck) .masthead { order: 1; }
-  body:has(.has-deck) .foot { order: 2; }
+  body:has(.has-deck) :is(.elsewhere, .foot) { order: 2; }
+  body:has(.has-deck) .elsewhere { padding-top: 1.5rem; }
   .page-body.game-page:has(.has-deck) { padding-top: 0.5rem; } /* what the device leaves above itself */
 }
 /* One row at every width, down to the narrowest phone */
