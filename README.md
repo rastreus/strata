@@ -11,7 +11,7 @@ what it is.
 
 | Page | What it is |
 | --- | --- |
-| [`index.html`](index.html) | The game, at the front door |
+| [`index.html`](index.html) | The game, at the front door, and under it the Playdate and iPhone versions |
 | [`bestiary/`](bestiary/index.html) | All eighty creatures: a numbered index with a filter, a card for each, and a full-screen viewer |
 | [`country/`](country/index.html) | The country, the five distinctives, and how to play |
 
@@ -46,6 +46,9 @@ The Rust CLI and core supply the reference runs and the source tables.
 - `index.html` loads the shell in `web/`, including `web/strata.css` and `web/strata.wasm`.
   The eighty SVGs stay at the root, one copy each: their filenames are the names the engine
   returns, and both Bestiaries, the country page and the views read the same files.
+- `web/on-playdate.png` and `web/on-iphone.png` are the two screens under the game, 400×240. The first is
+  a console's own frame. The second is the picture in `docs/spdd/2026-12-26/ios-boot.png`, from the simulator,
+  at one pixel to one. The iPhone stays “coming soon” until it has run on a phone and is in the App Store.
 - `bestiary/` holds its page, `bestiary.js` (the panel, addresses and viewer) and
   `bestiary.css`. `country/` is one page and uses `web/site.css` alone.
 - A page in a directory of its own sets `data-root="../"` on `<html>`. `dex.js` and

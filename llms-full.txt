@@ -4,6 +4,10 @@
 
 Three pages: Play (`index.html`), Bestiary (`bestiary/`), Country (`country/`). On each, a masthead with the name Strata and those three links, “Skip to content”, and a foot: “Russell Dillin. Code MIT, words CC BY 4.0.” and the theme, Light, Auto or Dark.
 
+## Strata in the hand (`index.html#elsewhere`)
+
+Under the game, two screens. Playdate, running on the console: “The whole country, small enough for a pocket.” (Pictured: Lophius Geode, met on a road between trees.) iPhone, coming soon: “The same shore, by touch.” (Pictured, from the simulator: a road going up from the shore into trees.) The iPhone version has not run on a phone and is not in the App Store. The page gives no download for either.
+
 ## The country (`country/`)
 
 “That is Strata ahead: a low shore, and four countries behind it, one of them mostly underneath.” “The people who live there are part animal and part stone, and a few are mainly an idea. They were here first.” “You do not catch anybody here. You meet them. Most mean you no harm. Some do.” (Portitor Lignite, on the boat.)
