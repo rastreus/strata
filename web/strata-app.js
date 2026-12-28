@@ -3555,7 +3555,7 @@
     // A press must not take the focus from the choice it is about, nor wake the
     // browser's own gestures: selection, the magnifier, the long-press menu.
     ['mousedown', 'touchstart', 'contextmenu'].forEach(function (type) {
-      deckEl.addEventListener(type, function (e) { e.preventDefault(); }, { passive: false });
+      deckEl.addEventListener(type, function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
     });
     window.addEventListener('blur', dropDeck);
     document.addEventListener('visibilitychange', dropDeck);
