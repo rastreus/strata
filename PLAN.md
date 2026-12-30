@@ -750,7 +750,7 @@ uncommitted slice-3 files were kept and finished here.
    `skills/blood/SKILL.md` and `skills/blood-anything/SKILL.md` gain the
    `kubukoz/playdate-blood` record (559/568 C API functions as Blood services,
    Bloodstream, flat `@repr(C)` contract, stack discipline, `retarget.awk`
-   pipeline, now Blood 0.0.27 + SDK 3.1.2, Bad Blood, Kit Langton) and Strata's
+   pipeline, now Blood 0.0.28 + SDK 3.1.2, Bad Blood, Kit Langton) and Strata's
    settled route answer, linking to `PLAYDATE.md` as canonical.
 
 **What stayed.** Zero changes vs `e48a4e2` across `crates/`, `web/`,

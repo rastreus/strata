@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.blood/bin:$PATH"
-blood --version | grep '^blood 0\.0\.27 '
+blood --version | grep '^blood 0\.0\.28 '
 D=$(mktemp -d "$1/build.XXXXXX")
 mkdir -p "$D/play"
 echo 'Workspace { members: ["core", "picture", "play"] }' >"$D/workspace.blood"

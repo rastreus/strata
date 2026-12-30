@@ -726,7 +726,7 @@ Pinned Jakub Kozłowski's
 `f46b99d8e744077fa4fadec8e605097d991db24d` (**Apache License 2.0**), verified
 via `blood/playdate-spike/fetch.sh` and `blood pkg lock` / `package.lock`
 (`blake3:42fa11042ed7c324cab0a0f11eac93b57e55a6f81211fee936d4d73382906335`).
-Rebuild with Blood `0.0.27` ([changelog](https://blood-lang.org/changelog)). The original measurements used Blood build #609f4152, Playdate SDK `3.1.2`, Apple Clang `21.0.0`
+Rebuild with Blood `0.0.28` ([changelog](https://blood-lang.org/changelog)). The original measurements used Blood build #609f4152, Playdate SDK `3.1.2`, Apple Clang `21.0.0`
 (`thumbv7em-none-eabihf`, `-mcpu=cortex-m7 -mfloat-abi=hard -mfpu=fpv5-sp-d16
 -mno-movt`), and `blood/playdate-spike/arm-gcc.sh` (supplying newlib
 9-2019-q4-major headers/archives to Homebrew arm64 `arm-none-eabi-gcc`).

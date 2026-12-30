@@ -217,7 +217,7 @@ browser-playable. Blood's creator is Kit Langton.
   `pd_game_start` / `pd_game_update` (and `pd_game_event`), with effects declared per function.
 - **Stack discipline:** Playdate gives ~10 KB of stack. Keep state flat and mutate in place;
   the build warns past 2,000 B of stack per function.
-- **Toolchains & pins:** requires Blood `0.0.27` ([changelog](https://blood-lang.org/changelog)) and Playdate SDK `3.1.2`. The
+- **Toolchains & pins:** requires Blood `0.0.28` ([changelog](https://blood-lang.org/changelog)) and Playdate SDK `3.1.2`. The
   Simulator builds a native static library behind a C shim. The device path retargets Blood's
   `wasm32` LLVM IR via `retarget.awk` to `thumbv7em-none-eabihf` with Clang 20+ and
   `arm-none-eabi-gcc`.
