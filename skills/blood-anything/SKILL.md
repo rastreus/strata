@@ -74,7 +74,7 @@ Kit Langton.
 - Game shape: flat `@repr(C)` state struct exporting `pd_game_size` / `pd_game_start` /
   `pd_game_update` (and `pd_game_event`), declaring effects per function. Keep state flat and
   mutated in place for the console's ~10 KB stack (the build warns past 2,000 B per function).
-- Pins and builds: Blood `0.0.25` exactly and Playdate SDK `3.1.2`. Simulator builds a native
+- Pins and builds: Blood `0.0.27` ([changelog](https://blood-lang.org/changelog)) and Playdate SDK `3.1.2`. Simulator builds a native
   static library behind a C shim; device retargets Blood's `wasm32` LLVM IR via `retarget.awk`
   to `thumbv7em-none-eabihf` with Clang 20+ and `arm-none-eabi-gcc`.
 - Weighing routes in Strata: porting the game to Blood means rewriting it and is not a route.
