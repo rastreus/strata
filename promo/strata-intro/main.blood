@@ -1,128 +1,241 @@
-/// Strata. A meeting on the shore, a rush of faces, one last look.
+/// Strata: a walk out from the shore, a meeting, a fight, the whole cast, and two ways to play.
+/// 120 beats a minute at sixty frames, so a beat is thirty frames and every cut lands on a half beat.
 namespace bloodshot.strata
 
-priv const BLACK: ui.Color = ui.Color.srgb(0u8, 0u8, 0u8, 1.0)
-priv const URL: str = "rastreus.com/strata"
-priv const INVITE: str = "Play in your browser · On Playdate"
+priv const PAPER: ui.Color = ui.Color.srgb(252u8, 252u8, 250u8, 1.0)
+priv const INK: ui.Color = ui.Color.srgb(22u8, 22u8, 19u8, 1.0)
+/// The face of the wordmark and the title screen: Cormorant Garamond, italic, 500.
+priv const FACE: u8 = 16u8
+priv const FACE_FILE: str = "target/s739/CormorantGaramond-MediumItalic.ttf"
+priv const FRAMES: u64 = 2130
+priv const FACES: [u64; 8] = [600, 645, 690, 720, 750, 765, 1080, 1110]
+priv const TRIO: [u64; 3] = [1140, 1155, 1170]
 
-priv fn grid() -> bloodshot.BeatGrid { bloodshot.BeatGrid.new(120.0) }
+priv fn at(frame: u64) -> u64 { frame * 1_000_000_000 / 60 }
 
-@derive(Copy)
-pub struct Crossing {
-    pub address: f32
-    pub invitation: f32
+/// The middle of picture `n`, clear of either edge.
+priv fn picture(n: u64, fps: u64) -> u64 { (n * 2 + 1) * 500_000_000 / fps }
+
+/// The game is held on fives. At sixty a second the planks and the dither strobe.
+priv fn walk(age: u64) -> u64 { picture(age / 5 * 5, 60) }
+
+pub struct Line {
+    pub text: str
+    pub pt: f32
+    pub ink_x: f32
+    pub ink_w: f32
+    pub cap: f32
 }
 
-// Half-beats keep the final run on whole frames.
-priv fn arrivals() -> Vec<u64> {
-    [20,28,36,42,48,52,56,58,60,62,64,65,66,67,68,69,70,71]
+priv fn line(move text: str, pt: f32) -> Line needs { bloodshot.TextHost } {
+    let ink = bloodshot.exact_ink(text, pt, FACE)
+    let tb = bloodshot.TypeBox.measure(pt, FACE)
+    Line { text, pt, ink_x: ink.x, ink_w: ink.width, cap: tb.cap_mid_rel }
 }
 
+/// Centre the ink, not the advance, on whole pixels.
+priv fn Line.draw(l: Line, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>, cx: f32, cy: f32) {
+    let x = std.f32.floor((cx - l.ink_x - l.ink_w * 0.5) * 2.0 + 0.5) * 0.5
+    let y = std.f32.floor((cy - l.cap) * 2.0 + 0.5) * 0.5
+    bloodshot.draw_text(mut v, mut stage, l.text, l.text, bloodshot.TextSpec { x, y, size_pt: l.pt, face: FACE, ink: INK })
+}
 
-impl bloodshot.Painter for Crossing {
-    fn draw(r: Crossing, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+pub struct Strata {
+    pub pier: bloodshot.VideoPlate
+    pub bridge: bloodshot.VideoPlate
+    pub meet: bloodshot.VideoPlate
+    pub turns: bloodshot.VideoPlate
+    pub battle: bloodshot.VideoPlate
+    pub close: bloodshot.VideoPlate
+    pub wood: bloodshot.VideoPlate
+    pub house: bloodshot.VideoPlate
+    pub phone: bloodshot.VideoPlate
+    pub screen: bloodshot.VideoPlate
+    pub title: Line
+    pub browser: Line
+    pub playdate: Line
+    pub address: Line
+}
+
+priv fn full() -> ui.Rect { ui.Rect.new(0.0, 0.0, 960.0, 540.0) }
+
+/// A step in on arrival, always a whole number of pixels: far, near, home.
+priv fn arrive(age: u64) -> f32 {
+    let steps: [f32; 8] = [40.0, 24.0, 14.0, 8.0, 4.0, 2.0, 1.0, 0.5]
+    if age < 8 { steps[age] } else { 0.0 }
+}
+
+/// A creature turns to you in three views and settles into its drawing.
+priv fn Strata.creature(r: Strata, mut stage: bloodshot.Stage, turn: u64, age: u64, slot: u32, rect: ui.Rect) {
+    let views: [u64; 3] = [2, 11, 17]
+    if age < 15 { stage.video(r.turns, picture(turn * 20 + views[age / 5], 60), rect, 1.0) } else { stage.image(slot, rect, 1.0) }
+}
+
+priv fn Strata.shore(r: Strata, f: u64, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+    if f < 240 {
+        stage.video(r.pier, walk(f), full(), 1.0)
+    } else if f < 360 {
+        stage.video(r.bridge, picture((f - 240) / 5 * 5 / 2, 60), full(), 1.0)
+    } else {
+        let _ = bloodshot.draw_panel(mut v, "frame", ui.Rect.new(78.0, 28.0, 804.0, 484.0), bloodshot.PanelSpec { border: INK, border_w: 1.0 })
+        let rect = ui.Rect.new(80.0, 30.0, 800.0, 480.0)
+        if f < 450 { stage.video(r.meet, picture((f - 360) / 4 * 2, 30), rect, 1.0) } else { stage.image(TALK, rect, 1.0) }
+    }
+}
+
+priv fn Strata.faces(r: Strata, f: u64, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+    let big = ui.Rect.new(224.0, 14.0, 512.0, 512.0)
+    if f >= TRIO[0] {
+        for i in 0u64..3 {
+            if f < TRIO[i] { continue }
+            stage.image(9 + i.to_u32(), ui.Rect.new(64.0 + 288.0 * i.to_f32(), 142.0 + arrive(f - TRIO[i]), 256.0, 256.0), 1.0)
+        }
+        return
+    }
+    let who: u64 = 0
+    for i in 0u64..8 { if f >= FACES[i] { who = i } }
+    let age = f - FACES[who]
+    // Four of the first six and both of the last two turn. The two between are only seen.
+    if who == 4 || who == 5 { stage.image(1 + who.to_u32(), big, 1.0) } else {
+        r.creature(mut stage, if who > 5 { who - 2 } else { who }, age, 1 + who.to_u32(), big)
+    }
+}
+
+priv fn Strata.devices(r: Strata, f: u64, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+    stage.bleed_begin(v)
+    if f < 1830 {
+        let t = walk(f - 1680)
+        if f < 1740 {
+            let y = 30.0 + arrive(f - 1680) * 2.0
+            stage.video(r.phone, t, ui.Rect.new(181.0, y + 9.0, 263.0, 540.0), 1.0)
+            let _ = bloodshot.draw_panel(mut v, "phone", ui.Rect.new(173.0, y, 279.0, 620.0), bloodshot.PanelSpec {
+                radius: 28.0, border: INK, border_w: 1.5
+            })
+        } else {
+            stage.video(r.phone, t, ui.Rect.new(49.5, -204.0, 526.0, 1080.0), 1.0)
+        }
+        r.browser.draw(mut stage, mut v, 762.0, 270.0)
+    } else {
+        let age = f - 1830
+        let y = 30.0 + arrive(age) * 2.0
+        stage.image(CONSOLE, ui.Rect.new(296.0, y, 650.0, 540.0), 1.0)
+        stage.video(r.screen, picture(age / 2, 30), ui.Rect.new(336.0, y + 39.0, 400.0, 240.0), 1.0)
+        r.playdate.draw(mut stage, mut v, 156.0, 270.0)
+    }
+    stage.bleed_end(v)
+}
+
+impl bloodshot.Painter for Strata {
+    fn draw(r: Strata, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
         let f = sample.frame
-        let style = v.style(ui.Style { bg: .Some(BLACK) })
+        let style = v.style(ui.Style { bg: .Some(PAPER) })
         v.stack("root", ui.Box { style, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
-            if f >= 12 && f < 300 {
-                let level = if f < 120 { (f - 12) / 15 } else { 7u64 }
-                stage.image(20 + level.to_u32(), ui.Rect.new(80.0, 30.0, 800.0, 480.0), 1.0)
-            } else if f >= 300 && f < 1200 {
-                let times = arrivals()
-                let slot = 1u32
-                let start = 300u64
-                for i in 0..times.len() {
-                    if f >= times[i] * 15 {
-                        slot = i.to_u32() + 1
-                        start = times[i] * 15
-                    }
+            if f < 600 {
+                r.shore(f, mut stage, mut v)
+            } else if f < 780 || f >= 1080 && f < 1200 {
+                r.faces(f, mut stage, mut v)
+            } else if f < 1080 {
+                if f >= 900 && f < 960 {
+                    stage.video(r.close, picture((f - 900) / 6 * 6, 60), full(), 1.0)
+                } else {
+                    stage.video(r.battle, walk(f - 780), full(), 1.0)
                 }
-                if f >= 1080 {
-                    slot = if f < 1140 { 28 + ((f - 1080) / 5).to_u32() } else { 19u32 }
-                    start = 1080
-                }
-                let age = f - start
-                let shift = if f < 840 && age < 12 { (12 - age).to_f32() * 4.0 } else { 0.0 }
-                stage.bleed_begin(v)
-                stage.image(40u32, ui.Rect.new(-shift, 0.0, 240.0, 540.0), 1.0)
-                stage.image(41u32, ui.Rect.new(720.0 + shift, 0.0, 240.0, 540.0), 1.0)
-                stage.bleed_end(v)
-                stage.image(slot, ui.Rect.new(224.0, 14.0, 512.0, 512.0), 1.0)
-            } else if f >= 1200 && f < 1380 {
-                let age = f - 1200
-                let half = if age < 12 { 2.0 + age.to_f32() * 6.25 } else { 77.0 }
-                let clip = ui.Rect.new(95.0, 270.0 - half, 770.0, half * 2.0)
-                stage.image_clipped(42u32, ui.Rect.new(95.0, 193.0, 770.0, 154.0), clip, 1.0, false)
-            } else if f >= 1380 {
-                bloodshot.draw_text(mut v, mut stage, "url", URL, bloodshot.TextSpec {
-                    x: 480.0 - r.address * 0.5, y: 202.0, size_pt: 58.0, face: ui.FACE_BOLD
-                })
-                bloodshot.draw_text(mut v, mut stage, "play", INVITE, bloodshot.TextSpec {
-                    x: 480.0 - r.invitation * 0.5, y: 294.0, size_pt: 28.0, face: ui.FACE_MEDIUM
-                })
+            } else if f < 1260 {
+                stage.video(r.wood, walk(f - 1200), full(), 1.0)
+            } else if f < 1320 {
+                stage.video(r.house, walk(f - 1260), full(), 1.0)
+            } else if f < 1440 {
+                let state = if f < 1380 { (f - 1320) / 6 } else if f < 1410 { 9u64 } else { 10 + (f - 1410) / 6 }
+                stage.image(WALL + state.to_u32(), ui.Rect.new(160.0, 14.0, 640.0, 512.0), 1.0)
+            } else if f < 1560 {
+                // The last one takes its time: four frames a view, then it looks.
+                let view = (f - 1440) / 4
+                let rect = ui.Rect.new(224.0, 14.0, 512.0, 512.0)
+                if view < 20 { stage.video(r.turns, picture(120 + view, 60), rect, 1.0) } else { stage.image(HOST, rect, 1.0) }
+            } else if f < 1680 {
+                r.title.draw(mut stage, mut v, 480.0, 270.0)
+            } else if f < 1980 {
+                r.devices(f, mut stage, mut v)
+            } else {
+                r.address.draw(mut stage, mut v, 480.0, 270.0)
+            }
+            // The paper clears a dot at a time off the shore, the name and the address.
+            let since = if f < 60 { f } else if f >= 1560 && f < 1680 { f - 1560 } else if f >= 1980 { f - 1980 } else { 99u64 }
+            if since < 21 {
+                stage.layer_begin(v, bloodshot.gpu.LayerTransform.identity())
+                stage.image(VEIL + 6 - (since / 3).to_u32(), full(), 1.0)
+                stage.layer_end(v)
             }
         }
     }
 }
 
-priv fn scene() -> bloodshot.Scene<Crossing> needs { std.sys.Fs, bloodshot.Host, bloodshot.TextHost } fails { bloodshot.Error } {
-    let g = grid()
-    let duration = g.beat_ns(54)
-    let seq = bloodshot.Seq.new()
-    let _ = seq.beat("Shore")
-    let track = audio.sfx.Track.new(duration, 48000u32)
+priv fn open(name: str, mut sources: Vec<bloodshot.VideoSource>) -> bloodshot.VideoPlate
+    needs { bloodshot.Host } fails { bloodshot.Error } {
+    let source = bloodshot.VideoSource.open("target/s739/$name.mov")?
+    let plate = source.plate()
+    sources.push(move source)
+    plate
+}
+
+priv fn scene(mut sources: Vec<bloodshot.VideoSource>) -> bloodshot.Scene<Strata>
+    needs { std.sys.Fs, bloodshot.Host, bloodshot.TextHost } fails { bloodshot.Error } {
+    if !bloodshot.register_font_file(FACE_FILE, FACE) { fail bloodshot.err(.Io, "No typeface at $FACE_FILE") }
+    let duration = at(FRAMES)
     let cuts: Vec<u64> = []
-    track.glide_tone(0, 2200.0, 73.42, 110.0, -0.3, 0.3, 0.24)
-    for beat in [2u64,4,8] {
-        track.tap(g.beat_ns(beat), 196.0, 0.5, 380.0, 0.08, 0.0, 0.5)
+    let seq = bloodshot.Seq.new()
+    let marks: Vec<u64> = [0, 240, 360, 450, 600, 645, 690, 720, 750, 765, 780, 900, 960, 1080, 1110, 1140,
+        1200, 1260, 1320, 1440, 1560, 1680, 1740, 1830, 1980]
+    let names: Vec<str> = ["Pier", "Bridge", "Road", "Meeting", "Lophius", "Cervus", "Medusa", "Nautilus", "Rota",
+        "Custos", "Battle", "Blow", "Yield", "Saturnia", "Persona", "Three", "Wood", "House", "Eighty", "Look",
+        "Strata", "Browser", "Deck", "Playdate", "Address"]
+    for i in 0..marks.len() {
+        seq.seek(at(marks[i]))
+        let _ = seq.beat(names[i])
+        if i > 0 { cuts.push(at(marks[i])) }
     }
-    seq.seek(g.beat_ns(4))
-    let _ = seq.beat("Meet")
-    let times = arrivals()
-    for i in 0..times.len() {
-        let at = times[i] * g.beat_ns(1) / 2
-        cuts.push(at)
-        seq.seek(at)
-        let _ = seq.beat("Portrait $i")
-        let pan: f32 = if i % 2 == 0 { -0.24 } else { 0.24 }
-        track.tap(at, 164.81 + (i % 3).to_f64() * 55.0, 0.48, 210.0, 0.12, pan, 0.44)
-        if i < 6 || i % 2 == 0 {
-            track.sub_lock(at, 135.0, 55.0, 340.0, 0.62)
-        }
-    }
-    for beat in [10u64,18,24,28,32,36,40,46] {
-        let pitch: f64 = if beat % 4 == 0 { 220.0 } else { 146.83 }
-        track.glide_tone(g.beat_ns(beat), 1350.0, pitch, pitch, 0.2, -0.2, 0.14)
-    }
-    for beat in [36u64,40,46] {
-        cuts.push(g.beat_ns(beat))
-        seq.seek(g.beat_ns(beat))
-        let _ = seq.beat(if beat == 36 { "Turn" } else if beat == 40 { "Strata" } else { "Play" })
-    }
-    track.sub_lock(g.beat_ns(40), 180.0, 55.0, 1100.0, 0.85)
-    track.glide_tone(g.beat_ns(46), 3250.0, 110.0, 110.0, 0.0, 0.0, 0.16)
     seq.seek(duration)
-    bloodshot.write_wav_i16("target/strata.wav", track.master_clean(-21.5, -2.5))?
-    bloodshot.Scene<Crossing> {
+    sound(duration)?
+    bloodshot.Scene<Strata> {
         title: "Strata", duration_ns: duration, tl: seq.compile_timeline()?
         spec: bloodshot.CanvasSpec { shutter_deg: bloodshot.ShutterDeg(0u16), ..bloodshot.CanvasSpec.hd1080p60() }
-        rig: Crossing {
-            address: bloodshot.exact_advance(URL, 58.0, ui.FACE_BOLD)
-            invitation: bloodshot.exact_advance(INVITE, 28.0, ui.FACE_MEDIUM)
+        rig: Strata {
+            pier: open("pier", mut sources)?, bridge: open("bridge", mut sources)?, meet: open("meet", mut sources)?
+            turns: open("turns", mut sources)?, battle: open("battle", mut sources)?, close: open("close", mut sources)?
+            wood: open("wood", mut sources)?, house: open("house", mut sources)?, phone: open("phone", mut sources)?
+            screen: open("screen", mut sources)?
+            title: line("Strata", 290.0), browser: line("In your browser", 48.0)
+            playdate: line("On Playdate", 48.0), address: line("rastreus.com/strata", 84.0)
         }
-        images: plates()?, cuts, audio: [bloodshot.AudioClip.single("target/strata.wav")]
-        holds: [bloodshot.Span.new(g.beat_ns(46), duration)]
+        fonts: [bloodshot.FontSpec { slot: FACE, spec: FACE_FILE }]
+        images: plates()?, cuts, audio: [bloodshot.AudioClip.single("target/s739/strata.wav")]
+        holds: [
+            bloodshot.Span.new(at(450), at(600)), bloodshot.Span.new(at(1520), at(1560))
+            bloodshot.Span.new(at(1581), at(1680)), bloodshot.Span.new(at(2001), duration)
+        ]
     }
+}
+
+priv fn film(move params: bloodshot.FilmParams) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Clock, std.sys.Env, ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} fails { bloodshot.Error } {
+    params.apply_cli_overrides()?
+    let .Some(opts) = params.finish()? else { return 0u8 }
+    let sources: Vec<bloodshot.VideoSource> = []
+    let code = try { bloodshot.run_scene_cli(scene(mut sources)?, opts) } catch {
+        e => {
+            std.sys.Stdio.eprintln(e.detail)
+            1u8
+        }
+    }
+    for source in move sources { source.close() }
+    code
 }
 
 pub fn main() -> u8 {
     provide { bloodshot.FilmHost } {
         let params = try { bloodshot.FilmParams.parse(std.os.args())? } catch { u => return cli.report(u) }
-        try {
-            params.apply_cli_overrides()?
-            let .Some(opts) = params.finish()? else { return 0u8 }
-            bloodshot.run_scene_cli(scene()?, opts)
-        } catch {
+        try { film(move params)? } catch {
             e => {
                 std.sys.Stdio.eprintln(e.detail)
                 1u8

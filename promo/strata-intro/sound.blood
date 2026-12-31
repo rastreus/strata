@@ -1,0 +1,81 @@
+/// The game's own instrument on the game's own moments, over a small beat in its key of D.
+namespace bloodshot.strata
+
+/// The cues leave the game at very different levels, so each is asked for by its peak.
+priv fn cue(mut mix: bloodshot.MixGraph, name: str, frame: u64, peak_db: f64, pan: f32)
+    needs { std.sys.Fs } fails { bloodshot.Error } {
+    let clip = bloodshot.read_wav("target/s739/$name.wav")?
+    let peak: f32 = 0.0001
+    for s in clip.samples { peak = std.f32.max(peak, std.f32.abs(s)) }
+    mix.foley.sample_hit(clip, at(frame), peak_db - 20.0 * std.f64.log10(peak.to_f64()), pan, 1.0)
+}
+
+priv fn bed(duration: u64) -> audio.Buffer {
+    let score = audio.Score.new(audio.Groove.straight(120.0), audio.Key.pentatonic(2u8), duration)
+    let kit = audio.Rack.braun_kit()
+    let glass = audio.Rack.glass_fm_pluck()
+    let low = audio.Rack.warm_analog_sub()
+    // The shore: a walk. The meeting: nobody plays.
+    score.drums(kit, .Kick, 1u32, 3u32, "x.......x.......", "6.......4.......")
+    score.drums(kit, .ClosedHat, 2u32, 3u32, "..x...x...x...x.", "..2...3...2...3.")
+    score.pluck(glass, 1u32, 2u32, "1.....3.....5...", "3.....2.....3...", 4)
+    score.pluck(glass, 3u32, 3u32, "1..3..5..3..5.4.", "4..3..4..3..4.3.", 4)
+    score.bass(low, 1u32, 3u32, "1~~~~~~~5~~~~~~~", "4.......3.......", 1, 30.0)
+    // The faces, the fight and the road on.
+    score.drums(kit, .Kick, 6u32, 12u32, "x...x...x...x...", "8...7...8...7...")
+    score.drums(kit, .ClosedHat, 6u32, 12u32, "..x...x...x...xx", "..4...5...4...53")
+    score.drums(kit, .Clap, 8u32, 12u32, "....x.......x...", "....5.......5...")
+    score.drums(kit, .Rim, 10u32, 12u32, "...x..x....x..x.", "...3..4....3..4.")
+    score.bass(low, 6u32, 7u32, "1..1..1.4..4..5.", "7..5..6.6..5..6.", 1, 18.0)
+    score.bass(low, 8u32, 9u32, "1.1.1.1.4.4.5.5.", "7.5.6.5.7.5.6.5.", 1, 12.0)
+    score.bass(low, 10u32, 12u32, "1..1..1.5..5..4.", "7..5..6.7..5..6.", 1, 18.0)
+    score.pluck(glass, 8u32, 9u32, "1.3.5.3.4.5.3.1.", "4.3.4.3.4.3.4.3.", 4)
+    score.pluck(glass, 10u32, 11u32, "1.3.5.3.1.4.5.4.", "5.3.4.3.5.3.4.3.", 5)
+    score.pluck(glass, 12u32, 12u32, "1234512345123455", "3333444455556666", 5)
+    // One bar held, then the name.
+    score.swell(audio.SwellCue { end_ns: at(1560), len_ns: at(90), midi: 50.0, gain_db: -9.0 })
+    score.boom(audio.BoomSpec { at_ns: at(1560), midi: 26.0, vel: 0.9, decay_ms: 1400.0, grit: 0.2 })
+    score.pluck(glass, 14u32, 14u32, "1...3...5...4...", "6...4...5...4...", 5)
+    // Two ways to play, and home.
+    score.drums(kit, .Kick, 15u32, 16u32, "x...x...x...x...", "7...6...7...6...")
+    score.drums(kit, .Kick, 17u32, 17u32, "x...x...x.......", "7...6...8.......")
+    score.drums(kit, .ClosedHat, 15u32, 16u32, "..x...x...x...xx", "..4...4...4...43")
+    score.drums(kit, .ClosedHat, 17u32, 17u32, "..x...x.........", "..4...4.........")
+    score.drums(kit, .Clap, 15u32, 16u32, "....x.......x...", "....4.......4...")
+    score.bass(low, 15u32, 16u32, "1..1..1.4..4..5.", "6..4..5.6..4..5.", 1, 18.0)
+    score.bass(low, 17u32, 17u32, "5..5..5.1~~~~~~~", "6..4..5.7.......", 1, 18.0)
+    score.pluck(glass, 15u32, 16u32, "1.3.5.3.4.5.3.1.", "4.3.4.3.4.3.4.3.", 4)
+    score.pluck(glass, 17u32, 17u32, "5.4.3.2.1.3.5...", "4.3.4.3.6.4.5...", 4)
+    score.bounce_raw(audio.KitBank.empty())
+}
+
+priv fn sound(duration: u64) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let mix = bloodshot.MixGraph.new(duration, 48000u32)
+    // A breath of silence first, so the file never opens on a hard edge.
+    mix.add_music(bed(duration), 21_000_000, 0, duration, -4.0)
+    for i in 1u64..8 { cue(mut mix, if i % 2 == 1 { "wood" } else { "wood-2" }, i * 30, -13.0, if i % 2 == 1 { -0.2 } else { 0.2 })? }
+    for i in 0u64..4 { cue(mut mix, if i % 2 == 0 { "wood-2" } else { "wood" }, 240 + i * 30, -12.0, if i % 2 == 0 { -0.2 } else { 0.2 })? }
+    for f in [362u64, 378, 422] { cue(mut mix, "path", f, -13.0, 0.0)? }
+    cue(mut mix, "meet", 450, -9.0, 0.0)?
+    // Each creature speaks in the voice of its own kind.
+    let voices: [str; 8] = ["vigilia-0", "vigilia-2", "somnus-3", "gravitas-1", "sonus-2", "vigilia-4", "somnus-1", "vigilia-3"]
+    for i in 0u64..8 { cue(mut mix, voices[i], FACES[i], -9.0, if i % 2 == 0 { -0.25 } else { 0.25 })? }
+    cue(mut mix, "wild", 780, -9.0, 0.0)?
+    cue(mut mix, "vigilia-1", 795, -11.0, 0.2)?
+    cue(mut mix, "point", 885, -13.0, 0.3)?
+    cue(mut mix, "blow", 900, -5.0, 0.0)?
+    cue(mut mix, "answer", 960, -9.0, 0.0)?
+    cue(mut mix, "blow", 1020, -5.0, 0.0)?
+    cue(mut mix, "yield", 1035, -10.0, 0.0)?
+    let trio: [str; 3] = ["vigilia-2", "somnus-0", "gravitas-3"]
+    for i in 0u64..3 { cue(mut mix, trio[i], TRIO[i], -10.0, i.to_f32() * 0.4 - 0.4)? }
+    for f in [1200u64, 1230] { cue(mut mix, "path", f, -12.0, 0.0)? }
+    for f in [1260u64, 1275] { cue(mut mix, "path-2", f, -12.0, 0.0)? }
+    cue(mut mix, "somnus-0", 1440, -8.0, 0.0)?
+    for f in [1695u64, 1725, 1755, 1785, 1810] { cue(mut mix, "path", f, -13.0, -0.2)? }
+    for f in [1860u64, 1890, 1920, 1950] { cue(mut mix, "path-2", f, -13.0, 0.2)? }
+    cue(mut mix, "somnus-2", 1980, -8.0, 0.0)?
+    for f in [600u64, 780, 1080, 1320] { mix.foley.sub_lock(at(f), 130.0, 49.0, 380.0, 0.5) }
+    let bounce = mix.bounce_report()
+    bloodshot.write_wav_i16("target/s739/strata.wav", bounce.buffer)?
+}
