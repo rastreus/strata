@@ -7,15 +7,19 @@ set at Strata revision `96fc671`. The 120 BPM pulse and tones are synthesized
 in the film. Keep the single shutter sample for crisp pixel steps.
 
 Run from the Strata root on Apple Silicon with Xcode command line tools,
-Node 24 and FFmpeg on PATH. The checkout commands assume a fresh directory.
+Node 24 and FFmpeg 9.1 on PATH. The checkout commands assume a fresh directory.
 Bloodshot installs its own Blood 0.0.23 locally.
 
 ```sh
 strata="$PWD"
 git clone --branch dev https://github.com/anomalyco/bloodshot "$HOME/bloodshot"
 cd "$HOME/bloodshot"
-git checkout --detach 35ae2de2d11e8ca1621f56d4cba624ed9b488836
+git checkout --detach 3b4d35c3ca3c7fcf1c099f20fd7a50a3be2b67b4
 ./scripts/bloodshot setup
+# Upstream fix for transparent PNG samples on macOS.
+fix=1a264236a4e699fa09b93a2c033a57856266ca1d
+git fetch origin "$fix"
+git diff "$fix^" "$fix" | git apply
 # This revision ships a 750-line file against a <750 limit. Drop its empty doc line.
 sed -i '' '2{/^\/\/\/$/d;}' src/host/encode/movie_cli.blood
 mkdir -p src/examples/flagship/strata target "$HOME/strata-release"
@@ -27,7 +31,10 @@ cp "$strata/web/views/mola-strata.png" target/mola.png
 ./scripts/bloodshot verify strata
 ./target/strata --stills target/look --at f45,f150,f305,f1090,f1203,f1212,f1380
 ./scripts/bloodshot strip strata target/strip.png
-./scripts/bloodshot check
+# Use FFmpeg 8.1.4 for the MOV metadata tests. Keep 9.1 for the film.
+brew install ffmpeg@8
+ff8="$(brew --prefix ffmpeg@8)"
+PATH="$ff8/bin:$PATH" PKG_CONFIG_PATH="$ff8/lib/pkgconfig:${PKG_CONFIG_PATH:-}" ./scripts/bloodshot check
 ```
 
 Inspect the stills and strip before rendering. Expect CLEAN and a zero check exit.
