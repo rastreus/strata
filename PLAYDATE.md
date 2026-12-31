@@ -836,7 +836,7 @@ double precision.
 
 ## Phase 23 · The whole game in Blood
 
-`StrataPlay.pdx`, "Strata Blood" in the launcher, is the whole of the game over the Blood core. It
+`StrataPlay.pdx`, "Strata" in the launcher, is the whole of the game over the Blood core. It
 has its own bundle, `com.rastreus.strata.blood`, so it neither replaces phase 15's
 `Strata.pdx` nor shares its save.
 
