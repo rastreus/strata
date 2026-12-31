@@ -1,0 +1,100 @@
+/// Bake at delivery resolution so each dot covers an integral square of pixels.
+namespace bloodshot.strata
+
+priv fn bake(mut images: Vec<bloodshot.ImageSpec>, slot: u32, w: u64, h: u64, scale: u64, cells: [u8])
+    needs { std.sys.Fs } fails { bloodshot.Error } {
+    let width = w * scale
+    let pixels = Vec.filled(width * h * scale * 4, 255u8)
+    for y in 0..h {
+        for x in 0..w {
+            let value = cells[y * w + x]
+            if value == 255u8 { continue }
+            for j in 0..scale {
+                let row = ((y * scale + j) * width + x * scale) * 4
+                for k in 0..scale {
+                    let p = row + k * 4
+                    pixels[p] = value
+                    pixels[p + 1] = value
+                    pixels[p + 2] = value
+                }
+            }
+        }
+    }
+    let path = "target/strata-$slot.png"
+    bloodshot.save_rgba_png(path, width.to_u32(), (h * scale).to_u32(), pixels)?
+    images.push(bloodshot.ImageSpec { slot, path })
+}
+
+priv fn plates() -> Vec<bloodshot.ImageSpec> needs { std.sys.Fs, bloodshot.Host } fails { bloodshot.Error } {
+    let images: Vec<bloodshot.ImageSpec> = []
+    let faces = try { std.sys.Fs.read("target/faces.bin")? } catch {
+        std.sys.IoError { .. } => fail bloodshot.err(.Io, "Build target/faces.bin with Strata's art.mjs")
+    }
+    if faces.len() != 409928 { fail bloodshot.err(.Io, "Expected 80 portrait records") }
+    // Sorted cartridge indices, in editorial order. Reverse the paper for a night field.
+    let cast: Vec<u64> = [43, 12, 45, 70, 48, 57, 18, 36, 61, 9, 23, 10, 53, 24, 28, 63, 54, 21, 47]
+    let cells = Vec.filled(128u64 * 128, 0u8)
+    for i in 0..cast.len() {
+        for p in 0..cells.len() {
+            let byte = faces[328 + cast[i] * 5120 + p / 8]
+            cells[p] = if byte & (128u8 >> (p % 8).to_u8()) == 0u8 { 255u8 } else { 0u8 }
+        }
+        bake(mut images, i.to_u32() + 1, 128, 128, 8, cells.view_of())?
+    }
+
+    let game = bloodshot.load_rgb_image("target/game.png")?
+    let order: Vec<u64> = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5]
+    let field = Vec.filled(96000u64, 0u8)
+    for i in 0u64..8 {
+        for p in 0..field.len() {
+            if order[p % 4 + (p / 400 % 4) * 4] <= i * 2 + 1 {
+                field[p] = game.rgb[p * 3]
+            }
+        }
+        bake(mut images, 20 + i.to_u32(), 400, 240, 4, field.view_of())?
+    }
+
+    let strip = bloodshot.load_rgb_image("target/mola.png")?
+    let turn = Vec.filled(4096u64, 0u8)
+    for i in 0u64..12 {
+        for p in 0..turn.len() {
+            turn[p] = 255u8 - strip.rgb[((36 + i) * 4096 + p) * 3]
+        }
+        bake(mut images, 28 + i.to_u32(), 64, 64, 16, turn.view_of())?
+    }
+
+    // Two banks of rock, cut through the same four-by-four screen as the crossing.
+    let bank = Vec.filled(120u64 * 270, 0u8)
+    for y in 0u64..270 {
+        let depth = y.to_f64()
+        let edge = 60.0 + 32.0 * std.f64.sin(depth * 0.04) + 12.0 * std.f64.sin(depth * 0.12)
+        for x in 0u64..120 {
+            let d = edge - x.to_f64()
+            if d > 0.0 && (d < 1.0 || order[y % 4 * 4 + x % 4].to_f64() < d * 0.11) {
+                bank[y * 120 + x] = 255u8
+            }
+        }
+    }
+    bake(mut images, 40, 120, 270, 4, bank.view_of())?
+    let other = Vec.filled(bank.len(), 0u8)
+    for p in 0..bank.len() { other[p] = bank[bank.len() - 1 - p] }
+    bake(mut images, 41, 120, 270, 4, other.view_of())?
+    let rows: Vec<u64> = [
+        15,16,16,14,1,1,30,
+        31,4,4,4,4,4,4,
+        30,17,17,30,20,18,17,
+        14,17,17,31,17,17,17,
+        31,4,4,4,4,4,4,
+        14,17,17,31,17,17,17
+    ]
+    let letters = Vec.filled(245u64, 0u8)
+    for i in 0u64..42 {
+        for x in 0u64..5 {
+            if (rows[i] & (16u64 >> x)) != 0 {
+                letters[i % 7 * 35 + i / 7 * 6 + x] = 255u8
+            }
+        }
+    }
+    bake(mut images, 42, 35, 7, 44, letters.view_of())?
+    images
+}
