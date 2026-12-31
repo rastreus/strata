@@ -724,9 +724,11 @@ Three pages, and no fourth without a reason:
   outside the frame, say nothing for the game, and never cover it. Where a screen held
   with its buttons is too short for the device and the masthead both, the device comes
   first and whole, and the masthead waits under it.
-- **Under the game**, on the same page, the other machines it runs on: each a screen of
-  its own at whole pixels, a name, one line, and the maker's own badge, the two at one
-  height. Only what is so: a Playdate runs it, and its badge is the download; an iPhone is
+- **Under the game**, on the same page, a film of it, then the other machines it runs on.
+  The film ends on those machines, so it stands over them, at their width. It waits for its
+  button, loads nothing but a still until then, and is black on white in both themes. Its
+  source is `promo/strata-intro/`. Each machine has a screen of its own at whole pixels, a
+  name, one line, and the maker's own badge, the two at one height. Only what is so: a Playdate runs it, and its badge is the download; an iPhone is
   coming, so its badge is greyed, says so, and is no link. It is outside `main`, which is
   the game's.
 - **The Bestiary**, `bestiary/`: the eighty, to look down and to look into. Below.
@@ -751,7 +753,7 @@ What they share:
   32-pixel tiles high, so one layer meets the next on a block. Hairlines stop beside it.
 - **Quiet pages.** A line, not a paragraph; when in doubt, delete. Flat ground, no shadow,
   gradient, blur or glow, no colour or typeface but the tokens', no picture but the
-  creatures, the game's own screens and the two badges. The serif names things and speaks; the sans explains. Look at 1440, 390 and
+  creatures, the game's own screens, its film and the two badges. The serif names things and speaks; the sans explains. Look at 1440, 390 and
   320, light and dark. Nothing overflows.
 - **Static and relative.** Each page says what it has to say without scripts. Every
   address is relative, so the site works in whatever directory it is served from. The one

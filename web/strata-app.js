@@ -3177,7 +3177,7 @@
       return;
     }
     var tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'VIDEO') return;
     if (e.target && e.target.closest && e.target.closest('footer')) return;
 
     var key = e.key;

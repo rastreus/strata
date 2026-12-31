@@ -14,7 +14,7 @@ const FILES = Object.values(PAGES).map(dir => dir + 'index.html');
 // Every address in a page or a stylesheet, but data and fragments
 const links = (file, text = read(file)) => (file.endsWith('.css')
   ? [...text.matchAll(/url\((?!["']?data:)["']?([^"')]+)/g)]
-  : [...text.matchAll(/\s(?:href|src)="([^"]*)"/g)]).map(m => m[1]).filter(to => !to.startsWith('#'));
+  : [...text.matchAll(/\s(?:href|src|poster)="([^"]*)"/g)]).map(m => m[1]).filter(to => !to.startsWith('#'));
 
 // The one address outside: the Playdate build, a release on GitHub
 const RELEASE = 'https://github.com/rastreus/strata/releases/download/v2026.12.30/Strata.pdx.zip';
@@ -217,6 +217,40 @@ test('the other machines’ screens land on whole pixels, between the game and t
     });
     assert.deepEqual(seen, { badges: [48, 48], whole: [true, true], order: true }, `${width}x${height}@${scale}`);
     assert.deepEqual(page.errors, []);
+  }
+});
+
+// The film waits to be asked, and its keys are its own: Space starts it and does not press the game
+test('the film under the game loads on its button, and leaves the game alone', async () => {
+  for (const [width, scale] of [[1440, 1], [390, 3], [320, 2]]) {
+    const page = await chrome.open('./', { width, height: 844, scale, still: true });
+    await page.until('window.StrataGame');
+    const seen = await page.run(() => {
+      const film = document.querySelector('.elsewhere video.film');
+      const box = film.getBoundingClientRect();
+      const list = document.querySelector('.elsewhere ul').getBoundingClientRect();
+      return {
+        waits: film.paused && !film.autoplay && film.preload === 'none' && film.networkState !== film.NETWORK_LOADING && film.readyState === 0,
+        shown: film.controls && film.playsInline && !!film.poster && !!film.getAttribute('aria-label'),
+        shape: Math.abs(box.width / box.height - 16 / 9) < 0.02,
+        width: Math.abs(box.left - list.left) < 1 && Math.abs(box.right - Math.max(list.right, box.right)) < 1 && box.right <= innerWidth,
+        under: document.querySelector('.game-cabinet').getBoundingClientRect().bottom <= box.top
+      };
+    });
+    assert.deepEqual(seen, { waits: true, shown: true, shape: true, width: true, under: true }, `${width}`);
+    if (width === 1440) {
+      const passed = await page.run(() => {
+        const film = document.querySelector('video.film');
+        const before = JSON.stringify(StrataGame.view());
+        const open = ['Enter', ' ', 'ArrowUp', 'm'].map(key => film.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })));
+        return open.every(Boolean) && JSON.stringify(StrataGame.view()) === before;
+      });
+      assert.ok(passed);
+      await page.run(() => { const film = document.querySelector('video.film'); film.muted = true; return film.play(); });
+      await page.until('document.querySelector("video.film").currentTime > 0.2');
+      assert.deepEqual(await page.run(() => { const f = document.querySelector('video.film'); return [f.videoWidth, f.videoHeight, Math.round(f.duration)]; }), [1920, 1080, 36]);
+    }
+    assert.deepEqual(page.errors, [], `${width}`);
   }
 });
 

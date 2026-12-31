@@ -46,6 +46,8 @@ The Rust CLI and core supply the reference runs and the source tables.
 - `index.html` loads the shell in `web/`, including `web/strata.css` and `web/strata.wasm`.
   The eighty SVGs stay at the root, one copy each: their filenames are the names the engine
   returns, and both Bestiaries, the country page and the views read the same files.
+- `web/strata-intro.mp4` is the film under the game and `web/strata-intro.png` its still. Both are made from
+  `promo/strata-intro/`, whose `BUILD.md` says how.
 - `web/on-playdate.png` and `web/on-iphone.png` are the two screens under the game, 400×240. The first is
   a console's own frame. The second is the picture in `docs/spdd/2026-12-26/ios-boot.png`, from the simulator,
   at one pixel to one. The iPhone stays “Coming Soon” until it has run on a phone and is in the App Store.

@@ -108,6 +108,19 @@
   font-weight: 500;
   line-height: 1.2;
 }
+/* The film is black on white in both themes. It keeps to the width of the two screens under it. */
+.film {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(804px + 2rem);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin: 0 0 2rem;
+  background: #fcfcfa;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
 .elsewhere ul {
   display: grid;
   gap: 2rem;
