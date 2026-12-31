@@ -52,6 +52,8 @@ The Rust CLI and core supply the reference runs and the source tables.
 - `web/badge-playdate.svg` and `web/badge-app-store.svg` are Panic's and Apple's own badges, unmodified. The
   Playdate one links to a release by its tag: after a new release, change the address in `index.html`,
   `llms.txt`, `llms-full.txt` and `tests/site.test.js`.
+- `og-image.png` is the card a shared link to the game shows, 1200×630. It is the homepage's own, unmodified.
+  Its address and the page's are written whole in the head of `index.html`, since a card needs them so.
 - `bestiary/` holds its page, `bestiary.js` (the panel, addresses and viewer) and
   `bestiary.css`. `country/` is one page and uses `web/site.css` alone.
 - A page in a directory of its own sets `data-root="../"` on `<html>`. `dex.js` and

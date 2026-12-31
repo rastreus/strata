@@ -113,6 +113,23 @@ test('no page’s own description gives away who is asleep, or where the roads l
   assert.ok(read >= 6);
 });
 
+// A card is fetched by whoever shows it, so its addresses are whole. The words are the page's own
+test('a shared link to the game shows its card', () => {
+  const html = read('index.html');
+  const [, title] = html.match(/<title>([^<]*)</);
+  const [, description] = html.match(/<meta name="description" content="([^"]*)"/);
+  const image = 'https://rastreus.com/strata/og-image.png';
+  const told = kind => [...html.matchAll(new RegExp(`<meta ${kind}:([a-z_:]+)" content="([^"]*)"`, 'g'))].map(m => [m[1], m[2]]);
+  assert.deepEqual(told('property="og'), [
+    ['type', 'website'], ['site_name', 'rastreus.com'], ['url', 'https://rastreus.com/strata/'],
+    ['title', title], ['description', description],
+    ['image', image], ['image:type', 'image/png'], ['image:width', '1200'], ['image:height', '630'], ['image:alt', 'Strata']
+  ]);
+  assert.deepEqual(told('name="twitter'), [['card', 'summary_large_image'], ['title', title], ['description', description], ['image', image]]);
+  const png = fs.readFileSync(path.join(ROOT, 'og-image.png'));
+  assert.deepEqual([png.toString('latin1', 1, 4), png.readUInt32BE(16), png.readUInt32BE(20)], ['PNG', 1200, 630]);
+});
+
 describe('the site in a browser, under its directory', { skip: missing, concurrency: 4, timeout: 60000 }, () => {
 let chrome;
 before(async () => { chrome = await launch(); });
