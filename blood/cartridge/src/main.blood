@@ -65,32 +65,39 @@ pub fn event(mut game: Game, event: u32, arg: u32) needs { playdate.Api } {
     if event == TERMINATE || event == LOW_POWER || event == LOCK { play.leave(mut game.stage) }
 }
 
+/// The stage by itself, for `main`. In one literal with the rest, the compiler makes room for it three
+/// times over, and refuses. Never runs either.
+@inline(never)
+priv fn blank() -> play.Stage {
+    play.Stage {
+        canvas: picture.Canvas {
+            tone: [0; 24000]
+            deep: [0.0; 24000]
+            kind: [0; 24000]
+            thin: [0; 128]
+            faces: [0; 512]
+            frame: [0; 12480]
+            fig_source: [0; 400]
+            fig_edges: [0; 129]
+            barks: [0; 32]
+            _pad0: [0; 1]
+            world_off: 0, ex: 0.0, ey: 0.0, yaw: 0.0, fx: 0.0, fy: 0.0, rx: 0.0, ry: 0.0, level: 0.0, time: 0.0
+            extras_off: 0, extra_count: 0, figures_off: 0, figure_count: 0, busy_off: 0
+            barred_off: 0, barred_count: 0, barred_skin: 0
+            cols: 0, rows: 0, inside: 0, room: 0, ceiling: 0.0, top: 0.0, air: 0.0, sky: 0
+            tide0: 0.0, tide1: 0.0, tide2: 0.0, wood: 0
+            block_off: 0, skin_off: 0, floor_off: 0, bed_off: 0, first_off: 0, stands_off: 0
+            skins_off: 0, plots_off: 0, cuts_off: 0, paints_off: 0
+        }
+        map_buf: [0; 6553600], face_buf: [0; 5120], held: 0
+    }
+}
+
 /// Never runs. A device build keeps only what `main` reaches, so this reaches every export.
 pub fn main() -> u8 {
     provide { playdate.Api, Callbacks } {
         let game = Game {
-            stage: play.Stage {
-                canvas: picture.Canvas {
-                    tone: [0; 24000]
-                    deep: [0.0; 24000]
-                    kind: [0; 24000]
-                    thin: [0; 128]
-                    faces: [0; 512]
-                    frame: [0; 12480]
-                    fig_source: [0; 400]
-                    fig_edges: [0; 129]
-                    barks: [0; 32]
-                    _pad0: [0; 1]
-                    world_off: 0, ex: 0.0, ey: 0.0, yaw: 0.0, fx: 0.0, fy: 0.0, rx: 0.0, ry: 0.0, level: 0.0, time: 0.0
-                    extras_off: 0, extra_count: 0, figures_off: 0, figure_count: 0, busy_off: 0
-                    barred_off: 0, barred_count: 0, barred_skin: 0
-                    cols: 0, rows: 0, inside: 0, room: 0, ceiling: 0.0, top: 0.0, air: 0.0, sky: 0
-                    tide0: 0.0, tide1: 0.0, tide2: 0.0, wood: 0
-                    block_off: 0, skin_off: 0, floor_off: 0, bed_off: 0, first_off: 0, stands_off: 0
-                    skins_off: 0, plots_off: 0, cuts_off: 0, paints_off: 0
-                }
-                map_buf: [0; 6553600], face_buf: [0; 5120], held: 0
-            }
+            stage: blank()
             sound: playdate.MenuItem.none()
             still: playdate.MenuItem.none()
             shown: false
