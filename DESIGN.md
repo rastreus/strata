@@ -725,8 +725,10 @@ Three pages, and no fourth without a reason:
   with its buttons is too short for the device and the masthead both, the device comes
   first and whole, and the masthead waits under it.
 - **Under the game**, on the same page, the other machines it runs on: each a screen of
-  its own at whole pixels, a name, how near it is, and one line. Only what is so: a
-  Playdate runs it, an iPhone is coming. It is outside `main`, which is the game's.
+  its own at whole pixels, a name, one line, and the maker's own badge, the two at one
+  height. Only what is so: a Playdate runs it, and its badge is the download; an iPhone is
+  coming, so its badge is greyed, says so, and is no link. It is outside `main`, which is
+  the game's.
 - **The Bestiary**, `bestiary/`: the eighty, to look down and to look into. Below.
 - **The country**, `country/`: where you are, who is there, the five distinctives, and how
   to play. It obeys the boat. Three of Portitor's lines from before the first step are
@@ -749,10 +751,11 @@ What they share:
   32-pixel tiles high, so one layer meets the next on a block. Hairlines stop beside it.
 - **Quiet pages.** A line, not a paragraph; when in doubt, delete. Flat ground, no shadow,
   gradient, blur or glow, no colour or typeface but the tokens', no picture but the
-  creatures and the game's own screens. The serif names things and speaks; the sans explains. Look at 1440, 390 and
+  creatures, the game's own screens and the two badges. The serif names things and speaks; the sans explains. Look at 1440, 390 and
   320, light and dark. Nothing overflows.
 - **Static and relative.** Each page says what it has to say without scripts. Every
-  address is relative, so the site works in whatever directory it is served from.
+  address is relative, so the site works in whatever directory it is served from. The one
+  exception is the Playdate download, which is a release on GitHub.
 
 ## The Bestiary
 

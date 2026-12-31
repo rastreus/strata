@@ -48,7 +48,10 @@ The Rust CLI and core supply the reference runs and the source tables.
   returns, and both Bestiaries, the country page and the views read the same files.
 - `web/on-playdate.png` and `web/on-iphone.png` are the two screens under the game, 400×240. The first is
   a console's own frame. The second is the picture in `docs/spdd/2026-12-26/ios-boot.png`, from the simulator,
-  at one pixel to one. The iPhone stays “coming soon” until it has run on a phone and is in the App Store.
+  at one pixel to one. The iPhone stays “Coming Soon” until it has run on a phone and is in the App Store.
+- `web/badge-playdate.svg` and `web/badge-app-store.svg` are Panic's and Apple's own badges, unmodified. The
+  Playdate one links to a release by its tag: after a new release, change the address in `index.html`,
+  `llms.txt`, `llms-full.txt` and `tests/site.test.js`.
 - `bestiary/` holds its page, `bestiary.js` (the panel, addresses and viewer) and
   `bestiary.css`. `country/` is one page and uses `web/site.css` alone.
 - A page in a directory of its own sets `data-root="../"` on `<html>`. `dex.js` and

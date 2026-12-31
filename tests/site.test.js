@@ -16,10 +16,14 @@ const links = (file, text = read(file)) => (file.endsWith('.css')
   ? [...text.matchAll(/url\((?!["']?data:)["']?([^"')]+)/g)]
   : [...text.matchAll(/\s(?:href|src)="([^"]*)"/g)]).map(m => m[1]).filter(to => !to.startsWith('#'));
 
+// The one address outside: the Playdate build, a release on GitHub
+const RELEASE = 'https://github.com/rastreus/strata/releases/download/v2026.12.30/Strata.pdx.zip';
+
 test('every address is relative, and leads to something in the project', () => {
   const css = ['web/strata.css', 'web/site.css', 'web/fonts/type.css', 'bestiary/bestiary.css'];
   for (const file of [...FILES, ...css]) {
     for (const to of links(file)) {
+      if (file === 'index.html' && to === RELEASE) continue;
       assert.doesNotMatch(to, /^(\/|[a-z][a-z+.-]*:)/i, `${file}: ${to}`);
       const at = path.join(ROOT, path.dirname(file), to.replace(/[?#].*/, ''));
       assert.ok(at === ROOT || at.startsWith(ROOT + path.sep), `${file}: ${to} leaves the project`);
@@ -61,9 +65,17 @@ test('what is under the game keeps the secrets, and claims nothing early', () =>
   const endings = [...read('crates/strata-core/assets/graph/endings.graph').matchAll(/^title (?:The )?(.+)$/gm)].map(m => m[1]);
   for (const word of ['stair', 'ending', 'chime', 'roundel', 'rim', 'vault', 'mola', 'sleep', 'asleep', ...endings]) assert.doesNotMatch(strip, new RegExp(`\\b${word}`, 'i'), word);
   assert.match(strip, /<h3>Playdate <span>running on the console<\/span>/);
-  assert.match(strip, /<h3>iPhone <span>coming soon<\/span>/);
+  assert.match(strip, /<h3>iPhone<\/h3>/);
   assert.match(strip, /alt="Strata in the iPhone simulator:/);
-  assert.doesNotMatch(strip, /app store|testflight|download|available|catalog/i);
+  // One link, the Playdate's badge. The iPhone's says it is coming, once to the eye and once to the ear
+  const links = [...strip.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(m => m[0]);
+  assert.equal(links.length, 1);
+  assert.ok(links[0].includes(`href="${RELEASE}"`) && links[0].includes('alt="Download for Playdate"'));
+  const [coming] = strip.match(/<span class="badge is-coming"[\s\S]*?<\/span><\/span>/);
+  assert.match(coming, /role="img" aria-label="Download on the App Store — coming soon"/);
+  assert.match(coming, /<span aria-hidden="true">Coming Soon<\/span>/);
+  assert.doesNotMatch(strip.replace(links[0], '').replace(coming, ''), /app store|testflight|download|available|catalog|coming soon/i);
+  for (const file of ['llms.txt', 'llms-full.txt']) assert.ok(read(file).includes(`(${RELEASE})`), file);
   for (const name of ['playdate', 'iphone']) {
     const png = fs.readFileSync(path.join(ROOT, `web/on-${name}.png`));
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [400, 240], name);
@@ -176,16 +188,17 @@ test('the other machines’ screens land on whole pixels, between the game and t
     const page = await chrome.open('./', { width, height, scale, touch: width < 900, still: true });
     await page.until('window.StrataGame');
     const seen = await page.run(async () => {
-      const images = [...document.querySelectorAll('.elsewhere img')];
+      const images = [...document.querySelectorAll('.elsewhere .screen-frame img')];
       images.forEach(img => { img.loading = 'eager'; });
       await Promise.all(images.map(img => img.decode()));
       const top = q => document.querySelector(q).getBoundingClientRect().top;
       return {
+        badges: [...document.querySelectorAll('.badge')].map(b => b.getBoundingClientRect().height),
         whole: images.map(img => img.getBoundingClientRect().width * devicePixelRatio / img.naturalWidth).map(n => Math.round(n) >= 1 && Math.abs(n - Math.round(n)) < 0.01),
         order: document.querySelector('.game-cabinet').getBoundingClientRect().bottom <= top('.elsewhere') && top('.masthead') < top('.elsewhere') && top('.elsewhere') < top('.foot')
       };
     });
-    assert.deepEqual(seen, { whole: [true, true], order: true }, `${width}x${height}@${scale}`);
+    assert.deepEqual(seen, { badges: [48, 48], whole: [true, true], order: true }, `${width}x${height}@${scale}`);
     assert.deepEqual(page.errors, []);
   }
 });

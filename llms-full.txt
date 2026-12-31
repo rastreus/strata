@@ -6,7 +6,7 @@ Three pages: Play (`index.html`), Bestiary (`bestiary/`), Country (`country/`). 
 
 ## Strata in the hand (`index.html#elsewhere`)
 
-Under the game, two screens. Playdate, running on the console: “The whole country, small enough for a pocket.” (Pictured: Lophius Geode, met on a road between trees.) iPhone, coming soon: “The same shore, by touch.” (Pictured, from the simulator: a road going up from the shore into trees.) The iPhone version has not run on a phone and is not in the App Store. The page gives no download for either.
+Under the game, two screens. Playdate, running on the console: “The whole country, small enough for a pocket.” (Pictured: Lophius Geode, met on a road between trees.) iPhone: “The same shore, by touch.” (Pictured, from the simulator: a road going up from the shore into trees.) Under each, a badge. “Download for Playdate” is a link to the release, [`Strata.pdx.zip`](https://github.com/rastreus/strata/releases/download/v2026.12.30/Strata.pdx.zip). “Download on the App Store” is greyed, with “Coming Soon” over it, and is not a link: the iPhone version has not run on a phone and is not in the App Store.
 
 ## The country (`country/`)
 

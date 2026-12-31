@@ -126,6 +126,22 @@
 }
 .elsewhere h3 span { font-family: var(--sans); font-size: 0.8125rem; font-style: normal; font-weight: 400; color: var(--ink-faint); }
 .elsewhere p { margin: 0.25rem 0 0; text-wrap: balance; color: var(--ink-soft); font-size: 0.9375rem; line-height: 1.55; }
+/* The makers' own badges, as they drew them, at one height. Apple's may not go under 40px. */
+.badge { display: block; position: relative; width: fit-content; margin-top: 1rem; border-radius: 8px; }
+.badge img { display: block; width: auto; height: 48px; }
+.badge.is-coming { overflow: hidden; cursor: default; user-select: none; }
+.badge.is-coming span { /* black in both themes, as the badge under it is */
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.8);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  forced-color-adjust: none;
+}
 .screen-frame {
   justify-self: start;
   max-width: 100%;
