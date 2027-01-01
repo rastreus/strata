@@ -14,9 +14,9 @@ Lock {
       name: "objc"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
-      ref: "refs/tags/v0.0.28"
-      commit: "c3b7430d145ebedb7248e0b92a86780d14c8c211"
-      hash: "blake3:d3a9de9d12ba8acea44d4a540dca0efdce288ccf6c318d0659f9dc7b4884f974"
+      ref: "refs/tags/v0.0.30"
+      commit: "c28f09053cb2fdabfd3bd6ee6aa8222ad3614309"
+      hash: "blake3:ba7b599f58e58af6bf56a669476e8a160f5ea7ab7685b828e93a68da51b691fc"
       path: "pkg/objc"
       allow_ffi: true
     }
